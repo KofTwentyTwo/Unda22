@@ -1,19 +1,11 @@
-name: build
+name: Windows alpha test
 on:
-  push:
-    branches: ['**']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  gates:
-    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/pr-gates.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
-    with:
-      assurance: true
-  docs:
-    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/lint.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
-    with:
-      markdownlint: '**/*.md'
   windows:
+    if: startsWith(github.ref, 'refs/heads/')
     uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/windows.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
     with:
       commands: |

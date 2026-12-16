@@ -10,7 +10,7 @@ Track work on the [Gitea board](https://git.kof22.com/KofTwentyTwo/Unda22/projec
 4. Use Conventional Commits, sign commits and include your [Developer Certificate of Origin](https://developercertificate.org/) sign-off with `git commit -S -s`. Disclose substantial AI assistance in a model-specific co-author trailer and the pull request.
 5. Open a pull request to `main` with the issue, rationale, evidence and remaining risks. A maintainer reviews the code, resolves all discussions and squash-merges after the checks pass. Agents leave merge, release and repository settings to the maintainer.
 
-Branch pushes run native builds, formatting, static analysis, coverage, Markdown checks, DCO and shared security checks. Attach local evidence for any check the runner cannot execute. Keep the engine at 100% line coverage and the change at 80% or higher. The initial Windows job measures the engine and CLI separately. Diff coverage and required forge checks remain part of [issue 22](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22).
+During pre-alpha development run builds and tests locally and attach results to the pull request. Pushes run Markdown, DCO, repository and security checks only. Start the Windows job manually only when the maintainer requests an alpha test. Keep the engine at 100% line coverage and the change at 80% or higher. The Windows job measures the engine and CLI separately. Diff coverage and required forge checks remain part of [issue 22](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22).
 
 ## Native coverage
 

@@ -2,9 +2,11 @@
 
 [Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Issue index](Issue-index.md) · [1.0 release checklist](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31)
 
-**Current status.** The [native harness](../README.md#build-from-source) builds and runs locally. Branch workflows cover the harness and shared checks. The release identity, update feed and automatic publication remain planned work.
+**Current status.** Run the [native harness](../README.md#build-from-source) locally throughout pre-alpha. Gitea checks repository hygiene, documentation and security on pushes. The Windows job runs only by manual dispatch. The release identity, update feed and automatic publication remain planned work.
 
-## First build
+## First alpha trial
+
+Keep the fast feedback loop local while developing the music. After the [30-minute listening decision](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10), decide explicitly whether to test an alpha candidate on Gitea. A passing listening test never starts a job by itself.
 
 Use the same command locally and on the Windows x64 runner for [issue 2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2). Run `cmake --workflow --preset windows-x64` with the pinned toolchain. The first test needs neither a desktop session nor a sound device.
 
@@ -14,7 +16,7 @@ Use the [shared Gitea Windows workflow](https://git.kof22.com/KofTwentyTwo/ci-wo
 
 | Event | Required outcome | Issue |
 | --- | --- | --- |
-| Push to a trusted repository branch | Build x64 from locked inputs, run tests and a short headless render, and report the result on the pushed commit. Keep signing and publication out of this path. | [Branch CI](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) |
+| Explicit Windows alpha trial on a trusted branch | Manually build the selected revision, verify the local results on the runner and collect coverage. No automatic build, signing, tag, update or publication. | [Alpha CI](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) |
 | Audio or composition change | Compare deterministic events, timing, decoded samples, true peak and loudness with approved fixtures. Keep a short failure excerpt and its seed. | [Audio checks](https://git.kof22.com/KofTwentyTwo/Unda22/issues/12) |
 | Ready to merge | Require actual passing Gitea checks for the reviewed revision. Cover native tests, managed Core, scripts and shaders. Record hardware-only evidence separately. | [Merge checks](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22) |
 | Protected prerelease tag such as `v1.0.0-beta.1` | Validate the tagged main revision, build and sign a dev candidate, verify the complete draft and publish only to dev. | [Publication](https://git.kof22.com/KofTwentyTwo/Unda22/issues/26) |

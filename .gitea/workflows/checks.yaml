@@ -1,0 +1,15 @@
+name: checks
+on:
+  push:
+    branches: ['**']
+permissions:
+  contents: read
+jobs:
+  gates:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/pr-gates.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
+    with:
+      assurance: true
+  docs:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/lint.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
+    with:
+      markdownlint: '**/*.md'

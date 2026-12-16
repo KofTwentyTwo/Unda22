@@ -15,6 +15,8 @@ set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# These targets use headers only. Avoid scanning every source for C++ modules.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 if(MSVC)
    add_compile_options(/W4 /WX /utf-8 $<$<COMPILE_LANGUAGE:CXX>:/permissive->)
    add_link_options($<$<CONFIG:Debug>:/PROFILE> $<$<CONFIG:Debug>:/INCREMENTAL:NO>)
@@ -39,6 +41,8 @@ if(BUILD_TESTING)
    add_test(NAME cli.invalid_option COMMAND unda22 --unknown)
    add_test(NAME cli.extra_argument COMMAND unda22 --smoke extra)
    set_tests_properties(cli.missing_argument cli.invalid_option cli.extra_argument PROPERTIES WILL_FAIL TRUE)
+   set_tests_properties(engine.contract cli.smoke cli.missing_argument cli.invalid_option cli.extra_argument
+      PROPERTIES LABELS fast TIMEOUT 15)
 
    if(MSVC)
       set(llvm_tools "${CMAKE_GENERATOR_INSTANCE}/VC/Tools/Llvm/x64/bin")

@@ -24,7 +24,13 @@ Set-Location Unda22
 cmake --workflow --preset windows-x64
 ```
 
-The preset configures, builds Release, runs the contract and CLI tests, checks formatting and runs static analysis. Use `ctest --preset windows-x64 --verbose` to inspect individual results.
+The preset configures, builds Release, runs the contract and CLI tests, checks formatting and runs static analysis. Everything runs locally. For the quick edit cycle after that first build, use PowerShell 7 and run
+
+```powershell
+cmake --build --preset windows-x64 && ctest --preset windows-x64 -L fast
+```
+
+The fast set exercises the DLL and CLI. The full workflow also checks formatting and static analysis. Use `ctest --preset windows-x64 --verbose` to inspect individual results.
 
 ## How to use the harness
 
@@ -40,7 +46,7 @@ Keep `unda22_engine.dll` beside the executable. A successful check returns zero 
 2. [Render 30 original minutes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9) from a repeatable seed. [Listen while coding](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) before committing to the full player.
 3. If the music holds up, finish live playback, the small Windows player, the optional shader and the [signed release](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31).
 
-The [branch build](.gitea/workflows/build.yaml) runs the native checks and measures coverage. [Issue 11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) tracks runner validation and render evidence. [Issue 22](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22) covers required merge checks. The [Windows delivery plan](docs/Windows-delivery.md) covers signing, automatic releases and recovery.
+**Keep Windows builds local until an alpha test is requested.** Pushes run repository, documentation and security checks. The [Windows alpha test](.gitea/workflows/build.yaml) requires a manual start and cannot publish a release. [Issue 11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) tracks the alpha trial. The [Windows delivery plan](docs/Windows-delivery.md) covers later builds, signing and releases.
 
 ## Release boundary
 

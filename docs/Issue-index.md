@@ -6,7 +6,7 @@ Use this index to find the original work and its prerequisites. Gitea holds the 
 
 ## Working from the board
 
-- **Ready** starts with the listening reference [#1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/1) and the native harness [#2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2). Start the build checks [#11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) as soon as the harness exists. The first decision is whether the music passes [#10](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10).
+- **Ready** starts with the listening reference [#1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/1) and the native harness [#2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2). Run the native checks locally. Reserve [#11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) for a requested alpha trial. The first decision is whether the music passes [#10](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10).
 - **1.0 · Planned** holds the rest of the first release. Move an issue to Ready once its prerequisites are met. During development use **In progress**, then **Verification** with the tested revision, commands, measurements or listening notes requested by the issue. Close it and move it to **Done** after the checks pass.
 - **1.x · Follow-ups** and **2.x · Local intelligence** preserve later options. A milestone groups a releasable outcome. A dependency records a concrete prerequisite. Decide whether to start each milestone after using the previous build. Preference learning can proceed without the language model.
 - **Unscheduled** contains decisions with no release commitment. A missing prerequisite there is not a signal to start implementation.
@@ -32,7 +32,7 @@ Use this index to find the original work and its prerequisites. Gitea holds the 
 
 | Issue | Requires |
 | --- | --- |
-| [#11 · Build and test Windows x64 on every trusted branch push](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) | [#2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2) |
+| [#11 · Rehearse a Windows x64 alpha build on explicit request](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) | [#2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2) |
 | [#12 · Guard musical timing and the audio master in CI](https://git.kof22.com/KofTwentyTwo/Unda22/issues/12) | [#9](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9), [#11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) |
 | [#13 · Stream the same performance through shared WASAPI](https://git.kof22.com/KofTwentyTwo/Unda22/issues/13) | [#10](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) |
 | [#14 · Recover safely from device loss, suspend and resume](https://git.kof22.com/KofTwentyTwo/Unda22/issues/14) | [#13](https://git.kof22.com/KofTwentyTwo/Unda22/issues/13) |

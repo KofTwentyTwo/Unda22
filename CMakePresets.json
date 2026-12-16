@@ -36,6 +36,7 @@
       {
          "name": "windows-x64",
          "configurePreset": "windows-x64",
+         "jobs": 4,
          "configuration": "Release"
       }
    ],
