@@ -2,7 +2,7 @@
 
 **An endless, original progressive-house performance for deep work.** Press Play, go back to the editor and let a few notes grow into a melody. Open a second screen when you want to see the music move across a dark lake.
 
-[Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Milestones](https://git.kof22.com/KofTwentyTwo/Unda22/milestones) · [Roadmap](docs/Unda22-roadmap.md) · [Product design](docs/Unda22-design.md)
+[Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Milestones](https://git.kof22.com/KofTwentyTwo/Unda22/milestones) · [Issue index](docs/Issue-index.md) · [Roadmap](docs/Unda22-roadmap.md) · [Product design](docs/Unda22-design.md)
 
 ## Where to start
 
@@ -10,7 +10,9 @@ This repository holds the product plan and the original design studies. Developm
 
 1. [Listen to Blue Hour and map its opening](https://git.kof22.com/KofTwentyTwo/Unda22/issues/1). In parallel, [set up the Windows x64 headless harness](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2).
 2. [Render 30 original minutes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9) from a repeatable seed. [Listen while coding](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) before committing to the full player.
-3. If the music holds up, finish live playback, the small Windows player, the optional shader and the signed release.
+3. If the music holds up, finish live playback, the small Windows player, the optional shader and the [signed release](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31).
+
+Start [branch builds](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) when the harness exists. The [Windows delivery plan](docs/Windows-delivery.md) maps build checks, signing, automatic releases and recovery to their Gitea issues.
 
 ## Release boundary
 

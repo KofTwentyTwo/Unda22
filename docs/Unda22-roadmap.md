@@ -1,10 +1,14 @@
 # Unda22 release roadmap
 
+[Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Issue index](Issue-index.md) · [Milestones](https://git.kof22.com/KofTwentyTwo/Unda22/milestones) · [Windows delivery plan](Windows-delivery.md)
+
 **Build 1.0 only.** Press Play and hear original progressive house for an entire coding session. Turn on a music-driven eclipse when you want it. Close the window and keep listening.
 
 Only the 1.0 section defines the first Windows release. The [design notes](Unda22-design.md) preserve the longer-term ideas. After each release, use it for real work and decide whether the next improvement is worth building.
 
 ## 1.0 · Press Play
+
+[First listening decision](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) · [Workday test](https://git.kof22.com/KofTwentyTwo/Unda22/issues/29) · [Release checklist](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31)
 
 **One sound, one scene, one window.** If development ends here, this should still be the player you open every morning.
 
@@ -30,16 +34,16 @@ Only the 1.0 section defines the first Windows release. The [design notes](Unda2
 
 ## Proposed follow-ups
 
-Each version keeps the earlier experience intact and adds one complete reason to upgrade. Ship fixes and musical improvements as patches whenever needed.
+Each version keeps the earlier experience intact and adds one complete reason to upgrade. The version links open the corresponding release checklists. Ship fixes and musical improvements as patches whenever needed.
 
 | Version | What becomes possible | Ready to release when |
 | --- | --- | --- |
-| **1.1 · Keep that moment** | Save the last five minutes as lossless FLAC. Find, name and replay it in a small local Library. | One action captures what just played without interrupting the stream. It works after restart, handles a short session and keeps unsaved history bounded. |
-| **1.2 · Fit the work** | Choose Deep Focus, Flow or Immersion. Use Less melody, resume a session, or start a new one. Choose endless playback or a timed musical arc. | A listener can soften a lead while debugging, queue or cancel a change during Stay here and finish a timed session gracefully, without a volume jump or alarm. |
-| **1.3 · Cinema** | Add Silk and Vault 22. Set visual intensity independently, hold a scene, lock the camera and use a mini player on another monitor. | All three scenes feel distinct over a long session. Switching scenes, changing monitors or turning visuals off leaves playback uninterrupted. |
-| **1.4 · My sound** | Shape a performance in Studio, save the result as a preset and recall it from a local profile. Bring the full eight-part palette and curated presets into everyday use. | Reopening a preset reliably restores its character while producing fresh music. A new listener can still ignore Studio and press Play. |
-| **2.0 · Ask in plain English** | Describe a session in one sentence. The bundled local model proposes editable Studio settings. | On a clean, disconnected Windows machine, requests produce the intended controls, ambiguous instructions leave settings unchanged, and a model failure leaves music playing. |
-| **2.1 · Learn my taste** | Opt in to private, mode-specific recommendations and compare passages in Listening Lab. Inspect, freeze, export or reset learned preferences. | Blind comparisons favor the learned choices over the existing composer without making sessions repetitive. Reset removes the learned state and restores the original behavior. |
+| [**1.1 · Keep that moment**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/35) | Save the last five minutes as lossless FLAC. Find, name and replay it in a small local Library. | One action captures what just played without interrupting the stream. It works after restart, handles a short session and keeps unsaved history bounded. |
+| [**1.2 · Fit the work**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) | Choose Deep Focus, Flow or Immersion. Use Less melody, resume a session, or start a new one. Choose endless playback or a timed musical arc. | A listener can soften a lead while debugging, queue or cancel a change during Stay here and finish a timed session gracefully, without a volume jump or alarm. |
+| [**1.3 · Cinema**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/45) | Add Silk and Vault 22. Set visual intensity independently, hold a scene, lock the camera and use a mini player on another monitor. | All three scenes feel distinct over a long session. Switching scenes, changing monitors or turning visuals off leaves playback uninterrupted. |
+| [**1.4 · My sound**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) | Shape a performance in Studio, save the result as a preset and recall it from a local profile. Bring the full eight-part palette and curated presets into everyday use. | Reopening a preset reliably restores its character while producing fresh music. A new listener can still ignore Studio and press Play. |
+| [**2.0 · Ask in plain English**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) | Describe a session in one sentence. The bundled local model proposes editable Studio settings. | On a clean, disconnected Windows machine, requests produce the intended controls, ambiguous instructions leave settings unchanged, and a model failure leaves music playing. |
+| [**2.1 · Learn my taste**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) | Opt in to private, mode-specific recommendations and compare passages in Listening Lab. Inspect, freeze, export or reset learned preferences. | Blind comparisons favor the learned choices over the existing composer without making sessions repetitive. Reset removes the learned state and restores the original behavior. |
 
 **Stop after any row.** If the music feels repetitive, improve the compositions first. If Studio is easier than typing, skip the language feature. Preference learning can work independently.
 
