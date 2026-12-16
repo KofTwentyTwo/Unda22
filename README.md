@@ -8,7 +8,7 @@
 
 This repository holds the product plan and the original design studies. Development has yet to begin. There is no Windows build, running pipeline or published release.
 
-1. [Listen to Blue Hour and map its opening](https://git.kof22.com/KofTwentyTwo/Unda22/issues/1). In parallel, [set up the Windows x64 headless harness](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2).
+1. Start with the [annotated Blue Hour study and 12-minute score](docs/Blue-Hour.md) and the [Windows x64 headless harness](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2).
 2. [Render 30 original minutes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9) from a repeatable seed. [Listen while coding](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) before committing to the full player.
 3. If the music holds up, finish live playback, the small Windows player, the optional shader and the [signed release](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31).
 
