@@ -5,6 +5,8 @@
 
 #include <unda22/engine.h>
 
+#include "transport.hpp"
+
 #include <cmath>
 #include <new>
 #include <numbers>
@@ -27,12 +29,12 @@ float probe(uint32_t position, double frequency_hz) noexcept
 
 
 /*******************************************************************************
- ** One frame position belongs to each instance. Both test tones repeat
- ** at a one-second boundary, so this counter stays bounded.
+ ** The diagnostic wraps its phase each second. The session clock never resets
+ ** at a block, bar or oscillator boundary.
  ******************************************************************************/
 struct unda22_engine
 {
-   uint32_t position = 0;
+   unda::Transport clock{};
 };
 
 
@@ -84,11 +86,13 @@ unda22_status unda22_render(unda22_engine* engine, float* output,
       return UNDA22_BUFFER_TOO_SMALL;
    }
 
+   auto position = engine->clock.position();
+   engine->clock.advance(frames, [](const unda::Pulse&, uint32_t) {});
    for(uint32_t i = 0; i < frames; ++i)
    {
-      *output++ = probe(engine->position, 220.0);
-      *output++ = probe(engine->position, 330.0);
-      engine->position = (engine->position + 1) % UNDA22_SAMPLE_RATE;
+      const auto phase = static_cast<uint32_t>(position++ % UNDA22_SAMPLE_RATE);
+      *output++ = probe(phase, 220.0);
+      *output++ = probe(phase, 330.0);
    }
    return UNDA22_OK;
 }
