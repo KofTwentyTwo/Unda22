@@ -19,7 +19,7 @@ Use the third option. The [public C header](../../include/unda22/engine.h) defin
 1. Query the ABI version and pass the version compiled into the client to `unda22_create`. A mismatch fails before allocation. Increment the version for incompatible signatures, layout, calling convention, status or sample format changes.
 2. Pass the address of one empty handle slot. A successful create transfers responsibility for disposal to that owner. Serialize operations per handle. Different handles have independent state. The library allocates and frees its own memory. No C++ types or exceptions cross the interface.
 3. Supply writable, interleaved left/right 32-bit floating-point PCM storage at 48 kHz. Capacity counts individual samples. A frame consumes two samples. The library borrows the buffer for the call only. A zero-frame call may use a null buffer. Invalid arguments or inadequate capacity leave the buffer and render position unchanged.
-4. Reset restores initial state. Destroy takes the address of the owning handle and clears it. Destroying the empty slot again succeeds. Copied stale pointers and undersized allocations with false capacity are caller errors that the ABI cannot detect.
+4. A new handle starts in diagnostic mode. Call `unda22_start` with an unsigned 64-bit seed to select Blue Hour at frame zero. This additive entry point requires the matching library. The old diagnostic entry points keep their behavior. Reset restores the current seed or the original probe. Destroy takes the address of the owning handle and clears it. Destroying the empty slot again succeeds. Copied stale pointers and undersized allocations with false capacity are caller errors that the ABI cannot detect.
 
 ## Consequences
 
@@ -33,6 +33,6 @@ The engine visits sixteenth notes in half-open frame ranges. A tick at the end o
 
 The seed, absolute tick and lane identify each integer choice. Melody, rhythm and timbre occupy separate lanes. Adding or skipping a choice in one leaves the others unchanged. The trace includes engine and content revisions. Increment them when timing or musical interpretation changes. The C ABI version tracks compatibility separately.
 
-Run `ctest --preset windows-x64 -V -R engine.transport` to inspect the trace. At 120 BPM, seed 22 and revisions 1/1, bar 8 (zero based) starts at frame 768000 with choices 3151194514, 2866873196 and 1734931351. Restarting must reproduce all three. Seed 23 starts the same bar with 1176784644, 2798220770 and 883577784. The test also advances a simulated day at 123 BPM. This checks the clock alone. The full player still needs a real-time endurance test.
+Run `ctest --preset windows-x64 -V -R engine.transport` to inspect the trace. At 120 BPM, seed 22 and revisions 1/2, bar 8 (zero based) starts at frame 768000 with choices 3151194514, 2866873196 and 1734931351. Restarting must reproduce all three. Seed 23 starts the same bar with 1176784644, 2798220770 and 883577784. The test also advances a simulated day at 123 BPM. This checks the clock alone. The full player still needs a real-time endurance test.
 
 Compare event traces exactly. Require identical float samples for the same binary, seed and CPU across resets and block splits. Do not assume different math libraries give bit-identical audio. Remeasure changes in toolchain or architecture before accepting a new audio baseline.

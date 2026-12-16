@@ -13,8 +13,8 @@
 
 namespace unda
 {
-inline constexpr uint32_t engine_revision = 1;
-inline constexpr uint32_t content_revision = 1;
+inline constexpr uint32_t engine_revision = UNDA22_ENGINE_REVISION;
+inline constexpr uint32_t content_revision = UNDA22_CONTENT_REVISION;
 
 
 

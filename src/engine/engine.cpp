@@ -5,11 +5,12 @@
 
 #include <unda22/engine.h>
 
-#include "transport.hpp"
+#include "performance.hpp"
 
 #include <cmath>
 #include <new>
 #include <numbers>
+#include <optional>
 
 namespace
 {
@@ -34,7 +35,9 @@ float probe(uint32_t position, double frequency_hz) noexcept
  ******************************************************************************/
 struct unda22_engine
 {
-   unda::Transport clock{};
+   uint64_t probe_frame = 0;
+   uint64_t seed = 0;
+   std::optional<unda::Performance> music;
 };
 
 
@@ -71,6 +74,22 @@ unda22_status unda22_create(uint32_t abi_version, unda22_engine** destination)
 
 
 /*******************************************************************************
+ ** Construct the score and delay buffers directly inside the owned allocation.
+ ******************************************************************************/
+unda22_status unda22_start(unda22_engine* engine, uint64_t seed)
+{
+   if(!engine)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   engine->seed = seed;
+   engine->music.emplace(seed);
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
  ** Validate capacity by division to avoid overflowing a frame-to-sample product.
  ** Keep the render loop free of allocation, I/O and shared mutable state.
  ******************************************************************************/
@@ -86,11 +105,14 @@ unda22_status unda22_render(unda22_engine* engine, float* output,
       return UNDA22_BUFFER_TOO_SMALL;
    }
 
-   auto position = engine->clock.position();
-   engine->clock.advance(frames, [](const unda::Pulse&, uint32_t) {});
+   if(engine->music)
+   {
+      engine->music->render(output, frames);
+      return UNDA22_OK;
+   }
    for(uint32_t i = 0; i < frames; ++i)
    {
-      const auto phase = static_cast<uint32_t>(position++ % UNDA22_SAMPLE_RATE);
+      const auto phase = static_cast<uint32_t>(engine->probe_frame++ % UNDA22_SAMPLE_RATE);
       *output++ = probe(phase, 220.0);
       *output++ = probe(phase, 330.0);
    }
@@ -108,7 +130,11 @@ unda22_status unda22_reset(unda22_engine* engine)
    {
       return UNDA22_INVALID_ARGUMENT;
    }
-   *engine = unda22_engine{};
+   if(engine->music)
+   {
+      return unda22_start(engine, engine->seed);
+   }
+   engine->probe_frame = 0;
    return UNDA22_OK;
 }
 

@@ -31,4 +31,6 @@ $coverage = "$env:ProgramFiles\Microsoft Visual Studio\18\Community\Common7\IDE\
 & $coverage collect -f cobertura -o out/windows-x64/coverage.xml ctest --preset windows-x64 -C Debug -R '^(cli|engine)'
 ```
 
-Check the source lines in the report for the engine and CLI separately. A tool or system header in the report does not establish coverage of application code.
+Check the source lines in the report for the engine and CLI separately. Merge hit counts for identical file and line pairs across modules. Inline code can appear in both the DLL and the fixture executable. A tool or system header in the report does not establish coverage of application code.
+
+Run `Invoke-Pester -Path tests/Export-BlueHour.Tests.ps1` with Pester 5 and the [export prerequisites](README.md#render-a-listening-study) to exercise the real encoder, cancellation, write errors and existing file protection. For stem comparisons, run the Release `music_tests.exe --capture` in an empty output directory. It writes 48 kHz interleaved float files. Each frame of `rhythm.f32` contains kick, bass and stereo drums. The two stereo pairs in `voices.f32` are pad and melody. Those in `arrival.f32` are the dry mix and the master from the same 16-second performance.

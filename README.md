@@ -8,7 +8,7 @@
 
 ## Install the build tools
 
-The first build is a headless diagnostic. The music player, generated performance and installer are still planned.
+The native engine now renders a full Blue Hour performance without an audio endpoint. The desktop player and installer are still planned.
 
 - Use Windows 11 x64 and Visual Studio 2026 or Build Tools with the MSVC v145 x64 toolset **14.52.37025**, Windows SDK **10.0.26100.0** and the bundled LLVM x64 tools (clang-format and clang-tidy, tested with **22.1.3**).
 - Install [Kitware CMake 4.2.3 for Windows x64](https://github.com/Kitware/CMake/releases/download/v4.2.3/cmake-4.2.3-windows-x86_64.zip). Verify the ZIP with `Get-FileHash -Algorithm SHA256` against the [upstream manifest](https://github.com/Kitware/CMake/releases/download/v4.2.3/cmake-4.2.3-SHA-256.txt). The expected digest is `eb4ebf5155dbb05436d675706b2a08189430df58904257ae5e91bcba4c86933c`. Extract it and put its `bin` directory on your session PATH.
@@ -39,6 +39,18 @@ The fast set exercises the DLL and CLI. The full workflow also checks formatting
 ```
 
 Keep `unda22_engine.dll` beside the executable. A successful check returns zero and a JSON object with `"passed":true`. The probe renders 257 stereo frames into memory, resets the engine and compares the second render. It produces no audible sound and opens no audio endpoint, window, network connection or model. See the [native interface decision](docs/adr/0001-native-engine.md) for the contract.
+
+## Render a listening study
+
+Use PowerShell 7.4 or newer and trusted local `ffmpeg.exe` and `ffprobe.exe` tools on PATH. The reference run used FFmpeg 9.1. Encoding and analysis are developer tools. They are outside the playback engine. Allow about 1.1 GB of free space for the 30-minute export.
+
+```powershell
+./tools/Export-BlueHour.ps1 -Seed 22 -Seconds 1800 -OutputPath ./out/Blue-Hour.flac
+```
+
+Choose an existing directory and an unused file name. The [export script](tools/Export-BlueHour.ps1) runs the native CLI, checks the decoded 24-bit, 48 kHz stereo PCM against the packed source and writes an adjacent JSON manifest. It records the seed, engine and content revisions, frame count, hashes, loudness and true peak. The full session has 86,400,000 frames. Keep the FLAC and JSON together outside Git.
+
+The native command `unda22.exe --pcm SEED SECONDS` sends signed little-endian stereo samples to a binary stream. Use an unsigned 64-bit decimal seed and 1–86,400 whole seconds. The excerpt ends at the requested frame without changing the live master or adding a fade. Press Ctrl+C to cancel an export. A normal cancellation removes the staging files. A power loss can leave a hidden `.unda22-*` directory beside the destination.
 
 ## Development sequence
 
