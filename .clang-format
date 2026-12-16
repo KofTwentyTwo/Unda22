@@ -1,0 +1,20 @@
+# KofTwentyTwo K22-CODE-03 through K22-CODE-09, applied to C and C++.
+BasedOnStyle: LLVM
+IndentWidth: 3
+IndentExternBlock: NoIndent
+IndentPPDirectives: AfterHash
+PPIndentWidth: 3
+ContinuationIndentWidth: 3
+UseTab: Never
+BreakBeforeBraces: Allman
+SpaceBeforeParens: Never
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+ColumnLimit: 0
+BreakBeforeBinaryOperators: All
+MaxEmptyLinesToKeep: 3
+PointerAlignment: Left
+ReflowComments: Never
+AlignOperands: DontAlign
+FixNamespaceComments: false
+LineEnding: LF

@@ -1,0 +1,13 @@
+{
+   "schemaVersion": 1,
+   "badge": {
+      "applicability": "not-applicable",
+      "reason": "Unda22 is an internal private project with no public release.",
+      "evidence": "docs/security/threat-model.md"
+   },
+   "fuzzing": {
+      "applicability": "not-applicable",
+      "reason": "The only external input is one literal CLI option. The engine operates on trusted caller buffers.",
+      "evidence": "docs/security/fuzzing.md"
+   }
+}

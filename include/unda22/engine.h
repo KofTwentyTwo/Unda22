@@ -1,0 +1,101 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+#ifndef UNDA22_ENGINE_H
+#define UNDA22_ENGINE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined(_WIN32)
+#   if defined(UNDA22_BUILD_DLL)
+#      define UNDA22_API __declspec(dllexport)
+#   else
+#      define UNDA22_API __declspec(dllimport)
+#   endif
+#elif defined(__GNUC__)
+#   define UNDA22_API __attribute__((visibility("default")))
+#else
+#   define UNDA22_API
+#endif
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+#define UNDA22_ABI_VERSION 1u
+#define UNDA22_SAMPLE_RATE 48000u
+#define UNDA22_CHANNELS 2u
+
+
+
+/*******************************************************************************
+ ** Only the library knows the layout. Callers own one handle per session.
+ ******************************************************************************/
+typedef struct unda22_engine unda22_engine;
+
+
+
+/*******************************************************************************
+ ** Keep status values fixed-width across C, C++ and the future managed host.
+ ******************************************************************************/
+typedef int32_t unda22_status;
+
+
+
+/*******************************************************************************
+ ** The numeric values are part of the ABI and cannot be reused.
+ ******************************************************************************/
+#define UNDA22_OK INT32_C(0)
+#define UNDA22_INVALID_ARGUMENT INT32_C(1)
+#define UNDA22_INCOMPATIBLE_ABI INT32_C(2)
+#define UNDA22_OUT_OF_MEMORY INT32_C(3)
+#define UNDA22_BUFFER_TOO_SMALL INT32_C(4)
+
+
+
+/*******************************************************************************
+ ** Report the loaded library version before creating any session state.
+ ******************************************************************************/
+UNDA22_API uint32_t unda22_abi_version(void);
+
+
+
+/*******************************************************************************
+ ** Pass UNDA22_ABI_VERSION and an empty handle slot. Failure preserves the slot.
+ ** The DLL owns the allocation. Serialize calls on a given handle.
+ ******************************************************************************/
+UNDA22_API unda22_status unda22_create(uint32_t abi_version, unda22_engine** destination);
+
+
+
+/*******************************************************************************
+ ** Write 48 kHz interleaved stereo floats to caller-owned memory.
+ ** Capacity counts samples. The DLL never retains the pointer. Zero frames
+ ** allow a null output. Failure preserves the buffer and render position.
+ ******************************************************************************/
+UNDA22_API unda22_status unda22_render(unda22_engine* engine, float* output,
+                                       size_t capacity_samples, uint32_t frames);
+
+
+
+/*******************************************************************************
+ ** Restart the same performance without replacing the handle.
+ ******************************************************************************/
+UNDA22_API unda22_status unda22_reset(unda22_engine* engine);
+
+
+
+/*******************************************************************************
+ ** Release the allocation in its own DLL and clear the caller's handle.
+ ** An empty slot is safe to dispose again. Borrowed copies become invalid.
+ ******************************************************************************/
+UNDA22_API unda22_status unda22_destroy(unda22_engine** owner);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

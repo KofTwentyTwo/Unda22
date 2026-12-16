@@ -1,0 +1,25 @@
+# Contributing to Unda22
+
+Track work on the [Gitea board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3). Start each change from current `main` on a short-lived branch such as `feat/2-native-harness`. Link the issue, agree on observable acceptance criteria and keep changes scoped to that work. Follow the [shared standards](https://git.kof22.com/KofTwentyTwo/standards) and [security reporting process](SECURITY.md).
+
+## Before review
+
+1. Follow the [Windows toolchain and build instructions](README.md#install-the-build-tools). Run `cmake --workflow --preset windows-x64`. Address every compiler, formatter and analyzer finding. The native checks use the shared [LLVM configurations](https://git.kof22.com/KofTwentyTwo/standards/src/commit/b19c9db9ade774c92dbebf030748c2c7f6e15b62/configs/cpp) from [standards PR 63](https://git.kof22.com/KofTwentyTwo/standards/pulls/63). Keep both files in sync when updating the baseline.
+2. Test changed behavior, failure paths and boundaries. Keep tests repeatable without devices or network access. For DSP changes record sample rate, seed, render version, measurements and any listening notes relevant to the issue.
+3. Keep the README and architecture decisions current. Review dependency origin, license, versions and checksums. Keep generated output outside Git. Run `git diff --check` and scan with `gitleaks git . --redact`.
+4. Use Conventional Commits, sign commits and include your [Developer Certificate of Origin](https://developercertificate.org/) sign-off with `git commit -S -s`. Disclose substantial AI assistance in a model-specific co-author trailer and the pull request.
+5. Open a pull request to `main` with the issue, rationale, evidence and remaining risks. A maintainer reviews the code, resolves all discussions and squash-merges after the checks pass. Agents leave merge, release and repository settings to the maintainer.
+
+Branch pushes run native builds, formatting, static analysis, coverage, Markdown checks, DCO and shared security checks. Attach local evidence for any check the runner cannot execute. Keep the engine at 100% line coverage and the change at 80% or higher. The initial Windows job measures the engine and CLI separately. Diff coverage and required forge checks remain part of [issue 22](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22).
+
+## Native coverage
+
+Use the Visual Studio Code Coverage Console on Windows with the configured build tree. The Debug build keeps source lines visible that an optimized build can inline. Adjust the Visual Studio edition in the path if needed.
+
+```powershell
+cmake --build --preset windows-x64 --config Debug
+$coverage = "$env:ProgramFiles\Microsoft Visual Studio\18\Community\Common7\IDE\Extensions\Microsoft\CodeCoverage.Console\Microsoft.CodeCoverage.Console.exe"
+& $coverage collect -f cobertura -o out/windows-x64/coverage.xml ctest --preset windows-x64 -C Debug -R '^(cli|engine)'
+```
+
+Check the source lines in the report for the engine and CLI separately. A tool or system header in the report does not establish coverage of application code.

@@ -4,15 +4,43 @@
 
 [Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Milestones](https://git.kof22.com/KofTwentyTwo/Unda22/milestones) · [Issue index](docs/Issue-index.md) · [Roadmap](docs/Unda22-roadmap.md) · [Product design](docs/Unda22-design.md)
 
-## Where to start
+**Tier** | Internal. This private Windows project targets [KofTwentyTwo standards v1.2.1](https://git.kof22.com/KofTwentyTwo/standards/src/tag/v1.2.1) and uses the proposed [C and C++ profile](https://git.kof22.com/KofTwentyTwo/standards/src/commit/b19c9db9ade774c92dbebf030748c2c7f6e15b62/standards/coding/cpp.md). [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
 
-This repository holds the product plan and the original design studies. Development has yet to begin. There is no Windows build, running pipeline or published release.
+## Install the build tools
+
+The first build is a headless diagnostic. The music player, generated performance and installer are still planned.
+
+- Use Windows 11 x64 and Visual Studio 2026 or Build Tools with the MSVC v145 x64 toolset **14.52.37025**, Windows SDK **10.0.26100.0** and the bundled LLVM x64 tools (clang-format and clang-tidy, tested with **22.1.3**).
+- Install [Kitware CMake 4.2.3 for Windows x64](https://github.com/Kitware/CMake/releases/download/v4.2.3/cmake-4.2.3-windows-x86_64.zip). Verify the ZIP with `Get-FileHash -Algorithm SHA256` against the [upstream manifest](https://github.com/Kitware/CMake/releases/download/v4.2.3/cmake-4.2.3-SHA-256.txt). The expected digest is `eb4ebf5155dbb05436d675706b2a08189430df58904257ae5e91bcba4c86933c`. Extract it and put its `bin` directory on your session PATH.
+- The native targets use C17, C++20 and the static MSVC runtime. There are no third-party runtime libraries or packages to restore.
+
+## Build from source
+
+From PowerShell, with Git access to the private repository, run
+
+```powershell
+git clone https://git.kof22.com/KofTwentyTwo/Unda22.git
+Set-Location Unda22
+cmake --workflow --preset windows-x64
+```
+
+The preset configures, builds Release, runs the contract and CLI tests, checks formatting and runs static analysis. Use `ctest --preset windows-x64 --verbose` to inspect individual results.
+
+## How to use the harness
+
+```powershell
+.\out\windows-x64\Release\unda22.exe --smoke
+```
+
+Keep `unda22_engine.dll` beside the executable. A successful check returns zero and a JSON object with `"passed":true`. The probe renders 257 stereo frames into memory, resets the engine and compares the second render. It produces no audible sound and opens no audio endpoint, window, network connection or model. See the [native interface decision](docs/adr/0001-native-engine.md) for the contract.
+
+## Development sequence
 
 1. Start with the [annotated Blue Hour study and 12-minute score](docs/Blue-Hour.md) and the [Windows x64 headless harness](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2).
 2. [Render 30 original minutes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9) from a repeatable seed. [Listen while coding](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) before committing to the full player.
 3. If the music holds up, finish live playback, the small Windows player, the optional shader and the [signed release](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31).
 
-Start [branch builds](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) when the harness exists. The [Windows delivery plan](docs/Windows-delivery.md) maps build checks, signing, automatic releases and recovery to their Gitea issues.
+The [branch build](.gitea/workflows/build.yaml) runs the native checks and measures coverage. [Issue 11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) tracks runner validation and render evidence. [Issue 22](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22) covers required merge checks. The [Windows delivery plan](docs/Windows-delivery.md) covers signing, automatic releases and recovery.
 
 ## Release boundary
 

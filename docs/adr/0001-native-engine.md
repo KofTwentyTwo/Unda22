@@ -1,0 +1,28 @@
+# ADR-0001 · Render through a versioned C interface
+
+**Proposed** · 16 December 2026 · [Issue 2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2)
+
+## Context
+
+We need to render a repeatable performance before building a Windows player. The CLI, later WASAPI host and eventual WinUI application need the same musical state and sample stream. A sound device cannot be a prerequisite for testing the engine.
+
+## Options considered
+
+- A C++ class shared with each host is convenient inside one build. Exposing its layout, exceptions or allocator across the boundary ties the player to the compiler and runtime.
+- A separate rendering process would isolate faults. It adds scheduling, buffer transport and lifetime coordination before the first listening test.
+- A native library with a small C interface lets the console program test the eventual interop boundary directly. All callers must obey explicit ownership and size rules.
+
+## Decision
+
+Use the third option. The [public C header](../../include/unda22/engine.h) defines the contract. A C17 executable consumes the same C++20 DLL that a future managed host can load. Only the host may own device, display or file I/O. The engine accepts memory and frame counts. It never calls the OS audio stack.
+
+1. Query the ABI version and pass the version compiled into the client to `unda22_create`. A mismatch fails before allocation. Increment the version for incompatible signatures, layout, calling convention, status or sample format changes.
+2. Pass the address of one empty handle slot. A successful create transfers responsibility for disposal to that owner. Serialize operations per handle. Different handles have independent state. The library allocates and frees its own memory. No C++ types or exceptions cross the interface.
+3. Supply writable, interleaved left/right 32-bit floating-point PCM storage at 48 kHz. Capacity counts individual samples. A frame consumes two samples. The library borrows the buffer for the call only. A zero-frame call may use a null buffer. Invalid arguments or inadequate capacity leave the buffer and render position unchanged.
+4. Reset restores initial state. Destroy takes the address of the owning handle and clears it. Destroying the empty slot again succeeds. Copied stale pointers and undersized allocations with false capacity are caller errors that the ABI cannot detect.
+
+## Consequences
+
+The engine can render without a window, endpoint, GPU, network, model or account. The in-process caller shares the library's fault domain, so validate all sizes before writes and keep the hot path free of allocation, locks and logging. Native code is trusted within that process.
+
+The diagnostic emits 220 Hz on the left and 330 Hz on the right at 1/16 peak amplitude. Both complete whole cycles every second, which gives a precise wrap test. The [musical clock](https://git.kof22.com/KofTwentyTwo/Unda22/issues/3) will replace the temporary one-second position counter. The probe is solely a test signal. The [FLAC renderer](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9) and [Windows output host](https://git.kof22.com/KofTwentyTwo/Unda22/issues/13) remain separate work.

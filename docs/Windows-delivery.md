@@ -2,11 +2,11 @@
 
 [Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Issue index](Issue-index.md) · [1.0 release checklist](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31)
 
-**Planning status.** These are acceptance conditions for the future Gitea Actions workflows. The repository currently contains design studies and planning documents. No build, tag, signing identity, update feed or release is established by this plan.
+**Current status.** The [native harness](../README.md#build-from-source) builds and runs locally. Branch workflows cover the harness and shared checks. The release identity, update feed and automatic publication remain planned work.
 
 ## First build
 
-Begin with the Windows 11 x64 native harness in [issue 2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2). Record the exact toolchain and give developers and the runner one repeatable way to configure, build, test and render. Keep commands in the repository when implementation starts. The first test needs neither a desktop session nor a sound device.
+Use the same command locally and on the Windows x64 runner for [issue 2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2). Run `cmake --workflow --preset windows-x64` with the pinned toolchain. The first test needs neither a desktop session nor a sound device.
 
 Use the [shared Gitea Windows workflow](https://git.kof22.com/KofTwentyTwo/ci-workflows/src/branch/main/.gitea/workflows/windows.yaml) and the [Windows template](https://git.kof22.com/KofTwentyTwo/windows-app-template) as starting points. Check the runner image before relying on installed tools. Defer full shell work until the [30-minute listening decision](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10). For the managed and UI work, compare the [Windows architecture guide](https://git.kof22.com/KofTwentyTwo/standards/src/branch/main/architecture/windows-desktop-app.md) with the [existing Windows build](https://git.kof22.com/KofTwentyTwo/MarkdownViewr.Windows/src/branch/main/.gitea/workflows/build.yaml). Confirm Gitea-specific identity and publication behavior independently.
 

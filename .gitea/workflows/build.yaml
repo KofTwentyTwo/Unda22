@@ -1,0 +1,65 @@
+name: build
+on:
+  push:
+    branches: ['**']
+permissions:
+  contents: read
+jobs:
+  gates:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/pr-gates.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
+    with:
+      assurance: true
+  docs:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/lint.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
+    with:
+      markdownlint: '**/*.md'
+  windows:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/windows.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
+    with:
+      commands: |
+        Set-StrictMode -Version Latest
+        $toolName = 'cmake-4.2.3-windows-x86_64'
+        $tools = [IO.Directory]::CreateTempSubdirectory('unda22-build-').FullName
+        try
+        {
+           $archive = Join-Path $tools "$toolName.zip"
+           Invoke-WebRequest -Uri "https://github.com/Kitware/CMake/releases/download/v4.2.3/$toolName.zip" -OutFile $archive
+           if((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne 'eb4ebf5155dbb05436d675706b2a08189430df58904257ae5e91bcba4c86933c')
+           {
+              throw 'CMake archive checksum mismatch'
+           }
+           [IO.Compression.ZipFile]::ExtractToDirectory($archive, $tools)
+           $env:PATH = "$tools\$toolName\bin;$env:PATH"
+           cmake --workflow --preset windows-x64
+           cmake --build --preset windows-x64 --config Debug
+           $instance = (Select-String '^CMAKE_GENERATOR_INSTANCE:INTERNAL=' out/windows-x64/CMakeCache.txt).Line.Split('=', 2)[1]
+           $coverage = Join-Path $instance 'Common7/IDE/Extensions/Microsoft/CodeCoverage.Console/Microsoft.CodeCoverage.Console.exe'
+           $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT = '1'
+           $report = 'out/windows-x64/coverage.xml'
+           & $coverage collect -f cobertura -o $report ctest --preset windows-x64 -C Debug -R '^(cli|engine)'
+           [xml]$results = Get-Content -Raw -LiteralPath $report
+           foreach($component in 'engine', 'cli')
+           {
+              $lines = @($results.SelectNodes('//class') | Where-Object { $_.filename -match "[\\/]src[\\/]$component[\\/]" } | ForEach-Object { $_.lines.line })
+              $covered = @($lines | Where-Object { [int]$_.hits -gt 0 }).Count
+              Write-Output "$component coverage $covered/$($lines.Count)"
+              $minimum = 0.80
+              if($component -eq 'engine')
+              {
+                 $minimum = 1.0
+              }
+              if(!$lines.Count -or $covered -lt $minimum * $lines.Count)
+              {
+                 throw "Missing or insufficient $component coverage"
+              }
+           }
+        }
+        finally
+        {
+           $target = (Resolve-Path -LiteralPath $tools).Path
+           $tempRoot = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath())
+           if($target -eq $tools -and (Split-Path -Parent $target) -eq $tempRoot -and (Split-Path -Leaf $target) -like 'unda22-build-*')
+           {
+              Remove-Item -LiteralPath $target -Force -Recurse
+           }
+        }

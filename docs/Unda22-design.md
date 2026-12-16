@@ -1,6 +1,6 @@
 # Unda22
 
-*Progressive house for deep work · KofTwentyTwo · Product design notes · 16 December 2026*
+Progressive house for deep work · KofTwentyTwo · Product design notes · 16 December 2026
 
 **[Start with the release roadmap](Unda22-roadmap.md).** It defines what ships. These notes preserve the full design conversation across releases. **1.0** is one excellent endless Blue Hour performance, one optional shader scene and a small Windows player. Everything else can wait.
 
