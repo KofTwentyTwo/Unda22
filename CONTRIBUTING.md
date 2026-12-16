@@ -2,6 +2,15 @@
 
 Track work on the [Gitea board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3). Start each change from current `main` on a short-lived branch such as `feat/2-native-harness`. Link the issue, agree on observable acceptance criteria and keep changes scoped to that work. Follow the [shared standards](https://git.kof22.com/KofTwentyTwo/standards) and [security reporting process](SECURITY.md).
 
+## Keep the Gitea issue current
+
+1. **Start.** Confirm the scope, acceptance criteria, verification steps, owner, milestone, labels, project, branch and dependencies. Update any that changed. Record dates, estimates and time only when known. Move the card to **In progress** and comment with the first step and any blockers.
+2. **During work.** Include `Refs #2` in each commit body, substituting the relevant issue number. After each meaningful change or batch of pushes, comment on the issue with the result, links to each commit and its purpose, decisions, blockers and next step. Check off criteria as evidence becomes available. Keep partial work open.
+3. **Review.** Move the card to **Verification**. Link the PR, tested revision, local commands, results, relevant artifacts and remaining risks in a comment. Use `Closes #2` in the PR only for issues it fully resolves. Use `Refs` for partial contributions. Update the evidence when the revision changes.
+4. **Complete.** After merge and acceptance, post a final comment linking the delivered commit and PR, verification results and any separately tracked follow-ups. Confirm the issue is closed and the card is in **Done**. Recheck dependent tickets and move eligible work to **Ready**. If Gitea closes the issue automatically, still post the completion comment and verify the board.
+
+Read back the issue and board after updates. Preserve existing contributors' notes and attachments. Keep private project details out of public issues.
+
 ## Before review
 
 1. Follow the [Windows toolchain and build instructions](README.md#install-the-build-tools). Run `cmake --workflow --preset windows-x64`. Address every compiler, formatter and analyzer finding. The native checks use the shared [LLVM configurations](https://git.kof22.com/KofTwentyTwo/standards/src/commit/b19c9db9ade774c92dbebf030748c2c7f6e15b62/configs/cpp) from [standards PR 63](https://git.kof22.com/KofTwentyTwo/standards/pulls/63). Keep both files in sync when updating the baseline.

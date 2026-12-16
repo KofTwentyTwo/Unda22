@@ -6,7 +6,7 @@
 
 ## Why
 
-<!-- The problem or issue. "Fixes #123" closes the issue on merge. -->
+<!-- Explain the problem. Use "Closes #123" for completed work or "Refs #123" for partial work. -->
 
 ## How it was tested
 
@@ -14,6 +14,8 @@
 
 ## Checklist
 
+- [ ] Issue fields, dependencies, board column and acceptance criteria are current
+- [ ] Issue comments link the PR, pushed commits and verification evidence
 - [ ] Commits are signed and signed off (`git commit -S -s`)
 - [ ] Zero build warnings; format and lint are clean
 - [ ] Tests added or updated; the coverage gate still passes

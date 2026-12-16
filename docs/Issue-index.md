@@ -6,8 +6,8 @@ Use this index to find the original work and its prerequisites. Gitea holds the 
 
 ## Working from the board
 
-- **Ready** starts with the listening reference [#1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/1) and the native harness [#2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2). Run the native checks locally. Reserve [#11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) for a requested alpha trial. The first decision is whether the music passes [#10](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10).
-- **1.0 · Planned** holds the rest of the first release. Move an issue to Ready once its prerequisites are met. During development use **In progress**, then **Verification** with the tested revision, commands, measurements or listening notes requested by the issue. Close it and move it to **Done** after the checks pass.
+- **Ready** holds work whose prerequisites are met. The listening reference [#1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/1) and native harness [#2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2) start the first release. Run native checks locally. Reserve [#11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) for a requested alpha trial. The first listening decision is [#10](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10).
+- **1.0 · Planned** holds upcoming work for the first release. Follow the [Gitea issue workflow](../CONTRIBUTING.md#keep-the-gitea-issue-current) to record progress, commits and evidence. Move active work to **In progress**, then **Verification** for review. Use **Done** once the work has been accepted and merged.
 - **1.x · Follow-ups** and **2.x · Local intelligence** preserve later options. A milestone groups a releasable outcome. A dependency records a concrete prerequisite. Decide whether to start each milestone after using the previous build. Preference learning can proceed without the language model.
 - **Unscheduled** contains decisions with no release commitment. A missing prerequisite there is not a signal to start implementation.
 
