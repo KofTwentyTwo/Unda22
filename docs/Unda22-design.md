@@ -166,7 +166,8 @@ Keep the application, engine, shaders, content, authoring tools, benchmarks, tes
 | Component | Responsibility |
 | --- | --- |
 | Native music library | Modern C++ owns composition, instruments, synthesis, effects, mastering and performance state. Expose a small, versioned C interface. Keep operating system dependencies outside the musical core. |
-| Windows audio | WASAPI handles device output. The audio callback delivers prepared buffers. Separate workers handle DSP, composition, optional local inference, recording and analysis. |
+| Windows audio | WASAPI handles device output. The audio callback delivers prepared buffers. Separate workers handle DSP, composition, recording and analysis. |
+| Optional AI from 2.0 | Unda22 owns model loading and inference in the player process. Bounded CPU worker threads keep inference off the UI and audio threads. |
 | Windows application | C# and .NET 10, WinUI 3 and CommunityToolkit.Mvvm with KofTwentyTwo.AppKit. Keep the shell thin and application logic independent of the UI. |
 | Visual engine | Begin with Direct3D 11, Vortice.Windows and HLSL. Adapt Vigilia’s rendering, validation and capture patterns. Evaluate Direct3D 12 if profiling warrants it. |
 | Library and CLI | SQLite holds local library data. The CLI supports headless generation, playback, lossless rendering, analysis, shader validation and benchmarks. |
@@ -197,9 +198,13 @@ On the reference workstation, target under 2% total CPU for background playback,
 
 ## Local intelligence
 
+**All models run natively inside the application process.** The AI-enabled Windows installer places the model file and native runtime in the app installation. Unda22 calls the library directly. No helper executable, external model manager, background service, local API server or cloud endpoint participates in inference. The app owns installation, updates, cancellation and teardown.
+
 **1.x** ships the algorithmic composer, musical memory, deterministic candidate evaluation and signal processing. No model is needed for endless generation, mixing, mastering or visuals. Given the same musical decisions, the synthesizer and its timing behave the same way with learning enabled or disabled.
 
 **2.0** adds optional plain-language direction using the [selected bundled model and runtime](Unda22-roadmap.md#the-local-ai-decision). The user can type a request or continue using Studio. Show the proposed settings, keep them editable and preserve the previous state for undo. No prompts or listening data leave the device. A late response cannot change a bar already in playback.
+
+Load Qwen on the first request through the llama.cpp C API. Validate the installed weights before use. If loading or inference returns an error, discard the suggestion and keep playback and manual Studio controls available. Cancel outstanding work and release model resources on Quit. A fatal native crash can terminate the player because it shares the same process. Treat such a crash as a release blocker.
 
 **2.1** adds local preference learning. Start with a small regularized logistic regression trained from comparisons of two candidate passages using their musical features. Ship starter weights with the app and update only the local profile. Until feedback is useful, keep the original deterministic ranking. Learn enjoyment and suitability for concentration separately for each mode.
 
