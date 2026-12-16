@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "arrangement.hpp"
 #include "rhythm.hpp"
 #include "score.hpp"
 #include "voices.hpp"
@@ -228,6 +229,96 @@ void score_examples()
       }
    }
 }
+
+
+
+/*******************************************************************************
+ ** Trace ten hours per seed without synthesizing PCM. Require a return after
+ ** an absence and never replay the first twelve minutes at a section boundary.
+ ******************************************************************************/
+void long_form()
+{
+   for(unsigned seed : {22u, 23u, 80731u})
+   {
+      unda::Arrangement arrangement{seed};
+      int away = 0;
+      int recalls = 0;
+      int repeated = 0;
+      int arrivals = 0;
+      int previous = -1;
+      std::array<unda::Bar, 360> opening{};
+      for(size_t i = 0; i < 18000; ++i)
+      {
+         const auto bar = arrangement.next();
+         if(i < 360)
+         {
+            opening[i] = bar;
+         }
+         else
+         {
+            if(i == 360)
+            {
+               require(bar.chord.bass == 35, "Handoff root");
+            }
+            const auto& ref = opening[i % 360];
+            repeated = bar.pluck == ref.pluck && bar.lead == ref.lead && bar.chord.bass == ref.chord.bass ? repeated + 1 : 0;
+            require(repeated < 360, "Opening repeated");
+            require(bar.energy > 0.12f && bar.energy < 0.99f && bar.chord.bass >= 28 && bar.chord.bass <= 38, "Arc bounds");
+            require(std::find(bar.chord.pad.begin(), bar.chord.pad.end(), 64) != bar.chord.pad.end(), "Missing pedal");
+            if(bar.theme == 0)
+            {
+               recalls += away > 64 ? 1 : 0;
+               away = 0;
+            }
+            else
+            {
+               ++away;
+            }
+            if(bar.lead[0] != 0 && bar.lead[12] != 0 && previous != bar.lead[0])
+            {
+               ++arrivals;
+               previous = bar.lead[0];
+            }
+         }
+      }
+      std::printf("seed=%u hours=10 recalls=%d changing lead phrases=%d\n", seed, recalls, arrivals);
+      require(recalls > 8 && arrivals > 40, "Missing returns");
+   }
+   unda::Arrangement edited{22};
+   unda::Arrangement untouched{22};
+   for(int i = 0; i < 352; ++i)
+   {
+      edited.next();
+      untouched.next();
+   }
+   edited.revise();
+   for(int i = 0; i < 8; ++i)
+   {
+      const auto a = edited.next();
+      const auto b = untouched.next();
+      require(a.chord.bass == b.chord.bass && a.pluck == b.pluck, "Changed a committed phrase");
+   }
+   require(edited.next().theme != untouched.next().theme, "Edit did not reach future bars");
+   unda::Arrangement late{22};
+   unda::Arrangement reference{22};
+   for(int i = 0; i < 48; ++i)
+   {
+      const auto expected = reference.next();
+      const auto actual = late.next(i >= 32);
+      if(i < 16)
+      {
+         require(expected.pluck == actual.pluck, "Rewrote queued bar");
+      }
+      if(i >= 16 && i < 32)
+      {
+         require(actual.chord.bass != 0 && actual.pluck[0] == 0 && actual.lead[0] == 0, "Late planner did not protect groove");
+      }
+      if(i == 32)
+      {
+         require(actual.pluck[0] != 0, "Score failed to resume");
+      }
+   }
+}
 }
 
 
@@ -240,6 +331,7 @@ try
 {
    const bool capture = argc == 2 && std::string_view(argv[1]) == "--capture";
    rhythm_section(capture);
+   long_form();
    score_examples();
    melodic_voices(capture);
    std::puts("Music passed");
