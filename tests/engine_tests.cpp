@@ -5,6 +5,7 @@
 
 #include <unda22/engine.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -38,6 +39,7 @@ void lifetime_and_errors()
    CHECK(unda22_create(0, &engine) == UNDA22_INCOMPATIBLE_ABI);
    CHECK(engine == nullptr);
    CHECK(unda22_reset(nullptr) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_start(nullptr, 22) == UNDA22_INVALID_ARGUMENT);
    CHECK(unda22_destroy(nullptr) == UNDA22_INVALID_ARGUMENT);
    CHECK(unda22_render(nullptr, nullptr, 0, 0) == UNDA22_INVALID_ARGUMENT);
 
@@ -112,6 +114,41 @@ void continuous_and_independent()
    CHECK(full[UNDA22_SAMPLE_RATE * channel_count] == 0);
    CHECK(full[UNDA22_SAMPLE_RATE * channel_count + 3] == full[3]);
 }
+
+
+
+/*******************************************************************************
+ ** Require identical samples across the first phrase, resets and packet sizes.
+ ******************************************************************************/
+void play_music()
+{
+   constexpr uint32_t frames = 768019;
+   static std::array<float, frames * 2ULL> full;
+   static std::array<float, frames * 2ULL> split;
+   unda22_engine* engine = nullptr;
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK);
+   CHECK(unda22_start(engine, 22) == UNDA22_OK);
+   CHECK(unda22_render(engine, full.data(), full.size(), frames) == UNDA22_OK);
+   CHECK(unda22_reset(engine) == UNDA22_OK);
+   for(uint32_t offset = 0; offset < frames;)
+   {
+      const auto count = std::min(257u, frames - offset);
+      CHECK(unda22_render(engine, split.data() + 2ULL * offset, 2ULL * count, count) == UNDA22_OK);
+      offset += count;
+   }
+   CHECK(full == split);
+   float peak = 0;
+   for(auto sample : full)
+   {
+      CHECK(std::isfinite(sample));
+      peak = std::max(peak, std::abs(sample));
+   }
+   CHECK(peak > 0.25f && peak < 0.80f);
+   CHECK(unda22_start(engine, 23) == UNDA22_OK);
+   CHECK(unda22_render(engine, split.data(), split.size(), frames) == UNDA22_OK);
+   CHECK(full != split);
+   CHECK(unda22_destroy(&engine) == UNDA22_OK);
+}
 }
 
 
@@ -123,5 +160,6 @@ int main()
 {
    lifetime_and_errors();
    continuous_and_independent();
+   play_music();
    std::puts("{\"test\":\"engine.contract\",\"passed\":true}");
 }

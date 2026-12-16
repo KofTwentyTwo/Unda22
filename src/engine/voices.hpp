@@ -168,7 +168,7 @@ struct Voice
       width += (width_target - width) * 0.00020f;
       brightness += ((pad ? note.color : 0.0f) - brightness) * (pad ? 0.00009f : (lead ? 0.00009f : 0.00032f));
       const float cutoff = pad ? 0.034f + focus * (1.15f + 1.45f * brightness)
-                               : (lead ? 0.056f + focus * (0.95f + 3.05f * brightness)
+                               : (lead ? 0.056f + focus * (0.95f + (1.25f + 1.9f * note.color) * brightness)
                                        : 0.022f + focus * (0.72f + (5.2f + 4.2f * note.color) * brightness));
       const auto filter = cutoff / (1 + 0.65f * cutoff);
       phase[0] = cycle(phase[0] + rate);

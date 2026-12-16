@@ -4,6 +4,8 @@
  */
 
 #include "arrangement.hpp"
+#include "ensemble.hpp"
+#include "master.hpp"
 #include "rhythm.hpp"
 #include "score.hpp"
 #include "voices.hpp"
@@ -14,6 +16,7 @@
 #include <cstdlib>
 #include <exception>
 #include <fstream>
+#include <memory>
 #include <string_view>
 
 namespace
@@ -319,6 +322,87 @@ void long_form()
       }
    }
 }
+
+
+
+/*******************************************************************************
+ ** An idle room is silent. A single note must reach both returns, even
+ ** after its input stops. A sustained overload cannot overrun the output.
+ ******************************************************************************/
+void space_and_headroom()
+{
+   auto master = std::make_unique<unda::Master>();
+   const unda::Groove silent{0, 0, {}, 1};
+   for(int i = 0; i < 48000; ++i)
+   {
+      const auto sample = master->process(silent, {});
+      require(sample.left == 0 && sample.right == 0, "Silent input leaked");
+   }
+   double tail = 0;
+   float peak = 0;
+   for(int i = 0; i < 96000; ++i)
+   {
+      unda::VoicesMix note;
+      if(i == 0)
+      {
+         note.melody.left = 0.4f;
+      }
+      const auto out = master->process(silent, note);
+      if(i > 24000)
+      {
+         tail += out.right * out.right;
+      }
+   }
+   require(tail > 0.0001, "No stereo answer");
+   for(int i = 0; i < 48000; ++i)
+   {
+      const auto out = master->process({3, 2, {0.5f, 0.6f}, 1}, {{0.8f, 0.8f}, {0.7f, 0.7f}});
+      peak = std::max({peak, std::abs(out.left), std::abs(out.right)});
+      require(std::isfinite(out.left) && std::isfinite(out.right), "Invalid overload samples");
+   }
+   require(peak > 0.3f && peak < 0.88f, "Master overload");
+}
+
+
+
+/*******************************************************************************
+ ** Compare the pre-master and processed buses over the most crowded arrival.
+ ** The lead must remain audible when the pluck answers are thinned.
+ ******************************************************************************/
+void arrival_mix(bool capture)
+{
+   auto band = std::make_unique<unda::Ensemble>();
+   unda::Score score{22};
+   std::ofstream stems;
+   if(capture)
+   {
+      stems.open("arrival.f32", std::ios::binary);
+   }
+   double energy = 0;
+   for(uint64_t tick = 268ULL * 16; tick < 276ULL * 16; ++tick)
+   {
+      const unda::Pulse pulse{tick * 6000, tick, unda::choice(22, tick, unda::Lane::melody), unda::choice(22, tick, unda::Lane::rhythm), unda::choice(22, tick, unda::Lane::timbre)};
+      band->start(pulse, score.write(tick / 16, {}));
+      for(int i = 0; i < 6000; ++i)
+      {
+         const auto mix = band->next();
+         const auto out = mix.master;
+         require(std::isfinite(out.left) && std::isfinite(out.right) && std::max(std::abs(out.left), std::abs(out.right)) < 0.8f, "Dense peak");
+         energy += out.left * out.left;
+         if(capture)
+         {
+            const std::array<float, 4> row{mix.dry.left, mix.dry.right, out.left, out.right};
+            stems.write(reinterpret_cast<const char*>(row.data()), sizeof(row));
+         }
+      }
+   }
+   require(energy > 1000, "No music at arrival");
+   if(capture)
+   {
+      stems.close();
+      require(stems.good(), "Cannot finish arrival stems");
+   }
+}
 }
 
 
@@ -331,6 +415,8 @@ try
 {
    const bool capture = argc == 2 && std::string_view(argv[1]) == "--capture";
    rhythm_section(capture);
+   arrival_mix(capture);
+   space_and_headroom();
    long_form();
    score_examples();
    melodic_voices(capture);

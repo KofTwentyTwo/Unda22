@@ -29,11 +29,28 @@ jobs:
            $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT = '1'
            $report = 'out/windows-x64/coverage.xml'
            & $coverage collect -f cobertura -o $report ctest --preset windows-x64 -C Debug -R '^(cli|engine)'
+           if($LASTEXITCODE -ne 0)
+           {
+              throw "Instrumented tests failed"
+           }
            [xml]$results = Get-Content -Raw -LiteralPath $report
            foreach($component in 'engine', 'cli')
            {
-              $lines = @($results.SelectNodes('//class') | Where-Object { $_.filename -match "[\\/]src[\\/]$component[\\/]" } | ForEach-Object { $_.lines.line })
-              $covered = @($lines | Where-Object { [int]$_.hits -gt 0 }).Count
+              # Inline functions appear in the DLL and the executable fixtures.
+              # Combine hits on the same source line across the test suite.
+              $lines = @{}
+              foreach($type in $results.SelectNodes('//class'))
+              {
+                 if($type.filename -match "[\\/]src[\\/]$component[\\/]")
+                 {
+                    foreach($line in $type.lines.line)
+                    {
+                       $key = "$($type.filename)@$($line.number)"
+                       $lines[$key] = $lines[$key] -or [int]$line.hits -gt 0
+                    }
+                 }
+              }
+              $covered = @($lines.Values | Where-Object { $_ }).Count
               Write-Output "$component coverage $covered/$($lines.Count)"
               $minimum = 0.80
               if($component -eq 'engine')

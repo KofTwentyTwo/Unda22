@@ -27,6 +27,8 @@ extern "C"
 #endif
 
 #define UNDA22_ABI_VERSION 1u
+#define UNDA22_ENGINE_REVISION 1u
+#define UNDA22_CONTENT_REVISION 2u
 #define UNDA22_SAMPLE_RATE 48000u
 #define UNDA22_CHANNELS 2u
 
@@ -69,6 +71,14 @@ UNDA22_API uint32_t unda22_abi_version(void);
  ** The DLL owns the allocation. Serialize calls on a given handle.
  ******************************************************************************/
 UNDA22_API unda22_status unda22_create(uint32_t abi_version, unda22_engine** destination);
+
+
+
+/*******************************************************************************
+ ** Switch from the diagnostic to Blue Hour, starting at frame zero. All seeds
+ ** are valid, including zero. Call on the owning worker before rendering.
+ ******************************************************************************/
+UNDA22_API unda22_status unda22_start(unda22_engine* engine, uint64_t seed);
 
 
 
