@@ -1,0 +1,63 @@
+# Unda22 release roadmap
+
+**Build 1.0 only.** Press Play and hear original progressive house for an entire coding session. Turn on a music-driven eclipse when you want it. Close the window and keep listening.
+
+Only the 1.0 section defines the first Windows release. The [design notes](Unda22-design.md) preserve the longer-term ideas. After each release, use it for real work and decide whether the next improvement is worth building.
+
+## 1.0 · Press Play
+
+**One sound, one scene, one window.** If development ends here, this should still be the player you open every morning.
+
+- **Music.** Blue Hour, in Flow, around 120 BPM. Compose changing melodies and chords locally over a steady kick and bass. Give a short motif time to grow, resolve and return. Carry the pulse through transitions. Each new session takes a different route. Keep the [original listening study](aphelion-blue-hour-24bit.flac) as the quality reference.
+- **Sound.** Mix in 32-bit floating point. Target 24-bit, 48 kHz stereo through the Windows shared audio device where supported. Preserve dynamics, control peaks and handle headphone removal safely. Same fidelity with the window closed.
+- **Player.** Play or pause, volume, Stay here, Move on and a visuals toggle. Stay here keeps the groove alive with small variations. Move on requests a new direction at the next musical transition. Support media keys and tray playback. Quit stops the app.
+- **Visuals.** One fully finished Blue Hour eclipse scene, off by default. Generate every pixel of the environment with shaders. Let the actual bass, melody and long build move the water, light and camera. Support a selected full-screen display and ultrawide framing. Stop drawing when hidden. The [visual study](Unda22-shader-study.html) is a reference for the look.
+- **Delivery.** A signed, self-contained Windows 11 x64 installer. No account, setup wizard, model, service or network connection required to listen. Ship only working controls.
+
+**Outside 1.0** — recording, Library, Studio, other listening modes and scenes, AI, accounts and platform ports. Remove unfinished controls entirely.
+
+### Internal work, in order
+
+1. Render 30 original minutes from a repeatable seed with at least five polished instrument voices. Listen while coding. If the music feels thin or predictable, improve it before building the window.
+2. Sustain live playback across a full workday. Add the small Windows player and test it during builds, device changes and sleep recovery.
+3. Connect the single shader scene, verify that graphics cannot stall audio, then package and test a clean install and upgrade.
+
+### 1.0 release checks
+
+- **Worth hearing again.** Compare three different hour-long sessions with a favorite mix at matched volume. No obvious arrangement loop or jarring transitions. You choose Unda22 again the next morning.
+- **Fits a workday.** Play eight hours without gaps while coding and compiling. Check memory over 24 hours. Enabling, hiding or losing the display never interrupts the beat.
+- **Works out of the box.** Install and play offline on the workstation and an ordinary Windows laptop. Check headphone removal and sleep recovery. Measure the [performance targets](Unda22-design.md#how-we-will-know) for the features that ship.
+
+## Proposed follow-ups
+
+Each version keeps the earlier experience intact and adds one complete reason to upgrade. Ship fixes and musical improvements as patches whenever needed.
+
+| Version | What becomes possible | Ready to release when |
+| --- | --- | --- |
+| **1.1 · Keep that moment** | Save the last five minutes as lossless FLAC. Find, name and replay it in a small local Library. | One action captures what just played without interrupting the stream. It works after restart, handles a short session and keeps unsaved history bounded. |
+| **1.2 · Fit the work** | Choose Deep Focus, Flow or Immersion. Use Less melody, resume a session, or start a new one. Choose endless playback or a timed musical arc. | A listener can soften a lead while debugging, queue or cancel a change during Stay here and finish a timed session gracefully, without a volume jump or alarm. |
+| **1.3 · Cinema** | Add Silk and Vault 22. Set visual intensity independently, hold a scene, lock the camera and use a mini player on another monitor. | All three scenes feel distinct over a long session. Switching scenes, changing monitors or turning visuals off leaves playback uninterrupted. |
+| **1.4 · My sound** | Shape a performance in Studio, save the result as a preset and recall it from a local profile. Bring the full eight-part palette and curated presets into everyday use. | Reopening a preset reliably restores its character while producing fresh music. A new listener can still ignore Studio and press Play. |
+| **2.0 · Ask in plain English** | Describe a session in one sentence. The bundled local model proposes editable Studio settings. | On a clean, disconnected Windows machine, requests produce the intended controls, ambiguous instructions leave settings unchanged, and a model failure leaves music playing. |
+| **2.1 · Learn my taste** | Opt in to private, mode-specific recommendations and compare passages in Listening Lab. Inspect, freeze, export or reset learned preferences. | Blind comparisons favor the learned choices over the existing composer without making sessions repetitive. Reset removes the learned state and restores the original behavior. |
+
+**Stop after any row.** If the music feels repetitive, improve the compositions first. If Studio is easier than typing, skip the language feature. Preference learning can work independently.
+
+## The local AI decision
+
+The music engine works independently of AI in every release. Its own composition rules, instruments and effects generate the sound. The first language feature has a narrow job. For example, “Give me 90 minutes with warmer chords and fewer lead notes” becomes a suggested duration, warmth and melody level. A listener can review or undo the change.
+
+**Selected model for 2.0** — [Qwen2.5-1.5B-Instruct, GGUF Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/qwen2.5-1.5b-instruct-q4_k_m.gguf), **1.12 GB** for the weights. Bundle it with a pinned [llama.cpp Windows x64 CPU build](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md#cpu-build) in the AI-enabled Windows installer. No separate model manager, first-run download, API key, Python, local server or dedicated GPU. Keep the small player installer available.
+
+- Load the model only on request, outside audio processing. [Constrain its output](https://github.com/ggml-org/llama.cpp/blob/master/grammars/README.md#json-schemas--gbnf) to supported settings. Validate ranges, respect locks and reject unsupported instructions. The engine owns timing, synthesis and mastering.
+- Pin and verify the model file and runtime in the release build. Include the [model’s Apache 2.0 license](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/LICENSE), [runtime’s MIT license](https://github.com/ggml-org/llama.cpp/blob/master/LICENSE) and applicable notices. The published size covers weights only. Memory, response time and accuracy still need testing on an 8 GB CPU-only Windows machine.
+- In 2.1, use a small local preference model to rank the composer’s candidate passages. Keep it separate from the language model. The player must work with both disabled.
+
+## Beyond the numbered releases
+
+Keep these options in the [design notes](Unda22-design.md#future-options). They do not hold up any numbered release.
+
+- **Replay and branch** if listeners want to change a saved performance. Preserve `.unda22` sessions, versioned content and audiovisual state. FLAC remains the permanent listening copy.
+- **Advanced audio and visuals** if listening or display tests justify them. Consider exclusive output, 96 kHz, headphone correction, more shader collections, HDR panoramas and wallpaper individually.
+- **Authoring and research** if the composer reaches a clear limit. Keep reference analysis, custom model training, neural synthesis, developer tools and video export outside the everyday player.
+- **Future platforms** are macOS, Linux, iOS and Android. Each needs its own release decision. Phase 1 is Windows only.
