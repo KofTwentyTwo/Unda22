@@ -1,0 +1,126 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+#include <unda22/engine.h>
+
+#include <cmath>
+#include <new>
+#include <numbers>
+
+namespace
+{
+constexpr double radians_per_hz = 2.0 * std::numbers::pi / UNDA22_SAMPLE_RATE;
+
+
+
+/*******************************************************************************
+ ** Distinct pitches expose swapped or incorrectly interleaved channels.
+ ******************************************************************************/
+float probe(uint32_t position, double frequency_hz) noexcept
+{
+   return static_cast<float>(0.0625 * std::sin(radians_per_hz * frequency_hz * position));
+}
+}
+
+
+
+/*******************************************************************************
+ ** One frame position belongs to each instance. Both test tones repeat
+ ** at a one-second boundary, so this counter stays bounded.
+ ******************************************************************************/
+struct unda22_engine
+{
+   uint32_t position = 0;
+};
+
+
+
+extern "C"
+{
+/*******************************************************************************
+ ** Keep discovery independent of allocation and device availability.
+ ******************************************************************************/
+uint32_t unda22_abi_version(void)
+{
+   return UNDA22_ABI_VERSION;
+}
+
+
+
+/*******************************************************************************
+ ** Reject incompatible clients before allocating. A live slot is never overwritten.
+ ******************************************************************************/
+unda22_status unda22_create(uint32_t abi_version, unda22_engine** destination)
+{
+   if(!destination || *destination)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   if(abi_version != UNDA22_ABI_VERSION)
+   {
+      return UNDA22_INCOMPATIBLE_ABI;
+   }
+   *destination = new(std::nothrow) unda22_engine{};
+   return *destination ? UNDA22_OK : UNDA22_OUT_OF_MEMORY;
+}
+
+
+
+/*******************************************************************************
+ ** Validate capacity by division to avoid overflowing a frame-to-sample product.
+ ** Keep the render loop free of allocation, I/O and shared mutable state.
+ ******************************************************************************/
+unda22_status unda22_render(unda22_engine* engine, float* output,
+                            size_t capacity_samples, uint32_t frames)
+{
+   if(!engine || (!output && frames != 0))
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   if(frames > capacity_samples / UNDA22_CHANNELS)
+   {
+      return UNDA22_BUFFER_TOO_SMALL;
+   }
+
+   for(uint32_t i = 0; i < frames; ++i)
+   {
+      *output++ = probe(engine->position, 220.0);
+      *output++ = probe(engine->position, 330.0);
+      engine->position = (engine->position + 1) % UNDA22_SAMPLE_RATE;
+   }
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
+ ** Restore initial state in place so the owner keeps the same handle.
+ ******************************************************************************/
+unda22_status unda22_reset(unda22_engine* engine)
+{
+   if(!engine)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   *engine = unda22_engine{};
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
+ ** Free in the same runtime that allocated the handle and invalidate the slot.
+ ******************************************************************************/
+unda22_status unda22_destroy(unda22_engine** owner)
+{
+   if(!owner)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   delete *owner;
+   *owner = nullptr;
+   return UNDA22_OK;
+}
+}

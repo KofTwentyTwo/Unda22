@@ -1,0 +1,127 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+#include <unda22/engine.h>
+
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+namespace
+{
+
+/*******************************************************************************
+ ** Keep contract checks active in release builds where assert is disabled.
+ ******************************************************************************/
+void check(bool passed, const char* expression, int line)
+{
+   if(!passed)
+   {
+      std::printf("{\"test\":\"engine.contract\",\"line\":%d,\"condition\":\"%s\"}\n", line, expression);
+      std::exit(EXIT_FAILURE);
+   }
+}
+#define CHECK(condition) check((condition), #condition, __LINE__)
+
+
+
+/*******************************************************************************
+ ** An invalid call must preserve every caller buffer and the live handle.
+ ******************************************************************************/
+void lifetime_and_errors()
+{
+   unda22_engine* engine = nullptr;
+   CHECK(unda22_create(UNDA22_ABI_VERSION, nullptr) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_create(0, &engine) == UNDA22_INCOMPATIBLE_ABI);
+   CHECK(engine == nullptr);
+   CHECK(unda22_reset(nullptr) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_destroy(nullptr) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_render(nullptr, nullptr, 0, 0) == UNDA22_INVALID_ARGUMENT);
+
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK);
+   const auto original = engine;
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_INVALID_ARGUMENT);
+   CHECK(engine == original);
+   CHECK(unda22_render(engine, nullptr, 0, 0) == UNDA22_OK);
+   CHECK(unda22_render(engine, nullptr, 2, 1) == UNDA22_INVALID_ARGUMENT);
+
+   std::array<float, 6> guard{1, 2, 3, 4, 5, 6};
+   const auto untouched = guard;
+   CHECK(unda22_render(engine, guard.data(), 5, 3) == UNDA22_BUFFER_TOO_SMALL);
+   CHECK(unda22_render(engine, guard.data(), guard.size(), UINT32_MAX) == UNDA22_BUFFER_TOO_SMALL);
+   CHECK(guard == untouched);
+   CHECK(unda22_render(engine, guard.data() + 1, 4, 2) == UNDA22_OK);
+   CHECK(guard.front() == 1 && guard.back() == 6);
+   CHECK(guard[1] == 0 && guard[2] == 0);
+   CHECK(guard[3] > 0 && guard[4] > guard[3]);
+   CHECK(unda22_destroy(&engine) == UNDA22_OK);
+   CHECK(engine == nullptr);
+   CHECK(unda22_destroy(&engine) == UNDA22_OK);
+   CHECK(unda22_reset(engine) == UNDA22_INVALID_ARGUMENT);
+}
+
+
+
+/*******************************************************************************
+ ** Split a render across two handles and the one-second probe wrap. Resetting
+ ** one handle must leave the other intact. At 50 ms the two channels cross
+ ** zero in opposite directions after 11 and 16.5 cycles respectively.
+ ******************************************************************************/
+void continuous_and_independent()
+{
+   constexpr uint32_t frames = UNDA22_SAMPLE_RATE + 17;
+   constexpr size_t channel_count = UNDA22_CHANNELS;
+   static std::array<float, frames * channel_count> full;
+   static std::array<float, frames * channel_count> split;
+   full.fill(1.0f);
+   split.fill(-1.0f);
+   unda22_engine* reference_engine = nullptr;
+   unda22_engine* streaming_engine = nullptr;
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &reference_engine) == UNDA22_OK);
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &streaming_engine) == UNDA22_OK);
+   CHECK(reference_engine != streaming_engine);
+   CHECK(unda22_render(reference_engine, full.data(), full.size(), frames) == UNDA22_OK);
+   CHECK(unda22_render(streaming_engine, split.data(), split.size(), 1) == UNDA22_OK);
+   CHECK(unda22_reset(reference_engine) == UNDA22_OK);
+   CHECK(unda22_destroy(&reference_engine) == UNDA22_OK);
+   CHECK(unda22_render(streaming_engine, nullptr, 0, 0) == UNDA22_OK);
+   CHECK(unda22_render(streaming_engine, split.data(), 1, 1) == UNDA22_BUFFER_TOO_SMALL);
+   size_t offset = UNDA22_CHANNELS;
+
+   constexpr uint32_t middle = UNDA22_SAMPLE_RATE - 1 - (1 + 255 + 1024);
+   for(uint32_t count : {255u, 1024u, middle, 18u})
+   {
+      CHECK(unda22_render(streaming_engine, split.data() + offset, split.size() - offset, count) == UNDA22_OK);
+      offset += count * channel_count;
+   }
+   CHECK(offset == full.size());
+   CHECK(full == split);
+   CHECK(unda22_destroy(&streaming_engine) == UNDA22_OK);
+
+   for(float sample : full)
+   {
+      CHECK(std::isfinite(sample) && std::abs(sample) <= 0.0625f);
+   }
+
+   constexpr auto crossing = (UNDA22_SAMPLE_RATE / 20) * channel_count;
+   CHECK(full[crossing - 2] < 0 && full[crossing + 2] > 0);
+   CHECK(full[crossing - 1] > 0 && full[crossing + 3] < 0);
+   CHECK(full[UNDA22_SAMPLE_RATE * channel_count] == 0);
+   CHECK(full[UNDA22_SAMPLE_RATE * channel_count + 3] == full[3]);
+}
+}
+
+
+
+/*******************************************************************************
+ ** Exercise the DLL independently of the CLI and any audio device.
+ ******************************************************************************/
+int main()
+{
+   lifetime_and_errors();
+   continuous_and_independent();
+   std::puts("{\"test\":\"engine.contract\",\"passed\":true}");
+}
