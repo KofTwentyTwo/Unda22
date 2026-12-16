@@ -4,6 +4,7 @@
  */
 
 #include "rhythm.hpp"
+#include "score.hpp"
 #include "voices.hpp"
 
 #include <array>
@@ -183,6 +184,50 @@ void melodic_voices(bool capture)
       require(stems.good(), "Cannot save dry voices");
    }
 }
+
+
+
+/*******************************************************************************
+ ** The documented motif uses A3, E4 and F sharp before the shorter answer.
+ ** Reject an out-of-key note and reserve the complete statement for bar 271.
+ ******************************************************************************/
+void score_examples()
+{
+   unda::Score score{22};
+   const auto first = score.write(0, {});
+   require(first.chord.bass == 38 && first.pluck[0] == 57 && first.pluck[3] == 64 && first.pluck[6] == 66, "Opening seed");
+   require(first.pluck[10] == 61 && first.pluck[12] == 64 && first.lead[0] == 0, "Early answer");
+   const auto second = score.write(1, {});
+   require(second.pluck[2] == 61 && second.pluck[5] == 66 && second.pluck[8] == 64, "Second bar");
+   require(unda::fit({57, 65, 66, 61, 64}, first.chord) < 0, "Rejected F natural");
+   const unda::Chord constrained{38, first.chord.pad, {54, 61, 66, 68, 64}};
+   require(unda::select_motif(constrained, {.theme = 1}, 0) == constrained.outline, "Fallback on rejected candidate");
+   const auto arrival = score.write(270, {});
+   require(arrival.lead[0] == 69 && arrival.lead[6] == 73 && arrival.lead[12] == 76, "Arrival");
+   require(score.write(274, {}).lead[8] == 66, "Resolution");
+   require(score.write(359, {}).chord.bass == 38 && score.write(360, {}).chord.bass == 35, "Bar 361 handoff");
+   for(const auto seed : {22u, 23u, 80731u})
+   {
+      unda::Score performance{seed};
+      for(uint64_t bar = 0; bar < 361; ++bar)
+      {
+         const auto line = performance.write(bar, {});
+         require(std::find(line.chord.pad.begin(), line.chord.pad.end(), 64) != line.chord.pad.end(), "Lost E4");
+         if(bar == 0 || bar == 82 || bar == 218 || bar == 270 || bar >= 359)
+         {
+            std::printf("seed=%u bar=%u bass=%d theme=%d pluck=", seed, static_cast<unsigned>(bar + 1), line.chord.bass, line.theme);
+            for(auto note : line.pluck)
+            {
+               if(note != 0)
+               {
+                  std::printf("%d ", note);
+               }
+            }
+            std::puts("");
+         }
+      }
+   }
+}
 }
 
 
@@ -195,6 +240,7 @@ try
 {
    const bool capture = argc == 2 && std::string_view(argv[1]) == "--capture";
    rhythm_section(capture);
+   score_examples();
    melodic_voices(capture);
    std::puts("Music passed");
 }
