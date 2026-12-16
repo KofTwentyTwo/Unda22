@@ -4,7 +4,7 @@
 
 [Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Milestones](https://git.kof22.com/KofTwentyTwo/Unda22/milestones) · [Issue index](docs/Issue-index.md) · [Roadmap](docs/Unda22-roadmap.md) · [Product design](docs/Unda22-design.md)
 
-**Tier** | Internal. This private Windows project targets [KofTwentyTwo standards v1.2.1](https://git.kof22.com/KofTwentyTwo/standards/src/tag/v1.2.1) and uses the proposed [C and C++ profile](https://git.kof22.com/KofTwentyTwo/standards/src/commit/b19c9db9ade774c92dbebf030748c2c7f6e15b62/standards/coding/cpp.md). [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
+**Tier** | Internal. This private Windows project targets [KofTwentyTwo standards v1.2.1](https://git.kof22.com/KofTwentyTwo/standards/src/tag/v1.2.1) and uses the [C and C++ profile](https://git.kof22.com/KofTwentyTwo/standards/src/commit/8e0520652d401652f3b1a42ed8bddedb9c086762/standards/coding/cpp.md). [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
 
 ## Install the build tools
 

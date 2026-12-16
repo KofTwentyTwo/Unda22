@@ -1,6 +1,6 @@
 # ADR-0001 · Render through a versioned C interface
 
-**Proposed** · 16 December 2026 · [Issue 2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2)
+**Accepted** · 16 December 2026 · [Issue 2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2)
 
 ## Context
 
@@ -25,4 +25,14 @@ Use the third option. The [public C header](../../include/unda22/engine.h) defin
 
 The engine can render without a window, endpoint, GPU, network, model or account. The in-process caller shares the library's fault domain, so validate all sizes before writes and keep the hot path free of allocation, locks and logging. Native code is trusted within that process.
 
-The diagnostic emits 220 Hz on the left and 330 Hz on the right at 1/16 peak amplitude. Both complete whole cycles every second, which gives a precise wrap test. The [musical clock](https://git.kof22.com/KofTwentyTwo/Unda22/issues/3) will replace the temporary one-second position counter. The probe is solely a test signal. The [FLAC renderer](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9) and [Windows output host](https://git.kof22.com/KofTwentyTwo/Unda22/issues/13) remain separate work.
+The diagnostic emits 220 Hz on the left and 330 Hz on the right at 1/16 peak amplitude. Both complete whole cycles every second, which gives a precise wrap test. Only the oscillator phase wraps. The [musical clock](../../src/engine/transport.hpp) tracks frames from the beginning of the session.
+
+## Seeded transport
+
+The engine visits sixteenth notes in half-open frame ranges. A tick at the end of a request belongs to the next block. At 48 kHz, tick `t` starts at `floor(t × 720000 / bpm)`. Divide the absolute tick into quotient and remainder first to avoid an overflowing product. The clock rounds down by less than one frame even after a day. Each session queues 128 ticks, replenishing one for each event delivered.
+
+The seed, absolute tick and lane identify each integer choice. Melody, rhythm and timbre occupy separate lanes. Adding or skipping a choice in one leaves the others unchanged. The trace includes engine and content revisions. Increment them when timing or musical interpretation changes. The C ABI version tracks compatibility separately.
+
+Run `ctest --preset windows-x64 -V -R engine.transport` to inspect the trace. At 120 BPM, seed 22 and revisions 1/1, bar 8 (zero based) starts at frame 768000 with choices 3151194514, 2866873196 and 1734931351. Restarting must reproduce all three. Seed 23 starts the same bar with 1176784644, 2798220770 and 883577784. The test also advances a simulated day at 123 BPM. This checks the clock alone. The full player still needs a real-time endurance test.
+
+Compare event traces exactly. Require identical float samples for the same binary, seed and CPU across resets and block splits. Do not assume different math libraries give bit-identical audio. Remeasure changes in toolchain or architecture before accepting a new audio baseline.
