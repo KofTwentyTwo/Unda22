@@ -58,7 +58,7 @@ if(BUILD_TESTING)
       find_program(CLANG_TIDY clang-tidy HINTS "${llvm_tools}" REQUIRED)
       add_test(NAME native.format COMMAND "${CLANG_FORMAT}" --dry-run --Werror
          include/unda22/engine.h src/engine/engine.cpp src/engine/transport.hpp src/cli/main.c
-         src/engine/rhythm.hpp tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp
+         src/engine/voices.hpp src/engine/rhythm.hpp tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp
          WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.cpp COMMAND "${CLANG_TIDY}" --quiet src/engine/engine.cpp
          -- -Iinclude -DUNDA22_BUILD_DLL -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
