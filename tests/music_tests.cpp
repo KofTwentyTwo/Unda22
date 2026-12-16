@@ -403,6 +403,66 @@ void arrival_mix(bool capture)
       require(stems.good(), "Cannot finish arrival stems");
    }
 }
+
+
+
+/*******************************************************************************
+ ** Render the last two bars before a missed phrase and the next two after
+ ** recovery with the same ensemble. Inspect every beat, including its tail.
+ ******************************************************************************/
+void late_handoff(bool capture)
+{
+   unda::Arrangement plan{22};
+   auto ensemble = std::make_unique<unda::Ensemble>();
+   std::ofstream stream;
+   if(capture)
+   {
+      stream.open("handoff.f32", std::ios::binary);
+   }
+   for(uint64_t index = 0; index < 26; ++index)
+   {
+      const auto bar = plan.next(index >= 19);
+      if(index < 14)
+      {
+         continue;
+      }
+      if(index >= 16 && index < 24)
+      {
+         require(bar.pluck == unda::Line{} && bar.lead == unda::Line{}, "Melody resumed mid-phrase");
+      }
+      if(index == 24)
+      {
+         require(bar.pluck[0] != 0, "Missed phrase boundary");
+      }
+      double energy = 0;
+      for(uint64_t step = 0; step < 16; ++step)
+      {
+         const auto tick = index * 16 + step;
+         const unda::Pulse pulse{tick * 6000, tick, unda::choice(22, tick, unda::Lane::melody), unda::choice(22, tick, unda::Lane::rhythm), unda::choice(22, tick, unda::Lane::timbre)};
+         ensemble->start(pulse, bar);
+         for(int i = 0; i < 6000; ++i)
+         {
+            const auto sample = ensemble->next().master;
+            energy += sample.left * sample.left;
+            if(capture)
+            {
+               const std::array<float, 2> pair{sample.left, sample.right};
+               stream.write(reinterpret_cast<const char*>(pair.data()), sizeof(pair));
+            }
+         }
+         if(step % 4 == 3)
+         {
+            require(energy > 20 && energy < 4000, "Gap or surge in recovery beat");
+            energy = 0;
+         }
+      }
+   }
+   if(capture)
+   {
+      stream.close();
+      require(stream.good(), "Cannot save handoff");
+   }
+}
 }
 
 
@@ -415,6 +475,7 @@ try
 {
    const bool capture = argc == 2 && std::string_view(argv[1]) == "--capture";
    rhythm_section(capture);
+   late_handoff(capture);
    arrival_mix(capture);
    space_and_headroom();
    long_form();
