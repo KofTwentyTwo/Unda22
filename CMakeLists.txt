@@ -40,6 +40,10 @@ if(BUILD_TESTING)
    target_include_directories(transport_tests PRIVATE include src/engine)
    add_test(NAME engine.transport COMMAND transport_tests)
    set_tests_properties(engine.transport PROPERTIES LABELS fast TIMEOUT 15)
+   add_executable(music_tests tests/music_tests.cpp)
+   target_include_directories(music_tests PRIVATE include src/engine)
+   add_test(NAME engine.music COMMAND music_tests)
+   set_tests_properties(engine.music PROPERTIES LABELS fast TIMEOUT 60)
    add_test(NAME cli.smoke COMMAND unda22 --smoke)
    add_test(NAME cli.missing_argument COMMAND unda22)
    add_test(NAME cli.invalid_option COMMAND unda22 --unknown)
@@ -54,11 +58,11 @@ if(BUILD_TESTING)
       find_program(CLANG_TIDY clang-tidy HINTS "${llvm_tools}" REQUIRED)
       add_test(NAME native.format COMMAND "${CLANG_FORMAT}" --dry-run --Werror
          include/unda22/engine.h src/engine/engine.cpp src/engine/transport.hpp src/cli/main.c
-         tests/engine_tests.cpp tests/transport_tests.cpp
+         src/engine/rhythm.hpp tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp
          WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.cpp COMMAND "${CLANG_TIDY}" --quiet src/engine/engine.cpp
          -- -Iinclude -DUNDA22_BUILD_DLL -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
-      add_test(NAME native.lint.tests COMMAND "${CLANG_TIDY}" --quiet tests/engine_tests.cpp tests/transport_tests.cpp
+      add_test(NAME native.lint.tests COMMAND "${CLANG_TIDY}" --quiet tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp
          -- -Iinclude -Isrc/engine -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.c COMMAND "${CLANG_TIDY}" --quiet src/cli/main.c
          -- -Iinclude -std=c17 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
