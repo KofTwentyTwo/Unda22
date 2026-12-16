@@ -19,7 +19,7 @@ Use the third option. The [public C header](../../include/unda22/engine.h) defin
 1. Query the ABI version and pass the version compiled into the client to `unda22_create`. A mismatch fails before allocation. Increment the version for incompatible signatures, layout, calling convention, status or sample format changes.
 2. Pass the address of one empty handle slot. A successful create transfers responsibility for disposal to that owner. Serialize operations per handle. Different handles have independent state. The library allocates and frees its own memory. No C++ types or exceptions cross the interface.
 3. Supply writable, interleaved left/right 32-bit floating-point PCM storage at 48 kHz. Capacity counts individual samples. A frame consumes two samples. The library borrows the buffer for the call only. A zero-frame call may use a null buffer. Invalid arguments or inadequate capacity leave the buffer and render position unchanged.
-4. Reset restores initial state. Destroy takes the address of the owning handle and clears it. Destroying the empty slot again succeeds. Copied stale pointers and undersized allocations with false capacity are caller errors that the ABI cannot detect.
+4. A new handle starts in diagnostic mode. Call `unda22_start` with an unsigned 64-bit seed to select Blue Hour at frame zero. This additive entry point requires the matching library. The old diagnostic entry points keep their behavior. Reset restores the current seed or the original probe. Destroy takes the address of the owning handle and clears it. Destroying the empty slot again succeeds. Copied stale pointers and undersized allocations with false capacity are caller errors that the ABI cannot detect.
 
 ## Consequences
 

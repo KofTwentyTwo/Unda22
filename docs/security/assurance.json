@@ -7,7 +7,7 @@
    },
    "fuzzing": {
       "applicability": "not-applicable",
-      "reason": "The only external input is one literal CLI option. The engine operates on trusted caller buffers.",
+      "reason": "The native CLI validates fixed options and two bounded decimal values. No native parser reads external content. Offline developer tooling processes only the generated study.",
       "evidence": "docs/security/fuzzing.md"
    }
 }

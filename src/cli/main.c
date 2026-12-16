@@ -5,7 +5,13 @@
 
 #include <unda22/engine.h>
 
+#include <errno.h>
 #include <math.h>
+
+#if defined(_WIN32)
+#   include <fcntl.h>
+#   include <io.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -67,17 +73,96 @@ static int smoke(void)
 
 
 /*******************************************************************************
- ** Emit one machine-readable test result. Only --smoke is supported.
+ ** Accept unsigned decimal inputs only. Empty strings and overflows fail closed.
+ ******************************************************************************/
+static int decimal(const char* text, uint64_t* out)
+{
+   char* end = NULL;
+   if(!text[0] || strspn(text, "0123456789") != strlen(text))
+   {
+      return 0;
+   }
+   errno = 0;
+   *out = strtoull(text, &end, 10);
+   return errno == 0 && *end == '\0';
+}
+
+
+
+/*******************************************************************************
+ ** Convert the bounded float master once to packed signed 24-bit little endian.
+ ** Keep exact bytes so the file encoder can prove the decoded result.
+ ******************************************************************************/
+static void pack(uint8_t* output, const float* input, size_t samples)
+{
+   for(size_t i = 0; i < samples; ++i)
+   {
+      float sample = fmaxf(-1.0f, fminf(input[i], 8388607.0f / 8388608.0f));
+      const uint32_t word = (uint32_t)(int32_t)lroundf(sample * 8388608.0f);
+      *output++ = (uint8_t)word;
+      *output++ = (uint8_t)(word >> 8);
+      *output++ = (uint8_t)(word >> 16);
+   }
+}
+
+
+
+/*******************************************************************************
+ ** The console host owns I/O. Refuse accidental binary output to a terminal.
+ ** A broken pipe or full disk fails the export even on the final buffered write.
+ ******************************************************************************/
+static int pcm(const char* seed_text, const char* duration_text)
+{
+   uint64_t seed = 0;
+   uint64_t seconds = 0;
+   if(!decimal(seed_text, &seed) || !decimal(duration_text, &seconds) || seconds == 0 || seconds > 86400)
+   {
+      return 0;
+   }
+#if defined(_WIN32)
+   if(_isatty(_fileno(stdout)) || _setmode(_fileno(stdout), _O_BINARY) == -1)
+   {
+      return 0;
+   }
+#endif
+   unda22_engine* engine = NULL;
+   int ok = unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK && unda22_start(engine, seed) == UNDA22_OK;
+   uint64_t remaining = seconds * UNDA22_SAMPLE_RATE;
+   float buffer[4096 * UNDA22_CHANNELS];
+   uint8_t packed[4096 * UNDA22_CHANNELS * 3];
+   while(ok && remaining != 0)
+   {
+      const uint32_t count = remaining < 4096 ? (uint32_t)remaining : 4096u;
+      const size_t samples = (size_t)count * UNDA22_CHANNELS;
+      ok = unda22_render(engine, buffer, samples, count) == UNDA22_OK;
+      if(ok)
+      {
+         pack(packed, buffer, samples);
+         ok = fwrite(packed, 3, samples, stdout) == samples;
+      }
+      remaining -= count;
+   }
+   return unda22_destroy(&engine) == UNDA22_OK && ok && fflush(stdout) == 0;
+}
+
+
+
+/*******************************************************************************
+ ** Smoke returns JSON. PCM output contains no text, only sample bytes.
  ******************************************************************************/
 int main(int argc, char** argv)
 {
+   if(argc == 4 && strcmp(argv[1], "--pcm") == 0)
+   {
+      return pcm(argv[2], argv[3]) ? EXIT_SUCCESS : EXIT_FAILURE;
+   }
    if(argc != 2 || strcmp(argv[1], "--smoke") != 0)
    {
-      puts("{\"usage\":\"unda22 --smoke\"}");
+      fputs("{\"usage\":\"unda22 --smoke | --pcm SEED SECONDS\"}\n", stderr);
       return EXIT_FAILURE;
    }
    const int passed = smoke();
-   printf("{\"test\":\"smoke\",\"abi\":%u,\"sampleRate\":%u,\"channels\":%u,\"passed\":%s}\n",
-          UNDA22_ABI_VERSION, UNDA22_SAMPLE_RATE, UNDA22_CHANNELS, passed ? "true" : "false");
+   printf("{\"test\":\"smoke\",\"abi\":%u,\"engine\":%u,\"content\":%u,\"sampleRate\":%u,\"channels\":%u,\"passed\":%s}\n",
+          UNDA22_ABI_VERSION, UNDA22_ENGINE_REVISION, UNDA22_CONTENT_REVISION, UNDA22_SAMPLE_RATE, UNDA22_CHANNELS, passed ? "true" : "false");
    return passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

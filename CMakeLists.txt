@@ -48,6 +48,15 @@ if(BUILD_TESTING)
    add_test(NAME cli.missing_argument COMMAND unda22)
    add_test(NAME cli.invalid_option COMMAND unda22 --unknown)
    add_test(NAME cli.extra_argument COMMAND unda22 --smoke extra)
+   add_test(NAME cli.pcm COMMAND "${CMAKE_COMMAND}" "-DPLAYER=$<TARGET_FILE:unda22>" -P "${PROJECT_SOURCE_DIR}/tests/pcm.cmake")
+   add_test(NAME cli.seed_range COMMAND unda22 --pcm 18446744073709551616 1)
+   add_test(NAME cli.seed_sign COMMAND unda22 --pcm -1 1)
+   add_test(NAME cli.duration_zero COMMAND unda22 --pcm 1 0)
+   add_test(NAME cli.duration_range COMMAND unda22 --pcm 1 86401)
+   add_test(NAME cli.duration_syntax COMMAND unda22 --pcm 1 3.2)
+   set(invalid_pcm cli.seed_range cli.seed_sign cli.duration_zero cli.duration_range cli.duration_syntax)
+   set_tests_properties(${invalid_pcm} PROPERTIES WILL_FAIL TRUE)
+   set_tests_properties(cli.pcm ${invalid_pcm} PROPERTIES LABELS fast TIMEOUT 60)
    set_tests_properties(cli.missing_argument cli.invalid_option cli.extra_argument PROPERTIES WILL_FAIL TRUE)
    set_tests_properties(engine.contract cli.smoke cli.missing_argument cli.invalid_option cli.extra_argument
       PROPERTIES LABELS fast TIMEOUT 60)
@@ -58,7 +67,9 @@ if(BUILD_TESTING)
       find_program(CLANG_TIDY clang-tidy HINTS "${llvm_tools}" REQUIRED)
       add_test(NAME native.format COMMAND "${CLANG_FORMAT}" --dry-run --Werror
          include/unda22/engine.h src/engine/engine.cpp src/engine/transport.hpp src/engine/performance.hpp src/cli/main.c
-         src/engine/voices.hpp src/engine/score.hpp src/engine/arrangement.hpp src/engine/master.hpp src/engine/ensemble.hpp src/engine/rhythm.hpp tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp
+         src/engine/voices.hpp src/engine/score.hpp src/engine/arrangement.hpp
+         src/engine/master.hpp src/engine/ensemble.hpp src/engine/rhythm.hpp
+         tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp
          WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.cpp COMMAND "${CLANG_TIDY}" --quiet src/engine/engine.cpp
          -- -Iinclude -DUNDA22_BUILD_DLL -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
