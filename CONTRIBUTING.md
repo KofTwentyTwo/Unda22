@@ -19,7 +19,7 @@ Read back the issue and board after updates. Preserve existing contributors' not
 4. Use Conventional Commits, sign commits and include your [Developer Certificate of Origin](https://developercertificate.org/) sign-off with `git commit -S -s`. Disclose substantial AI assistance in a model-specific co-author trailer and the pull request.
 5. Open a pull request to `main` with the issue, rationale, evidence and remaining risks. A maintainer reviews the code, resolves all discussions and squash-merges after the checks pass. Agents leave merge, release and repository settings to the maintainer.
 
-During pre-alpha development run builds and tests locally and attach results to the pull request. Pushes run Markdown, DCO, repository and security checks only. Start the Windows job manually only when the maintainer requests an alpha test. Keep the engine at 100% line coverage and the change at 80% or higher. The Windows job measures the engine and CLI separately. Diff coverage and required forge checks remain part of [issue 22](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22).
+During pre-alpha development run builds and tests locally and attach results to the pull request. Pushes run Markdown, DCO, repository and security checks only. Start the Windows job manually only when the maintainer requests an alpha test. Keep the engine and CLI at 100% line coverage and the change at 80% or higher. The Windows job measures the engine and CLI separately. Diff coverage and required forge checks remain part of [issue 22](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22).
 
 ## Native coverage
 
@@ -31,6 +31,8 @@ $coverage = "$env:ProgramFiles\Microsoft Visual Studio\18\Community\Common7\IDE\
 & $coverage collect -f cobertura -o out/windows-x64/coverage.xml ctest --preset windows-x64 -C Debug -R '^(cli|engine|playback)'
 ```
 
-Check the source lines in the report for the engine and CLI separately. Merge hit counts for identical file and line pairs across modules. Inline code can appear in both the DLL and the fixture executable. A tool or system header in the report does not establish coverage of application code.
+Run `Import-Module ./tools/Delivery.psm1 -Force` and `Assert-UndaNativeCoverage -Report out/windows-x64/coverage.xml` to check the engine and CLI separately. Merge hit counts for identical file and line pairs across modules. Inline code can appear in both the DLL and the fixture executable. A tool or system header in the report does not establish coverage of application code.
+
+`cli.faults` compiles the same C host against a test implementation of the engine API. It verifies a valid control, render and reset failures, partial and nonfinite output, replay mismatch, silence and a missing stereo channel. The production executable must reject PCM output to a Windows character device. The test executable is never distributed.
 
 Run `Invoke-Pester -Path tests/Export-BlueHour.Tests.ps1` with Pester 5 and the [export prerequisites](README.md#render-a-listening-study) to exercise the real encoder, cancellation, write errors and existing file protection. For stem comparisons, run the Release `music_tests.exe --capture` in an empty output directory. It writes 48 kHz interleaved float files. Each frame of `rhythm.f32` contains kick, bass and stereo drums. The two stereo pairs in `voices.f32` are pad and melody. Those in `arrival.f32` are the dry mix and the master from the same 16-second performance.

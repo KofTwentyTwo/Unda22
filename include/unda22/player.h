@@ -19,7 +19,7 @@ extern "C"
 {
 #endif
 
-#define UNDA22_PLAYER_ABI 1u
+#define UNDA22_PLAYER_ABI 4u
 #define UNDA22_PAUSED 0u
 #define UNDA22_PLAYING 1u
 #define UNDA22_DEVICE_LOST 2u
@@ -51,6 +51,9 @@ typedef struct unda22_playback_info
    uint32_t mix_bits;
    int32_t device_error;
    uint32_t active;
+   uint32_t held;
+   uint32_t pending;
+   uint32_t musical_event;
 } unda22_playback_info;
 
 
@@ -70,6 +73,14 @@ UNDA22_PLAYER_API unda22_status unda22_player_play(unda22_player* player, uint32
 
 
 /*******************************************************************************
+ ** Resume a paused stream from a media key. A fault or stale command is
+ ** a no-op. Never select an output that the listener has not approved.
+ ******************************************************************************/
+UNDA22_PLAYER_API unda22_status unda22_player_resume(unda22_player* player);
+
+
+
+/*******************************************************************************
  ** Set finite linear gain in [0,1] on the consumer. Zero still advances time.
  ******************************************************************************/
 UNDA22_PLAYER_API unda22_status unda22_player_volume(unda22_player* player, float gain);
@@ -80,6 +91,13 @@ UNDA22_PLAYER_API unda22_status unda22_player_volume(unda22_player* player, floa
  ** Invalidate an endpoint on suspend. Require explicit resume afterwards.
  ******************************************************************************/
 UNDA22_PLAYER_API unda22_status unda22_player_interrupt(unda22_player* player);
+
+
+
+/*******************************************************************************
+ ** Schedule one musical transition independently of play, pause and volume.
+ ******************************************************************************/
+UNDA22_PLAYER_API unda22_status unda22_player_direct(unda22_player* player, uint32_t action);
 
 
 

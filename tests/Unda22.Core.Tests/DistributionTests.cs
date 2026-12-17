@@ -1,0 +1,26 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using KofTwentyTwo.AppKit;
+
+
+namespace Unda22.Core.Tests;
+
+/// <summary>Prove a local or prerelease build cannot reuse a stable profile or activation event.</summary>
+public sealed class DistributionTests
+{
+   /// <summary>The commit suffix is provenance, independent of the selected channel.</summary>
+   [Theory]
+   [InlineData("1.0.0+1234567", "unda22", "UNDA22_DATA_DIR")]
+   [InlineData("1.0.0-alpha.2+1234567", "unda22-dev", "UNDA22_DEV_DATA_DIR")]
+   [InlineData("1.0.0-dev", "unda22-dev", "UNDA22_DEV_DATA_DIR")]
+   public void IsolatesBuilds(string version, string expected, string variable)
+   {
+      AppInfo info = Distribution.Identity(version);
+      Assert.Equal(expected, info.Id);
+      Assert.Equal(variable, info.DataDirectoryVariable);
+      Assert.Equal(string.Equals(expected, "unda22", StringComparison.Ordinal) ? "Unda22" : "Unda22 Dev", info.DisplayName);
+   }
+}

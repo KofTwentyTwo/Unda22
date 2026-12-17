@@ -1,0 +1,191 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using Unda22.Core;
+using Vortice.Direct3D;
+using Xunit.Abstractions;
+
+
+namespace Unda22.Graphics.Tests;
+
+/// <summary>Render the opening score and observe the shipping shader on identical clocks with and without musical events.</summary>
+public sealed partial class EclipseScoreTests(ITestOutputHelper output)
+{
+   private const int Width = 1280;
+   private const int Height = 720;
+   private const int Block = 1200;
+   private const string Library = "unda22_engine.dll";
+   private const DllImportSearchPath Search = DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32;
+
+
+
+   /// <summary>Cover all 360 opening bars at the player's 25 ms observation cadence without opening an audio device.</summary>
+   [HardwareTheory]
+   [InlineData(22UL)]
+   [Trait("Category", "Hardware")]
+   public void FollowsOpeningScore(ulong seed)
+   {
+      string folder = Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR")
+         ?? throw new InvalidOperationException("Set UNDA22_CAPTURE_DIR for the hardware test.");
+      Assert.Equal(0, Create(1, out nint engine));
+      try
+      {
+         Assert.Equal(0, Start(engine, seed));
+         ObserveOpening(engine, folder);
+      }
+      finally
+      {
+         Assert.Equal(0, Destroy(ref engine));
+      }
+   }
+
+
+
+   /// <summary>Observe continuous envelopes. The control follows the same sample positions and receives no notes.</summary>
+   private void ObserveOpening(nint engine, string folder)
+   {
+      var score = new SceneMotion();
+      var clock = new SceneMotion();
+      float[] buffer = new float[Block * 2];
+      for(int step = 1; step <= 720 * 40; ++step)
+      {
+         Assert.Equal(0, Render(engine, buffer, (nuint)buffer.Length, Block));
+         var info = new PlaybackInfo { Position = (ulong)step * Block, MusicalEvent = LastEvent(engine) };
+         SceneFrame frame = score.Sample(info, Width, Height, reduced: false);
+         SceneFrame control = clock.Sample(info with { MusicalEvent = 0 }, Width, Height, reduced: false);
+         Assert.Equal(frame.Seconds, control.Seconds);
+         Assert.InRange(control.Arc, 0.179f, 0.181f);
+         switch(step)
+         {
+            case 16 * 40 + 1:
+               Assert.InRange(frame.Arc, 0.18f, 0.21f);
+               Assert.Equal(0f, frame.Lead);
+               Compare(folder, "quiet", frame, control);
+               break;
+            case 480 * 40 + 1:
+               Assert.InRange(frame.Arc, 0.80f, 0.85f);
+               Compare(folder, "build", frame, control);
+               break;
+            case 540 * 40 + 1:
+               Assert.InRange(frame.Arc, 0.91f, 0.95f);
+               Assert.InRange(frame.Lead, 0.9f, 1f);
+               CheckChannels(frame, Compare(folder, "resolution", frame, control));
+               break;
+            case 718 * 40 + 1:
+               Assert.InRange(frame.Arc, 0.26f, 0.33f);
+               Assert.True(frame.Afterglow > frame.Arc);
+               Compare(folder, "release", frame, control);
+               break;
+         }
+      }
+      output.WriteLine("Opening - 28800 observations over 34560000 frames");
+   }
+
+
+
+   /// <summary>Keep paired evidence from the real embedded shader, including the exact clock-only control.</summary>
+   private byte[] Compare(string folder, string name, SceneFrame frame, SceneFrame control)
+   {
+      byte[] actual = BlueHour.Capture(frame, DriverType.Hardware);
+      byte[] baseline = BlueHour.Capture(control, DriverType.Hardware);
+      int changed = Difference(actual, baseline, 0, Height);
+      Assert.True(changed > Width * Height / 100, $"Too few responsive pixels in {name}: {changed}.");
+      Save(folder, name, actual);
+      Save(folder, name + "-clock", baseline);
+      output.WriteLine(FormattableString.Invariant($"Score {name} {frame.Seconds:F3} s, arc {frame.Arc:F4}, {changed} changed pixels"));
+      return actual;
+   }
+
+
+
+   /// <summary>Change only one input. A water-only effect must leave the sky alone and vice versa.</summary>
+   private void CheckChannels(SceneFrame frame, byte[] original)
+   {
+      Isolate("bass", original, frame with { Bass = 0 }, water: true);
+      Isolate("afterglow", original, frame with { Afterglow = 0 }, water: true);
+      Isolate("pluck", original, frame with { Pluck = 0 }, water: false);
+      Isolate("lead", original, frame with { Lead = 0 }, water: false);
+      foreach(SceneFrame altered in new[] { frame with { Harmonic = 0 }, frame with { Arc = 0 } })
+      {
+         byte[] image = BlueHour.Capture(altered, DriverType.Hardware);
+         Assert.True(Difference(original, image, 0, Height / 2) > 1000);
+         Assert.True(Difference(original, image, 3 * Height / 4, Height) > 100);
+      }
+   }
+
+
+
+   /// <summary>Ignore the horizon strip where both regions meet.</summary>
+   private void Isolate(string input, byte[] original, SceneFrame altered, bool water)
+   {
+      byte[] image = BlueHour.Capture(altered, DriverType.Hardware);
+      int sky = Difference(original, image, 0, Height / 2);
+      int lake = Difference(original, image, 3 * Height / 4, Height);
+      output.WriteLine($"Isolated {input} - sky {sky}, water {lake}");
+      Assert.Equal(0, water ? sky : lake);
+      Assert.True((water ? lake : sky) > 100, $"Missing shader response to {input}.");
+   }
+
+
+
+   /// <summary>Count changed BGRA pixels without comparing different time samples.</summary>
+   private static int Difference(byte[] original, byte[] image, int start, int end)
+   {
+      ReadOnlySpan<uint> a = MemoryMarshal.Cast<byte, uint>(original);
+      ReadOnlySpan<uint> b = MemoryMarshal.Cast<byte, uint>(image);
+      int count = 0;
+      for(int index = start * Width; index < end * Width; ++index)
+      {
+         if(a[index] != b[index])
+         {
+            ++count;
+         }
+      }
+      return count;
+   }
+
+
+
+   /// <summary>Do not silently replace a previous run's reference frame.</summary>
+   private void Save(string folder, string name, byte[] image)
+   {
+      string file = "score-" + name + ".bgra";
+      using var stream = new FileStream(Path.Combine(folder, file), FileMode.CreateNew, FileAccess.Write);
+      stream.Write(image);
+      output.WriteLine($"Capture {file} {Convert.ToHexString(SHA256.HashData(image))}");
+   }
+
+
+
+   [LibraryImport(Library, EntryPoint = "unda22_create")]
+   [DefaultDllImportSearchPaths(Search)]
+   private static partial int Create(uint version, out nint engine);
+
+
+
+   [LibraryImport(Library, EntryPoint = "unda22_start")]
+   [DefaultDllImportSearchPaths(Search)]
+   private static partial int Start(nint engine, ulong seed);
+
+
+
+   [LibraryImport(Library, EntryPoint = "unda22_render")]
+   [DefaultDllImportSearchPaths(Search)]
+   private static partial int Render(nint engine, Span<float> buffer, nuint capacity, uint frames);
+
+
+
+   [LibraryImport(Library, EntryPoint = "unda22_event")]
+   [DefaultDllImportSearchPaths(Search)]
+   private static partial uint LastEvent(nint engine);
+
+
+
+   [LibraryImport(Library, EntryPoint = "unda22_destroy")]
+   [DefaultDllImportSearchPaths(Search)]
+   private static partial int Destroy(ref nint engine);
+}

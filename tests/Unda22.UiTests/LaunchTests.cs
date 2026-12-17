@@ -1,0 +1,721 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
+using FlaUI.Core;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Tools;
+using FlaUI.UIA3;
+using Windows.Media.Control;
+using Xunit.Abstractions;
+
+
+namespace Unda22.UiTests;
+
+/// <summary>Run against the actual release output in isolated per-test profiles.</summary>
+[Collection("Player desktop")]
+public sealed class LaunchTests(ITestOutputHelper output)
+{
+   /// <summary>Check the accessible tree, quiet startup, duplicate activation and clean shutdown.</summary>
+   [Fact]
+   public async Task OpensOneQuietPlayer()
+   {
+      await RunPlayer(missing: null, async (start, window) =>
+      {
+         Assert.Equal("Blue Hour", Find(window, "Performance").Name);
+         Assert.Equal("FLOW", Find(window, "Mode").Name);
+         Assert.Contains("48 kHz", Find(window, "Quality").Name, StringComparison.Ordinal);
+         Assert.Equal("Ready", Find(window, "Status").Name);
+         Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("CheckUpdates")));
+         Button button = Find(window, "Transport").AsButton();
+         Assert.Equal("Play", button.Name);
+         Assert.True(button.IsEnabled);
+         Assert.True(button.Properties.IsKeyboardFocusable.Value);
+         Slider volume = Find(window, "Volume").AsSlider();
+         Assert.Equal("Volume", volume.Name);
+         Assert.True(volume.Properties.IsKeyboardFocusable.Value);
+         Assert.Equal(0, volume.Value);
+         CheckKeyboard(window, volume, "normal");
+         bool live = string.Equals(Environment.GetEnvironmentVariable("UNDA22_LIVE_TEST"), "1", StringComparison.Ordinal);
+         if(live)
+         {
+            await LiveVisuals(start, window, button, new PresentationProbe(start.Environment["UNDA22_DATA_DIR"]!, output));
+         }
+         int width = window.BoundingRectangle.Width;
+         window.Patterns.Transform.Pattern.Resize(320, 300);
+         Assert.True(Retry.WhileFalse(() => window.BoundingRectangle.Width < width, TimeSpan.FromSeconds(3)).Success);
+         AutomationElement quality = Find(window, "Quality");
+         Assert.True(Retry.WhileFalse(() => volume.BoundingRectangle.Width >= window.BoundingRectangle.Width * 0.23
+            && !quality.IsOffscreen && quality.BoundingRectangle.Bottom < window.BoundingRectangle.Bottom, TimeSpan.FromSeconds(3)).Success);
+
+         CheckKeyboard(window, volume, "compact");
+         CheckPhraseCommands(window, holdRequested: live);
+         using Process other = Process.Start(start) ?? throw new InvalidOperationException("Second launch failed.");
+         Assert.True(other.WaitForExit(10000));
+         Assert.Equal(0, other.ExitCode);
+         Assert.Equal("Play", button.Name);
+         volume.Value = 35;
+         Assert.True(Retry.WhileFalse(() => volume.Value == 35, TimeSpan.FromSeconds(2)).Success);
+         Button mute = Find(window, "Mute").AsButton();
+         Assert.Equal("Mute", mute.Name);
+         mute.Invoke();
+         Assert.True(Retry.WhileFalse(() => volume.Value == 0 && string.Equals(mute.Name, "Unmute", StringComparison.Ordinal), TimeSpan.FromSeconds(2)).Success);
+         mute.Invoke();
+         Assert.True(Retry.WhileFalse(() => volume.Value == 35 && string.Equals(mute.Name, "Mute", StringComparison.Ordinal), TimeSpan.FromSeconds(2)).Success);
+      });
+   }
+
+
+
+   /// <summary>Traverse every current action in both window sizes, adjusting only the muted, paused test player.</summary>
+   private void CheckKeyboard(Window window, Slider volume, string layout)
+   {
+      using var running = Process.GetProcessById(window.Properties.ProcessId.Value);
+      var signals = new WindowsLifecycle(running);
+      nint handle = window.Properties.NativeWindowHandle.Value;
+      string[] order = ["Transport", "Mute", "Volume", "Stay", "Move", "Visuals", "Quit"];
+      AutomationElement[] controls = [.. order.Select(id => Find(window, id))];
+      controls[0].Focus();
+      foreach(AutomationElement control in controls)
+      {
+         if(!ReferenceEquals(control, controls[0]))
+         {
+            signals.Press(handle, Windows.System.VirtualKey.Tab);
+         }
+         bool focused = Retry.WhileFalse(() => control.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(2)).Success;
+         string? actual = controls.FirstOrDefault(item => item.Properties.HasKeyboardFocus.ValueOrDefault)?.AutomationId;
+         Assert.True(focused, $"Expected {control.AutomationId} in {layout}, focused {actual}.");
+         Assert.False(string.IsNullOrWhiteSpace(control.Name));
+         Assert.False(control.IsOffscreen);
+         if(control.AutomationId is "Volume")
+         {
+            Assert.Equal("Play", controls[0].Name);
+            Assert.Equal(0, volume.Value);
+            signals.Press(handle, Windows.System.VirtualKey.Right);
+            Assert.True(Retry.WhileFalse(() => volume.Value == 1, TimeSpan.FromSeconds(2)).Success);
+            signals.Press(handle, Windows.System.VirtualKey.Left);
+            Assert.True(Retry.WhileFalse(() => volume.Value == 0, TimeSpan.FromSeconds(2)).Success);
+         }
+      }
+      controls[0].Focus();
+      output.WriteLine($"Keyboard {layout} - {string.Join(' ', order)}");
+   }
+
+
+
+   /// <summary>Confirm mute, start a real endpoint and exercise the chosen display before changing gain.</summary>
+   private async Task LiveVisuals(ProcessStartInfo start, Window window, Button play, PresentationProbe probe)
+   {
+      Assert.Equal("Unmute", Find(window, "Mute").Name);
+      play.Invoke();
+      Assert.True(Retry.WhileFalse(() => string.Equals(Find(window, "Status").Name, "Playing", StringComparison.Ordinal), TimeSpan.FromSeconds(6)).Success, "No live endpoint");
+      GlobalSystemMediaTransportControlsSessionManager sessions = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+      string source = await MediaKeys(sessions, play);
+      Button visuals = Find(window, "Visuals").AsButton();
+      using var automation = new UIA3Automation();
+      using var process = Application.Attach(window.Properties.ProcessId.Value);
+      Window surface = OpenDisplay(process, automation, visuals);
+      using var running = Process.GetProcessById(window.Properties.ProcessId.Value);
+      var signals = new WindowsLifecycle(running);
+      CheckIdleControls(surface, signals);
+      await probe.HideAndRestore(surface.Properties.NativeWindowHandle.Value);
+      await probe.CoverAndRestore(window, surface);
+      visuals.Invoke();
+      Assert.True(Retry.WhileFalse(() => string.Equals(visuals.Name, "Visuals", StringComparison.Ordinal), TimeSpan.FromSeconds(3)).Success);
+      await probe.VerifyAudioOnly();
+      output.WriteLine("Hide visuals - player dismissed the scene during playback");
+      await Reopen(running, start, window, probe);
+
+      await CheckSceneExits(window, process, automation, signals, probe);
+      await PowerRecovery(window, play, signals, probe, () => OpenDisplay(process, automation, visuals));
+      Assert.Equal("Pause", play.Name);
+      Assert.Equal(source, await MediaKeys(sessions, play));
+      AutomationElement status = Find(window, "Status");
+      Assert.True(Retry.WhileFalse(() => status.Name is "Playing", TimeSpan.FromSeconds(6)).Success);
+      using var announcements = new LiveRegionProbe(window);
+      play.Invoke();
+      Assert.True(Retry.WhileFalse(() => status.Name is "Paused", TimeSpan.FromSeconds(3)).Success);
+      announcements.Expect(status);
+      signals.AutomaticWake(window.Properties.NativeWindowHandle.Value);
+      Assert.True(Retry.WhileFalse(() => status.Name.Contains("Check your audio output", StringComparison.Ordinal), TimeSpan.FromSeconds(3)).Success);
+      Assert.True(Retry.WhileFalse(() => sessions.GetSessions().All(session => !string.Equals(session.SourceAppUserModelId, source, StringComparison.Ordinal)),
+         TimeSpan.FromSeconds(4)).Success, "Windows still offers media keys after waking from pause.");
+      Assert.Equal("Play", play.Name);
+      announcements.Expect(status);
+      output.WriteLine("Live region - pause and output check");
+      output.WriteLine("Media keys - restored after Play, released after waking from pause");
+   }
+
+
+
+   /// <summary>Display changes, the overlay button and idle Escape must leave the main player intact.</summary>
+   private async Task CheckSceneExits(Window window, Application process, UIA3Automation automation, WindowsLifecycle signals, PresentationProbe probe)
+   {
+      Button visuals = Find(window, "Visuals").AsButton();
+      System.Drawing.Rectangle bounds = window.BoundingRectangle;
+      Window restored = OpenDisplay(process, automation, visuals);
+      await probe.VerifyReopenedDisplay();
+      signals.DisplayChanged(restored.BoundingRectangle.Width, restored.BoundingRectangle.Height);
+      Assert.True(Retry.WhileFalse(() => visuals.Name is "Visuals", TimeSpan.FromSeconds(4)).Success);
+      await probe.VerifyAudioOnly();
+      Assert.Equal(bounds, window.BoundingRectangle);
+
+      Window overlay = OpenDisplay(process, automation, visuals);
+      await probe.VerifyReopenedDisplay();
+      WaitForIdle(overlay);
+      signals.Press(overlay.Properties.NativeWindowHandle.Value, Windows.System.VirtualKey.F1);
+      Find(overlay, "ExitVisuals").Patterns.Invoke.Pattern.Invoke();
+      Assert.True(Retry.WhileFalse(() => visuals.Name is "Visuals", TimeSpan.FromSeconds(4)).Success);
+      await probe.VerifyAudioOnly();
+      Assert.Equal(bounds, window.BoundingRectangle);
+      output.WriteLine("Exit full screen - scene button returned to audio");
+
+      Window reopened = OpenDisplay(process, automation, visuals);
+      await probe.VerifyReopenedDisplay();
+      WaitForIdle(reopened);
+      signals.Press(reopened.Properties.NativeWindowHandle.Value, Windows.System.VirtualKey.Escape);
+      Assert.True(Retry.WhileFalse(() => visuals.Name is "Visuals", TimeSpan.FromSeconds(4)).Success);
+      await probe.VerifyAudioOnly();
+      Assert.Equal(bounds, window.BoundingRectangle);
+      output.WriteLine("Escape - returned to audio from idle with original player bounds");
+   }
+
+
+
+   /// <summary>The first key reveals a focusable control without activating it. Pointer movement also restores it.</summary>
+   private void CheckIdleControls(Window surface, WindowsLifecycle signals)
+   {
+      nint handle = surface.Properties.NativeWindowHandle.Value;
+      WaitForIdle(surface);
+      signals.Press(handle, Windows.System.VirtualKey.Enter);
+      AutomationElement exit = Find(surface, "ExitVisuals");
+      Assert.True(Retry.WhileFalse(() => exit.Properties.HasKeyboardFocus.ValueOrDefault && !exit.IsOffscreen,
+         TimeSpan.FromSeconds(2)).Success, "The first key did not reveal and focus Exit.");
+      WaitForIdle(surface);
+      output.WriteLine("Idle controls - hidden, keyboard focus, hidden");
+      if(Environment.GetEnvironmentVariable("UNDA22_POINTER_TEST") is "1")
+      {
+         signals.PointerMotion(handle, surface.BoundingRectangle,
+            () => surface.FindFirstDescendant(cf => cf.ByAutomationId("ExitVisuals")) is { IsOffscreen: false });
+         output.WriteLine("Pointer - revealed Exit on the test display");
+      }
+   }
+
+
+
+   /// <summary>After idle there must be no actionable target where the exit button used to be.</summary>
+   private static void WaitForIdle(Window surface)
+   {
+      bool retired = Retry.WhileFalse(() =>
+      {
+         AutomationElement? exit = surface.FindFirstDescendant(cf => cf.ByAutomationId("ExitVisuals"));
+         return exit is null || exit.IsOffscreen;
+      }, TimeSpan.FromSeconds(7)).Success;
+      Assert.True(retired, "The hidden exit is still exposed as a visible target.");
+   }
+
+
+
+   /// <summary>Open a fresh surface each time and require a shader frame before issuing system events.</summary>
+   private static Window OpenDisplay(Application process, UIA3Automation automation, Button visuals)
+   {
+      visuals.Invoke();
+      FindInPlayer(process, automation, "Display1").Patterns.Invoke.Pattern.Invoke();
+      AutomationElement exit = FindInPlayer(process, automation, "ExitVisuals");
+      Assert.True(Retry.WhileFalse(() => visuals.Name is "Hide visuals", TimeSpan.FromSeconds(2)).Success);
+      Assert.True(Retry.WhileFalse(() => exit.Properties.HelpText.ValueOrDefault is "Rendering Blue Hour",
+         TimeSpan.FromSeconds(12)).Success, "No shader frame reached the composition surface");
+      return process.GetAllTopLevelWindows(automation).Single(candidate => candidate.FindFirstDescendant(cf => cf.ByAutomationId("ExitVisuals")) is not null);
+   }
+
+
+
+   /// <summary>Require a private-route interruption, a silent wake and an intentional restart with the request preserved.</summary>
+   private async Task PowerRecovery(Window window, Button play, WindowsLifecycle signals, PresentationProbe probe, Action openScene)
+   {
+      Button stay = Find(window, "Stay").AsButton();
+      Assert.Equal("Stay here", stay.Name);
+      stay.Invoke();
+      Assert.True(Retry.WhileFalse(() => stay.Name is "Cancel hold" or "Release", TimeSpan.FromSeconds(3)).Success);
+      AutomationElement status = Find(window, "Status");
+      long previous = 0;
+      foreach(bool missedSuspend in new[] { false, true })
+      {
+         openScene();
+         long position = await probe.VerifyReopenedDisplay();
+         Assert.True(position >= previous, "Opening visuals reset the performance.");
+         string cause = missedSuspend ? "automatic wake" : "suspend";
+         using var announcements = new LiveRegionProbe(window);
+         if(missedSuspend)
+         {
+            signals.AutomaticWake(window.Properties.NativeWindowHandle.Value);
+         }
+         else
+         {
+            signals.PowerChanged(suspend: true);
+         }
+         Assert.True(Retry.WhileFalse(() => play.Name is "Play" && status.Name.Contains("Check your audio output", StringComparison.Ordinal)
+            && Find(window, "Visuals").Name is "Visuals", TimeSpan.FromSeconds(4)).Success, "Playback remained active after " + cause);
+         signals.AutomaticWake(window.Properties.NativeWindowHandle.Value);
+         signals.PowerChanged(suspend: false);
+         long frozen = await probe.VerifySuspended(position);
+         announcements.Expect(status);
+         Assert.Equal("Play", play.Name);
+         Assert.Equal("Unmute", Find(window, "Mute").Name);
+         Assert.True(stay.Name is "Cancel hold" or "Release");
+         play.Invoke();
+         Assert.True(Retry.WhileFalse(() => status.Name is "Playing", TimeSpan.FromSeconds(6)).Success);
+         // A later user-present notification from the same wake must not cancel the listener's Play.
+         signals.PowerChanged(suspend: false);
+         previous = await probe.VerifyRecovery(cause, frozen);
+         announcements.Expect(status);
+         output.WriteLine($"Live region - output check and Play after {cause}");
+      }
+   }
+
+
+
+   /// <summary>Target only this isolated player's Windows media session. Never send a global key.</summary>
+   private static async Task<string> MediaKeys(GlobalSystemMediaTransportControlsSessionManager manager, Button transport)
+   {
+      GlobalSystemMediaTransportControlsSession? target = null;
+      for(int attempt = 0; attempt < 30 && target is null; ++attempt)
+      {
+         foreach(GlobalSystemMediaTransportControlsSession session in manager.GetSessions())
+         {
+            if(!session.SourceAppUserModelId.Contains("Unda22", StringComparison.OrdinalIgnoreCase))
+            {
+               continue;
+            }
+            GlobalSystemMediaTransportControlsSessionMediaProperties music = await session.TryGetMediaPropertiesAsync();
+            if(string.Equals(music.Artist, "Unda22", StringComparison.Ordinal) && string.Equals(music.Title, "Blue Hour", StringComparison.Ordinal))
+            {
+               target = session;
+               break;
+            }
+         }
+         if(target is null)
+         {
+            await Task.Delay(100);
+         }
+      }
+      Assert.NotNull(target);
+      Assert.True(await target.TryPauseAsync());
+      Assert.True(Retry.WhileFalse(() => string.Equals(transport.Name, "Play", StringComparison.Ordinal), TimeSpan.FromSeconds(3)).Success);
+      Assert.True(await target.TryPlayAsync());
+      Assert.True(Retry.WhileFalse(() => string.Equals(transport.Name, "Pause", StringComparison.Ordinal), TimeSpan.FromSeconds(3)).Success);
+      return target.SourceAppUserModelId;
+   }
+
+
+
+   /// <summary>Look only inside windows owned by this test process, including the flyout.</summary>
+   private static AutomationElement FindInPlayer(Application app, UIA3Automation automation, string id) =>
+      Retry.WhileNull(() => app.GetAllTopLevelWindows(automation)
+         .Select(window => window.FindFirstDescendant(cf => cf.ByAutomationId(id)))
+         .FirstOrDefault(element => element is not null), TimeSpan.FromSeconds(6), ignoreException: true).Result
+      ?? throw new InvalidOperationException("Missing display control " + id);
+
+
+
+   /// <summary>Queue one move from a new or recovered hold and check that repeats are coalesced.</summary>
+   private static void CheckPhraseCommands(Window window, bool holdRequested)
+   {
+      Button stay = Find(window, "Stay").AsButton();
+      Button move = Find(window, "Move").AsButton();
+      if(!holdRequested)
+      {
+         Assert.Equal("Stay here", stay.Name);
+         stay.Invoke();
+      }
+      Assert.True(Retry.WhileFalse(() => stay.Name is "Cancel hold" or "Release", TimeSpan.FromSeconds(2)).Success);
+      move.Invoke();
+      Assert.True(Retry.WhileFalse(() => !move.IsEnabled && !stay.IsEnabled, TimeSpan.FromSeconds(2)).Success);
+      Assert.Equal("Move queued", move.Name);
+      Assert.Equal("Play", Find(window, "Transport").Name);
+   }
+
+
+
+   /// <summary>Open the branded launcher that listeners find at the root of the extracted ZIP.</summary>
+   [Fact]
+   [Trait("Category", "Portable")]
+   public void StartsThroughPortableLauncher()
+   {
+      string exe = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Missing portable player.");
+      DirectoryInfo current = new FileInfo(exe).Directory ?? throw new InvalidOperationException("No current folder.");
+      string root = current.Parent?.FullName ?? throw new InvalidOperationException("Missing portable root.");
+      Assert.Equal("current", current.Name);
+      Assert.True(File.Exists(Path.Combine(root, ".portable")));
+      string title = FileVersionInfo.GetVersionInfo(exe).ProductVersion!.Split('+')[0].Contains('-', StringComparison.Ordinal) ? "Unda22 Dev" : "Unda22";
+      string launcher = Path.Combine(root, title + ".exe");
+      Assert.True(File.Exists(launcher));
+      Assert.Empty(Process.GetProcessesByName("Unda22"));
+      DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-launcher-");
+      try
+      {
+         DirectoryInfo wrong = profile.CreateSubdirectory("other-channel");
+         File.WriteAllText(Path.Combine(profile.FullName, "settings.json"), """{"Volume":17}""");
+         ProcessStartInfo start = IsolatedLaunch(launcher, profile);
+         start.Environment[string.Equals(title, "Unda22 Dev", StringComparison.Ordinal) ? "UNDA22_DATA_DIR" : "UNDA22_DEV_DATA_DIR"] = wrong.FullName;
+         using Process stub = Process.Start(start) ?? throw new InvalidOperationException("Launcher failed.");
+         try
+         {
+            VerifyPortablePlayer(exe, title);
+            Assert.True(stub.WaitForExit(8000));
+            Assert.Equal(0, stub.ExitCode);
+            Assert.Empty(wrong.EnumerateFileSystemInfos());
+            using var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(profile.FullName, "settings.json")));
+            Assert.Equal(26, settings.RootElement.GetProperty("Volume").GetDouble());
+         }
+         finally
+         {
+            if(!stub.HasExited)
+            {
+               stub.Kill();
+               stub.WaitForExit(5000);
+            }
+         }
+      }
+      finally
+      {
+         Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
+      }
+   }
+
+
+
+   /// <summary>Attach only to the process running the exact executable in this test extraction.</summary>
+   private static void VerifyPortablePlayer(string exe, string title)
+   {
+      using Process player = Retry.WhileNull(() => FindExtractedPlayer(exe), TimeSpan.FromSeconds(15)).Result
+         ?? throw new InvalidOperationException("The root launcher did not open the extracted player.");
+      try
+      {
+         // Own the process handle while it is live so the exit code remains observable after Quit.
+         Assert.False(player.SafeHandle.IsInvalid);
+         using var automation = new UIA3Automation();
+         using var app = Application.Attach(player.Id);
+         Window window = app.GetMainWindow(automation, TimeSpan.FromSeconds(15)) ?? throw new InvalidOperationException("No portable window.");
+         Assert.Equal(title, window.Title);
+         Assert.Equal("Ready", Find(window, "Status").Name);
+         Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("CheckUpdates")));
+         Assert.Equal("Play", Find(window, "Transport").Name);
+         Slider volume = Find(window, "Volume").AsSlider();
+         Assert.Equal(17, volume.Value);
+         volume.Value = 26;
+         Assert.True(Retry.WhileFalse(() => volume.Value == 26, TimeSpan.FromSeconds(2)).Success);
+         Find(window, "Quit").AsButton().Invoke();
+         Assert.True(player.WaitForExit(8000));
+         Assert.Equal(0, player.ExitCode);
+      }
+      finally
+      {
+         if(!player.HasExited)
+         {
+            player.Kill();
+            player.WaitForExit(5000);
+         }
+      }
+   }
+
+
+
+   /// <summary>Never operate on another installation or a player from a different directory.</summary>
+   private static Process? FindExtractedPlayer(string exe)
+   {
+      foreach(Process candidate in Process.GetProcessesByName("Unda22"))
+      {
+         try
+         {
+            if(string.Equals(candidate.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase))
+            {
+               return candidate;
+            }
+         }
+         catch(InvalidOperationException)
+         {
+            // A short-lived launcher can exit between enumeration and inspection.
+         }
+         candidate.Dispose();
+      }
+      return null;
+   }
+
+
+
+   /// <summary>Never alter the installed binaries. Remove the DLL from a private test copy.</summary>
+   [Fact]
+   public async Task IncompleteInstallGivesRecoveryAdvice()
+   {
+      await RunPlayer("unda22_player.dll", (_, window) =>
+      {
+         Assert.Contains("Reinstall Unda22", Find(window, "Status").Name, StringComparison.Ordinal);
+         Assert.False(Find(window, "Transport").IsEnabled);
+         return Task.CompletedTask;
+      });
+   }
+
+
+
+   /// <summary>Force a real optional assembly load failure without changing any installed driver or player.</summary>
+   [Theory]
+   [InlineData("Unda22.Graphics.dll")]
+   [InlineData("Vortice.Direct3D11.dll")]
+   public async Task MissingGraphicsKeepsPlayerUsable(string missing)
+   {
+      await RunPlayer(missing, async (start, window) =>
+      {
+         Assert.False(File.Exists(Path.Combine(start.WorkingDirectory, missing)));
+         Assert.Equal("Ready", Find(window, "Status").Name);
+         Assert.Equal("Unmute", Find(window, "Mute").Name);
+         Button play = Find(window, "Transport").AsButton();
+         using var automation = new UIA3Automation();
+         using var process = Application.Attach(window.Properties.ProcessId.Value);
+         void TryVisuals()
+         {
+            using var announcements = new LiveRegionProbe(window);
+            Button visuals = Find(window, "Visuals").AsButton();
+            visuals.Invoke();
+            FindInPlayer(process, automation, "Display1").Patterns.Invoke.Pattern.Invoke();
+            AutomationElement notice = Find(window, "SceneNotice");
+            Assert.True(Retry.WhileFalse(() => !notice.IsOffscreen && notice.Name.Contains("Visuals unavailable", StringComparison.Ordinal),
+               TimeSpan.FromSeconds(5)).Success, "No visible explanation for the missing renderer.");
+            announcements.Expect(notice);
+            output.WriteLine("Live region - visuals unavailable");
+            Assert.Equal("Visuals", visuals.Name);
+            Assert.DoesNotContain(process.GetAllTopLevelWindows(automation), candidate => candidate.Title is "Blue Hour · Unda22");
+         }
+
+         if(string.Equals(Environment.GetEnvironmentVariable("UNDA22_LIVE_TEST"), "1", StringComparison.Ordinal))
+         {
+            play.Invoke();
+            Assert.True(Retry.WhileFalse(() => Find(window, "Status").Name is "Playing", TimeSpan.FromSeconds(6)).Success);
+            var probe = new PresentationProbe(start.Environment["UNDA22_DATA_DIR"]!, output);
+            await probe.VerifyGraphicsFailure(TryVisuals);
+            Assert.Equal("Playing", Find(window, "Status").Name);
+            play.Invoke();
+            Assert.True(Retry.WhileFalse(() => play.Name is "Play", TimeSpan.FromSeconds(3)).Success);
+         }
+         else
+         {
+            TryVisuals();
+            Assert.Equal("Ready", Find(window, "Status").Name);
+         }
+         Assert.True(play.IsEnabled);
+         output.WriteLine($"Graphics recovery - {missing}");
+      });
+   }
+
+
+
+   /// <summary>Wait for a real UI Automation element without moving the pointer or sending global input.</summary>
+   private static AutomationElement Find(Window window, string id) =>
+      Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(5)).Result
+      ?? throw new InvalidOperationException("Missing control " + id);
+
+
+
+   /// <summary>Keep test data and the real profile separate. Close only the process this test started.</summary>
+   private async Task RunPlayer(string? missing, Func<ProcessStartInfo, Window, Task> verify)
+   {
+      string exe = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Set K22_UITEST_EXE to the Release player.");
+      Assert.Empty(Process.GetProcessesByName("Unda22"));
+      DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-ui-");
+      try
+      {
+         exe = missing is null ? exe : IncompleteCopy(exe, profile, missing);
+         string file = Path.Combine(profile.FullName, "settings.json");
+         File.WriteAllText(file, """{"Volume":0}""");
+         ProcessStartInfo start = IsolatedLaunch(exe, profile);
+         using var automation = new UIA3Automation();
+         using Process process = Process.Start(start) ?? throw new InvalidOperationException("The player failed to start.");
+         using var app = Application.Attach(process.Id);
+         try
+         {
+            Window window = app.GetMainWindow(automation, TimeSpan.FromSeconds(20)) ?? throw new InvalidOperationException("Player did not open.");
+            WindowsLifecycle? lifecycle = missing is not null ? null : ObservePlayer(process, exe);
+            lifecycle?.WaitForIcon(present: true);
+            await verify(start, window);
+            System.Drawing.Rectangle expected = window.BoundingRectangle;
+            if(missing is null)
+            {
+               await Reopen(process, start, window, null);
+               Assert.Equal("Move queued", Find(window, "Move").Name);
+            }
+            if(missing is "unda22_player.dll")
+            {
+               window.Close();
+            }
+            else
+            {
+               Find(window, "Quit").AsButton().Invoke();
+            }
+            Assert.True(process.WaitForExit(8000));
+            Assert.Equal(0, process.ExitCode);
+            CheckExit(lifecycle, file, start, expected);
+         }
+         finally
+         {
+            if(!process.HasExited)
+            {
+               process.Kill();
+               process.WaitForExit(5000);
+            }
+         }
+      }
+      catch
+      {
+         foreach(string log in Directory.EnumerateFiles(profile.FullName, "unda22-*.log", SearchOption.AllDirectories))
+         {
+            string target = Path.Combine(Path.GetTempPath(), profile.Name + ".log");
+            File.Copy(log, target, overwrite: true);
+         }
+         throw;
+      }
+      finally
+      {
+         Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
+      }
+   }
+
+
+
+   /// <summary>Start a fresh session with the same profile. A tray reactivation alone cannot exercise saved placement.</summary>
+   private void CheckRestart(ProcessStartInfo start, System.Drawing.Rectangle expected, JsonElement saved)
+   {
+      using var automation = new UIA3Automation();
+      using Process process = Process.Start(start) ?? throw new InvalidOperationException("Player restart failed.");
+      using var app = Application.Attach(process.Id);
+      try
+      {
+         Window window = app.GetMainWindow(automation, TimeSpan.FromSeconds(20)) ?? throw new InvalidOperationException("No second window.");
+         Assert.Equal("Ready", Find(window, "Status").Name);
+         Assert.Equal("Play", Find(window, "Transport").Name);
+         Assert.Equal(35, Find(window, "Volume").AsSlider().Value);
+         Assert.Equal("Move on", Find(window, "Move").Name);
+         Assert.Equal(expected, window.BoundingRectangle);
+         uint dpi = WindowsLifecycle.GetDpiForWindow(window.Properties.NativeWindowHandle.Value);
+         Assert.NotEqual(0u, dpi);
+         int width = saved.GetProperty("Width").GetInt32();
+         int height = saved.GetProperty("Height").GetInt32();
+         output.WriteLine($"Compact save - {width}x{height} pixels at {dpi} DPI");
+         Assert.InRange(Math.Abs(width - 340 * dpi / 96.0), 0, 1);
+         Assert.InRange(Math.Abs(height - 360 * dpi / 96.0), 0, 1);
+         Find(window, "Quit").AsButton().Invoke();
+         Assert.True(process.WaitForExit(8000));
+         Assert.Equal(0, process.ExitCode);
+         output.WriteLine("Restart - compact bounds and volume restored, ready without playback");
+      }
+      finally
+      {
+         if(!process.HasExited)
+         {
+            process.Kill();
+            process.WaitForExit(5000);
+         }
+      }
+   }
+
+
+
+   /// <summary>Bind the result to the executable that opened the window and its owned runtime files.</summary>
+   private WindowsLifecycle ObservePlayer(Process process, string expected)
+   {
+      string actual = process.MainModule?.FileName ?? throw new InvalidOperationException("The player path is unavailable.");
+      Assert.Equal(Path.GetFullPath(expected), actual, ignoreCase: true);
+      string directory = Path.GetDirectoryName(actual)!;
+      string[] files = ["Unda22.exe", "Unda22.dll", "Unda22.Core.dll", "Unda22.Graphics.dll", "unda22_player.dll", "unda22_engine.dll"];
+      foreach(string file in files)
+      {
+         using FileStream stream = File.OpenRead(Path.Combine(directory, file));
+         output.WriteLine($"Player {file} {Convert.ToHexString(SHA256.HashData(stream))}");
+      }
+      return new WindowsLifecycle(process);
+   }
+
+
+
+   /// <summary>Check the normal exit path after all native handles have been released.</summary>
+   private void CheckExit(WindowsLifecycle? lifecycle, string file, ProcessStartInfo start, System.Drawing.Rectangle expected)
+   {
+      if(lifecycle is null)
+      {
+         return;
+      }
+      lifecycle.WaitForIcon(present: false);
+      output.WriteLine("Tray registration - present, removed, restored, released on Quit");
+      using var document = JsonDocument.Parse(File.ReadAllText(file));
+      Assert.Equal(35, document.RootElement.GetProperty("Volume").GetDouble());
+      CheckRestart(start, expected, document.RootElement.GetProperty("Bounds"));
+   }
+
+
+
+   /// <summary>Keep per-run settings and performance counters separate from the installed profiles.</summary>
+   private static ProcessStartInfo IsolatedLaunch(string exe, DirectoryInfo profile)
+   {
+      var start = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };
+      start.Environment["UNDA22_DATA_DIR"] = profile.FullName;
+      start.Environment["UNDA22_DEV_DATA_DIR"] = profile.FullName;
+      start.Environment["UNDA22_TRACE"] = Environment.GetEnvironmentVariable("UNDA22_LIVE_TEST");
+      return start;
+   }
+
+
+
+   /// <summary>Validate close to tray and prove reopening reuses the original player.</summary>
+   private static async Task Reopen(Process process, ProcessStartInfo start, Window window, PresentationProbe? probe)
+   {
+      nint handle = process.MainWindowHandle;
+      window.Patterns.Window.Pattern.Close();
+      Assert.True(Retry.WhileFalse(() => VisibleHandle(process) == 0, TimeSpan.FromSeconds(3)).Success);
+      Assert.False(process.HasExited);
+      new WindowsLifecycle(process).RecreateTaskbar();
+      if(probe is not null)
+      {
+         await probe.VerifyTray();
+      }
+      using Process reopen = Process.Start(start) ?? throw new InvalidOperationException("Reactivation failed.");
+      Assert.True(reopen.WaitForExit(10000));
+      Assert.Equal(0, reopen.ExitCode);
+      Assert.True(Retry.WhileFalse(() => VisibleHandle(process) == handle, TimeSpan.FromSeconds(3)).Success);
+      if(probe is not null)
+      {
+         await probe.VerifyAudioOnly();
+      }
+   }
+
+
+
+   /// <summary>Discard the previous native handle before checking visibility after a tray transition.</summary>
+   private static nint VisibleHandle(Process process)
+   {
+      process.Refresh();
+      return process.MainWindowHandle;
+   }
+
+
+
+   /// <summary>Simulate an incomplete installation in a private temporary directory.</summary>
+   private static string IncompleteCopy(string exe, DirectoryInfo root, string missing)
+   {
+      string source = Path.GetDirectoryName(exe)!;
+      Assert.True(File.Exists(Path.Combine(source, missing)));
+      string target = root.CreateSubdirectory("player").FullName;
+      foreach(string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+      {
+         if(!string.Equals(Path.GetFileName(file), missing, StringComparison.OrdinalIgnoreCase))
+         {
+            string destination = Path.Combine(target, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination);
+         }
+      }
+      return Path.Combine(target, Path.GetFileName(exe));
+   }
+}

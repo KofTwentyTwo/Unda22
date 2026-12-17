@@ -127,8 +127,17 @@ void play_music()
    static std::array<float, frames * 2ULL> split;
    unda22_engine* engine = nullptr;
    CHECK(unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK);
+   CHECK(unda22_event(nullptr) == 0 && unda22_event(engine) == 0);
+   uint64_t boundary = 0;
+   CHECK(unda22_direct(nullptr, UNDA22_HOLD, &boundary) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_direct(engine, UNDA22_HOLD, &boundary) == UNDA22_INVALID_ARGUMENT);
    CHECK(unda22_start(engine, 22) == UNDA22_OK);
+   CHECK(unda22_direct(engine, 97, &boundary) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_direct(engine, UNDA22_HOLD, nullptr) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_direct(engine, UNDA22_HOLD, &boundary) == UNDA22_OK && boundary == 768000);
+   CHECK(unda22_direct(engine, UNDA22_FLOW, &boundary) == UNDA22_OK && boundary == 768000);
    CHECK(unda22_render(engine, full.data(), full.size(), frames) == UNDA22_OK);
+   CHECK(unda22_event(engine) != 0);
    CHECK(unda22_reset(engine) == UNDA22_OK);
    for(uint32_t offset = 0; offset < frames;)
    {
@@ -137,6 +146,7 @@ void play_music()
       offset += count;
    }
    CHECK(full == split);
+   CHECK(unda22_direct(engine, UNDA22_MOVE, &boundary) == UNDA22_OK && boundary == 1536000);
    float peak = 0;
    for(auto sample : full)
    {

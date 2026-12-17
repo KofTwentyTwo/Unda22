@@ -47,7 +47,7 @@
          "configuration": "Release",
          "filter": {
             "exclude": {
-               "label": "^(hardware|study|candidate)$"
+               "label": "^(hardware|study|candidate|continuity|mix)$"
             }
          },
          "output": {
@@ -102,6 +102,78 @@
             }
          },
          "output": {
+            "verbosity": "verbose"
+         },
+         "execution": {
+            "noTestsAction": "error"
+         }
+      },
+      {
+         "name": "windows-mix",
+         "displayName": "Silent packet comparison on 44.1 and 48 kHz endpoints",
+         "configurePreset": "windows-x64",
+         "configuration": "Release",
+         "filter": {
+            "include": {
+               "label": "^mix$"
+            }
+         },
+         "output": {
+            "verbosity": "verbose"
+         },
+         "execution": {
+            "noTestsAction": "error"
+         }
+      },
+      {
+         "name": "windows-continuity",
+         "displayName": "Muted endpoint and resource trace (65 seconds)",
+         "configurePreset": "windows-x64",
+         "configuration": "Release",
+         "filter": {
+            "include": {
+               "name": "^continuity\\.65$"
+            }
+         },
+         "output": {
+            "verbosity": "verbose"
+         },
+         "execution": {
+            "noTestsAction": "error"
+         }
+      },
+      {
+         "name": "windows-workday",
+         "displayName": "Muted endpoint and resource trace (28800 seconds)",
+         "configurePreset": "windows-x64",
+         "configuration": "Release",
+         "filter": {
+            "include": {
+               "name": "^continuity\\.28800$"
+            }
+         },
+         "output": {
+            "maxPassedTestOutputSize": 4194304,
+            "maxFailedTestOutputSize": 4194304,
+            "verbosity": "verbose"
+         },
+         "execution": {
+            "noTestsAction": "error"
+         }
+      },
+      {
+         "name": "windows-stability",
+         "displayName": "Muted endpoint and resource trace (86400 seconds)",
+         "configurePreset": "windows-x64",
+         "configuration": "Release",
+         "filter": {
+            "include": {
+               "name": "^continuity\\.86400$"
+            }
+         },
+         "output": {
+            "maxPassedTestOutputSize": 4194304,
+            "maxFailedTestOutputSize": 4194304,
             "verbosity": "verbose"
          },
          "execution": {

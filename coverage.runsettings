@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Measure all handwritten Core code. MVVM and JSON generator output is tool-owned. -->
+<RunSettings>
+   <DataCollectionRunSettings>
+      <DataCollectors>
+         <DataCollector friendlyName="XPlat Code Coverage">
+            <Configuration>
+               <Format>cobertura</Format>
+               <ExcludeByAttribute>GeneratedCodeAttribute</ExcludeByAttribute>
+            </Configuration>
+         </DataCollector>
+      </DataCollectors>
+   </DataCollectionRunSettings>
+</RunSettings>

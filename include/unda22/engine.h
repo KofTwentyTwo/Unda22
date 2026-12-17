@@ -31,6 +31,10 @@ extern "C"
 #define UNDA22_CONTENT_REVISION 2u
 #define UNDA22_SAMPLE_RATE 48000u
 #define UNDA22_CHANNELS 2u
+#define UNDA22_CONTINUE 0u
+#define UNDA22_HOLD 1u
+#define UNDA22_FLOW 2u
+#define UNDA22_MOVE 3u
 
 
 
@@ -67,6 +71,14 @@ UNDA22_API uint32_t unda22_abi_version(void);
 
 
 /*******************************************************************************
+ ** Read on the render owner only. The last sixteenth packs bass, pluck,
+ ** lead and energy from the least significant byte to the most significant.
+ ******************************************************************************/
+UNDA22_API uint32_t unda22_event(const unda22_engine* engine);
+
+
+
+/*******************************************************************************
  ** Pass UNDA22_ABI_VERSION and an empty handle slot. Failure preserves the slot.
  ** The DLL owns the allocation. Serialize calls on a given handle.
  ******************************************************************************/
@@ -79,6 +91,14 @@ UNDA22_API unda22_status unda22_create(uint32_t abi_version, unda22_engine** des
  ** are valid, including zero. Call on the owning worker before rendering.
  ******************************************************************************/
 UNDA22_API unda22_status unda22_start(unda22_engine* engine, uint64_t seed);
+
+
+
+/*******************************************************************************
+ ** Request a hold, release or one new direction on the render owner.
+ ** Return the first source frame affected. The opening phrase always plays.
+ ******************************************************************************/
+UNDA22_API unda22_status unda22_direct(unda22_engine* engine, uint32_t action, uint64_t* boundary);
 
 
 

@@ -6,8 +6,15 @@
       "evidence": "docs/security/threat-model.md"
    },
    "fuzzing": {
-      "applicability": "not-applicable",
-      "reason": "The native CLI validates fixed options and two bounded decimal values. No native parser reads external content. Offline developer tooling processes only the generated study.",
+      "applicability": "required",
+      "reason": "Untrusted release metadata, checksum manifests and Velopack archives must fail closed before staging or extraction.",
+      "targets": [
+         "src/Unda22.Core/UpdateFeed.cs",
+         "src/Unda22.Core/UpdateInventory.cs",
+         "tools/Assert-PackageBytes.ps1"
+      ],
+      "command": "pwsh -NoProfile -NonInteractive -File ./tools/Test-Windows.ps1",
+      "workflow": ".gitea/workflows/build.yaml",
       "evidence": "docs/security/fuzzing.md"
    }
 }

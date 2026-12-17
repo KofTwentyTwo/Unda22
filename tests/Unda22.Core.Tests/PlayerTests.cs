@@ -1,0 +1,366 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+namespace Unda22.Core.Tests;
+
+/// <summary>Exercise the UI contract without starting a window or an audible endpoint.</summary>
+public sealed class PlayerTests
+{
+   /// <summary>Suspend can arrive while the UI thread is still displaying Playing.</summary>
+   [Fact]
+   public async Task SuspendStopsTheOutputBeforeTheUiCatchesUp()
+   {
+      var audio = new MemoryPlayer { Connected = true, Held = true };
+      using var model = new PlayerViewModel(() => audio, 35);
+      model.Play();
+      int notifications = 0;
+      model.PropertyChanged += (_, _) => notifications++;
+      await Task.Run(model.SuspendOutput);
+      Assert.Equal(PlaybackState.Lost, audio.Read().State);
+      Assert.Equal(0, notifications);
+      Assert.Equal(PlaybackState.Playing, model.Snapshot.State);
+      model.MediaRequest(playing: true);
+      Assert.Equal(PlaybackState.Lost, model.Snapshot.State);
+      Assert.Contains("Check your audio output", model.Status, StringComparison.Ordinal);
+      Assert.Equal(35, model.Volume);
+      Assert.Equal("Release", model.HoldLabel);
+      model.ToggleCommand.Execute(null);
+      Assert.Equal(PlaybackState.Playing, model.Snapshot.State);
+      model.Dispose();
+      await Task.Run(model.SuspendOutput);
+      Assert.Equal(1, audio.Interruptions);
+   }
+
+
+
+   /// <summary>A queued hardware key must not clear route loss during the UI polling interval.</summary>
+   [Theory]
+   [InlineData(true)]
+   [InlineData(false)]
+   public void MediaCommandCannotClearAnUnobservedFault(bool play)
+   {
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, 17);
+      model.Play();
+      audio.Interrupt();
+      Assert.True(model.IsPlaying);
+      model.MediaRequest(play);
+      Assert.Equal(PlaybackState.Lost, audio.Read().State);
+      Assert.False(model.MediaKeysEnabled);
+      Assert.False(model.IsPlaying);
+      Assert.Equal("Play", model.ActionText);
+   }
+
+
+
+   /// <summary>A replaced endpoint cannot be accepted by a hardware media key during an ordinary pause.</summary>
+   [Fact]
+   public void ChangedOutputRequiresDeliberatePlayAfterPause()
+   {
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, 34);
+      model.Play();
+      model.StayCommand.Execute(null);
+      model.Pause();
+      audio.RouteChanged = true;
+      model.MediaRequest(playing: true);
+      Assert.Equal(PlaybackState.Lost, model.Snapshot.State);
+      Assert.Contains("Check your audio output", model.Status, StringComparison.Ordinal);
+      Assert.Equal("Cancel hold", model.HoldLabel);
+      Assert.Equal(34, model.Volume);
+      model.MediaRequest(playing: true);
+      Assert.False(model.IsPlaying);
+      model.ToggleCommand.Execute(null);
+      Assert.True(model.IsPlaying);
+      Assert.Equal("Cancel hold", model.HoldLabel);
+      Assert.Equal(0.34f, audio.Gain);
+   }
+
+
+
+   /// <summary>Media keys can control a deliberate session but cannot start one at launch or wake.</summary>
+   [Fact]
+   public void OnlyTheListenerCanStartOrRearmTheMediaSession()
+   {
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, 10);
+      model.SuspendOutput();
+      model.MediaRequest(playing: true);
+      Assert.Equal("Ready", model.Status);
+      Assert.False(model.MediaKeysEnabled);
+      audio.Connected = true;
+      Assert.False(model.IsPlaying);
+      model.Play();
+      model.MediaRequest(playing: false);
+      Assert.False(model.IsPlaying);
+      model.MediaRequest(playing: true);
+      Assert.True(model.IsPlaying);
+      model.Pause();
+      Assert.Equal("Paused", model.Status);
+      Assert.True(model.MediaKeysEnabled);
+      model.SuspendOutput();
+      Assert.True(model.MediaKeysEnabled);
+      model.Refresh();
+      Assert.False(model.MediaKeysEnabled);
+      Assert.Contains("Check your audio output", model.Status, StringComparison.Ordinal);
+      model.MediaRequest(playing: true);
+      Assert.False(model.IsPlaying);
+      Assert.Equal(0, audio.Interruptions);
+      model.Play();
+      Assert.True(model.IsPlaying);
+      Assert.True(model.MediaKeysEnabled);
+      Assert.Equal("Playing", model.Status);
+   }
+
+
+
+   /// <summary>Silent startup. Pause never resets the session. A lost device requires deliberate Play.</summary>
+   [Fact]
+   public void TransportRetainsPositionAndGain()
+   {
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, 20);
+      Assert.Equal("Play", model.ActionText);
+      Assert.Equal(0.2f, audio.Gain);
+      model.ToggleCommand.Execute(null);
+      Assert.Equal("Pause", model.ActionText);
+      Assert.Equal("\uE769", model.ActionGlyph);
+      Assert.Equal("Starting", model.Status);
+      audio.Connected = true;
+      model.Refresh();
+      Assert.Equal("Playing", model.Status);
+      Assert.Equal("48 kHz float  ·  Windows\u00A0mix 44.1\u00A0kHz", model.Quality);
+      model.Pause();
+      Assert.Equal("Paused", model.Status);
+      model.Play();
+      model.Volume = 0;
+      Assert.Equal(0, audio.Gain);
+      Assert.True(model.IsPlaying);
+      model.ToggleCommand.Execute(null);
+      Assert.False(model.IsPlaying);
+      model.Play();
+      model.SuspendOutput();
+      model.Refresh();
+      Assert.Contains("output", model.Status, StringComparison.Ordinal);
+      Assert.False(model.IsPlaying);
+      model.Refresh();
+      Assert.Equal(1, audio.Interruptions);
+      model.Play();
+      Assert.True(model.IsPlaying);
+      model.Pause();
+      model.SuspendOutput();
+      model.Refresh();
+      Assert.Equal(1, audio.Interruptions);
+      model.Dispose();
+      Assert.True(audio.IsDisposed);
+      model.Play();
+      model.Refresh();
+   }
+
+
+
+   /// <summary>Restore the same linear gain after toggling mute while playing.</summary>
+   [Fact]
+   public void MuteKeepsTheGroove()
+   {
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, 0);
+      model.Play();
+      model.Volume = 42;
+      Assert.Equal("42%", model.VolumeLabel);
+      Assert.Equal("Mute", model.MuteLabel);
+      Assert.Equal("\uE767", model.VolumeGlyph);
+      model.ToggleMuteCommand.Execute(null);
+      Assert.Equal("Unmute", model.MuteLabel);
+      Assert.Equal("\uE74F", model.VolumeGlyph);
+      Assert.Equal(0, audio.Gain);
+      model.ToggleMuteCommand.Execute(null);
+      Assert.Equal(0.42f, audio.Gain);
+      Assert.True(model.IsPlaying);
+   }
+
+
+
+   /// <summary>Missing, incompatible and unavailable installations present an actionable message.</summary>
+   [Theory]
+   [InlineData(0)]
+   [InlineData(1)]
+   [InlineData(2)]
+   [InlineData(3)]
+   public void FailedStartup(int failure)
+   {
+      using var model = new PlayerViewModel(() => throw failure switch
+      {
+         0 => new DllNotFoundException(),
+         1 => new EntryPointNotFoundException(),
+         2 => new NotSupportedException(),
+         _ => new InvalidOperationException(),
+      }, 30);
+      Assert.False(model.ToggleCommand.CanExecute(null));
+      Assert.False(model.IsPlaying);
+      Assert.Contains("Unda22", model.Status, StringComparison.Ordinal);
+      model.Refresh();
+      model.Play();
+      model.Pause();
+      model.SuspendOutput();
+      model.Refresh();
+   }
+
+
+
+   /// <summary>Use the real DLL and force an ABI mismatch. Never submit audible data.</summary>
+   [Fact]
+   public void RealHandleRejectsStaleAbi()
+   {
+      Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 0));
+      Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 3));
+      using var output = NativePlayer.Open(22);
+      output.SetVolume(0);
+      Assert.Equal(48000u, output.Read().SourceRate);
+      output.Request(PhraseRequest.Hold);
+      Assert.Equal(PhraseRequest.Hold, output.Read().Pending);
+      output.SetPlaying(true);
+      output.Interrupt();
+      output.Resume();
+      Assert.Equal(PlaybackState.Lost, output.Read().State);
+      output.SetPlaying(false);
+      Assert.Throws<InvalidOperationException>(() => output.SetVolume(-1));
+      output.Dispose();
+      Assert.Throws<ObjectDisposedException>(() => output.Read());
+   }
+
+
+
+   /// <summary>Read the real ABI through the production constructor, including the paused controls.</summary>
+   [Fact]
+   public void StartsQuietly()
+   {
+      using var model = new PlayerViewModel(22, double.NaN);
+      Assert.Equal(20, model.Volume);
+      Assert.Equal("Ready", model.Status);
+      Assert.Equal("Play", model.ActionText);
+      Assert.Equal("\uE768", model.ActionGlyph);
+      PlaybackInfo fresh = model.Snapshot;
+      Assert.Equal(0u, fresh.Active);
+      Assert.Equal(0u, fresh.MixChannels);
+      Assert.Equal(0u, fresh.MixBits);
+      Assert.Equal(0, fresh.DeviceError);
+      Assert.Equal(0UL, fresh.Underruns);
+      Assert.Equal(0UL, fresh.LateRenders);
+      Assert.Equal(0u, fresh.BufferedFrames);
+      Assert.Equal(0u, fresh.MusicalEvent);
+      Assert.Equal(72, System.Runtime.InteropServices.Marshal.SizeOf<PlaybackInfo>());
+   }
+
+
+
+   /// <summary>Show queued, held and moving states without consuming changes while paused.</summary>
+   [Fact]
+   public void DirectionCommandsUseAudibleFeedback()
+   {
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, 10);
+      Assert.Equal("Stay here", model.HoldLabel);
+      model.StayCommand.Execute(null);
+      Assert.Equal(PhraseRequest.Hold, audio.Pending);
+      Assert.Equal("Cancel hold", model.HoldLabel);
+      model.StayCommand.Execute(null);
+      Assert.Equal(PhraseRequest.Flow, audio.Pending);
+      audio.Pending = PhraseRequest.None;
+      audio.Held = true;
+      model.Refresh();
+      Assert.Equal("Release", model.HoldLabel);
+      model.StayCommand.Execute(null);
+      Assert.Equal("Keep holding", model.HoldLabel);
+      model.StayCommand.Execute(null);
+      Assert.Equal(PhraseRequest.Hold, audio.Pending);
+      model.MoveCommand.Execute(null);
+      model.Pause();
+      Assert.False(model.MoveCommand.CanExecute(null));
+      Assert.False(model.StayCommand.CanExecute(null));
+      Assert.Equal("Move queued", model.MoveLabel);
+      model.Play();
+      Assert.Equal(PhraseRequest.Move, model.Snapshot.Pending);
+      audio.Held = false;
+      audio.Pending = PhraseRequest.None;
+      model.Refresh();
+      Assert.Equal("Move on", model.MoveLabel);
+      Assert.True(model.StayCommand.CanExecute(null));
+   }
+
+
+
+   /// <summary>A simulated destination lets controls observe failure with no OS settings change.</summary>
+   private sealed class MemoryPlayer : IPlayer
+   {
+      private PlaybackState _state;
+      internal PhraseRequest Pending { get; set; }
+      internal bool Held { get; set; }
+
+
+
+      /// <summary>Simulate a confirmed Windows format.</summary>
+      internal bool Connected { get; set; }
+
+
+
+      /// <summary>Simulate an output change while the endpoint is closed.</summary>
+      internal bool RouteChanged { get; set; }
+
+
+
+      /// <summary>Resume only the previously accepted destination.</summary>
+      public void Resume() => _state = RouteChanged ? PlaybackState.Lost : PlaybackState.Playing;
+
+
+
+      /// <summary>Last requested gain.</summary>
+      internal float Gain { get; private set; }
+
+
+
+      /// <summary>Track ownership in the test.</summary>
+      internal bool IsDisposed { get; private set; }
+
+
+
+      /// <summary>Count explicit suspends.</summary>
+      internal int Interruptions { get; private set; }
+
+
+
+      /// <inheritdoc/>
+      public void SetVolume(float gain) => Gain = gain;
+
+
+
+      /// <inheritdoc/>
+      public void SetPlaying(bool playing) => _state = playing ? PlaybackState.Playing : PlaybackState.Paused;
+
+
+
+      /// <inheritdoc/>
+      public PlaybackInfo Read() => new() { State = _state, Pending = Pending, Held = Held ? 1u : 0, SourceRate = 48000, Active = Connected ? 1u : 0, MixRate = Connected ? 44100u : 0, Position = Connected ? 120u : 0 };
+
+
+
+      /// <inheritdoc/>
+      public void Request(PhraseRequest direction) => Pending = direction;
+
+
+
+      /// <inheritdoc/>
+      public void Interrupt()
+      {
+         ++Interruptions;
+         _state = PlaybackState.Lost;
+      }
+
+
+
+      /// <inheritdoc/>
+      public void Dispose() => IsDisposed = true;
+   }
+}

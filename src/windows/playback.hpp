@@ -20,6 +20,44 @@ static_assert(std::atomic<uint64_t>::is_always_lock_free && std::atomic<float>::
 
 
 /*******************************************************************************
+ ** Keep four seconds of tagged sixteenths, longer than the maximum queue.
+ ** A single atomic word couples the musical event to its position in the score.
+ ******************************************************************************/
+class EventHistory
+{
+ public:
+   /*******************************************************************************
+    ** Publish before making the corresponding audio packet readable.
+    ******************************************************************************/
+   void publish(uint64_t end, uint32_t event) noexcept
+   {
+      const auto tick = (end - 1) / 6000;
+      events_[tick % events_.size()].store((tick << 32) | event);
+   }
+
+
+
+   /*******************************************************************************
+    ** Ignore a stale slot if a slow observer has fallen behind the producer.
+    ******************************************************************************/
+   uint32_t at(uint64_t submitted) const noexcept
+   {
+      if(!submitted)
+      {
+         return 0;
+      }
+      const auto tick = (submitted - 1) / 6000;
+      const auto word = events_[tick % events_.size()].load();
+      return (word >> 32) == static_cast<uint32_t>(tick) ? static_cast<uint32_t>(word) : 0u;
+   }
+
+ private:
+   std::array<std::atomic<uint64_t>, 32> events_{};
+};
+
+
+
+/*******************************************************************************
  ** A volume change or pause interpolates over 5 ms. It never changes the
  ** producer's mix or moves the read position after the fade reaches silence.
  ******************************************************************************/
@@ -186,12 +224,38 @@ class Playback
 
 
    /*******************************************************************************
+    ** Only a paused player can resume. The route restriction and state
+    ** transition must be one atomic operation with respect to device loss.
+    ******************************************************************************/
+   bool resume() noexcept
+   {
+      uint32_t paused = UNDA22_PAUSED;
+      return state_.compare_exchange_strong(paused, resume_only);
+   }
+
+
+
+   /*******************************************************************************
+    ** Only an explicit Play can select a replacement endpoint.
+    ******************************************************************************/
+   bool accepts(bool same_device) const noexcept
+   {
+      const auto command = state_.load();
+      return command == UNDA22_PLAYING || (command == resume_only && same_device);
+   }
+
+
+
+   /*******************************************************************************
     ** Never clear a device fault with a delayed pause.
     ******************************************************************************/
    void pause() noexcept
    {
-      uint32_t playing = UNDA22_PLAYING;
-      state_.compare_exchange_strong(playing, UNDA22_PAUSED);
+      auto command = state_.load();
+      if(command == UNDA22_PLAYING || command == resume_only)
+      {
+         state_.compare_exchange_strong(command, UNDA22_PAUSED);
+      }
    }
 
 
@@ -221,7 +285,8 @@ class Playback
     ******************************************************************************/
    uint32_t state() const noexcept
    {
-      return state_.load();
+      const auto command = state_.load();
+      return command == resume_only ? UNDA22_PLAYING : command;
    }
 
 
@@ -257,6 +322,7 @@ class Playback
    }
 
  private:
+   static constexpr uint32_t resume_only = 3;
    std::atomic<uint64_t> write_{0};
    std::array<float, capacity * 2> buffer_{};
    std::atomic<uint64_t> read_{0};

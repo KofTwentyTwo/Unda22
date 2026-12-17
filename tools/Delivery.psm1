@@ -1,0 +1,749 @@
+# Copyright (c) 2026 James Maes (KofTwentyTwo)
+# SPDX-License-Identifier: MIT
+#Requires -Version 7.4
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+<#
+.SYNOPSIS
+Resolve an exact tag into an installed identity without accepting branches or version metadata.
+#>
+function Get-UndaRelease
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [string]$Tag)
+
+   $number = '(?:0|[1-9][0-9]*)'
+   $identifier = "(?:$number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+   if($Tag.Length -gt 96 -or $Tag -cnotmatch "\Av$number\.$number\.$number(?<pre>-$identifier(?:\.$identifier)*)?\z")
+   {
+      throw 'Invalid release tag. Use vMAJOR.MINOR.PATCH with an optional prerelease suffix.'
+   }
+   $dev = $Matches.ContainsKey('pre')
+   [pscustomobject]@{
+      Version = $Tag.Substring(1)
+      Channel = $dev ? 'dev' : 'stable'
+      Id      = $dev ? 'Unda22.dev' : 'Unda22'
+      Title   = $dev ? 'Unda22 Dev' : 'Unda22'
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Verify a new Velopack output directory before selecting the files for listeners.
+.DESCRIPTION
+Reject unexpected assets and deltas. No prior signed package is available for the first release.
+#>
+function Get-UndaPayload
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [psobject]$Release,
+      [Parameter(Mandatory)] [string]$Directory
+   )
+
+   $channel = $Release.Channel
+   $prefix = "$($Release.Id)-$channel"
+   $full = "$($Release.Id)-$($Release.Version)-$channel-full.nupkg"
+   $feed = "releases.$channel.json"
+   $files = @("$prefix-Setup.exe", "$prefix-Portable.zip", $full, $feed)
+   $expected = $files + @("assets.$channel.json", "RELEASES-$channel")
+   $found = @(Get-ChildItem -Force -LiteralPath $Directory)
+   if($found.Count -ne $expected.Count -or $found.Where({
+            $_.Name -cnotin $expected -or $_.PSIsContainer -or $_.LinkType -or !$_.Length
+         }).Count)
+   {
+      throw 'Missing, empty or unexpected file in the package inventory.'
+   }
+
+   $package = Get-Item -LiteralPath (Join-Path $Directory $full)
+   $index = Get-Content -LiteralPath (Join-Path $Directory $feed) -Raw | ConvertFrom-Json
+   $asset = $index.Assets[0]
+   if($index.Assets.Count -ne 1 -or $asset.Type -cne 'Full' -or $asset.FileName -cne $full -or
+      $asset.Version -cne $Release.Version -or $asset.PackageId -cne $Release.Id -or
+      $asset.Size -ne $package.Length -or $asset.SHA256 -ne (Get-FileHash -LiteralPath $package.FullName -Algorithm SHA256).Hash)
+   {
+      throw 'The channel feed does not describe the exact full package.'
+   }
+   foreach($name in $files)
+   {
+      Get-Item -LiteralPath (Join-Path $Directory $name)
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Require one complete, underrun-free shared-mode comparison at each Windows mix rate.
+#>
+function Assert-UndaMix
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [string]$Report)
+
+   [xml]$data = Get-Content -LiteralPath $Report -Raw
+   $suite = $data.SelectSingleNode("/testsuite[@tests='2' and @failures='0' and @skipped='0' and not(@errors != '0') and not(@disabled != '0') and count(testcase)=2]")
+   if(!$suite) { throw 'Expected two successful Windows mix results.' }
+   $decimal = '[0-9]+\.[0-9]+'
+   foreach($rate in 44100, 48000)
+   {
+      $output = $suite.SelectSingleNode("testcase[@name='mix.$rate' and @status='run' and not(failure or error or skipped) and count(system-out)=1]/system-out")
+      if(!$output -or $output.InnerText.Trim() -cnotmatch "\Amix $rate Hz, 96000 frames, [1-9][0-9]* packets, $decimal s, first refill $decimal ms, reported latency $decimal ms, process CPU $decimal%, queue underruns 0\z")
+      {
+         throw "Missing or invalid mix result for $rate Hz."
+      }
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Require full source-line coverage across the production build and isolated fault probe.
+#>
+function Assert-UndaNativeCoverage
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [string]$Report)
+
+   [xml]$results = Get-Content -Raw -LiteralPath $Report
+   foreach($component in 'engine', 'cli')
+   {
+      $entry = $component -eq 'engine' ? 'engine.cpp' : 'main.c'
+      $found = $false
+      $lines = @{}
+      foreach($type in $results.SelectNodes('//class'))
+      {
+         $source = $type.filename.Replace('\', '/')
+         if($source -match "(?:^|/)src/$component/")
+         {
+            foreach($line in $type.SelectNodes('lines/line'))
+            {
+               $found = $found -or $source.EndsWith("/$entry", [StringComparison]::OrdinalIgnoreCase)
+               $key = "$source@$($line.number)"
+               $lines[$key] = $lines[$key] -or [int]$line.hits -gt 0
+            }
+         }
+      }
+      $covered = @($lines.Values | Where-Object { $_ }).Count
+      Write-Output "$component coverage $covered/$($lines.Count)"
+      if(!$found -or !$lines.Count -or $covered -ne $lines.Count)
+      {
+         throw "Missing or insufficient $component coverage"
+      }
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Check the recorded wall time, audio clock and actual presents before accepting a live phase.
+#>
+function Read-SurfacePhase
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([Parameter(Mandatory)] [string]$Line, [Parameter(Mandatory)] [double]$MinimumSeconds)
+
+   $pattern = '^Surface (?<state>[a-z]+) (?<width>[0-9]+)x(?<height>[0-9]+), (?<time>[0-9]+\.[0-9]{3}) s, '
+   $pattern += '(?<draws>[0-9]+) presents, (?<fps>[0-9]+\.[0-9]{2}) FPS, target (?<rate>0|12|30|60), '
+   $pattern += '(?<frames>[0-9]+) frames, 0 underruns, [0-9]+ late renders$'
+   if($Line -cnotmatch $pattern) { throw 'Incomplete playback measurement or nonzero underruns.' }
+
+   $seconds = [double]$Matches.time
+   $draws = [long]$Matches.draws
+   $frames = [long]$Matches.frames
+   $target = [int]$Matches.rate
+   $state = $Matches.state
+   if($seconds -lt $MinimumSeconds) { throw 'Short playback measurement.' }
+   $fps = $draws / $seconds
+   if([math]::Abs($fps - [double]$Matches.fps) -gt 0.005001) { throw 'Inconsistent playback frame rate.' }
+
+   if($state -ceq 'visible')
+   {
+      if(![int]$Matches.width -or ![int]$Matches.height -or !$target -or
+         $fps -lt $target * 0.90 -or $fps -gt $target * 1.10)
+      {
+         throw 'Visible playback missed its presentation target.'
+      }
+   }
+   elseif($draws) { throw 'Unexpected presents outside visible playback.' }
+
+   if($state -ceq 'paused')
+   {
+      if($frames) { throw 'Playback advanced during the pause.' }
+   }
+   elseif($frames / $seconds -lt 45500 -or $frames / $seconds -gt 50500)
+   {
+      throw 'Playback phase clock outside the allowed range.'
+   }
+   return $state
+}
+
+
+
+<#
+.SYNOPSIS
+Check both isolated renderer failures and require the same audio clock across each live attempt.
+#>
+function Assert-GraphicsRecovery
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [xml]$Report, [switch]$Live)
+
+   foreach($file in 'Unda22.Graphics.dll', 'Vortice.Direct3D11.dll')
+   {
+      $name = 'Unda22.UiTests.LaunchTests.MissingGraphicsKeepsPlayerUsable(missing: "' + $file + '")'
+      $cases = $Report.SelectNodes("//*[local-name()='UnitTestResult' and @testName='$name' and @outcome='Passed']")
+      if($cases.Count -ne 1) { throw "Expected one graphics recovery result for $file." }
+      $records = $cases[0].SelectNodes("./*[local-name()='Output']/*[local-name()='StdOut']")
+      if($records.Count -ne 1) { throw "Missing graphics recovery output for $file." }
+      $lines = $records[0].InnerText -split '\r?\n'
+      if(($lines -cmatch '^Live region\b') -join ' ' -cne 'Live region - visuals unavailable' -or
+         ($lines -cmatch '^Graphics recovery -') -join ' ' -cne "Graphics recovery - $file")
+      {
+         throw "Incorrect graphics recovery result for $file."
+      }
+      if(!$Live) { continue }
+      $states = foreach($row in ($lines -cmatch '^Surface\b'))
+      {
+         Read-SurfacePhase -Line $row -MinimumSeconds 1.2
+      }
+      $clock = @($lines -cmatch '^Audio across failure')
+      if(($states -join ' ') -cne 'off off' -or $clock.Count -ne 1 -or
+         $clock[0] -cnotmatch '^Audio across failure ([0-9]+\.[0-9]{3}) s, ([0-9]+) frames, 0 presents, 0 underruns, 0 late renders$')
+      {
+         throw "Incomplete playback evidence across graphics failure for $file."
+      }
+      $seconds = [double]$Matches[1]
+      $frames = [long]$Matches[2]
+      if($seconds -lt 1.2 -or $frames / $seconds -lt 45500 -or $frames / $seconds -gt 50500)
+      {
+         throw "Unexpected playback clock across graphics failure for $file."
+      }
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Fail a requested suite on missing, filtered-out, skipped or incomplete test cases.
+#>
+function Assert-UndaTestRun
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Path,
+      [Parameter(Mandatory)] [ValidateRange(1, 100000)] [int]$Minimum,
+      [switch]$Live,
+      [switch]$Pointer,
+      [string]$Player,
+      [switch]$UpdateDialogs,
+      [switch]$Layout,
+      [string]$StagingReceipt,
+      [switch]$Portable
+   )
+
+   if($Pointer -and !$Live) { throw 'Pointer verification requires live playback.' }
+   [xml]$report = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop
+   $summary = $report.TestRun.ResultSummary
+   $counts = $summary.Counters
+   if($summary.outcome -notin 'Passed', 'Completed' -or [int]$counts.total -lt $Minimum -or
+      $counts.total -ne $counts.executed -or $counts.passed -ne $counts.total)
+   {
+      throw "Failed or incomplete test suite in $Path. Expected at least $Minimum passing tests and no skips."
+   }
+   if($Layout)
+   {
+      $cases = $report.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Passed']")
+      foreach($sample in '320, percent: 100', '320, percent: 200', '340, percent: 125', '440, percent: 200', '460, percent: 150', '640, percent: 200')
+      {
+         $name = "Unda22.UiTests.LayoutTests.FitsPlayerText(width: $sample)"
+         if(@($cases.Where({ $_.testName -ceq $name })).Count -ne 1)
+         {
+            throw "Missing or duplicate player layout $sample in $Path."
+         }
+      }
+   }
+   if($UpdateDialogs)
+   {
+      $cases = $report.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Passed']")
+      foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure')
+      {
+         $name = 'Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: "' + $scenario + '")'
+         if(@($cases.Where({ $_.testName -ceq $name })).Count -ne 1)
+         {
+            throw "Missing or duplicate update dialog case $scenario in $Path."
+         }
+      }
+   }
+   if($StagingReceipt)
+   {
+      if($StagingReceipt -cnotmatch '\AStaged (\S+ [0-9A-F]{64} [0-9A-F]{64})\z')
+      {
+         throw 'Invalid expected staging receipt.'
+      }
+      $expected = @{
+         'UpdateFeedTests.StagesDevelopmentSetup'                     = $StagingReceipt
+         'InstalledUpdatesTests.RetriesFailedHandoffWithFreshConsent' = "Retried $($Matches[1])"
+      }
+      foreach($test in $expected.Keys)
+      {
+         $case = "//*[local-name()='UnitTestResult' and @testName='Unda22.Core.Tests.$test' and @outcome='Passed']"
+         $receipts = $report.SelectNodes("$case/*[local-name()='Output']/*[local-name()='StdOut']")
+         if($report.SelectNodes($case).Count -ne 1 -or $receipts.Count -ne 1 -or $receipts[0].InnerText.Trim() -cne $expected[$test])
+         {
+            throw "Missing or incorrect staging receipt for $test in $Path."
+         }
+      }
+   }
+   if($Portable)
+   {
+      $launcher = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LaunchTests.StartsThroughPortableLauncher' and @outcome='Passed']"
+      if($report.SelectNodes($launcher).Count -ne 1) { throw "Missing portable launcher result in $Path." }
+   }
+   if($Live -or $Player)
+   {
+      Assert-GraphicsRecovery -Report $report -Live:$Live
+      $pattern = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' and @outcome='Passed']/*[local-name()='Output']/*[local-name()='StdOut']"
+      $receipts = $report.SelectNodes($pattern)
+      $output = if($receipts.Count -eq 1) { $receipts[0] }
+      if($Player -and (!$output -or $output.InnerText -cnotmatch '(?m)^Tray registration - present, removed, restored, released on Quit\r?$'))
+      {
+         throw "Missing tray registration and shutdown evidence in $Path."
+      }
+      if($Player)
+      {
+         $directory = Split-Path -LiteralPath $Player
+         $files = 'Unda22.exe', 'Unda22.dll', 'Unda22.Core.dll', 'Unda22.Graphics.dll', 'unda22_player.dll', 'unda22_engine.dll'
+         $expected = foreach($file in $files)
+         {
+            $hash = (Get-FileHash -LiteralPath (Join-Path $directory $file) -Algorithm SHA256 -ErrorAction Stop).Hash
+            "Player $file $hash"
+         }
+         $actual = $output.InnerText -split '\r?\n' -cmatch '^Player\b'
+         if((Split-Path -Leaf $Player) -cne $files[0] -or ($actual -join "`n") -cne ($expected -join "`n"))
+         {
+            throw "Missing or mismatched player binary evidence in $Path."
+         }
+         $lines = $output.InnerText -split '\r?\n'
+         $saved = @($lines -cmatch '^Compact save\b')
+         if($saved.Count -ne 1 -or $saved[0] -cnotmatch '^Compact save - ([1-9][0-9]*)x([1-9][0-9]*) pixels at ([1-9][0-9]*) DPI$' -or
+            [Math]::Abs([double]$Matches[1] - 340 * [double]$Matches[3] / 96) -gt 1 -or
+            [Math]::Abs([double]$Matches[2] - 360 * [double]$Matches[3] / 96) -gt 1)
+         {
+            throw "Missing or inconsistent compact window size in $Path."
+         }
+         $restart = @($lines -cmatch '^Restart\b')
+         if($restart.Count -ne 1 -or $restart[0] -cne 'Restart - compact bounds and volume restored, ready without playback')
+         {
+            throw "Missing or incorrect player restart evidence in $Path."
+         }
+         $order = 'Transport Mute Volume Stay Move Visuals Quit'
+         $layouts = foreach($entry in [regex]::Matches($output.InnerText, "(?m)^Keyboard ([a-z]+) - $order\r?$"))
+         {
+            $entry.Groups[1].Value
+         }
+         if(($layouts -join ' ') -cne 'normal compact')
+         {
+            throw "Missing keyboard traversal in both player layouts in $Path."
+         }
+      }
+   }
+   if($Live)
+   {
+      $phases = if($output)
+      {
+         $minimumSeconds = 3.5
+         foreach($line in ($output.InnerText -split '\r?\n' -cmatch '^Surface\b'))
+         {
+            Read-SurfacePhase -Line $line -MinimumSeconds $minimumSeconds
+            $minimumSeconds = 1.2
+         }
+      }
+      if(($phases -join ' ') -cne 'visible hidden visible covered visible off tray off visible off visible off visible off visible paused off visible paused off')
+      {
+         throw "Missing or out-of-order desktop playback phases in $Path."
+      }
+      $expected = @(
+         'Idle controls - hidden, keyboard focus, hidden'
+         if($Pointer) { 'Pointer - revealed Exit on the test display' }
+         'Hide visuals - player dismissed the scene during playback'
+         'Exit full screen - scene button returned to audio'
+         'Escape - returned to audio from idle with original player bounds'
+         'Live region - output check and Play after suspend'
+         'Live region - output check and Play after automatic wake'
+         'Live region - pause and output check'
+         'Media keys - restored after Play, released after waking from pause'
+      )
+      $actual = $output.InnerText -split '\r?\n' -cmatch '^(?:Idle controls|Pointer|Hide visuals|Exit full screen|Escape|Live region|Media keys) -'
+      if(($actual -join "`n") -cne ($expected -join "`n"))
+      {
+         throw "Missing or out-of-order playback control results in $Path."
+      }
+      $recoveries = @($output.InnerText -split '\r?\n' -cmatch '^Recovery\b')
+      $causes = 'suspend', 'automatic wake'
+      if($recoveries.Count -ne $causes.Count) { throw "Missing or repeated playback recovery in $Path." }
+      $previous = 0L
+      for($index = 0; $index -lt $causes.Count; ++$index)
+      {
+         $cause = $causes[$index]
+         if($recoveries[$index] -cnotmatch "\ARecovery after $cause paused at ([1-9][0-9]*), resumed through ([1-9][0-9]*)\z" -or
+            [long]$Matches[1] -lt $previous -or [long]$Matches[2] -le [long]$Matches[1])
+         {
+            throw "Invalid playback recovery after $cause in $Path."
+         }
+         $previous = [long]$Matches[2]
+      }
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Read every CodeView path without loading or executing the assembly.
+#>
+function Get-UndaSymbolPath
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([Parameter(Mandatory)] [string]$Path)
+
+   $stream = [IO.File]::OpenRead((Convert-Path -LiteralPath $Path))
+   try
+   {
+      $reader = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+      try
+      {
+         foreach($entry in $reader.ReadDebugDirectory())
+         {
+            if($entry.Type -eq 'CodeView') { $reader.ReadCodeViewDebugDirectoryData($entry).Path }
+         }
+      }
+      finally { $reader.Dispose() }
+   }
+   finally { $stream.Dispose() }
+}
+
+
+
+<#
+.SYNOPSIS
+Check release versions, revision and reproducible symbol paths in the managed application.
+#>
+function Assert-UndaVersion
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$PublishDirectory,
+      [Parameter(Mandatory)] [string]$Version,
+      [ValidatePattern('\A[0-9a-f]{40}\z')] [string]$Revision
+   )
+
+   $manifest = Get-Content -LiteralPath "$PublishDirectory/Unda22.deps.json" -Raw | ConvertFrom-Json -AsHashtable
+   foreach($project in 'Unda22', 'Unda22.Core', 'Unda22.Graphics')
+   {
+      $entries = @($manifest.libraries.Keys | Where-Object { $_.StartsWith("$project/", [StringComparison]::Ordinal) })
+      if($entries.Count -ne 1 -or $entries[0] -cne "$project/$Version")
+      {
+         throw "Stale project version in the runtime manifest for $project."
+      }
+   }
+   foreach($binary in 'Unda22.exe', 'Unda22.dll', 'Unda22.Core.dll', 'Unda22.Graphics.dll')
+   {
+      $identity = (Get-Item -LiteralPath "$PublishDirectory/$binary").VersionInfo.ProductVersion
+      if($Revision -and $identity -cne "$Version+$Revision")
+      {
+         throw "Revision mismatch in $binary."
+      }
+      if($identity.Split('+')[0] -cne $Version)
+      {
+         throw "The version of $binary differs from the intended package."
+      }
+   }
+   foreach($project in 'Unda22', 'Unda22.Core', 'Unda22.Graphics')
+   {
+      $configuration = $project -ceq 'Unda22' ? 'release_win-x64' : 'release'
+      $expected = "/_/build/obj/$project/$configuration/$project.pdb"
+      $paths = @(Get-UndaSymbolPath -Path (Join-Path $PublishDirectory "$project.dll"))
+      if($paths.Count -ne 1 -or $paths[0] -cne $expected)
+      {
+         throw "Unexpected symbol path in $project.dll."
+      }
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Reconcile verified local hashes and freshly downloaded Gitea hashes without writing to the forge.
+.DESCRIPTION
+Use the resolved remote tag commit and verified results on the reviewed main revision.
+A matching partial draft can receive missing names. Never replace bytes on a retry.
+#>
+function Get-UndaDraftStep
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Ref,
+      [Parameter(Mandatory)] [string]$Revision,
+      [Parameter(Mandatory)] [string]$MainRevision,
+      [Parameter(Mandatory)] [hashtable]$Expected,
+      [Parameter(Mandatory)] [hashtable]$Checks,
+      [hashtable]$Remote
+   )
+
+   if(!$Ref.StartsWith('refs/tags/', [StringComparison]::Ordinal) -or $Revision -cnotmatch '\A[0-9a-f]{40}\z' -or
+      $Revision -cne $MainRevision)
+   {
+      throw 'A release requires the tag on the verified main revision.'
+   }
+   $tag = $Ref.Substring(10)
+   $release = Get-UndaRelease $tag
+   foreach($gate in 'build', 'verify', 'signing')
+   {
+      if($Checks[$gate] -cne 'success') { throw "The release check $gate has not passed." }
+   }
+   if(!$Expected.Count -or $Checks.Values.Where({ $_ -cne 'success' }).Count)
+   {
+      throw 'A release requires complete evidence and a nonempty inventory.'
+   }
+   foreach($name in $Expected.Keys)
+   {
+      if($name -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9_.-]*\z' -or $Expected[$name] -notmatch '\A[0-9a-f]{64}\z')
+      {
+         throw 'Invalid release inventory.'
+      }
+   }
+   $missing = @($Expected.Keys | Sort-Object)
+   $action = 'CreateDraft'
+   if($null -ne $Remote)
+   {
+      if($Remote.Tag -cne $tag -or $Remote.Revision -cne $Revision -or $Remote.Prerelease -isnot [bool] -or
+         $Remote.Prerelease -ne ($release.Channel -ceq 'dev') -or $Remote.Draft -isnot [bool] -or $Remote.Hashes -isnot [hashtable])
+      {
+         throw 'Conflicting release identity.'
+      }
+      foreach($name in $Remote.Hashes.Keys)
+      {
+         if($name -cnotin $Expected.Keys -or $Remote.Hashes[$name] -ne $Expected[$name])
+         {
+            throw 'Unexpected or changed release asset.'
+         }
+      }
+      $missing = @($missing | Where-Object { $_ -cnotin $Remote.Hashes.Keys })
+      if(!$Remote.Draft -and $missing.Count) { throw 'Never repair a published release in place.' }
+      $action = if(!$Remote.Draft) { 'Complete' } elseif($missing.Count) { 'Resume' } else { 'Ready' }
+   }
+   [pscustomobject]@{ Action = $action; Missing = $missing; Channel = $release.Channel }
+}
+
+
+
+<#
+.SYNOPSIS
+Evaluate an installed update candidate without logging in, downloading or changing playback.
+#>
+function Test-UndaUpgrade
+{
+   [CmdletBinding()]
+   [OutputType([bool])]
+   param(
+      [Parameter(Mandatory)] [string]$Current,
+      [string]$Candidate,
+      [switch]$Draft,
+      [switch]$Portable
+   )
+
+   if(!$Candidate -or $Draft -or $Portable) { return $false }
+   $installed = Get-UndaRelease $Current
+   $next = Get-UndaRelease $Candidate
+   return $next.Channel -ceq $installed.Channel -and [semver]$next.Version -gt [semver]$installed.Version
+}
+
+
+
+<#
+.SYNOPSIS
+Compare a fresh download folder against a separate trusted SHA256SUMS file.
+.DESCRIPTION
+Verify exact names and hashes. Authenticode and channel authorization are separate checks.
+#>
+function Assert-UndaDownload
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Directory,
+      [Parameter(Mandatory)] [string]$ChecksumFile
+   )
+
+   $inventory = @{}
+   $files = @(Get-ChildItem -LiteralPath $Directory -Force)
+   foreach($line in Get-Content -LiteralPath $ChecksumFile)
+   {
+      if($line -cnotmatch '\A([A-Fa-f0-9]{64})  ([A-Za-z0-9][A-Za-z0-9_.-]*)\z' -or $inventory.ContainsKey($Matches[2]))
+      {
+         throw 'Invalid checksum entry.'
+      }
+      $name = $Matches[2]
+      $inventory[$name] = $Matches[1]
+      $file = @($files | Where-Object Name -CEQ $name)
+      if($file.Count -ne 1 -or $file[0].PSIsContainer -or $file[0].LinkType)
+      {
+         throw "Missing regular download $name."
+      }
+      if((Get-FileHash -LiteralPath $file[0].FullName -Algorithm SHA256).Hash -ne $inventory[$name])
+      {
+         throw "Invalid checksum for $name."
+      }
+   }
+   if(!$inventory.Count -or $inventory.Count -ne $files.Count) { throw 'Empty or unexpected download inventory.' }
+}
+
+
+
+<#
+.SYNOPSIS
+Bind the listener guide to one version and channel.
+#>
+function Get-UndaReleaseNote
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([Parameter(Mandatory)] [psobject]$Release)
+
+   $guide = Get-Content -LiteralPath "$PSScriptRoot/../docs/Windows-player.md" -Raw
+   $title = "# $($Release.Title) $($Release.Version) for Windows 11 x64"
+   return "$title`n`n$($guide.TrimEnd())"
+}
+
+
+
+<#
+.SYNOPSIS
+Collect the three artifact inventories, build record, notes and notices. Keep signing manifests and scratch data private.
+#>
+function Get-UndaEvidence
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [psobject]$Release,
+      [Parameter(Mandatory)] [string]$Directory,
+      [Parameter(Mandatory)] [ValidatePattern('^[a-f0-9]{40}$')] [string]$Revision
+   )
+
+   $stem = "$($Release.Id)-$($Release.Version)"
+   $names = @("$stem-setup.cdx.json", "$stem-portable.cdx.json", "$stem-full.cdx.json",
+      "$stem.build.json", "$stem.md", 'THIRD-PARTY-NOTICES.txt')
+   $files = @(Get-ChildItem -LiteralPath $Directory -Force)
+   if($files.Count -ne $names.Count -or $files.Where({
+            $_.Name -cnotin $names -or $_.PSIsContainer -or $_.LinkType -or !$_.Length
+         }).Count)
+   {
+      throw 'Incomplete or unexpected evidence inventory.'
+   }
+   $notes = Get-Content -LiteralPath "$Directory/$stem.md" -Raw
+   $build = Get-Content -LiteralPath "$Directory/$stem.build.json" -Raw | ConvertFrom-Json
+   if($notes.TrimEnd() -cne (Get-UndaReleaseNote $Release) -or $build.revision -cne $Revision -or
+      $build.release.Id -cne $Release.Id -or $build.release.Version -cne $Release.Version -or
+      $build.release.Channel -cne $Release.Channel -or (Split-Path -Leaf $Directory) -cne 'evidence')
+   {
+      throw 'Release evidence does not match the requested product, source and version.'
+   }
+   Import-Module "$PSScriptRoot/PackageInventory.psm1" -Scope Local
+   $root = (Get-Item -LiteralPath $Directory).Parent.FullName
+   $payload = @(Get-UndaPayload -Release $Release -Directory "$root/artifacts")
+   Assert-UndaInventory -Run $root -Release $Release -Payload $payload
+   foreach($file in $names) { Get-Item -LiteralPath "$Directory/$file" }
+}
+
+
+
+<#
+.SYNOPSIS
+Require complete catalog coverage, exact ownership and unchanged dependencies before signature checks.
+#>
+function Assert-UndaCatalog
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [string]$Run, [switch]$BeforeSigning)
+
+   $root = (Get-Item -LiteralPath $Run).FullName
+   $owned = @('app/Unda22.exe', 'app/Unda22.dll', 'app/Unda22.Core.dll', 'app/Unda22.Graphics.dll',
+      'app/unda22_player.dll', 'app/unda22_engine.dll')
+   $files = @(Get-ChildItem -LiteralPath "$root/app" -Force -Recurse -File | Where-Object Extension -In '.dll', '.exe')
+   $remaining = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+   foreach($file in $files)
+   {
+      if($file.LinkType) { throw 'Unexpected link in the binary catalog.' }
+      $name = [IO.Path]::GetRelativePath($root, $file.FullName).Replace('\', '/')
+      $remaining.Add($name, $file.FullName)
+   }
+   foreach($name in $owned)
+   {
+      if(!$remaining.ContainsKey($name)) { throw "Catalog lacks required binary $name." }
+   }
+   $manifest = Get-Content -LiteralPath "$root/preserved.json" -Raw | ConvertFrom-Json
+   foreach($entry in $manifest)
+   {
+      $name = $entry.relativePath
+      if(!$remaining.ContainsKey($name) -or $entry.path -cne $remaining[$name] -or
+         $entry.owned -isnot [bool] -or $entry.owned -ne ($name -cin $owned) -or
+         $entry.sha256 -cnotmatch '\A[0-9A-Fa-f]{64}\z')
+      {
+         throw "Inconsistent binary catalog entry $name."
+      }
+      if(($BeforeSigning -or !$entry.owned) -and (Get-FileHash -LiteralPath $entry.path).Hash -ne $entry.sha256)
+      {
+         throw "Preserved catalog binary changed for $name."
+      }
+      $null = $remaining.Remove($name)
+   }
+   if($remaining.Count) { throw 'Incomplete binary catalog.' }
+}
+
+
+
+<#
+.SYNOPSIS
+Distinguish local rehearsals from a clean checkout of a specific Gitea tag run.
+#>
+function Get-UndaBuildOrigin
+{
+   [CmdletBinding()]
+   [OutputType([hashtable])]
+   param(
+      [Parameter(Mandatory)] [ValidatePattern('\A[0-9a-f]{40}\z')] [string]$Revision,
+      [Parameter(Mandatory)] [string]$Tag,
+      [Parameter(Mandatory)] [bool]$Dirty,
+      [hashtable]$Workflow
+   )
+
+   $null = Get-UndaRelease $Tag
+   $origin = @{
+      build       = 'local unsigned rehearsal'
+      revision    = $Revision
+      dirty       = $Dirty
+      workflowRun = $null
+   }
+   if($null -eq $Workflow) { return $origin }
+   if($Dirty -or $Workflow.Repository -cne 'KofTwentyTwo/Unda22' -or $Workflow.Server -cne 'https://git.kof22.com' -or
+      $Workflow.Event -cne 'push' -or $Workflow.Ref -cne "refs/tags/$Tag" -or $Workflow.Sha -cne $Revision -or
+      $Workflow.RunId -cnotmatch '\A[1-9][0-9]{0,17}\z')
+   {
+      throw 'Release workflow does not match a clean checkout of the requested tag.'
+   }
+   $origin.build = 'Gitea Actions'
+   $origin.workflowRun = [long]$Workflow.RunId
+   return $origin
+}
+
+Export-ModuleMember -Function Assert-UndaMix, Assert-UndaNativeCoverage, Get-UndaBuildOrigin, Assert-UndaCatalog, Get-UndaReleaseNote, Get-UndaEvidence, Get-UndaRelease, Get-UndaPayload, Assert-UndaTestRun, Assert-UndaVersion, Get-UndaDraftStep, Test-UndaUpgrade, Assert-UndaDownload

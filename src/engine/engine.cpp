@@ -55,6 +55,16 @@ uint32_t unda22_abi_version(void)
 
 
 /*******************************************************************************
+ ** Diagnostics have no musical event. No device or graphics code crosses the ABI.
+ ******************************************************************************/
+uint32_t unda22_event(const unda22_engine* engine)
+{
+   return engine && engine->music ? engine->music->event() : 0;
+}
+
+
+
+/*******************************************************************************
  ** Reject incompatible clients before allocating. A live slot is never overwritten.
  ******************************************************************************/
 unda22_status unda22_create(uint32_t abi_version, unda22_engine** destination)
@@ -84,6 +94,21 @@ unda22_status unda22_start(unda22_engine* engine, uint64_t seed)
    }
    engine->seed = seed;
    engine->music.emplace(seed);
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
+ ** Keep diagnostic probes and invalid commands out of the musical plan.
+ ******************************************************************************/
+unda22_status unda22_direct(unda22_engine* engine, uint32_t action, uint64_t* boundary)
+{
+   if(!engine || !engine->music || !boundary || action < UNDA22_HOLD || action > UNDA22_MOVE)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   *boundary = engine->music->direct(action);
    return UNDA22_OK;
 }
 

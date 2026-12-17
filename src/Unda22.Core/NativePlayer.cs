@@ -1,0 +1,151 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+
+namespace Unda22.Core;
+
+/// <summary>Own the native workers until their final call returns, including a cancelled activation.</summary>
+internal sealed partial class NativePlayer : SafeHandleZeroOrMinusOneIsInvalid, IPlayer
+{
+   private const string Library = "unda22_player.dll";
+   private const uint Abi = 4;
+
+
+
+   /// <summary>Only the factory can publish a live native handle.</summary>
+   internal NativePlayer() : base(ownsHandle: true)
+   {
+   }
+
+
+
+   /// <summary>Create a paused performance using the version understood by this host.</summary>
+   public static NativePlayer Open(ulong seed) => Open(seed, Abi);
+
+
+
+   /// <summary>Validate compatibility before marshaling any version-dependent data.</summary>
+   internal static NativePlayer Open(ulong seed, uint version)
+   {
+      int status = Create(version, out nint pointer, seed);
+      if(status == 2)
+      {
+         throw new NotSupportedException("The installed audio engine requires another player version.");
+      }
+      RequireSuccess(status);
+      var result = new NativePlayer();
+      result.SetHandle(pointer);
+      return result;
+   }
+
+
+
+   /// <inheritdoc/>
+   public void SetPlaying(bool playing) => RequireSuccess(Play(this, playing ? 1u : 0u));
+
+
+
+   /// <inheritdoc/>
+   public void Resume() => RequireSuccess(ResumeOutput(this));
+
+
+
+   /// <inheritdoc/>
+   public void SetVolume(float gain) => RequireSuccess(Volume(this, gain));
+
+
+
+   /// <inheritdoc/>
+   public void Interrupt() => RequireSuccess(InterruptDevice(this));
+
+
+
+   /// <inheritdoc/>
+   public void Request(PhraseRequest direction) => RequireSuccess(Direct(this, direction));
+
+
+
+   /// <inheritdoc/>
+   public PlaybackInfo Read()
+   {
+      RequireSuccess(Query(this, out PlaybackInfo info));
+      return info;
+   }
+
+
+
+   /// <summary>The allocating DLL joins the workers and consumes the pointer.</summary>
+   protected override bool ReleaseHandle() => Destroy(ref handle) == 0;
+
+
+
+   /// <summary>Audio device faults are transport state. A rejected API call is a host error.</summary>
+   private static void RequireSuccess(int status)
+   {
+      if(status != 0)
+      {
+         throw new InvalidOperationException("The local audio engine rejected the request.");
+      }
+   }
+
+
+
+   /// <summary>Bind the create operation to the matching Windows player library.</summary>
+   [LibraryImport(Library, EntryPoint = "unda22_player_create")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int Create(uint version, out nint player, ulong seed);
+
+
+
+   /// <summary>Bind the destroy operation to the matching Windows player library.</summary>
+   [LibraryImport(Library, EntryPoint = "unda22_player_destroy")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int Destroy(ref nint player);
+
+
+
+   /// <summary>Bind the play operation to the matching Windows player library.</summary>
+   [LibraryImport(Library, EntryPoint = "unda22_player_play")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int Play(NativePlayer player, uint playing);
+
+
+
+   /// <summary>Keep a media resume conditional on the native route and transport state.</summary>
+   [LibraryImport(Library, EntryPoint = "unda22_player_resume")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int ResumeOutput(NativePlayer player);
+
+
+
+   /// <summary>Bind the volume operation to the matching Windows player library.</summary>
+   [LibraryImport(Library, EntryPoint = "unda22_player_volume")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int Volume(NativePlayer player, float gain);
+
+
+
+   /// <summary>Bind the interrupt operation to the matching Windows player library.</summary>
+   [LibraryImport(Library, EntryPoint = "unda22_player_interrupt")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int InterruptDevice(NativePlayer player);
+
+
+
+   /// <summary>Signal a change to the producer without writing musical state.</summary>
+   [LibraryImport(Library, EntryPoint = "unda22_player_direct")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int Direct(NativePlayer player, PhraseRequest direction);
+
+
+
+   /// <summary>Bind the query operation to the matching Windows player library.</summary>
+   [LibraryImport(Library, EntryPoint = "unda22_player_query")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int Query(NativePlayer player, out PlaybackInfo info);
+}

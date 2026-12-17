@@ -8,6 +8,7 @@
 
 #include "playback.hpp"
 
+#include <audioclient.h>
 #include <mmdeviceapi.h>
 #include <windows.h>
 #include <wrl/implements.h>
@@ -124,6 +125,22 @@ class Route final : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeC
       return S_OK;
    }
 };
+
+
+
+/*******************************************************************************
+ ** Compare opaque endpoint IDs before opening the stream, and again
+ ** before approving it. A pause during activation cancels without a fault.
+ ******************************************************************************/
+inline HRESULT check_route(const Playback& queue, LPCWSTR previous, LPCWSTR candidate) noexcept
+{
+   const bool same = previous && candidate && wcscmp(previous, candidate) == 0;
+   if(candidate && queue.accepts(same))
+   {
+      return S_OK;
+   }
+   return queue.state() == UNDA22_PLAYING ? AUDCLNT_E_DEVICE_INVALIDATED : S_FALSE;
+}
 
 
 

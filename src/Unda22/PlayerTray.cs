@@ -1,0 +1,78 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using System.ComponentModel;
+using System.Drawing;
+using CommunityToolkit.Mvvm.Input;
+using H.NotifyIcon;
+using Microsoft.UI.Xaml.Controls;
+
+
+namespace Unda22;
+
+/// <summary>Keep one Explorer icon alive independently of the visibility of the player window.</summary>
+internal sealed class PlayerTray : IDisposable
+{
+   private readonly PlayerViewModel _model;
+   private readonly TaskbarIcon _tray;
+   private readonly Icon _icon;
+   private readonly MenuFlyoutItem _toggle;
+   private readonly MenuFlyout _menu = new();
+
+
+
+   /// <summary>Use the same commands as the window. Keep audio at ordinary priority while hidden.</summary>
+   internal PlayerTray(PlayerViewModel model, Action show, Action quit)
+   {
+      _model = model;
+      var open = new RelayCommand(show);
+      _menu.Items.Add(new MenuFlyoutItem { Text = "Open " + Program.Product.DisplayName, Command = open });
+      _toggle = new MenuFlyoutItem { Text = model.ActionText, Command = model.ToggleCommand };
+      _menu.Items.Add(_toggle);
+      _menu.Items.Add(new MenuFlyoutSeparator());
+      _menu.Items.Add(new MenuFlyoutItem { Text = "Quit " + Program.Product.DisplayName, Command = new RelayCommand(quit) });
+      _icon = new Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "Brand", "app.ico"), 32, 32);
+      _tray = new TaskbarIcon
+      {
+         Icon = _icon,
+         ToolTipText = Program.Product.DisplayName + " · Blue Hour",
+         ContextFlyout = _menu,
+         LeftClickCommand = open,
+         NoLeftClickDelay = true,
+      };
+      _tray.ForceCreate(false);
+      model.PropertyChanged += Update;
+   }
+
+
+
+   /// <summary>Offer a check only once cache-only installation discovery succeeds.</summary>
+   internal void EnableUpdates(Func<Task> check)
+   {
+      _menu.Items.Insert(2, new MenuFlyoutItem { Text = "Check for updates…", Command = new AsyncRelayCommand(check) });
+   }
+
+
+
+   /// <summary>Keep status and the next command current even with the window hidden.</summary>
+   private void Update(object? sender, PropertyChangedEventArgs args)
+   {
+      if(args.PropertyName is nameof(PlayerViewModel.ActionText) or nameof(PlayerViewModel.Status))
+      {
+         _toggle.Text = _model.ActionText;
+         _tray.ToolTipText = Program.Product.DisplayName + " · Blue Hour · " + _model.Status;
+      }
+   }
+
+
+
+   /// <summary>Delete the icon and release the callback window on intentional Quit.</summary>
+   public void Dispose()
+   {
+      _model.PropertyChanged -= Update;
+      _tray.Dispose();
+      _icon.Dispose();
+   }
+}

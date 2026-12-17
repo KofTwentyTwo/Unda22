@@ -1,0 +1,157 @@
+# Copyright (c) 2026 James Maes (KofTwentyTwo)
+# SPDX-License-Identifier: MIT
+#Requires -Version 7.4
+
+BeforeAll {
+   Import-Module (Join-Path $PSScriptRoot '../tools/Delivery.psm1') -Force
+}
+
+Describe 'Desktop output isolation' {
+   BeforeAll {
+      Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force
+   }
+
+   It 'distinguishes missing, added, changed and removed local <File> files' -ForEach @(
+      @{ File = 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.exe' }
+      @{ File = 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.Core.dll' }
+      @{ File = 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.deps.json' }
+      @{ File = 'src/Unda22/obj/project.assets.json' }
+      @{ File = 'tests/Unda22.UiTests/obj/project.assets.json' }
+   ) {
+      $filePath = Join-Path $TestDrive $File
+      @((Get-UndaDesktopSnapshot -Root $TestDrive)) | Should -BeNullOrEmpty
+      $null = New-Item -ItemType Directory -Path (Split-Path $filePath -Parent) -Force
+      'first' | Set-Content -LiteralPath $filePath
+      $before = @(Get-UndaDesktopSnapshot -Root $TestDrive)
+      $before | Should -HaveCount 1
+      'other' | Set-Content -LiteralPath $filePath
+      (Get-UndaDesktopSnapshot -Root $TestDrive) | Should -Not -BeExactly $before[0]
+      Remove-Item -LiteralPath $filePath
+      @((Get-UndaDesktopSnapshot -Root $TestDrive)) | Should -BeNullOrEmpty
+   }
+}
+
+Describe 'Velopack signing boundary' {
+   BeforeAll {
+      Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force
+   }
+
+   BeforeEach {
+      $script:root = (New-Item -ItemType Directory -Path "$TestDrive/with spaces $([guid]::NewGuid().ToString('N'))").FullName
+      $script:release = Get-UndaRelease 'v1.0.0-alpha.0.1'
+      $script:scratch = (New-Item -ItemType Directory -Path "$root/packing/temp.1/PreprocessPackDirWin").FullName
+      $null = New-Item -ItemType Directory -Path "$root/app"
+      $script:stub = "$scratch/Unda22 Dev_ExecutionStub.exe"
+      Set-Content -LiteralPath $stub -Value 'stub'
+      Set-Content -LiteralPath "$root/app/Unda22.exe" -Value 'original'
+      Set-Content -LiteralPath "$root/preserved.json" -Value '[]'
+      Set-Content -LiteralPath "$root/owned.txt" -Value 'app\Unda22.exe'
+      Set-Content -LiteralPath "$root/stage.json" -Value 'origin'
+   }
+
+   It 'recognizes the generated files for each channel, including spaces in the development name' {
+      Get-UndaHelper -Run $root -Release $release -File $stub | Should -BeExactly 'launcher'
+      Set-Content -LiteralPath "$scratch/Squirrel.exe" -Value 'updater'
+      Get-UndaHelper -Run $root -Release $release -File "$scratch/Squirrel.exe" | Should -BeExactly 'updater'
+      $stable = Get-UndaRelease 'v1.0.0'
+      Set-Content -LiteralPath "$root/packing/temp.1/Unda22-stable-Setup.exe" -Value 'setup'
+      Get-UndaHelper -Run $root -Release $stable -File "$root/packing/temp.1/Unda22-stable-Setup.exe" | Should -BeExactly 'installer'
+   }
+
+   It 'refuses a callback for <_>' -ForEach @(
+      'app/Unda22.exe', 'app/Squirrel.exe', 'packing/temp.1/PreprocessPackDirWin/Other_ExecutionStub.exe',
+      'packing/temp.1/PreprocessPackDirWin/Unda22_ExecutionStub.exe', 'packing/temp.1/Unda22-stable-Setup.exe',
+      'packing/temp.1/PreprocessPackDirWin/coreclr.dll', 'packing/temp.1/Update.exe'
+   ) {
+      $file = Join-Path $root $_
+      Set-Content -LiteralPath $file -Value 'changed'
+      { Get-UndaHelper -Run $root -Release $release -File $file } | Should -Throw '*signing target*'
+   }
+
+   It 'detects a change to <_> before the first signature' -ForEach @(
+      'app/Unda22.exe', 'app/App.xbf', 'app/new.dll', 'owned.txt', 'preserved.json', 'stage.json'
+   ) {
+      $digest = Get-UndaStageDigest -Run $root
+      $digest | Should -Match '^[A-F0-9]{64}$'
+      Set-Content -LiteralPath (Join-Path $root $_) -Value 'changed'
+      Get-UndaStageDigest -Run $root | Should -Not -BeExactly $digest
+   }
+
+   It 'refuses an altered stage before invoking any packaging tools' {
+      $digest = Get-UndaStageDigest -Run $root
+      Set-Content -LiteralPath "$root/app/Unda22.exe" -Value 'changed'
+      { & "$PSScriptRoot/../tools/Complete-Package.ps1" -Run $root -StageHash $digest -Tag 'v1.0.0-alpha.0.1' } |
+         Should -Throw '*stage changed*'
+      Test-Path -LiteralPath "$root/hooks" | Should -BeFalse
+   }
+
+   It 'never enters local rehearsal for a stable application' {
+      { & "$PSScriptRoot/../tools/New-PackageStage.ps1" -Tag 'v1.0.0' } | Should -Throw '*prerelease*'
+      { & "$PSScriptRoot/../tools/Complete-Package.ps1" -Run $root -StageHash ('0' * 64) -Tag 'v1.0.0' } |
+         Should -Throw '*prerelease*'
+   }
+
+   It 'rejects a successful signer exit without an actual signature' {
+      $signer = Join-Path $root 'empty.ps1'
+      Set-Content -LiteralPath $signer -Value 'param([string]$FilePath) exit 0'
+      Mock Get-AuthenticodeSignature -ModuleName WindowsPackage { @{ Status = 'NotSigned' } }
+      $hash = (Get-FileHash -LiteralPath $signer).Hash
+      { Invoke-UndaSigner -File $stub -Signer $signer -SignerHash $hash } | Should -Throw '*valid signature*'
+      Should -Invoke Get-AuthenticodeSignature -ModuleName WindowsPackage -Times 2 -Exactly
+   }
+
+   It 'refuses to re-sign a binary belonging to any publisher' {
+      $signer = Join-Path $root 'fail.ps1'
+      Set-Content -LiteralPath $signer -Value 'throw "Unexpected signer call"'
+      Mock Get-AuthenticodeSignature -ModuleName WindowsPackage { @{ Status = 'Valid' } }
+      $hash = (Get-FileHash -LiteralPath $signer).Hash
+      { Invoke-UndaSigner -File $stub -Signer $signer -SignerHash $hash } | Should -Throw '*replace*'
+   }
+
+   It 'accepts only the same launcher and updater in the full package and the portable archive' {
+      $null = New-Item -ItemType Directory -Path "$root/hooks", "$root/portable", "$root/full/lib/app"
+      foreach($name in 'launcher', 'updater', 'installer')
+      {
+         Set-Content -LiteralPath "$root/$name" -Value $name
+         $hash = (Get-FileHash -LiteralPath "$root/$name").Hash
+         Set-Content -NoNewline -LiteralPath "$root/hooks/$name.sha256" -Value $hash
+      }
+      Copy-Item -LiteralPath "$root/launcher" -Destination "$root/portable/Unda22 Dev.exe"
+      Copy-Item -LiteralPath "$root/launcher" -Destination "$root/full/lib/app/Unda22 Dev_ExecutionStub.exe"
+      Copy-Item -LiteralPath "$root/updater" -Destination "$root/portable/Update.exe"
+      Copy-Item -LiteralPath "$root/updater" -Destination "$root/full/lib/app/Squirrel.exe"
+      $inputs = @{
+         Run       = $root
+         Release   = $release
+         Installer = "$root/installer"
+         Portable  = "$root/portable.zip"
+         Full      = "$root/full.nupkg"
+      }
+      [IO.Compression.ZipFile]::CreateFromDirectory("$root/portable", $inputs.Portable)
+      [IO.Compression.ZipFile]::CreateFromDirectory("$root/full", $inputs.Full)
+      { Assert-UndaHelperDigest @inputs } | Should -Not -Throw
+      foreach($fault in 'portable/Unda22 Dev.exe', 'portable/Update.exe', 'full/lib/app/Unda22 Dev_ExecutionStub.exe', 'full/lib/app/Squirrel.exe')
+      {
+         $part = $fault.Split('/')[0]
+         $original = $inputs[$part]
+         $file = "$root/$fault"
+         $bytes = [IO.File]::ReadAllBytes($file)
+         Set-Content -LiteralPath $file -Value 'changed'
+         $inputs[$part] = "$root/$([guid]::NewGuid()).zip"
+         [IO.Compression.ZipFile]::CreateFromDirectory("$root/$part", $inputs[$part])
+         { Assert-UndaHelperDigest @inputs } | Should -Throw '*changed after*'
+         $inputs[$part] = $original
+         [IO.File]::WriteAllBytes($file, $bytes)
+      }
+      Set-Content -LiteralPath $inputs.Installer -Value 'changed'
+      { Assert-UndaHelperDigest @inputs } | Should -Throw '*Installer changed*'
+      Set-Content -LiteralPath "$root/hooks/unexpected" -Value 'extra'
+      { Assert-UndaHelperDigest @inputs } | Should -Throw '*receipts*'
+   }
+
+   It 'never passes a file to a changed shared signer' {
+      $signer = Join-Path $root 'signer.ps1'
+      Set-Content -LiteralPath $signer -Value 'throw "Signer was invoked"'
+      { Invoke-UndaSigner -File $stub -Signer $signer -SignerHash ('0' * 64) } | Should -Throw '*signer digest*'
+   }
+}

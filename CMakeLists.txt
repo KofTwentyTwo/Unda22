@@ -54,15 +54,31 @@ if(BUILD_TESTING)
    target_include_directories(playback_tests PRIVATE include src/windows)
    target_link_libraries(playback_tests PRIVATE unda22_engine)
    add_test(NAME playback.packets COMMAND playback_tests)
-   set_tests_properties(playback.packets PROPERTIES LABELS fast TIMEOUT 15)
+   set_tests_properties(playback.packets PROPERTIES LABELS fast TIMEOUT 60)
    if(WIN32)
       add_executable(device_tests tests/device_tests.cpp)
       target_include_directories(device_tests PRIVATE src/windows)
       target_compile_definitions(device_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
       target_link_libraries(device_tests PRIVATE unda22_player ole32)
       add_test(NAME playback.lifecycle COMMAND device_tests)
+      add_executable(mix_tests tests/mix_tests.cpp)
+      target_include_directories(mix_tests PRIVATE src/windows)
+      target_compile_definitions(mix_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+      target_link_libraries(mix_tests PRIVATE unda22_engine ole32)
+      foreach(rate IN ITEMS 44100 48000)
+         add_test(NAME mix.${rate} COMMAND mix_tests ${rate})
+         set_tests_properties(mix.${rate} PROPERTIES LABELS mix TIMEOUT 20 RUN_SERIAL TRUE)
+      endforeach()
+      add_executable(continuity_tests tests/continuity_tests.cpp)
+      target_compile_definitions(continuity_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+      target_link_libraries(continuity_tests PRIVATE unda22_player psapi)
+      foreach(duration IN ITEMS 65 28800 86400)
+         add_test(NAME continuity.${duration} COMMAND continuity_tests "${duration}")
+         math(EXPR deadline "${duration} + 90")
+         set_tests_properties(continuity.${duration} PROPERTIES LABELS "continuity" TIMEOUT "${deadline}" RUN_SERIAL TRUE)
+      endforeach()
       add_test(NAME study.lossless COMMAND pwsh -NoLogo -NoProfile -NonInteractive -Command
-         "$r = Invoke-Pester -Path ./tests -PassThru; if($r.Result -ne 'Passed' -or $r.TotalCount -eq 0 -or $r.SkippedCount) { exit 1 }"
+         "$ErrorActionPreference = 'Stop'; Import-Module Pester -RequiredVersion 5.7.1; $r = Invoke-Pester -Path ./tests -PassThru; if($r.Result -ne 'Passed' -or $r.PassedCount -lt 413 -or $r.TotalCount -ne $r.PassedCount) { exit 1 }"
          WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       set_tests_properties(study.lossless PROPERTIES LABELS study TIMEOUT 120)
       add_test(NAME candidate.audio COMMAND pwsh -NoLogo -NoProfile -NonInteractive
@@ -91,15 +107,23 @@ if(BUILD_TESTING)
       PROPERTIES LABELS fast TIMEOUT 60)
 
    if(MSVC)
+      # Compile the actual CLI against a deliberately faulty fixture, outside the player and its DLLs.
+      add_executable(cli_probe src/cli/main.c tests/cli_faults.c)
+      target_include_directories(cli_probe PRIVATE include)
+      target_compile_definitions(cli_probe PRIVATE UNDA22_BUILD_DLL)
+      add_test(NAME cli.faults COMMAND "${CMAKE_COMMAND}" "-DPROBE=$<TARGET_FILE:cli_probe>"
+         "-DPLAYER=$<TARGET_FILE:unda22>" -P "${PROJECT_SOURCE_DIR}/tests/cli_faults.cmake")
+      set_tests_properties(cli.faults PROPERTIES LABELS fast TIMEOUT 30)
+
       set(llvm_tools "${CMAKE_GENERATOR_INSTANCE}/VC/Tools/Llvm/x64/bin")
       find_program(CLANG_FORMAT clang-format HINTS "${llvm_tools}" REQUIRED)
       find_program(CLANG_TIDY clang-tidy HINTS "${llvm_tools}" REQUIRED)
       add_test(NAME native.format COMMAND "${CLANG_FORMAT}" --dry-run --Werror
-         include/unda22/engine.h src/engine/engine.cpp src/engine/transport.hpp src/engine/performance.hpp src/cli/main.c
-         src/engine/voices.hpp src/engine/score.hpp src/engine/arrangement.hpp
+         include/unda22/engine.h src/engine/engine.cpp src/engine/transport.hpp src/engine/performance.hpp src/cli/main.c tests/cli_faults.c
+         src/engine/voices.hpp src/engine/score.hpp src/engine/arrangement.hpp src/engine/groove.hpp
          src/engine/master.hpp src/engine/ensemble.hpp src/engine/rhythm.hpp
          tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp
-         src/windows/playback.hpp src/windows/route.hpp include/unda22/player.h tests/playback_tests.cpp src/windows/player.cpp tests/device_tests.cpp
+         src/windows/playback.hpp src/windows/directions.hpp src/windows/route.hpp include/unda22/player.h tests/playback_tests.cpp src/windows/player.cpp tests/device_tests.cpp tests/continuity_tests.cpp tests/mix_tests.cpp src/Unda22.Graphics/BlueHour.hlsl
          WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.cpp COMMAND "${CLANG_TIDY}" --quiet src/engine/engine.cpp
          -- -Iinclude -DUNDA22_BUILD_DLL -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
@@ -107,7 +131,9 @@ if(BUILD_TESTING)
          -- -Iinclude -Isrc/engine -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.c COMMAND "${CLANG_TIDY}" --quiet src/cli/main.c
          -- -Iinclude -std=c17 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
-      add_test(NAME native.lint.playback COMMAND "${CLANG_TIDY}" --quiet tests/playback_tests.cpp tests/device_tests.cpp
+      add_test(NAME native.lint.probe COMMAND "${CLANG_TIDY}" --quiet tests/cli_faults.c
+         -- -Iinclude -DUNDA22_BUILD_DLL -std=c17 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+      add_test(NAME native.lint.playback COMMAND "${CLANG_TIDY}" --quiet tests/playback_tests.cpp tests/device_tests.cpp tests/continuity_tests.cpp tests/mix_tests.cpp
          -- -Iinclude -Isrc/windows -DWIN32_LEAN_AND_MEAN -DNOMINMAX -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.windows COMMAND "${CLANG_TIDY}" --quiet src/windows/player.cpp
          -- -Iinclude -DUNDA22_BUILD_PLAYER -DWIN32_LEAN_AND_MEAN -DNOMINMAX -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")

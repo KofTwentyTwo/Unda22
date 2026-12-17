@@ -1,0 +1,329 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+
+namespace Unda22.Core;
+
+/// <summary>Keep playback state, recovery messages and gain independent of any window lifetime.</summary>
+public sealed partial class PlayerViewModel : ObservableObject, IDisposable
+{
+   private readonly Lock _transport = new();
+   private bool _mediaArmed;
+   private IPlayer? _output;
+   private double _lastAudibleVolume = 20;
+
+
+
+   /// <summary>Create the single in-process Windows player with a fresh musical seed.</summary>
+   public PlayerViewModel(ulong seed, double volume) : this(() => NativePlayer.Open(seed), volume)
+   {
+   }
+
+
+
+   /// <summary>Apply the saved gain before any possible Play command.</summary>
+   internal PlayerViewModel(Func<IPlayer> open, double volume)
+   {
+      ArgumentNullException.ThrowIfNull(open);
+      Volume = double.IsFinite(volume) ? Math.Clamp(volume, 0, 100) : 20;
+      try
+      {
+         _output = open();
+         _output.SetVolume((float)(Volume / 100));
+         Refresh();
+      }
+      catch(Exception error) when(error is DllNotFoundException or EntryPointNotFoundException or NotSupportedException or BadImageFormatException or InvalidOperationException)
+      {
+         Dispose();
+         Status = error is InvalidOperationException
+            ? "Audio could not start. Close and reopen Unda22."
+            : "Audio components are missing or incompatible. Reinstall Unda22 for Windows x64.";
+      }
+   }
+
+
+
+   /// <summary>Linear volume percentage. Changes affect the next audio packet.</summary>
+   [ObservableProperty]
+   [NotifyPropertyChangedFor(nameof(VolumeLabel))]
+   [NotifyPropertyChangedFor(nameof(VolumeGlyph))]
+   [NotifyPropertyChangedFor(nameof(MuteLabel))]
+   public partial double Volume { get; set; }
+
+
+
+   /// <summary>Give the slider a persistent numeric readout.</summary>
+   public string VolumeLabel => string.Create(CultureInfo.InvariantCulture, $"{Volume:0}%");
+
+
+
+   /// <summary>Keep the sound indicator in sync with an explicit zero gain.</summary>
+   public string VolumeGlyph => Volume == 0 ? "\uE74F" : "\uE767";
+
+
+
+   /// <summary>Expose the next mute action to assistive technology.</summary>
+   public string MuteLabel => Volume == 0 ? "Unmute" : "Mute";
+
+
+
+   /// <summary>Silence output immediately without pausing or disturbing the master.</summary>
+   [RelayCommand]
+   private void ToggleMute()
+   {
+      if(Volume > 0)
+      {
+         _lastAudibleVolume = Volume;
+         Volume = 0;
+      }
+      else
+      {
+         Volume = _lastAudibleVolume;
+      }
+   }
+
+
+
+   /// <summary>True while preparing or actively playing the performance.</summary>
+   [ObservableProperty]
+   [NotifyPropertyChangedFor(nameof(ActionText))]
+   [NotifyPropertyChangedFor(nameof(ActionGlyph))]
+   public partial bool IsPlaying { get; private set; }
+
+
+
+   /// <summary>Windows may offer media keys only for a session the listener has armed on this route.</summary>
+   [ObservableProperty]
+   public partial bool MediaKeysEnabled { get; private set; }
+
+
+
+   /// <summary>Solo label for all surfaces and accessible transport names.</summary>
+   public string ActionText => IsPlaying ? "Pause" : "Play";
+
+
+
+   /// <summary>Segoe Fluent Icons transport glyph.</summary>
+   public string ActionGlyph => IsPlaying ? "\uE769" : "\uE768";
+
+
+
+   /// <summary>Describe why playback stopped, including the deliberate recovery step.</summary>
+   [ObservableProperty]
+   public partial string Status { get; private set; } = "Ready";
+
+
+
+   /// <summary>Describe the shared-mode mix only after Windows reports it.</summary>
+   [ObservableProperty]
+   public partial string Quality { get; private set; } = "48 kHz  ·  32-bit float stereo";
+
+
+
+   /// <summary>Display whether the last phrase has actually started repeating.</summary>
+   [ObservableProperty]
+   public partial string HoldLabel { get; private set; } = "Stay here";
+
+
+
+   /// <summary>Confirm a pending move while it waits for the next downbeat.</summary>
+   [ObservableProperty]
+   public partial string MoveLabel { get; private set; } = "Move on";
+
+
+
+   /// <summary>Return the last submitted musical position and counters.</summary>
+   public PlaybackInfo Snapshot { get; private set; }
+
+
+
+   /// <summary>Play intentionally on the current default output.</summary>
+   public void Play()
+   {
+      lock(_transport)
+      {
+         _output?.SetPlaying(true);
+         _mediaArmed = _output is not null;
+      }
+      Refresh();
+   }
+
+
+
+   /// <summary>Pause promptly without changing the listener's volume.</summary>
+   public void Pause()
+   {
+      lock(_transport)
+      {
+         _output?.SetPlaying(false);
+      }
+      Refresh();
+   }
+
+
+
+   /// <summary>A queued media command cannot authorize a new route or resume a suspended session.</summary>
+   public void MediaRequest(bool playing)
+   {
+      lock(_transport)
+      {
+         PlaybackState expected = playing ? PlaybackState.Paused : PlaybackState.Playing;
+         if(_mediaArmed && _output?.Read().State == expected)
+         {
+            if(playing)
+            {
+               _output.Resume();
+            }
+            else
+            {
+               _output.SetPlaying(false);
+            }
+         }
+      }
+      Refresh();
+   }
+
+
+
+   /// <summary>Stop the native output on the notification thread, before Windows can sleep. Leave all bound properties to Refresh.</summary>
+   public void SuspendOutput()
+   {
+      lock(_transport)
+      {
+         _mediaArmed = false;
+         if(_output?.Read().State == PlaybackState.Playing)
+         {
+            _output.Interrupt();
+         }
+      }
+   }
+
+
+
+   /// <summary>Reflect worker state without driving the sample clock from a timer.</summary>
+   public void Refresh()
+   {
+      PhraseRequest previous = Snapshot.Pending;
+      bool armed;
+      lock(_transport)
+      {
+         if(_output is null)
+         {
+            return;
+         }
+         Snapshot = _output.Read();
+         armed = _mediaArmed && Snapshot.State != PlaybackState.Lost;
+      }
+      UpdateDirection(previous);
+      IsPlaying = Snapshot.State == PlaybackState.Playing;
+      MediaKeysEnabled = armed;
+      Status = Snapshot.State switch
+      {
+         _ when Snapshot.State == PlaybackState.Lost || (!armed && Snapshot.Position > 0) => "Playback paused. Check your audio output, then press Play.",
+         PlaybackState.Playing when Snapshot.Active != 0 => "Playing",
+         PlaybackState.Playing => "Starting",
+         _ when Snapshot.Position > 0 => "Paused",
+         _ => "Ready",
+      };
+      Quality = Snapshot.MixRate == 0
+         ? "48 kHz  ·  32-bit float stereo"
+         : string.Create(CultureInfo.InvariantCulture, $"48 kHz float  ·  Windows\u00A0mix {Snapshot.MixRate / 1000.0:0.###}\u00A0kHz");
+   }
+
+
+
+   /// <summary>Resolve a request from the last submitted frame independently of transport.</summary>
+   private void UpdateDirection(PhraseRequest previous)
+   {
+      HoldLabel = Snapshot.Pending switch
+      {
+         PhraseRequest.Hold when Snapshot.Held == 0 => "Cancel hold",
+         PhraseRequest.Flow when Snapshot.Held != 0 => "Keep holding",
+         _ => Snapshot.Held != 0 ? "Release" : "Stay here",
+      };
+      MoveLabel = Snapshot.Pending == PhraseRequest.Move ? "Move queued" : "Move on";
+      if(previous != Snapshot.Pending)
+      {
+         StayCommand.NotifyCanExecuteChanged();
+         MoveCommand.NotifyCanExecuteChanged();
+      }
+   }
+
+
+
+   /// <summary>One outstanding Move takes precedence over either state of Stay.</summary>
+   private bool CanDirect() => _output is not null && Snapshot.Pending != PhraseRequest.Move;
+
+
+
+   /// <summary>Request a hold or undo a pending transition at the next safe downbeat.</summary>
+   [RelayCommand(CanExecute = nameof(CanDirect))]
+   private void Stay()
+   {
+      bool release = Snapshot.Pending == PhraseRequest.Hold || (Snapshot.Held != 0 && Snapshot.Pending != PhraseRequest.Flow);
+      _output?.Request(release ? PhraseRequest.Flow : PhraseRequest.Hold);
+      Refresh();
+   }
+
+
+
+   /// <summary>Ask for exactly one related answer without resetting the performance.</summary>
+   [RelayCommand(CanExecute = nameof(CanDirect))]
+   private void Move()
+   {
+      _output?.Request(PhraseRequest.Move);
+      Refresh();
+   }
+
+
+
+   /// <summary>Stop worker threads once, even if the shell also requests Quit.</summary>
+   public void Dispose()
+   {
+      IPlayer? retired;
+      lock(_transport)
+      {
+         retired = _output;
+         _output = null;
+         _mediaArmed = false;
+      }
+      retired?.Dispose();
+      MediaKeysEnabled = false;
+      IsPlaying = false;
+      ToggleCommand.NotifyCanExecuteChanged();
+      StayCommand.NotifyCanExecuteChanged();
+      MoveCommand.NotifyCanExecuteChanged();
+   }
+
+
+
+   /// <summary>Forward a normalized gain without resynthesizing the mix.</summary>
+   partial void OnVolumeChanged(double value) => _output?.SetVolume((float)(value / 100));
+
+
+
+   /// <summary>Disable transport when the binary could not be opened.</summary>
+   private bool CanToggle() => _output is not null;
+
+
+
+   /// <summary>Use one command for keyboard, button and media input.</summary>
+   [RelayCommand(CanExecute = nameof(CanToggle))]
+   private void Toggle()
+   {
+      if(IsPlaying)
+      {
+         Pause();
+      }
+      else
+      {
+         Play();
+      }
+   }
+}

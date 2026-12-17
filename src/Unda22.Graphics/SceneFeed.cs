@@ -1,0 +1,73 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using System.Diagnostics;
+using Unda22.Core;
+
+
+namespace Unda22.Graphics;
+
+/// <summary>One latest snapshot. The presentation thread never receives a pointer to an audio object.</summary>
+public sealed class SceneFeed
+{
+   private sealed record Sample(PlaybackInfo Info, long Time);
+
+   private Sample? _current;
+   private long _draws;
+   private bool _covered;
+   private int _targetRate;
+
+
+
+   /// <summary>Report the worker's active presentation budget independently of monitor refresh.</summary>
+   public int TargetRate
+   {
+      get => Volatile.Read(ref _targetRate);
+      internal set => Volatile.Write(ref _targetRate, value);
+   }
+
+
+
+   /// <summary>Stop new submissions while other windows obscure the whole display.</summary>
+   public bool Covered
+   {
+      get => Volatile.Read(ref _covered);
+      set => Volatile.Write(ref _covered, value);
+   }
+
+
+
+   /// <summary>Publish from the UI owner. New information always supersedes stale frames.</summary>
+   public void Publish(PlaybackInfo info) => Volatile.Write(ref _current, new Sample(info, Stopwatch.GetTimestamp()));
+
+
+
+   /// <summary>Count frames submitted to the swap chain for visibility and performance checks.</summary>
+   public long Draws => Interlocked.Read(ref _draws);
+
+
+
+   /// <summary>Called by the graphics worker after a successful present.</summary>
+   internal void RecordDraw() => Interlocked.Increment(ref _draws);
+
+
+
+   /// <summary>Interpolate only between nearby observations. Stop extrapolating if the UI stalls.</summary>
+   internal PlaybackInfo Latest()
+   {
+      Sample? sample = Volatile.Read(ref _current);
+      if(sample is null)
+      {
+         return default;
+      }
+      PlaybackInfo info = sample.Info;
+      if(info.Active == 0 || info.State != PlaybackState.Playing)
+      {
+         return info;
+      }
+      double age = Stopwatch.GetElapsedTime(sample.Time).TotalSeconds;
+      return info with { Position = info.Position + (ulong)(Math.Min(0.04, age) * info.SourceRate) };
+   }
+}

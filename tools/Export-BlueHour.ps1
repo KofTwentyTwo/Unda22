@@ -86,6 +86,7 @@ try
    }
    $measurements = $Matches
    $version = & $encoder -version
+   $probeVersion = & $probe -version
    $result = [ordered]@{
       title           = 'Blue Hour'
       seed            = $Seed.ToString([Globalization.CultureInfo]::InvariantCulture)
@@ -107,6 +108,7 @@ try
       flacSHA256      = (Get-FileHash -LiteralPath $audio).Hash
       byteLength      = (Get-Item -LiteralPath $audio).Length
       encoder         = $version[0]
+      probe           = $probeVersion[0]
       ffmpegSHA256    = (Get-FileHash -LiteralPath $encoder).Hash
       ffprobeSHA256   = (Get-FileHash -LiteralPath $probe).Hash
    }

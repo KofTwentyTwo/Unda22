@@ -8,7 +8,7 @@
 
 ## Install the build tools
 
-The native engine renders Blue Hour offline and the Windows adapter plays the same performance through shared WASAPI. The desktop shell and installer are still in development.
+The native engine renders Blue Hour offline and the Windows adapter plays the same performance through shared WASAPI. A Windows 11 x64 desktop player is available from source. The signed installer is still in development. See the [Windows player guide](docs/Windows-player.md) for the controls, display options and recovery steps.
 
 - Use Windows 11 x64 and Visual Studio 2026 or Build Tools with the MSVC v145 x64 toolset **14.52.37025**, Windows SDK **10.0.26100.0** and the bundled LLVM x64 tools (clang-format and clang-tidy, tested with **22.1.3**).
 - Install [Kitware CMake 4.2.3 for Windows x64](https://github.com/Kitware/CMake/releases/download/v4.2.3/cmake-4.2.3-windows-x86_64.zip). Verify the ZIP with `Get-FileHash -Algorithm SHA256` against the [upstream manifest](https://github.com/Kitware/CMake/releases/download/v4.2.3/cmake-4.2.3-SHA-256.txt). The expected digest is `eb4ebf5155dbb05436d675706b2a08189430df58904257ae5e91bcba4c86933c`. Extract it and put its `bin` directory on your session PATH.
@@ -31,6 +31,25 @@ cmake --build --preset windows-x64 && ctest --preset windows-x64 -L fast
 ```
 
 The fast set exercises the DLL and CLI. The full workflow also checks formatting and static analysis. Use `ctest --preset windows-x64 --verbose` to inspect individual results.
+
+## Build and test the Windows player
+
+Build the native Release preset first. Install the .NET 10 SDK (tested with 10.0.403), the Windows App SDK C# build tools and PowerShell 7.4 or newer. The .NET restore uses the pinned NuGet packages and lock files. Allow the first restore to access NuGet. Run the [managed and window checks](docs/adr/0003-windows-player.md) from the repository root.
+
+```powershell
+./tools/Test-Desktop.ps1 -Format -Desktop
+./src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.exe
+```
+
+To reproduce the manual alpha job locally, run `pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Alpha.ps1`. This [rehearsal](docs/Windows-verification.md#choose-a-test-host) downloads verified temporary build tools, runs the headless checks and leaves the hosted runner idle.
+
+For the [Windows acceptance suite](docs/Windows-verification.md), run `./tools/Test-Windows.ps1`. Add `-Desktop -Hardware -Package -Candidate` on an interactive workstation to exercise the physical adapter, muted playback, full master and packaged player. Keep eight-hour and 24-hour tests on a dedicated host.
+
+For the quick local pass, omit both switches. The default builds the self-contained application and verifies the handwritten Core coverage gate. The desktop option needs an interactive session with no existing player. It exercises the real WinUI controls in isolated profiles. Keep the entire Release directory together, including both native libraries.
+
+The player opens paused. Use Tab to reach Play, Mute and Volume. Space activates a focused button. The arrow keys adjust a focused slider. The Windows mix appears after activation. Check your destination before pressing Play after a device change. No account, music service or model is required.
+
+Stay here settles into the current groove at a phrase boundary. Move on asks for a related answer. Choose a display under Visuals for the procedural Blue Hour eclipse. Press Escape to return. Closing the player hides it in the notification area. Reopen from the tray or by launching the player again. Use Quit or Ctrl+Q to end playback.
 
 ## How to use the harness
 
@@ -60,7 +79,7 @@ ctest --preset windows-study
 ctest --preset windows-candidate
 ```
 
-The candidate run retains the render, build hashes, tool versions and measurements under `out/regression`. Inspect the opening, arrival, late passage and full performance. The [v2 reference](tests/references/blue-hour-v2.json) fixes sample identity for the pinned Release build. Meter readings allow 0.5 LU and 0.5 dB of variation. True peak must remain at or below −1 dBTP. To review an existing candidate, use `./tools/Test-BlueHour.ps1 -Full -Path <file.flac>`.
+Both suites retain the render, build hashes, tool versions and measurements under `out/regression`. If the check fails, start with `stage` and `failure` in `measurements.json`. Inspect the opening, arrival, late passage and full performance. The [v2 reference](tests/references/blue-hour-v2.json) fixes sample identity for the pinned Release build. Meter readings allow 0.5 LU and 0.5 dB of variation. True peak must remain at or below −1 dBTP. To review an existing candidate, use `./tools/Test-BlueHour.ps1 -Full -Path <file.flac>`.
 
 A changed digest requires investigation. To adopt an intentional musical change, increment the content version, keep the prior fixture, compare both renders at matched volume and link the listening explanation, audio and measurements in the ticket and PR. Never regenerate the expected values automatically on failure.
 

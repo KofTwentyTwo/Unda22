@@ -6,8 +6,8 @@
 #ifndef UNDA22_PERFORMANCE_HPP
 #define UNDA22_PERFORMANCE_HPP
 
-#include "arrangement.hpp"
 #include "ensemble.hpp"
+#include "groove.hpp"
 
 namespace unda
 {
@@ -28,6 +28,18 @@ class Performance
 
 
    /*******************************************************************************
+    ** The first unrendered eight-bar downbeat at 120 BPM is the boundary.
+    ******************************************************************************/
+   uint64_t direct(uint32_t action) noexcept
+   {
+      constexpr uint64_t duration = 8ULL * 2 * UNDA22_SAMPLE_RATE;
+      plan_.request(action);
+      return std::max(uint64_t{1}, (clock_.position() + duration - 1) / duration) * duration;
+   }
+
+
+
+   /*******************************************************************************
     ** Split before each new note. A held note never depends on packet size.
     ******************************************************************************/
    void render(float* output, uint32_t frames) noexcept
@@ -43,9 +55,21 @@ class Performance
       mix(output, frames - rendered);
    }
 
+
+
+   /*******************************************************************************
+    ** Pack only the last started pulse into four bytes. The music is unchanged.
+    ** From low to high the fields are bass root, pluck, lead and quantized energy.
+    ******************************************************************************/
+   uint32_t event() const noexcept
+   {
+      return event_;
+   }
+
  private:
+   uint32_t event_ = 0;
    Transport clock_;
-   Arrangement plan_;
+   PhraseControl plan_;
    Bar bar_;
    Ensemble ensemble_;
 
@@ -63,6 +87,7 @@ class Performance
          bar_ = plan_.next();
       }
       ensemble_.start(pulse, bar_);
+      event_ = static_cast<uint32_t>(bar_.chord.bass) | (static_cast<uint32_t>(bar_.pluck[step]) << 8) | (static_cast<uint32_t>(bar_.lead[step]) << 16) | (static_cast<uint32_t>(std::clamp(bar_.energy, 0.0f, 1.0f) * 255.0f) << 24);
    }
 
 

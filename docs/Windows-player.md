@@ -1,0 +1,32 @@
+## Press Play
+
+Blue Hour is one continuous progressive-house performance for Windows 11 x64. The melody unfolds over a steady pulse. Unda22 generates the music on your PC and starts quietly. Playback works offline without an account, a music library or an AI service.
+
+### First session
+
+1. Select your headphones or speakers in Windows and set a comfortable volume. Open Unda22 and press **Play**.
+2. Leave **Flow** running to hear the full build. **Stay here** holds the groove at the next phrase. Use **Release** to let it develop again. **Move on** requests a change at a musical boundary.
+3. Choose **Visuals** and a display to see the eclipse. The exit button hides after three seconds. Move the pointer or press a key to reveal it. Press **Escape** at any time or select **Hide visuals** in the player to return to audio only. The optional scene uses Direct3D 11 and respects the Windows motion setting.
+4. Close the player to keep listening in the notification area. Launch it again to reopen the controls. Use **Quit** to stop the performance and exit.
+
+Unda22 remembers your window size and position when you quit. It reopens paused. If a display is disconnected, the window returns to an available work area.
+
+With larger text, controls can move onto a second row. Scroll down to reach volume and **Quit**, or use **Ctrl+Q** in the player.
+
+The engine produces stereo audio at 48 kHz in 32-bit floating point. Windows mixes the output at your device's configured rate. A media key can resume playback on the same output. After sleep or a change of output while paused, playback stays stopped even if you press a media key. Check the selected output in Windows, then press **Play** in Unda22 to use it.
+
+### Installation and recovery
+
+Use the installer for a per-user installation. For portable use, extract the whole ZIP and open the launcher in its root. Both forms share settings on the same channel. Development and stable builds use separate profiles.
+
+A signed installed player can show **Check for updates** in the player and notification area. Use your own read-only token for the private Unda22 repository on git.kof22.com. Unda22 uses it for this check only. Choose **Download** to verify a new release while you listen. Choose **Later** to discard it, or **Restart and install** to end this session and apply it. You can always listen offline.
+
+If **Updater couldn’t start** appears, your session stays open. Select **Done** and choose **Check for updates** again to retry. Unda22 repeats the checks and asks before downloading and restarting. You can also quit when convenient and use a verified offline installer.
+
+Portable, unsigned and unverified copies use manual updates. Extract a new portable release to a fresh folder. If you prefer to update offline, use a verified installer for the same channel.
+
+For a distributed build, verify its checksum and trusted publisher before installation. Keep a verified previous installer and a backup of your settings. If an update fails, quit the player and use the last compatible installer. Remove an installed copy through Windows Settings. To remove a portable copy, quit and delete its extracted folder.
+
+If a display is unavailable, choose another connected screen. If the scene cannot open, the player returns to audio only and shows a message below the playback status. Try **Visuals** again. If files are missing, reinstall the verified package or extract the complete portable ZIP to a fresh folder.
+
+For help, [open a private issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) with your version, Windows build, output format, display resolution and steps to reproduce. Remove personal information from logs before sharing.

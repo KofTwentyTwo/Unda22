@@ -1,0 +1,163 @@
+# Copyright (c) 2026 James Maes (KofTwentyTwo)
+# SPDX-License-Identifier: MIT
+#Requires -Version 7.4
+
+<#
+.SYNOPSIS
+Build an unsigned, offline dev rehearsal and test the exact packaged player.
+.DESCRIPTION
+Requires the Release native binaries, .NET SDK, pinned WindowsSigning module,
+and Velopack CLI. Creates a fresh output tree. Never signs, installs or uploads.
+.PARAMETER Reproducible
+Repeat the locked publish in another directory and compare every application filename and hash.
+.EXAMPLE
+./tools/Test-Package.ps1 -Desktop -Reproducible
+#>
+[CmdletBinding()]
+param(
+   [string]$Tag = 'v1.0.0-alpha.0.1',
+   [string]$SigningModule = (Join-Path $PSScriptRoot '../../standards/tools/WindowsSigning.psm1'),
+   [switch]$Reproducible,
+   [switch]$Pointer,
+   [switch]$Desktop,
+   [switch]$Hardware
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+Import-Module (Join-Path $PSScriptRoot 'Delivery.psm1') -Force
+$release = Get-UndaRelease -Tag $Tag
+if($release.Channel -ne 'dev') { throw 'An unsigned rehearsal requires a prerelease tag.' }
+if($Pointer -and !($Desktop -and $Hardware)) { throw 'Pointer tests require -Desktop and -Hardware.' }
+if($Hardware -and !$Desktop) { throw 'Add -Desktop to run muted playback on a physical display.' }
+Import-Module "$PSScriptRoot/WindowsPackage.psm1" -Force
+Import-Module "$PSScriptRoot/WindowsTransfer.psm1" -Force
+$SigningModule = Get-UndaSigningModule $SigningModule
+
+$originalPlayer = $env:K22_UITEST_EXE
+$originalPointer = $env:UNDA22_POINTER_TEST
+$originalLive = $env:UNDA22_LIVE_TEST
+$originalPackage = $env:UNDA22_TEST_PACKAGE
+Push-Location (Join-Path $PSScriptRoot '..')
+try
+{
+   $desktopInputs = @(Get-UndaDesktopSnapshot -Root $PWD)
+   $version = $release.Version
+   $build = & "$PSScriptRoot/New-PackageStage.ps1" -Tag $Tag -SigningModule $SigningModule
+   if($Reproducible)
+   {
+      $repeat = & "$PSScriptRoot/New-PackageStage.ps1" -Tag $Tag -SigningModule $SigningModule
+      $expected = Get-UndaStageDigest -Run $build.Run -ApplicationOnly
+      if((Get-UndaStageDigest -Run $repeat.Run -ApplicationOnly) -cne $expected)
+      {
+         throw 'The repeated publish produced different application files.'
+      }
+      Write-Output "Verified reproducible application files in two independent publishes. SHA-256 $expected"
+   }
+   $buildDirectory = $build.BuildDirectory
+   $application = Join-Path $build.Run 'application.zip'
+   $digest = Export-UndaTransfer -Run $build.Run -Tag $Tag -Archive $application -StageHash $build.StageHash
+   $check = Import-UndaTransfer -Archive $application -Digest $digest -Tag $Tag -Destination "$($build.Run)/verification"
+   if((Get-UndaStageDigest -Run $check.Run) -cne $check.StageHash) { throw 'The verification workspace changed.' }
+   $stage = Import-UndaTransfer -Archive $application -Digest $digest -Tag $Tag -Destination "$($build.Run)/packaging"
+   & "$PSScriptRoot/Complete-Package.ps1" -Run $stage.Run -Tag $Tag -StageHash $stage.StageHash -SigningModule $SigningModule `
+      -BuildDirectory $buildDirectory
+
+   $distribution = Join-Path $build.Run 'distribution.zip'
+   $packed = Export-UndaTransfer -Run $stage.Run -Tag $Tag -Archive $distribution -Distribution
+   $destination = Join-Path $PWD "out/packages/$version-$([guid]::NewGuid().ToString('N'))"
+   $received = Import-UndaTransfer -Archive $distribution -Digest $packed -Tag $Tag -Destination $destination -Distribution
+   $run = $received.Run
+   [ordered]@{ tag = $Tag; application = $digest; distribution = $packed } | ConvertTo-Json | Set-Content -LiteralPath "$run/transfer.json"
+   Write-Output 'Verified both private transfers in fresh verification, packaging and publication workspaces.'
+   $setup, $portable, $full, $feed = Get-UndaPayload -Release $release -Directory "$run/artifacts"
+
+   # Exercise the production verifier on the actual unsigned rehearsal. An unrelated failure is fatal.
+   Import-Module $SigningModule -Scope Local
+   $signTool = Get-WindowsSignTool
+   if((Get-AuthenticodeSignature -LiteralPath $signTool).Status -ne 'Valid')
+   {
+      throw 'The SDK verification tool is not trusted.'
+   }
+   $null = & $signTool verify /pa /all $signTool
+   if($LASTEXITCODE -ne 0) { throw 'SignTool did not accept the signed SDK control.' }
+   try
+   {
+      $null = & "$PSScriptRoot/Test-SignedPackage.ps1" -Run $run -Tag $Tag -SigningModule $SigningModule `
+         -ExpectedSubject 'CN=Unsigned negative fixture'
+      throw 'The distribution gate accepted an unsigned package.'
+   }
+   catch
+   {
+      if($_.Exception.Message -cnotmatch "^SignTool verification failed for '(.+)'\.$") { throw }
+      $failed = $Matches[1]
+      $ownedPaths = @(Get-Content -LiteralPath "$run/preserved.json" -Raw | ConvertFrom-Json | Where-Object owned | ForEach-Object path)
+      if($failed -cnotin $ownedPaths -or (Get-AuthenticodeSignature -LiteralPath $failed).Status -ne 'NotSigned') { throw }
+      Write-Output 'SignTool rejected the unsigned rehearsal as expected.'
+   }
+
+   $extracted = Join-Path $run 'portable'
+   [IO.Compression.ZipFile]::ExtractToDirectory($portable.FullName, $extracted)
+
+   if($Desktop)
+   {
+      $env:UNDA22_POINTER_TEST = $Pointer ? '1' : '0'
+      $env:K22_UITEST_EXE = Join-Path $extracted 'current/Unda22.exe'
+      $env:UNDA22_LIVE_TEST = $Hardware ? '1' : '0'
+      dotnet test tests/Unda22.UiTests -c Release -p:Platform=x64 --no-restore --artifacts-path $buildDirectory `
+         "-p:Version=$version" --filter 'Category!=Prompt' --logger 'trx;LogFileName=portable.trx' --results-directory $run
+      Assert-UndaTestRun -Path "$run/portable.trx" -Minimum 5 -Portable -Player $env:K22_UITEST_EXE -Live:$Hardware -Pointer:$Pointer
+   }
+
+   # A plausible JSON document with an invalid component must fail the same schema check as a release.
+   $invalid = Join-Path $run 'invalid-inventory.json'
+   '{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{"type":"invalid","name":"test"}]}' |
+      Set-Content -LiteralPath $invalid -Encoding utf8NoBOM
+   try
+   {
+      & "$PSScriptRoot/Assert-InventorySchema.ps1" -Path $invalid
+      throw 'Schema control unexpectedly passed.'
+   }
+   catch
+   {
+      if($_.Exception.Message -cne 'Invalid CycloneDX 1.6 inventory in invalid-inventory.json.') { throw }
+   }
+
+   $assets = @($setup, $portable, $full, $feed) + @(Get-UndaEvidence $release "$run/evidence" (git rev-parse HEAD))
+   $assets += @(& "$PSScriptRoot/Test-LocalAttestation.ps1" -Run $run -Tag $Tag)
+   if($assets.Count -ne 14) { throw 'Missing attestation files in the local distribution.' }
+   Write-Output 'Verified four Cosign attestations. Rejected an unrelated key, hosted replay and damaged signature.'
+   $download = (New-Item -ItemType Directory -Path "$run/download").FullName
+   foreach($asset in $assets)
+   {
+      "$((Get-FileHash -LiteralPath $asset.FullName -Algorithm SHA256).Hash)  $($asset.Name)" |
+         Add-Content -LiteralPath "$run/UNSIGNED-SHA256SUMS" -Encoding ascii
+      Copy-Item -LiteralPath $asset.FullName -Destination $download
+   }
+   Assert-UndaDownload -Directory $download -ChecksumFile "$run/UNSIGNED-SHA256SUMS"
+   $env:UNDA22_TEST_PACKAGE = $run
+   $staging = 'FullyQualifiedName=Unda22.Core.Tests.UpdateFeedTests.StagesDevelopmentSetup'
+   $retry = 'FullyQualifiedName=Unda22.Core.Tests.InstalledUpdatesTests.RetriesFailedHandoffWithFreshConsent'
+   dotnet test tests/Unda22.Core.Tests -c Release --no-restore --artifacts-path $buildDirectory `
+      "-p:Version=$version" --filter "$staging|$retry" `
+      --logger 'trx;LogFileName=update.trx' --results-directory $run
+   $setupDigest = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash
+   $fullDigest = (Get-FileHash -LiteralPath $full.FullName -Algorithm SHA256).Hash
+   Assert-UndaTestRun -Path "$run/update.trx" -Minimum 2 -StagingReceipt "Staged $version $setupDigest $fullDigest"
+   $after = @(Get-UndaDesktopSnapshot -Root $PWD)
+   if(($desktopInputs -join "`n") -cne ($after -join "`n"))
+   {
+      throw 'Packaging changed the desktop build or its dependency graph.'
+   }
+   Write-Output "Preserved $($after.Count) existing desktop build and restore files."
+   Write-Output "Verified unsigned local rehearsal $run"
+}
+finally
+{
+   $env:K22_UITEST_EXE = $originalPlayer
+   $env:UNDA22_LIVE_TEST = $originalLive
+   $env:UNDA22_POINTER_TEST = $originalPointer
+   $env:UNDA22_TEST_PACKAGE = $originalPackage
+   Pop-Location
+}

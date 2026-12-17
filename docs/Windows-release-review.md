@@ -1,0 +1,187 @@
+# Windows 1.0 candidate review
+
+Keep one copy per candidate on [the release issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31). Record the exact main revision, protected tag, Windows run URL, content version, expected publisher, SHA-256 of Setup, portable ZIP and full package, and a link to the verified release manifest. Replace pending entries with dated pass or fail evidence and defect links. A new binary invalidates the affected evidence.
+
+## Signed test matrix
+
+| Required evidence | Reference workstation | Windows 11 x64 laptop, 8 GB |
+| --- | --- | --- |
+| Windows build, CPU, GPU, RAM, screen, DPI, audio route and mix | Pending | Pending |
+| Clean download, hashes, trusted publisher and timestamp on owned files and branded helpers | Pending | Pending |
+| Standard-user install offline, paused start, intentional playback and screen off | Pending | Pending |
+| Portable launcher, profile shared only within the same channel, no automatic installation | Pending | Pending |
+| Keyboard and Narrator, large text, reduced motion, close, media controls, shell restart and Quit | Pending | Pending |
+| Hot-unplug, USB and Bluetooth, sleep, default device change, deliberate resume | Pending | Pending |
+| Chosen display, Escape, rate, occlusion, removal, unavailable graphics and restart | Pending | Pending |
+| Eight-hour session under load, 24-hour resources, defects and retests | Pending | Pending |
+| Signed earlier build to candidate, interrupted update, downgrade rejection, saved volume and placement | Pending | Pending |
+| Uninstall, verify settings retention, reinstall and offline restart | Pending | Pending |
+
+Use [the host-specific procedures](Windows-verification.md) for the automated portion. Record human listening outcomes separately. Keep the device log free of account names, device IDs, secrets and unrelated window content.
+
+## Private promotion and recovery
+
+1. Confirm the release job can validate its issuer and trust scope. Check tag protection, resolved commit, main revision and results on that exact revision. Do not send an untrusted job any signing or publishing credentials.
+2. Validate the owned binary catalog, dependency hashes, certificate chain, SHA-256 timestamps, packaged launchers and Setup payload using the pinned standards helper. Recompute the inventory and sums after all signing has finished. Verify from a fresh folder against a separately trusted checksum file.
+3. Keep the release in draft until every downloaded asset matches. The local reconciliation tests cover missing, extra, changed, interrupted and already-published inventories. A retry may fill missing names in an identical draft. A published mismatch stops promotion. Preserve it for investigation.
+4. Restrict a development update to the development identity. Keep portable upgrades manual. The installed player must continue offline if the feed or user authorization is unavailable. Never distribute a maintainer credential. Require listener consent to restart after checking the downloaded bytes and expected publisher.
+5. On a bad update, halt new promotion, retain the incident hashes and identify the last verified compatible release. Close the player and back up that channel's settings before any reinstall. Use the verified offline installer in an isolated account or issue a higher fixed version through the same checks. Keep production data intact. Recheck offline playback and settings before resuming promotion.
+
+The current development package is an unsigned rehearsal. The [publisher](../tools/GiteaRelease.psm1) has been exercised against an in-memory Gitea transport. The repository has branch and tag protections. The publisher has only read production data. Production trust, signing, authenticated updates, real draft publication and signed device rehearsals remain outstanding.
+
+## Private update verification
+
+The [client](../src/Unda22.Core/UpdateFeed.cs) has no startup timer or background poll. A check needs an eligible installation and a listener credential. [Discovery](../src/Unda22.Core/InstalledUpdates.cs) compares the running version with the installation, checks the channel and uses cache-only Windows trust on the player and its updater. Portable, unsigned and loose builds have no update action. Keep listener authorization separate from build credentials. The password field is cleared after the decision. The player only uses a listener token in memory for the active operation. Never include a token in a URL, log, settings file or installer.
+
+The client reads the private Gitea release listing on the fixed origin, with cookies and redirects disabled. It checks pagination, publication and the installed channel. It selects the highest eligible semantic version, requires the exact asset names and unique attachment IDs, and verifies the manifest hash in the release footer. Before staging Setup it reads the listing and manifest again. A new offer, withdrawn release, changed record, cancellation, size mismatch or checksum failure prevents staging. The temporary file is outside the Velopack package directory. Automatic application on startup is disabled.
+
+An explicit request checks the installed player again with online Windows trust. After download consent, verify the staged installer on its open handle. Match the primary verified signer's encoded subject to the installed publisher, independent of certificate serial number. Extract only the embedded full package and check its size, digest and both metadata copies. The installer is never executed. Declining restart discards the temporary package.
+
+After restart consent the player fetches the offer again, verifies the local updater and hands Velopack the exact full package under its expected name. A conflicting existing file stops the operation. A verified existing file can be reused after a failed handoff. The helper waits for a normal exit, including settings save. These checks assume a trusted per-user installation and Windows trust store.
+
+For a signed rehearsal, retain the two release IDs and digests, installed build versions, channel and publisher identity. Use a test account with repository read access and verify denial without that access. Interrupt a download, retry, withdraw the release at the restart prompt and check for cleanup. Republish a valid higher build, consent and verify one quiet restart with unchanged volume and bounds. Test offline playback before and after recovery in an isolated profile. The [package rehearsal](Windows-verification.md#portable-rehearsal) covers the unsigned path. The signed rehearsal is still required.
+
+## Gitea publisher contract
+
+Keep the publisher disconnected from the manual Windows alpha workflow. Before creating a candidate tag, check a specific reviewed commit using a SecureString supplied by the caller. This reads Gitea and requires no package, tag or write request.
+
+```powershell
+Import-Module ./tools/GiteaRelease.psm1
+Get-UndaReleasePolicy -Token $readToken -Revision (git rev-parse origin/main)
+```
+
+Check the returned revision and workflow run IDs. Gitea must verify the commit signature and report a private repository with the `main` rule in effect. The credential must have no direct push access to that branch. The only tag rule must cover `v*` and name only the maintainer in CODEOWNERS. Revisit this policy when changing maintainers or rules.
+
+| Main push workflow | Required successful jobs |
+| --- | --- |
+| checks.yaml | gates, docs, lint, dco, assurance, binaries, conventional-commits |
+| security.yaml | security, workflows, malware, secrets, sca |
+
+The publisher requires these twelve checks and verifies any additional required status. For each job in the table, it parses the local run and job IDs from the status, reads the current workflow attempt from the fixed Gitea origin and matches its event, ref, job name, result and commit. A missing context, incomplete list, duplicate result, stale attempt or changed job stops publication. Review the mapping after workflow or server changes.
+
+Enable a dedicated tag workflow only once signing and the release review are ready. Verify the following contract on the target server before enabling writes.
+
+- The publisher repeats the policy check before staging and again before publishing. It resolves the existing tag to the exact approved main revision and refuses to create missing tags.
+- The release workflow is `release.yaml` on a tag push. Its current Gitea attempt must report exactly one successful job each named `build`, `verify` and `signing` on that revision. Check the server's actual workflow path, names and token scopes during the trusted trial. No ordinary push job needs a publishing credential.
+- Use a dedicated Windows publication host per channel. A named mutex prevents concurrent writers on that host. If several runners can publish the same channel, configure a single queue across runners before enabling them. The mutex cannot serialize different hosts.
+- Transfer the stage, evidence, signing receipts and artifacts together in a private distribution archive. Run the [signing steps](#windows-signing-steps) on a clean tag checkout. The build record includes the tag commit, Gitea run ID, tool versions and final native hashes. It carries no independent cryptographic attestation.
+- Complete the signature checks, then supply the trusted publisher subject and a short-lived, job-scoped token to `Publish-UndaRelease`. Pass the token in memory as a SecureString. Do not put a literal token in commands, package metadata or the player.
+
+Pass the trusted job’s `github.run_attempt` context to both signing and publication as `UNDA22_WORKFLOW_ATTEMPT`. [Gitea’s workflow context](https://github.com/go-gitea/gitea/blob/main/services/actions/context.go) assigns a new attempt number on retry while retaining the run ID. Use the value supplied to the job at startup. Reading the latest attempt to populate this parameter could let a superseded job continue.
+
+Both entry points require the same tag push, revision, run ID and active attempt after checking the prerequisite jobs. Publication repeats the attempt check before creating a draft, before each upload and after rechecking policy before publication. A new attempt must pass its own job checks. It may resume missing files from the identical distribution on the same run.
+
+Have the runner terminate the process on cancellation. [Gitea can report a cancelling run as in progress](https://github.com/go-gitea/gitea/blob/main/services/convert/action.go). A read and the subsequent write are separate requests. A stopped run can leave a partial draft for the next attempt to verify.
+
+The trusted job calls the module from the repository root with its staged build and job configuration.
+
+```powershell
+Import-Module ./tools/GiteaRelease.psm1
+$inputs = @{
+   Run             = $stagingRoot
+   Ref             = $env:GITHUB_REF
+   Revision        = $env:GITHUB_SHA
+   WorkflowRun     = [long]$env:GITHUB_RUN_ID
+   WorkflowAttempt = [long]$env:UNDA22_WORKFLOW_ATTEMPT
+   Token           = $releaseToken
+   ExpectedSubject = $publisher
+   Trust           = @{
+      Builder   = $sharedWorkflowPermalink
+      PublicKey = $protectedPublicKeyPath
+      KeyHash   = $protectedPublicKeySHA256
+   }
+}
+Publish-UndaRelease @inputs -WhatIf
+```
+
+The read-only invocation checks Gitea authorization conditions and stops before touching local inventory or writing to Gitea. A trusted invocation without `-WhatIf` verifies the signed package, creates or checks an exact `SHA256SUMS` and identifies the draft by its version, revision, notes and digest. It uploads missing names, downloads each attachment by UUID from the fixed Gitea host, checks the refs and jobs again, and publishes only a complete matching draft. It then re-downloads every published asset. The module never deletes or overwrites a release file.
+
+Gitea can return partial tag matches. For example, a search for `v1.0.0` can also return `v1.0.0-alpha.0.1`. The publisher checks every page of published and draft results and selects only the exact, case-sensitive tag. A changing total, repeated ID, incorrect draft status or duplicate exact match stops the operation. A published result must have the publication time expected by the Windows update reader.
+
+If an upload is interrupted, preserve the original staged files and retry the same run. A changed file, unknown name, conflicting release or failed check stops publication. After a published mismatch, halt promotion, preserve evidence and follow the recovery procedure above. The [protocol tests](../tests/Publication.Tests.ps1) intercept the HTTP client and substitute local fixture files for the signed set. The separate [signature checks](../tools/Test-SignedPackage.ps1) require real binaries and a trusted subject.
+
+## Windows signing steps
+
+The local rehearsal runs the [same transfer code](../tools/WindowsTransfer.psm1) in separate folders and records the two archive digests in `transfer.json`. The [transfer tests](../tests/Transfer.Tests.ps1) exercise altered binaries, job identity, filename collisions and checkout changes. A trusted Windows job still needs a shared signer and a validated identity. No release workflow invokes it yet.
+
+Each job starts with the same protected tag checked out cleanly. Import `./tools/WindowsTransfer.psm1` in each PowerShell session. Use private, run-scoped artifact storage and fresh local directories. Pass each digest through a trusted job output independently of the ZIP. Never take an expected hash from a downloaded file. Neither ZIP is a public release asset.
+
+### Build and verification
+
+Build the Release native targets first. Use the pinned signing verifier from standards. The build job checks the published DLLs against the native build, records the smoke result and exports one self-contained application.
+
+```powershell
+$build = ./tools/New-PackageStage.ps1 -Tag $tag -Gitea
+$buildDigest = Export-UndaTransfer -Run $build.Run -StageHash $build.StageHash -Tag $tag -Archive $appZip -Gitea
+```
+
+The verification job requires an interactive Windows desktop and the [Windows test tools](Windows-verification.md#choose-a-test-host). Keep the signing identity off this host. The verifier imports the original ZIP, runs the source gates and launches the transferred player with an isolated profile. It checks the desktop results against the six shipped binaries and repeats the Core and software graphics suites in private test folders with the transferred DLLs. The 30-minute render uses the imported engine DLL beside a separate test CLI. The verifier compares the audio report with the staged engine and content, then checks the checkout, local stage and archive again.
+
+```powershell
+$verifiedDigest = Test-UndaTransfer -Archive $appZip -Digest $buildDigest -Tag $tag -Destination $verifyFolder -Gitea
+```
+
+Only forward the returned digest after the verification job succeeds. Keep the original ZIP for signing. Retain the desktop TRX, coverage, audio measurements and build logs with the job. The separate hardware, listening and signed installation checks remain part of candidate approval.
+
+### Signing and publication
+
+The shared signing job downloads the original build artifact and verifies it against the digest from verification. The import reconstructs absolute paths for this workspace and returns the digest of that local stage. Provision Velopack CLI 1.2.161 under `out/tools`, the pinned standards verifier and the locked NuGet cache for license collection. Restore the tagged dependency graph into a fresh `.build` directory beside the imported stage. Keep signing credentials outside the restore environment. The inventory requires a locked Windows x64 graph with matching player, Core and Graphics versions. Reuse the verified application binaries.
+
+The shared signer accepts a single absolute `-FilePath`, signs in place with SHA-256 and a trusted timestamp, and exits nonzero on failure. Its reviewed SHA-256 and expected publisher come from protected configuration. Isolate the signing credential from the source, packager and command arguments. Use an in-memory read token for the main, tag and job checks.
+
+```powershell
+Import-Module ./tools/Delivery.psm1
+$stage = Import-UndaTransfer -Archive $appZip -Digest $verifiedDigest -Tag $tag -Destination $signFolder -Gitea
+$version = (Get-UndaRelease $tag).Version
+dotnet restore Unda22.slnx --locked-mode -p:Platform=x64 "-p:Version=$version" --artifacts-path "$($stage.Run).build"
+if($LASTEXITCODE) { throw 'Package restore failed.' }
+$pack = @{
+   Run             = $stage.Run
+   StageHash       = $stage.StageHash
+   Tag             = $tag
+   Token           = $readToken
+   WorkflowAttempt = [long]$env:UNDA22_WORKFLOW_ATTEMPT
+   Signer          = $sharedSignerPath
+   SignerHash      = $reviewedSignerHash
+   ExpectedSubject = $publisher
+}
+./tools/Complete-Package.ps1 @pack -Gitea
+$signedDigest = Export-UndaTransfer -Run $stage.Run -Tag $tag -Archive $signedZip -Distribution -Gitea
+```
+
+The publisher and the update reader expect 15 filenames. The ten primary downloads are Setup, portable ZIP, full package, channel feed, three versioned [CycloneDX 1.6](https://cyclonedx.org/schema/bom-1.6.schema.json) documents, build record, listener guide and `THIRD-PARTY-NOTICES.txt`. Four Sigstore bundles accompany the files. `SHA256SUMS` covers all fourteen downloads. The publisher verifies the signatures. The player checks the attachment inventory and checksum manifest and verifies the Windows publisher before installation. It does not independently fetch or verify the four attestations.
+
+The [attestation module](../tools/ReleaseAttestation.psm1) generates four in-toto v1 statements. The versioned `-provenance.sigstore.json` bundle signs [SLSA provenance](https://slsa.dev/spec/v1.1/provenance) covering all ten primary downloads in ordinal filename order. The predicate records the application repository, version tag, resolved source commit, Gitea run and builder. The other bundles end in `-setup.cdx.sigstore.json`, `-portable.cdx.sigstore.json` and `-full.cdx.sigstore.json`. Each binds one compiled download to the exact corresponding JSON inventory with predicate type `https://cyclonedx.org/bom`.
+
+The protected shared job must resolve the actual builder permalink from its checked-out shared workflow. The accepted form is `https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/<40 lowercase hex characters>/.gitea/workflows/<filename>.yaml`. Supply the published PEM public key and the SHA-256 of its raw file through independent protected configuration. Never accept a key, digest or builder selected by a downloaded archive. The public key in the release notes is for comparison against the shared repository.
+
+After Windows signing and verification, reconstruct the statement inputs on the trusted host.
+
+```powershell
+Import-Module ./tools/Delivery.psm1
+Import-Module ./tools/ReleaseAttestation.psm1
+$product = Get-UndaRelease $tag
+$primary = @(Get-UndaPayload $product "$($stage.Run)/artifacts")
+$primary += @(Get-UndaEvidence $product "$($stage.Run)/evidence" $env:GITHUB_SHA)
+$statementInputs = @{
+   Assets      = $primary
+   Release     = $product
+   Revision    = $env:GITHUB_SHA
+   WorkflowRun = [long]$env:GITHUB_RUN_ID
+   Builder     = $sharedWorkflowPermalink
+}
+$statements = @(Get-UndaAttestationPlan @statementInputs)
+```
+
+The shared signer must independently check the subjects and builder against the protected run before signing. Write each `Content` as UTF-8 without BOM or trailing newline. Use [Cosign 3.1.6](https://github.com/sigstore/cosign/releases/tag/v3.1.6) `attest-blob --statement` to emit the v0.3 Sigstore bundle under its exact `Name`. Only the shared job can access the signing key. Keep the four bundles in a separate private job artifact and retain the original bytes for a retry. The publication job reconstructs all four statements from the verified distribution, checks their exact payloads, verifies signatures with the pinned key and quotes the public key in the notes.
+
+This private repository uses key-based verification offline. Public transparency logging and timestamp services for attestations are disabled. There is no transparency-log inclusion proof. Windows Authenticode timestamps remain required. The shared signing job, published key, protected run evidence and review of the fixed channel filenames against [K22-REL-03 through K22-REL-07](https://git.kof22.com/KofTwentyTwo/standards/src/branch/main/standards/releases.md#integrity-and-provenance) remain prerequisites for release.
+
+After the signing job passes `Test-SignedPackage.ps1`, give the publication job the private distribution and its trusted digest. Only that job receives the release write token.
+
+```powershell
+$received = Import-UndaTransfer -Archive $signedZip -Digest $signedDigest -Tag $tag -Destination $publishFolder -Distribution -Gitea
+$stagingRoot = $received.Run
+```
+
+Place the four job-provided bundles in a fresh `$stagingRoot/attestations` folder before running `Publish-UndaRelease` above. Publication repeats the signature checks. Retry an interrupted upload with the same verified distribution. A failed signing attempt requires a fresh stage. Keep unsigned rehearsal results separate from trusted signing evidence.
