@@ -31,6 +31,13 @@ set_target_properties(unda22_engine PROPERTIES CXX_VISIBILITY_PRESET hidden)
 add_executable(unda22 src/cli/main.c)
 target_link_libraries(unda22 PRIVATE unda22_engine)
 
+if(WIN32)
+   add_library(unda22_player SHARED src/windows/player.cpp)
+   target_include_directories(unda22_player PUBLIC include)
+   target_compile_definitions(unda22_player PRIVATE UNDA22_BUILD_PLAYER WIN32_LEAN_AND_MEAN NOMINMAX)
+   target_link_libraries(unda22_player PRIVATE unda22_engine ole32 avrt)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
    add_executable(engine_tests tests/engine_tests.cpp)
@@ -43,6 +50,21 @@ if(BUILD_TESTING)
    add_executable(music_tests tests/music_tests.cpp)
    target_include_directories(music_tests PRIVATE include src/engine)
    add_test(NAME engine.music COMMAND music_tests)
+   add_executable(playback_tests tests/playback_tests.cpp)
+   target_include_directories(playback_tests PRIVATE include src/windows)
+   target_link_libraries(playback_tests PRIVATE unda22_engine)
+   add_test(NAME playback.packets COMMAND playback_tests)
+   set_tests_properties(playback.packets PROPERTIES LABELS fast TIMEOUT 15)
+   if(WIN32)
+      add_executable(device_tests tests/device_tests.cpp)
+      target_include_directories(device_tests PRIVATE src/windows)
+      target_compile_definitions(device_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+      target_link_libraries(device_tests PRIVATE unda22_player ole32)
+      add_test(NAME playback.lifecycle COMMAND device_tests)
+      add_test(NAME hardware.muted COMMAND device_tests --muted-endpoint)
+      set_tests_properties(hardware.muted PROPERTIES LABELS hardware TIMEOUT 40 RUN_SERIAL TRUE)
+      set_tests_properties(playback.lifecycle PROPERTIES LABELS fast TIMEOUT 15)
+   endif()
    set_tests_properties(engine.music PROPERTIES LABELS fast TIMEOUT 60)
    add_test(NAME cli.smoke COMMAND unda22 --smoke)
    add_test(NAME cli.missing_argument COMMAND unda22)
@@ -70,6 +92,7 @@ if(BUILD_TESTING)
          src/engine/voices.hpp src/engine/score.hpp src/engine/arrangement.hpp
          src/engine/master.hpp src/engine/ensemble.hpp src/engine/rhythm.hpp
          tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp
+         src/windows/playback.hpp src/windows/route.hpp include/unda22/player.h tests/playback_tests.cpp src/windows/player.cpp tests/device_tests.cpp
          WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.cpp COMMAND "${CLANG_TIDY}" --quiet src/engine/engine.cpp
          -- -Iinclude -DUNDA22_BUILD_DLL -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
@@ -77,5 +100,9 @@ if(BUILD_TESTING)
          -- -Iinclude -Isrc/engine -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.c COMMAND "${CLANG_TIDY}" --quiet src/cli/main.c
          -- -Iinclude -std=c17 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+      add_test(NAME native.lint.playback COMMAND "${CLANG_TIDY}" --quiet tests/playback_tests.cpp tests/device_tests.cpp
+         -- -Iinclude -Isrc/windows -DWIN32_LEAN_AND_MEAN -DNOMINMAX -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+      add_test(NAME native.lint.windows COMMAND "${CLANG_TIDY}" --quiet src/windows/player.cpp
+         -- -Iinclude -DUNDA22_BUILD_PLAYER -DWIN32_LEAN_AND_MEAN -DNOMINMAX -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
    endif()
 endif()

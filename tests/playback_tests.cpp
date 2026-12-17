@@ -1,0 +1,178 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+#include "playback.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+
+namespace
+{
+/*******************************************************************************
+ ** Exit nonzero even under the Release configuration.
+ ******************************************************************************/
+void check(bool condition, const char* detail)
+{
+   if(!condition)
+   {
+      std::fprintf(stderr, "%s\n", detail);
+      std::exit(EXIT_FAILURE);
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Preserve sentinels, ramp gain on the audio consumer, keep user gain
+ ** outside the master, and retain pending frames on a failed device write.
+ ******************************************************************************/
+void packets()
+{
+   auto queue = std::make_unique<unda::Playback>();
+   std::array<float, 2048> source;
+   std::array<float, 514> output;
+   source.fill(0.5f);
+   output.fill(-1);
+   check(queue->push(source), "Prefill");
+   const auto original = source;
+   queue->volume(0.5f);
+   queue->play();
+   const auto first = queue->prepare(output);
+   check(first.frames == 257 && output[0] > 0 && output[0] < 0.01f && output.back() == 0.25f, "Start ramp");
+   check(queue->position() == 0 && queue->available() == 1024, "Uncommitted samples lost");
+   const auto replay = output;
+   queue->commit(queue->prepare(output));
+   check(output == replay && source == original && queue->position() == 257, "Failed write retry");
+   queue->pause();
+   queue->commit(queue->prepare(output));
+   check(output[0] > 0.23f && output.back() == 0 && queue->position() == 497, "Pause ramp length");
+   queue->commit(queue->prepare(output));
+   check(queue->position() == 497 && queue->underruns() == 0, "Pause advanced");
+   queue->play();
+   queue->volume(0);
+   for(int i = 0; i < 3; ++i)
+   {
+      queue->commit(queue->prepare(output));
+   }
+   check(queue->position() == 1024 && queue->underruns() == 1 && output.back() == 0, "Starvation accounting");
+   queue->lost();
+   queue->pause();
+   check(queue->state() == UNDA22_DEVICE_LOST, "Pause cleared route loss");
+   check(queue->push(source), "Refill after loss");
+   queue->commit(queue->prepare(output));
+   check(queue->position() == 1024, "Loss routed audio");
+   queue->play();
+   queue->commit(queue->prepare(output));
+   check(queue->position() == 1281 && output.back() == 0, "Explicit resume");
+}
+
+
+
+/*******************************************************************************
+ ** Cross many queue wraps with unequal producer and consumer packets.
+ ** Detect dropped or duplicated samples and never overwrite unread frames.
+ ******************************************************************************/
+void wraps()
+{
+   auto queue = std::make_unique<unda::Playback>();
+   std::array<float, 2048> source;
+   std::array<float, 514> output;
+   queue->play();
+   queue->volume(1);
+   uint64_t sent = 0;
+   for(int turn = 0; turn < 1500; ++turn)
+   {
+      for(;;)
+      {
+         for(size_t i = 0; i < source.size(); ++i)
+         {
+            source[i] = static_cast<float>((sent + i) % 997) / 1024;
+         }
+         if(!queue->push(source))
+         {
+            break;
+         }
+         sent += source.size();
+      }
+      const auto packet = queue->prepare(output);
+      check(packet.frames == 257, "Short packet");
+      for(size_t i = 0; i < output.size(); ++i)
+      {
+         const auto offset = queue->position() * 2 + i;
+         if(offset >= 480)
+         {
+            check(output[i] == static_cast<float>(offset % 997) / 1024, "Ring discontinuity");
+         }
+      }
+      queue->commit(packet);
+   }
+   check(queue->underruns() == 0, "Lost a packet");
+}
+
+
+
+/*******************************************************************************
+ ** Compare one second of live source packets to a single offline render.
+ ** The first 240 frames include the intentional fade from silence.
+ ******************************************************************************/
+void aligned()
+{
+   unda22_engine* live = nullptr;
+   unda22_engine* offline = nullptr;
+   check(unda22_create(UNDA22_ABI_VERSION, &live) == UNDA22_OK && unda22_create(UNDA22_ABI_VERSION, &offline) == UNDA22_OK, "Engine allocation");
+   check(unda22_start(live, 22) == UNDA22_OK && unda22_start(offline, 22) == UNDA22_OK, "Start session");
+   auto queue = std::make_unique<unda::Playback>();
+   auto reference = std::make_unique<std::array<float, 96000>>();
+   check(unda22_render(offline, reference->data(), reference->size(), 48000) == UNDA22_OK, "Reference");
+   queue->play();
+   queue->volume(1);
+   std::array<float, 2048> block{};
+   std::array<float, 960> output{};
+   for(size_t offset = 0; offset < reference->size(); offset += output.size())
+   {
+      if(queue->available() < 480)
+      {
+         check(unda22_render(live, block.data(), block.size(), 1024) == UNDA22_OK && queue->push(block), "Live source");
+      }
+      queue->commit(queue->prepare(output));
+      const auto start = offset ? 0u : 480u;
+      check(std::ranges::equal(std::span{output}.subspan(start), std::span{*reference}.subspan(offset + start, output.size() - start)), "Sample mismatch");
+   }
+   unda22_destroy(&live);
+   unda22_destroy(&offline);
+}
+}
+
+
+
+/*******************************************************************************
+ ** Exercise the packet path without opening or changing any Windows device.
+ ******************************************************************************/
+int main()
+try
+{
+   auto starved = std::make_unique<unda::Playback>();
+   std::array<float, 32> tail{};
+   tail.fill(1);
+   check(starved->push(tail), "Short source");
+   starved->play();
+   starved->commit(starved->prepare(tail));
+   starved->pause();
+   starved->commit(starved->prepare(tail));
+   check(starved->quiet() && tail.front() == 0 && starved->position() == 16, "Pause hung on empty ring");
+   aligned();
+   packets();
+   wraps();
+   std::puts("Playback queue passed");
+}
+catch(const std::exception& error)
+{
+   std::fprintf(stderr, "%s\n", error.what());
+   return EXIT_FAILURE;
+}
