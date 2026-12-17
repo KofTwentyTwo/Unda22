@@ -21,7 +21,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
    /// <summary>Create the single in-process Windows player with a fresh musical seed.</summary>
-   public PlayerViewModel(ulong seed, double volume) : this(() => NativePlayer.Open(seed), volume)
+   public PlayerViewModel(ulong seed, double volume, uint sourceRate = 48000) : this(() => NativePlayer.OpenAtRate(seed, sourceRate), volume)
    {
    }
 
@@ -87,6 +87,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          Volume = _lastAudibleVolume;
       }
    }
+
+
+
+   /// <summary>Update short written cues only when their meaning changes.</summary>
+   [ObservableProperty]
+   public partial ListeningNotes Notes { get; private set; } = ListeningNotes.From(default);
 
 
 
@@ -206,6 +212,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Copy the pre-gain samples ending at the most recent UI snapshot. No endpoint capture.</summary>
+   public bool ReadSamples(Span<float> stereo)
+   {
+      lock(_transport)
+      {
+         return _output is NativePlayer player && player.ReadSamples(Snapshot.Position, stereo);
+      }
+   }
+
+
+
    /// <summary>Reflect worker state without driving the sample clock from a timer.</summary>
    public void Refresh()
    {
@@ -221,6 +238,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          armed = _mediaArmed && Snapshot.State != PlaybackState.Lost;
       }
       UpdateDirection(previous);
+      Notes = ListeningNotes.From(Snapshot);
       IsPlaying = Snapshot.State == PlaybackState.Playing;
       MediaKeysEnabled = armed;
       Status = Snapshot.State switch
@@ -231,9 +249,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          _ when Snapshot.Position > 0 => "Paused",
          _ => "Ready",
       };
+      string source = Snapshot.SourceRate == 96000 ? "96 kHz" : "48 kHz";
       Quality = Snapshot.MixRate == 0
-         ? "48 kHz  ·  32-bit float stereo"
-         : string.Create(CultureInfo.InvariantCulture, $"48 kHz float  ·  Windows\u00A0mix {Snapshot.MixRate / 1000.0:0.###}\u00A0kHz");
+         ? $"Source {source}  ·  32-bit float stereo"
+         : string.Create(CultureInfo.InvariantCulture, $"Source {source} float  ·  Windows\u00A0mix {Snapshot.MixRate / 1000.0:0.###}\u00A0kHz");
    }
 
 

@@ -30,6 +30,7 @@ extern "C"
 #define UNDA22_ENGINE_REVISION 1u
 #define UNDA22_CONTENT_REVISION 2u
 #define UNDA22_SAMPLE_RATE 48000u
+#define UNDA22_REFERENCE_RATE 96000u
 #define UNDA22_CHANNELS 2u
 #define UNDA22_CONTINUE 0u
 #define UNDA22_HOLD 1u
@@ -42,6 +43,16 @@ extern "C"
  ** Only the library knows the layout. Callers own one handle per session.
  ******************************************************************************/
 typedef struct unda22_engine unda22_engine;
+
+
+
+/*******************************************************************************
+ ** Distinguish a synthesis frequency from a numeric session seed.
+ ******************************************************************************/
+typedef struct unda22_rate
+{
+   uint32_t hz;
+} unda22_rate;
 
 
 
@@ -91,6 +102,14 @@ UNDA22_API unda22_status unda22_create(uint32_t abi_version, unda22_engine** des
  ** are valid, including zero. Call on the owning worker before rendering.
  ******************************************************************************/
 UNDA22_API unda22_status unda22_start(unda22_engine* engine, uint64_t seed);
+
+
+
+/*******************************************************************************
+ ** Start a native stereo master at 48000 or 96000 Hz. All subsequent frame
+ ** counts, including transition boundaries, use this clock until the next start.
+ ******************************************************************************/
+UNDA22_API unda22_status unda22_start_rate(unda22_engine* engine, uint64_t seed, unda22_rate rate);
 
 
 

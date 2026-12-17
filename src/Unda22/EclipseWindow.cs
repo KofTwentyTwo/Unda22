@@ -9,10 +9,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Unda22.Graphics;
-using Windows.Graphics;
-using Windows.UI.ViewManagement;
-using WinRT;
 using VirtualKey = Windows.System.VirtualKey;
 
 
@@ -25,25 +21,31 @@ internal sealed class EclipseWindow : Window, IDisposable
    private readonly SwapChainPanel _panel = new();
    private readonly Button _exit = new();
    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _idle;
-   private readonly SceneFeed _feed = new();
    private readonly DisplayArea _area;
-   private readonly bool _reduced = !new UISettings().AnimationsEnabled;
-   private CancellationTokenSource? _source;
+   private readonly PresentationSurface _surface;
+   private readonly string _name;
    private bool _disposed;
    private bool _announced;
-   private long _nextVisibilityCheck;
-   private RectInt32 _bounds;
 
 
 
    /// <summary>Position before entering full screen. Only the control overlay uses XAML.</summary>
-   internal EclipseWindow(DisplayArea area)
+   internal EclipseWindow(DisplayArea area, PlayerViewModel? meterSource)
    {
       _area = area;
+      _surface = new PresentationSurface(this, _panel, () =>
+      {
+         Failed = true;
+         Close();
+      }, meterSource);
       _queue = DispatcherQueue;
-      Title = "Blue Hour · Unda22";
+      _name = meterSource is null ? "Blue Hour" : "Hi-Fi Spectrum";
+      Title = _name + " · Unda22";
       var root = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Black), IsTabStop = true, UseSystemFocusVisuals = false };
-      AutomationProperties.SetName(root, "Blue Hour. Press Escape to exit full screen.");
+      // Do not show the automatic Esc tooltip over the scene when the pointer comes to rest.
+      root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+      AutomationProperties.SetAcceleratorKey(_exit, "Esc");
+      AutomationProperties.SetName(root, _name + ". Press Escape to exit full screen.");
       root.Children.Add(_panel);
       _exit.Content = "Exit full screen   Esc";
       _exit.HorizontalAlignment = HorizontalAlignment.Right;
@@ -76,42 +78,24 @@ internal sealed class EclipseWindow : Window, IDisposable
 
 
    /// <summary>Expose the submitted count for the integration test and diagnostic panel.</summary>
-   internal long Draws => _feed.Draws;
+   internal long Draws => _surface.Draws;
 
 
 
    /// <summary>Read this view's current presentation state on the dispatcher.</summary>
-   internal (string State, int Width, int Height, int Rate) Presentation =>
-      (PresentationState(), _bounds.Width, _bounds.Height, _feed.TargetRate);
-
-
-
-   /// <summary>Distinguish a hidden window from an opaque window in front of a live surface.</summary>
-   private string PresentationState()
-   {
-      if(_source is null || SceneVisibility.Hidden(WinRT.Interop.WindowNative.GetWindowHandle(this)))
-      {
-         return "hidden";
-      }
-      return _feed.Covered ? "covered" : Draws == 0 ? "starting" : "visible";
-   }
+   internal (string State, int Width, int Height, int Rate) Presentation => _surface.Presentation;
 
 
 
    /// <summary>Only a value copy crosses from the player to the renderer.</summary>
    internal void Publish(PlaybackInfo info)
    {
-      _feed.Publish(info);
-      if(_source is not null && Environment.TickCount64 >= _nextVisibilityCheck)
-      {
-         _nextVisibilityCheck = Environment.TickCount64 + 250;
-         _feed.Covered = SceneVisibility.Covered(WinRT.Interop.WindowNative.GetWindowHandle(this), _bounds);
-      }
+      _surface.Publish(info);
       if(Draws > 0 && !_announced)
       {
          _announced = true;
-         ((App)Application.Current).Activity.Info("The first Blue Hour frame was presented.");
-         AutomationProperties.SetHelpText(_exit, "Rendering Blue Hour");
+         ((App)Application.Current).Activity.Info("The first " + _name + " frame was presented.");
+         AutomationProperties.SetHelpText(_exit, "Rendering " + _name);
          _idle.Start();
       }
    }
@@ -123,7 +107,7 @@ internal sealed class EclipseWindow : Window, IDisposable
    {
       if(!args.Visible)
       {
-         Stop();
+         _surface.Stop();
       }
       else
       {
@@ -136,91 +120,9 @@ internal sealed class EclipseWindow : Window, IDisposable
    /// <summary>Initial activation can precede the first visibility event on Windows.</summary>
    internal void Start()
    {
-      if(!_disposed && _source is null)
+      if(!_disposed)
       {
-         _feed.Covered = false;
-         _bounds = _area.OuterBounds;
-         ((App)Application.Current).Activity.Info("Creating the Blue Hour presentation surface.");
-         _source = new CancellationTokenSource();
-         _ = RenderAsync(_source, _bounds);
-      }
-   }
-
-
-
-   /// <summary>Run creation, draw and disposal on a worker. Keep errors local to this view.</summary>
-   private async Task RenderAsync(CancellationTokenSource source, RectInt32 bounds)
-   {
-      CancellationToken token = source.Token;
-      try
-      {
-         await Task.Run(() => BlueHour.Run(_feed, bounds.Width, bounds.Height, _reduced, surface => Bind(surface, token), token), token).ConfigureAwait(true);
-      }
-      catch(OperationCanceledException) when(token.IsCancellationRequested)
-      {
-         // A hide or explicit exit retired the worker.
-      }
-      catch(Exception error)
-      {
-         if(!token.IsCancellationRequested)
-         {
-            ((App)Application.Current).Activity.Error("Could not present the Blue Hour scene.", error);
-            Failed = true;
-            Close();
-         }
-      }
-      finally
-      {
-         source.Dispose();
-      }
-   }
-
-
-
-   /// <summary>Hold the worker's COM reference until XAML owns its own reference or cancels.</summary>
-   private void Bind(nint surface, CancellationToken token)
-   {
-      var attached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      if(!_queue.TryEnqueue(() =>
-      {
-         if(token.IsCancellationRequested)
-         {
-            attached.TrySetCanceled(token);
-            return;
-         }
-         try
-         {
-            _panel.As<ISwapChainPanelNative>().SetSwapChain(surface);
-            attached.SetResult();
-         }
-         catch(Exception error)
-         {
-            attached.TrySetException(error);
-         }
-      }))
-      {
-         throw new InvalidOperationException("The graphics window is no longer available.");
-      }
-      attached.Task.Wait(token);
-   }
-
-
-
-   /// <summary>Cancel future frames and release the presentation surface before closing.</summary>
-   private void Stop()
-   {
-      if(_source is not null)
-      {
-         _source.Cancel();
-         _source = null;
-         try
-         {
-            _panel.As<ISwapChainPanelNative>().SetSwapChain(0);
-         }
-         catch(Exception error) when(error is System.Runtime.InteropServices.COMException or InvalidCastException)
-         {
-            ((App)Application.Current).Activity.Error("The presentation surface was already unavailable during exit.", error);
-         }
+         _surface.Start(_area.OuterBounds);
       }
    }
 
@@ -294,6 +196,6 @@ internal sealed class EclipseWindow : Window, IDisposable
       _idle.Stop();
       _idle.Tick -= HideControls;
       VisibilityChanged -= OnVisibility;
-      Stop();
+      _surface.Dispose();
    }
 }

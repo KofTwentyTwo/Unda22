@@ -408,7 +408,7 @@ void long_form()
  ******************************************************************************/
 void space_and_headroom()
 {
-   auto master = std::make_unique<unda::Master>();
+   auto master = std::make_unique<unda::Master<>>();
    const unda::Groove silent{0, 0, {}, 1};
    for(int i = 0; i < 48000; ++i)
    {
@@ -448,7 +448,7 @@ void space_and_headroom()
  ******************************************************************************/
 void arrival_mix(bool capture)
 {
-   auto band = std::make_unique<unda::Ensemble>();
+   auto band = std::make_unique<unda::Ensemble<>>();
    unda::Score score{22};
    std::ofstream stems;
    if(capture)
@@ -490,7 +490,7 @@ void arrival_mix(bool capture)
 void late_handoff(bool capture)
 {
    unda::Arrangement plan{22};
-   auto ensemble = std::make_unique<unda::Ensemble>();
+   auto ensemble = std::make_unique<unda::Ensemble<>>();
    std::ofstream stream;
    if(capture)
    {

@@ -15,6 +15,7 @@ namespace unda
  ** One session owns all musical state, voices, timing, echoes and room.
  ** Event offsets divide requests into spans without per-sample clock work.
  ******************************************************************************/
+template <int Scale>
 class Performance
 {
  public:
@@ -32,7 +33,7 @@ class Performance
     ******************************************************************************/
    uint64_t direct(uint32_t action) noexcept
    {
-      constexpr uint64_t duration = 8ULL * 2 * UNDA22_SAMPLE_RATE;
+      constexpr uint64_t duration = 8ULL * 2 * UNDA22_SAMPLE_RATE * Scale;
       plan_.request(action);
       return std::max(uint64_t{1}, (clock_.position() + duration - 1) / duration) * duration;
    }
@@ -68,10 +69,10 @@ class Performance
 
  private:
    uint32_t event_ = 0;
-   Transport clock_;
+   Transport<Scale> clock_;
    PhraseControl plan_;
    Bar bar_;
-   Ensemble ensemble_;
+   Ensemble<Scale> ensemble_;
 
 
 
@@ -93,7 +94,7 @@ class Performance
 
 
    /*******************************************************************************
-    ** Both hosts receive exactly the same 48 kHz stereo master.
+    ** Both hosts receive the stereo master at the requested synthesis rate.
     ******************************************************************************/
    void mix(float*& output, uint32_t frames) noexcept
    {

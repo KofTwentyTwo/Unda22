@@ -6,20 +6,28 @@ Blue Hour is one continuous progressive-house performance for Windows 11 x64. Th
 
 1. Select your headphones or speakers in Windows and set a comfortable volume. Open Unda22 and press **Play**.
 2. Leave **Flow** running to hear the full build. **Stay here** holds the groove at the next phrase. Use **Release** to let it develop again. **Move on** requests a change at a musical boundary.
-3. Choose **Visuals** and a display to see the eclipse. The exit button hides after three seconds. Move the pointer or press a key to reveal it. Press **Escape** at any time or select **Hide visuals** in the player to return to audio only. The optional scene uses Direct3D 11 and respects the Windows motion setting.
+3. Choose **Visuals** and pick **Blue Hour** or **Hi-Fi Spectrum** in the player or on a display. The eclipse follows the bass, plucks and lead. The spectrum measures 24 bands of the stereo master before the volume control. In full screen the exit button hides after three seconds. Move the pointer or press a key to reveal it. Press **Escape** at any time or select **Hide visuals** in the player to return to audio only. The optional scene uses Direct3D 11 and respects the Windows motion setting.
 4. Close the player to keep listening in the notification area. Launch it again to reopen the controls. Use **Quit** to stop the performance and exit.
 
 Unda22 remembers your window size and position when you quit. It reopens paused. If a display is disconnected, the window returns to an available work area.
 
 With larger text, controls can move onto a second row. Scroll down to reach volume and **Quit**, or use **Ctrl+Q** in the player.
 
-The engine produces stereo audio at 48 kHz in 32-bit floating point. Windows mixes the output at your device's configured rate. A media key can resume playback on the same output. After sleep or a change of output while paused, playback stays stopped even if you press a media key. Check the selected output in Windows, then press **Play** in Unda22 to use it.
+Hover over **Blue Hour**, the tempo, key or output line for an explanation. The **Listening guide** in **Settings** also covers these controls. **DJ notes** describes the current phrase and shows a queued direction or the number of bars until the next turn. You can hide it in **Settings**.
+
+### Audio quality
+
+The Windows preview generates stereo in 32-bit floating point at 96 kHz by default. For lower CPU use, choose **Settings → Audio quality on next launch → 48 kHz · Hi-Fi**. Use **Ctrl+Q** and reopen the app when ready to start a new session. Changing this preference leaves your current performance alone.
+
+**Source** shows the native synthesis rate. **Windows mix** is the shared audio rate Windows reports for this output. When the rates differ, Windows resamples the music. A higher Windows mix rate by itself adds no detail. Neither number tells you the physical output precision or Bluetooth codec.
+
+A media key can resume playback on the same output. After sleep or a change of output while paused, playback stays stopped even if you press a media key. Check the selected output in Windows, then press **Play** in Unda22 to use it.
 
 ### Installation and recovery
 
 Use the installer for a per-user installation. For portable use, extract the whole ZIP and open the launcher in its root. Both forms share settings on the same channel. Development and stable builds use separate profiles.
 
-A signed installed player can show **Check for updates** in the player and notification area. Use your own read-only token for the private Unda22 repository on git.kof22.com. Unda22 uses it for this check only. Choose **Download** to verify a new release while you listen. Choose **Later** to discard it, or **Restart and install** to end this session and apply it. You can always listen offline.
+A signed installed player can show **Check for updates** in Settings and notification area. Use your own read-only token for the private Unda22 repository on git.kof22.com. Unda22 uses it for this check only. Choose **Download** to verify a new release while you listen. Choose **Later** to discard it, or **Restart and install** to end this session and apply it. You can always listen offline.
 
 If **Updater couldn’t start** appears, your session stays open. Select **Done** and choose **Check for updates** again to retry. Unda22 repeats the checks and asks before downloading and restarting. You can also quit when convenient and use a verified offline installer.
 

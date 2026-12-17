@@ -20,6 +20,9 @@ public sealed class DistributionTests
    {
       AppInfo info = Distribution.Identity(version);
       Assert.Equal(expected, info.Id);
+      Assert.Equal("https://git.kof22.com/KofTwentyTwo/Unda22", info.RepositoryUrl?.AbsoluteUri);
+      Assert.Contains("Blue Hour", info.Description, StringComparison.Ordinal);
+      Assert.NotEmpty(info.Attributions);
       Assert.Equal(variable, info.DataDirectoryVariable);
       Assert.Equal(string.Equals(expected, "unda22", StringComparison.Ordinal) ? "Unda22" : "Unda22 Dev", info.DisplayName);
    }

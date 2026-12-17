@@ -28,7 +28,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       {
          Assert.Equal("Blue Hour", Find(window, "Performance").Name);
          Assert.Equal("FLOW", Find(window, "Mode").Name);
-         Assert.Contains("48 kHz", Find(window, "Quality").Name, StringComparison.Ordinal);
+         Assert.Contains("96 kHz", Find(window, "Quality").Name, StringComparison.Ordinal);
          Assert.Equal("Ready", Find(window, "Status").Name);
          Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("CheckUpdates")));
          Button button = Find(window, "Transport").AsButton();
@@ -77,7 +77,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       using var running = Process.GetProcessById(window.Properties.ProcessId.Value);
       var signals = new WindowsLifecycle(running);
       nint handle = window.Properties.NativeWindowHandle.Value;
-      string[] order = ["Transport", "Mute", "Volume", "Stay", "Move", "Visuals", "Quit"];
+      string[] order = ["Transport", "Mute", "Volume", "Stay", "Move", "Visuals", "Settings", "Quit"];
       AutomationElement[] controls = [.. order.Select(id => Find(window, id))];
       controls[0].Focus();
       foreach(AutomationElement control in controls)
@@ -226,6 +226,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       visuals.Invoke();
       FindInPlayer(process, automation, "Display1").Patterns.Invoke.Pattern.Invoke();
       AutomationElement exit = FindInPlayer(process, automation, "ExitVisuals");
+      Assert.Equal("Esc", exit.Properties.AcceleratorKey.ValueOrDefault);
       Assert.True(Retry.WhileFalse(() => visuals.Name is "Hide visuals", TimeSpan.FromSeconds(2)).Success);
       Assert.True(Retry.WhileFalse(() => exit.Properties.HelpText.ValueOrDefault is "Rendering Blue Hour",
          TimeSpan.FromSeconds(12)).Success, "No shader frame reached the composition surface");

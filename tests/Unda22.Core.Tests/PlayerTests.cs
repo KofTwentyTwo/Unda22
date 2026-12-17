@@ -131,7 +131,10 @@ public sealed class PlayerTests
       audio.Connected = true;
       model.Refresh();
       Assert.Equal("Playing", model.Status);
-      Assert.Equal("48 kHz float  ·  Windows\u00A0mix 44.1\u00A0kHz", model.Quality);
+      Assert.Equal("Source 48 kHz float  ·  Windows\u00A0mix 44.1\u00A0kHz", model.Quality);
+      audio.Rate = 96000;
+      model.Refresh();
+      Assert.Equal("Source 48 kHz float  ·  Windows\u00A0mix 96\u00A0kHz", model.Quality);
       model.Pause();
       Assert.Equal("Paused", model.Status);
       model.Play();
@@ -341,8 +344,12 @@ public sealed class PlayerTests
 
 
 
+      internal uint Rate { get; set; } = 44100;
+
+
+
       /// <inheritdoc/>
-      public PlaybackInfo Read() => new() { State = _state, Pending = Pending, Held = Held ? 1u : 0, SourceRate = 48000, Active = Connected ? 1u : 0, MixRate = Connected ? 44100u : 0, Position = Connected ? 120u : 0 };
+      public PlaybackInfo Read() => new() { State = _state, Pending = Pending, Held = Held ? 1u : 0, SourceRate = 48000, Active = Connected ? 1u : 0, MixRate = Connected ? Rate : 0, Position = Connected ? 120u : 0 };
 
 
 

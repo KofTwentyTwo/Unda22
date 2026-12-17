@@ -30,6 +30,66 @@ void check(bool passed, const char* expression, int line)
 
 
 /*******************************************************************************
+ ** Compare the two actual clocks at every sixteenth, including a queued hold.
+ ** A second high-rate pass uses uneven packets to check reset and determinism.
+ ******************************************************************************/
+void reference_rate()
+{
+   unda22_engine* normal = nullptr;
+   unda22_engine* high = nullptr;
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &normal) == UNDA22_OK);
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &high) == UNDA22_OK);
+   CHECK(unda22_start_rate(nullptr, 22, {96000}) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_start_rate(high, 22, {44100}) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_start(normal, 22) == UNDA22_OK);
+   CHECK(unda22_start_rate(high, 22, {96000}) == UNDA22_OK);
+   std::array<float, 12000> low{};
+   std::array<float, 24000> full{};
+   std::array<float, 24000> start{};
+   double energy = 0;
+   double standard = 0;
+   double difference = 0;
+   for(int tick = 0; tick < 132; ++tick)
+   {
+      CHECK(unda22_render(normal, low.data(), low.size(), 6000) == UNDA22_OK);
+      CHECK(unda22_render(high, full.data(), full.size(), 12000) == UNDA22_OK);
+      CHECK(unda22_event(normal) == unda22_event(high));
+      if(tick == 0)
+      {
+         start = full;
+         uint64_t a = 0;
+         uint64_t b = 0;
+         CHECK(unda22_direct(normal, UNDA22_HOLD, &a) == UNDA22_OK);
+         CHECK(unda22_direct(high, UNDA22_HOLD, &b) == UNDA22_OK);
+         CHECK(a == 768000 && b == 1536000);
+      }
+      for(size_t i = 0; i < full.size(); ++i)
+      {
+         const double sample = full[i];
+         CHECK(std::isfinite(sample) && std::abs(sample) < 0.90);
+         CHECK(i < 2 || std::abs(sample - full[i - 2]) < 0.35);
+         energy += sample * sample;
+         if(i % 4 < 2)
+         {
+            const double other = low[i / 4 * 2 + i % 2];
+            standard += other * other;
+            difference += (other - sample) * (other - sample);
+         }
+      }
+   }
+   CHECK(standard > 1 && energy / standard > 1.6 && energy / standard < 2.4);
+   CHECK(difference > 0.00001 && difference < 0.18 * standard);
+   CHECK(unda22_reset(high) == UNDA22_OK);
+   CHECK(unda22_render(high, full.data(), full.size(), 511) == UNDA22_OK);
+   CHECK(unda22_render(high, full.data() + 1022, full.size() - 1022, 11489) == UNDA22_OK);
+   CHECK(full == start);
+   CHECK(unda22_destroy(&normal) == UNDA22_OK);
+   CHECK(unda22_destroy(&high) == UNDA22_OK);
+}
+
+
+
+/*******************************************************************************
  ** An invalid call must preserve every caller buffer and the live handle.
  ******************************************************************************/
 void lifetime_and_errors()
@@ -194,6 +254,7 @@ void play_music()
  ******************************************************************************/
 int main()
 {
+   reference_rate();
    lifetime_and_errors();
    continuous_and_independent();
    play_music();

@@ -34,7 +34,7 @@ public sealed partial class MainWindow
          _updates = await Task.Run(() => InstalledUpdates.Open(local));
          if(!_closed && _updates is not null)
          {
-            UpdatesButton.Visibility = Visibility.Visible;
+            _updatesItem.Visibility = Visibility.Visible;
             _tray?.EnableUpdates(CheckUpdatesAsync);
          }
       }
@@ -59,7 +59,7 @@ public sealed partial class MainWindow
       }
 
       ShowPlayer();
-      if(_updatePrompt is not null)
+      if(_updatePrompt is not null || KofTwentyTwo.AppKit.WinUI.DialogGuard.IsDialogOpen)
       {
          return;
       }

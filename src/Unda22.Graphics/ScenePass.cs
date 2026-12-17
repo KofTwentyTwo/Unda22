@@ -28,12 +28,17 @@ internal sealed class ScenePass(SceneFeed feed, int width, int height, bool redu
       {
          return false;
       }
-      PlaybackInfo info = feed.Latest();
+      PlaybackInfo info = feed.Latest(out SpectrumLevels? bands);
       if(_last is { } previous && info.Position <= previous)
       {
          return false;
       }
-      submit(_motion.Sample(info, width, height, reduced));
+      SceneFrame frame = _motion.Sample(info, width, height, reduced);
+      if(bands is { } levels)
+      {
+         frame = frame with { Meter = System.Numerics.Vector3.UnitX, Bands = levels };
+      }
+      submit(frame);
       feed.RecordDraw();
       _last = info.Position;
       LateRenders = info.LateRenders;

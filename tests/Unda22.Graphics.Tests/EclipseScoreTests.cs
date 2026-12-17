@@ -23,6 +23,39 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Draw the native 96 kHz master, including peak holds, on the real adapter.</summary>
+   [HardwareTheory]
+   [InlineData(22UL)]
+   [Trait("Category", "Hardware")]
+   public void SpectrumFromMaster(ulong seed)
+   {
+      string folder = Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR")
+         ?? throw new InvalidOperationException("Set UNDA22_CAPTURE_DIR for the hardware test.");
+      Assert.Equal(0, Create(1, out nint engine));
+      try
+      {
+         Assert.Equal(0, StartRate(engine, seed, new RenderRate(96000)));
+         var meter = new SpectrumMeter(96000, false);
+         SpectrumLevels levels = default;
+         for(int step = 1; step <= 192; ++step)
+         {
+            Assert.Equal(0, Render(engine, meter.Samples, (nuint)meter.Samples.Length, 8192));
+            levels = meter.Analyze((ulong)step * 8192);
+         }
+         Assert.True(Enumerable.Range(0, 24).Count(band => meter.Level(band) > 0.05f) >= 8);
+         var frame = new SceneFrame(Width, Height, 0, 0, 0, 0, 0, 0, 0) { Meter = System.Numerics.Vector3.UnitX, Bands = levels };
+         byte[] image = BlueHour.Capture(frame, DriverType.Hardware);
+         Save(folder, "meter", image);
+         Assert.True(image.Where((_, index) => index % 4 == 2).Count(channel => channel > 200) > 10000);
+      }
+      finally
+      {
+         Assert.Equal(0, Destroy(ref engine));
+      }
+   }
+
+
+
    /// <summary>Cover all 360 opening bars at the player's 25 ms observation cadence without opening an audio device.</summary>
    [HardwareTheory]
    [InlineData(22UL)]
@@ -170,6 +203,17 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
    [LibraryImport(Library, EntryPoint = "unda22_start")]
    [DefaultDllImportSearchPaths(Search)]
    private static partial int Start(nint engine, ulong seed);
+
+
+
+   [StructLayout(LayoutKind.Sequential)]
+   private readonly record struct RenderRate(uint Hertz);
+
+
+
+   [LibraryImport(Library, EntryPoint = "unda22_start_rate")]
+   [DefaultDllImportSearchPaths(Search)]
+   private static partial int StartRate(nint engine, ulong seed, RenderRate rate);
 
 
 

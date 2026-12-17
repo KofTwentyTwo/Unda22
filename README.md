@@ -68,7 +68,7 @@ ctest --preset windows-x64 -R '^playback\.'
 ctest --preset windows-audio --output-junit endpoint.xml
 ```
 
-The opt-in run reports the negotiated Windows mix, time to first submission, pause drain, process CPU, fill level, underruns and late renders. It fails on missing audio, a stalled transport, underruns or unsafe recovery. Set the environment variable `UNDA22_TEST_MIX_RATE` to `44100` or `48000` to require that mix on a lab machine. A device mismatch fails the test. Leave it unset to accept any negotiated rate.
+The opt-in run exercises both native sources at 48 and 96 kHz. It reports the negotiated Windows mix, time to first submission, pause drain, process CPU, fill level, underruns and late renders. It fails on missing audio, a stalled transport, underruns or unsafe recovery. Set the environment variable `UNDA22_TEST_MIX_RATE` to `44100`, `48000` or `96000` to require that mix on a lab machine. A device mismatch fails the test. Leave it unset to accept any negotiated rate.
 
 ## Test the listening reference
 

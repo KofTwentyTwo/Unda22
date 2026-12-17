@@ -31,7 +31,8 @@ public sealed partial class PromptApp : Application
       if(_scenario is "layout")
       {
          _window = new MainWindow();
-         _window.Activate();
+         _window.AppWindow.Move(new Windows.Graphics.PointInt32(-12000, -12000));
+         _window.AppWindow.Show(activateWindow: false);
          return;
       }
       var root = new Grid();

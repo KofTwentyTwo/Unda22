@@ -24,10 +24,10 @@ public sealed partial class MainWindow : Window
    public MainWindow()
    {
       InitializeComponent();
+      Bindings.Update();
       ObserveLayout();
-      UpdatesButton.Visibility = Visibility.Visible;
       PlayerRoot.Width = int.Parse(_args[1], System.Globalization.CultureInfo.InvariantCulture);
-      PlayerRoot.Height = PlayerRoot.Width < 440 ? 340 : 460;
+      PlayerRoot.Height = PlayerRoot.Width switch { < 440 => 340, < 900 => 460, < 1800 => 720, _ => 864 };
       AppWindow.ResizeClient(new Windows.Graphics.SizeInt32(1024, 900));
       PlayerRoot.Loaded += Measure;
    }
@@ -73,6 +73,8 @@ public sealed partial class MainWindow : Window
          {
             throw new InvalidOperationException($"Deck or Quit outside the final viewport. Quit {bottom}, height {viewport.ActualHeight}.");
          }
+         await CheckVolumeAsync(bitmap);
+         await CheckArtworkAsync(bitmap, scale);
          File.WriteAllLines(report, elements);
       }
       catch(Exception error)
@@ -84,6 +86,77 @@ public sealed partial class MainWindow : Window
       {
          Close();
       }
+   }
+
+
+
+   /// <summary>Exercise the actual embedded panel layout without starting a device or a second player.</summary>
+   private async Task CheckArtworkAsync(RenderTargetBitmap bitmap, double scale)
+   {
+      Artwork.Visibility = Visibility.Visible;
+      VisualsLabel.Text = "Hide visuals";
+      ArrangePlayer(PlayerRoot.Width, PlayerRoot.Height);
+      Heading.FontSize *= scale;
+      Viewport.ChangeView(null, 0, null, disableAnimation: true);
+      PlayerRoot.UpdateLayout();
+      await bitmap.RenderAsync(PlayerRoot);
+      await CaptureAsync(bitmap, "embedded");
+      CheckLayout();
+      Rect panel = Artwork.TransformToVisual(Surface).TransformBounds(new Rect(0, 0, Artwork.ActualWidth, Artwork.ActualHeight));
+      Rect deck = Deck.TransformToVisual(Surface).TransformBounds(new Rect(0, 0, Deck.ActualWidth, Deck.ActualHeight));
+      if(panel.Width < 220 || panel.Height < 128 || (PlayerRoot.Width >= 920 ? panel.Right > deck.Left : panel.Bottom > deck.Top))
+      {
+         throw new InvalidOperationException($"Visual {panel} does not fit beside the controls {deck}.");
+      }
+      Viewport.ChangeView(null, Viewport.ScrollableHeight, null, disableAnimation: true);
+      PlayerRoot.UpdateLayout();
+      await bitmap.RenderAsync(PlayerRoot);
+      await CheckVolumeAsync(bitmap);
+   }
+
+
+
+   /// <summary>Changing gain must move the slider thumb without moving or resizing the rest of the player.</summary>
+   private async Task CheckVolumeAsync(RenderTargetBitmap bitmap)
+   {
+      Slider volume = VolumeSlider;
+      TextBlock valueLabel = Readout.Children.OfType<TextBlock>().Last();
+      var anchors = new FrameworkElement[] { Heading, Deck, Transport, volume, Readout, QuitButton };
+      Rect[] positions = [.. anchors.Select(Bounds)];
+      double previous = double.NegativeInfinity;
+      foreach(int value in new[] { 0, 9, 25, 74, 100 })
+      {
+         volume.Value = value;
+         PlayerRoot.UpdateLayout();
+         await bitmap.RenderAsync(PlayerRoot);
+         Rect thumb = Bounds(Descendants(volume).OfType<Microsoft.UI.Xaml.Controls.Primitives.Thumb>().Single(item => item.ActualWidth > 0));
+         if(thumb.Left <= previous || !string.Equals(valueLabel.Text, FormattableString.Invariant($"{value}%"), StringComparison.Ordinal))
+         {
+            throw new InvalidOperationException($"Thumb or readout did not follow volume {value}. Left {thumb.Left}, text {valueLabel.Text}.");
+         }
+         previous = thumb.Left;
+         for(int i = 0; i < anchors.Length; ++i)
+         {
+            Rect box = Bounds(anchors[i]);
+            Rect start = positions[i];
+            if(Math.Abs(box.X - start.X) > 1 || Math.Abs(box.Y - start.Y) > 1 || Math.Abs(box.Width - start.Width) > 1)
+            {
+               throw new InvalidOperationException($"At {value}% {anchors[i].Name} moved from {start} to {box}.");
+            }
+         }
+      }
+
+      Rect content = Bounds(Surface);
+      if(Math.Abs(content.Left + content.Right - PlayerRoot.ActualWidth) > 2)
+      {
+         throw new InvalidOperationException($"Uncentered player {content} in {PlayerRoot.ActualWidth}.");
+      }
+      if(Artwork.Visibility != Visibility.Visible && PlayerRoot.ActualWidth >= 1200 && (content.Width < 840 || positions[0].Right > positions[1].Left))
+      {
+         throw new InvalidOperationException("Wide windows should place the title and controls side by side.");
+      }
+
+      Rect Bounds(FrameworkElement item) => item.TransformToVisual(PlayerRoot).TransformBounds(new Rect(0, 0, item.ActualWidth, item.ActualHeight));
    }
 
 
@@ -122,7 +195,7 @@ public sealed partial class MainWindow : Window
          {
             throw new InvalidOperationException($"Text outside content: {text.Text}, {box}, width {Surface.ActualWidth}.");
          }
-         if(id is not ("Mode" or "Performance" or "CheckUpdates" or "Status" or "Stay" or "Move" or "Visuals"
+         if(id is not ("Mode" or "Performance" or "Settings" or "Status" or "Stay" or "Move" or "Visuals"
             or "Transport" or "Mute" or "Volume" or "VolumeReadout" or "Quality" or "Quit"))
          {
             continue;

@@ -109,6 +109,21 @@ UNDA22_PLAYER_API unda22_status unda22_player_query(const unda22_player* player,
 
 
 /*******************************************************************************
+ ** Select a native 48000 or 96000 Hz source. The original create uses 48000.
+ ******************************************************************************/
+UNDA22_PLAYER_API unda22_status unda22_player_create_rate(uint32_t version, unda22_player** destination, uint64_t seed, uint32_t hz);
+
+
+
+/*******************************************************************************
+ ** Read up to 8192 submitted stereo frames ending at a recent snapshot position.
+ ** Discard the entire result on failure. Samples precede the listener's volume.
+ ******************************************************************************/
+UNDA22_PLAYER_API unda22_status unda22_player_samples(const unda22_player* player, uint64_t end, float* output, size_t samples);
+
+
+
+/*******************************************************************************
  ** Stop both workers before releasing any borrowed buffer or handle.
  ******************************************************************************/
 UNDA22_PLAYER_API unda22_status unda22_player_destroy(unda22_player** owner);

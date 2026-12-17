@@ -262,7 +262,7 @@ function Assert-UndaTestRun
    if($Layout)
    {
       $cases = $report.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Passed']")
-      foreach($sample in '320, percent: 100', '320, percent: 200', '340, percent: 125', '440, percent: 200', '460, percent: 150', '640, percent: 200')
+      foreach($sample in '320, percent: 100', '320, percent: 200', '340, percent: 125', '440, percent: 200', '460, percent: 150', '640, percent: 200', '1440, percent: 100', '2048, percent: 125')
       {
          $name = "Unda22.UiTests.LayoutTests.FitsPlayerText(width: $sample)"
          if(@($cases.Where({ $_.testName -ceq $name })).Count -ne 1)
@@ -345,7 +345,7 @@ function Assert-UndaTestRun
          {
             throw "Missing or incorrect player restart evidence in $Path."
          }
-         $order = 'Transport Mute Volume Stay Move Visuals Quit'
+         $order = 'Transport Mute Volume Stay Move Visuals Settings Quit'
          $layouts = foreach($entry in [regex]::Matches($output.InnerText, "(?m)^Keyboard ([a-z]+) - $order\r?$"))
          {
             $entry.Groups[1].Value

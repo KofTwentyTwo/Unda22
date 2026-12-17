@@ -67,7 +67,7 @@ unda22_playback_info settle(unda22_player* player, bool running)
  ** Never play audible audio in an automated test. The optional endpoint run
  ** submits digital silence, while advancing the real synthesis and packet path.
  ******************************************************************************/
-void endpoint(unda22_player* player)
+void endpoint(unda22_player* player, uint32_t source_rate)
 {
    check(unda22_player_volume(player, 0) == UNDA22_OK, "Mute before play");
    using Clock = std::chrono::steady_clock;
@@ -83,7 +83,7 @@ void endpoint(unda22_player* player)
    const auto paused = settle(player, false);
    const auto drain = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - pause).count();
    std::printf("first submitted packet %lld ms, muted pause to idle %lld ms\n", startup, drain);
-   check(!paused.active && paused.state == UNDA22_PAUSED && paused.position > start.position + 72000, "Pause did not settle");
+   check(!paused.active && paused.state == UNDA22_PAUSED && paused.position > start.position + source_rate * 3 / 2, "Pause did not settle");
    std::this_thread::sleep_for(std::chrono::milliseconds(80));
    check(snapshot(player).position == paused.position, "Advanced during pause");
    check(unda22_player_resume(player) == UNDA22_OK, "Resume on same device");
@@ -100,7 +100,13 @@ void endpoint(unda22_player* player)
    std::printf("frames %llu buffered %u underruns %llu late renders %llu\n", final.position, final.buffered_frames, final.underruns, final.late_renders);
    check(final.position > lost.position && final.underruns == 0 && final.buffered_frames > 0, "Transport stalled");
    check((final.musical_event & 255) > 0, "No submitted bass note");
-   check(final.active && final.source_rate == 48000 && final.device_error == 0, "Recovery format");
+   check(final.active && final.source_rate == source_rate && final.device_error == 0, "Recovery format");
+   std::array<float, 8192> meter{};
+   check(unda22_player_samples(player, final.position, meter.data(), meter.size()) == UNDA22_OK, "Missing meter samples");
+   check(std::ranges::any_of(meter, [](float sample)
+                             { return std::abs(sample) > 0.01f; }),
+         "Muted playback lost the pre-gain master");
+   std::printf("source %u Hz, Windows mix %u Hz, stereo history present\n", final.source_rate, final.mix_rate);
    FILETIME created{}, exited{}, kernel{}, user{};
    check(GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user) != 0, "Process CPU counters");
    const auto ticks = [](FILETIME time)
@@ -222,6 +228,18 @@ try
    routes();
    paused_route();
    unda22_player* player = nullptr;
+   check(unda22_player_create_rate(UNDA22_PLAYER_ABI, &player, 22, 44100) == UNDA22_INVALID_ARGUMENT, "Unexpected rate");
+   check(unda22_player_create_rate(UNDA22_PLAYER_ABI, &player, 22, 96000) == UNDA22_OK, "Reference player");
+   check(snapshot(player).source_rate == 96000 && snapshot(player).mix_rate == 0, "Source follows inactive endpoint");
+   std::array<float, 2> meter{1, 1};
+   check(unda22_player_samples(player, 0, meter.data(), 1) == UNDA22_INVALID_ARGUMENT, "Partial stereo");
+   check(unda22_player_samples(player, 1, meter.data(), 2) == UNDA22_PLAYER_UNAVAILABLE, "Leaked future");
+   check(unda22_player_samples(player, 0, meter.data(), 2) == UNDA22_OK && meter[0] == 0 && meter[1] == 0, "Meter opening");
+   if(argc == 2 && std::string_view(argv[1]) == "--muted-endpoint")
+   {
+      endpoint(player, 96000);
+   }
+   check(unda22_player_destroy(&player) == UNDA22_OK, "Destroy reference");
    check(unda22_player_create(0, &player, 22) == UNDA22_INCOMPATIBLE_ABI, "Incompatible ABI");
    check(unda22_player_create(3, &player, 22) == UNDA22_INCOMPATIBLE_ABI, "Obsolete media policy");
    check(unda22_player_create(UNDA22_PLAYER_ABI, nullptr, 22) == UNDA22_INVALID_ARGUMENT, "Missing destination");
@@ -248,7 +266,7 @@ try
    check(unda22_player_interrupt(player) == UNDA22_OK && snapshot(player).state == UNDA22_DEVICE_LOST, "Require deliberate play");
    if(argc == 2 && std::string_view(argv[1]) == "--muted-endpoint")
    {
-      endpoint(player);
+      endpoint(player, 48000);
    }
    check(unda22_player_destroy(&player) == UNDA22_OK && !player, "Destroy");
    check(unda22_player_destroy(&player) == UNDA22_OK, "Idempotent destruction");

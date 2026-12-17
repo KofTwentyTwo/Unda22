@@ -18,7 +18,8 @@ public sealed class SceneTests
    [Fact]
    public void CompilerContract()
    {
-      Assert.Equal(48, Marshal.SizeOf<SceneFrame>());
+      Assert.Equal(144, Marshal.SizeOf<SceneFrame>());
+      Assert.Equal(144, System.Runtime.CompilerServices.Unsafe.SizeOf<SceneFrame>());
       string[] resources = typeof(BlueHour).Assembly.GetManifestResourceNames();
       Assert.Contains("Unda22.Graphics.BlueHour.vs.cso", resources, StringComparer.Ordinal);
       Assert.Contains("Unda22.Graphics.BlueHour.ps.cso", resources, StringComparer.Ordinal);
@@ -131,13 +132,16 @@ public sealed class SceneTests
       var frame = new SceneFrame(width, height, 281, arc, 0.7f, 0.6f, 0.82f, 0.4f, arc);
       byte[] bgra = BlueHour.Capture(frame, DriverType.Hardware);
       Assert.Equal(width * height * 4, bgra.Length);
+      // Preserve the actual pixels for review when a composition check fails.
+      using(var stream = new FileStream(Path.Combine(folder, FormattableString.Invariant($"blue-hour-{width}x{height}.bgra")), FileMode.CreateNew, FileAccess.Write))
+      {
+         stream.Write(bgra);
+      }
       if(width == 1280)
       {
          CheckComposition(bgra);
       }
       Assert.Contains(bgra.Where((_, index) => index % 4 == 2), channel => channel > 220);
-      using var stream = new FileStream(Path.Combine(folder, FormattableString.Invariant($"blue-hour-{width}x{height}.bgra")), FileMode.CreateNew, FileAccess.Write);
-      stream.Write(bgra);
    }
 
 
@@ -157,10 +161,10 @@ public sealed class SceneTests
    {
       ReadOnlySpan<byte> reference =
       [
-         6, 7, 16, 40, 25, 38, 105, 48, 38, 25, 12, 16,
-         8, 8, 15, 39, 28, 45, 58, 31, 27, 23, 12, 16,
-         7, 7, 14, 48, 32, 43, 66, 40, 46, 10, 9, 15,
-         6, 9, 20, 18, 16, 28, 34, 21, 30, 7, 10, 21,
+         7, 8, 17, 48, 33, 50, 92, 49, 46, 25, 12, 16,
+         7, 7, 15, 38, 28, 44, 60, 33, 27, 20, 10, 15,
+         7, 8, 14, 64, 42, 51, 81, 53, 60, 10, 9, 15,
+         8, 10, 22, 32, 24, 37, 53, 32, 41, 9, 10, 21,
       ];
       Span<int> sums = stackalloc int[48];
       sums.Clear();
@@ -237,6 +241,36 @@ public sealed class SceneTests
       feed.Publish(new PlaybackInfo { Position = 144000 });
       pass.TryPresent(frame => Assert.Equal(3, frame.Seconds));
       Assert.Equal(2, feed.Draws);
+   }
+
+
+
+   /// <summary>Require a visible musical response in the opening, beyond single-code-value color noise.</summary>
+   [Theory]
+   [InlineData("bass", 3500)]
+   [InlineData("pluck", 1400)]
+   [InlineData("lead", 1400)]
+   public void RespondsToANoteAtTheSameTime(string voice, int minimum)
+   {
+      var silent = new SceneFrame(640, 360, 16.025f, 0.2f, 0, 0, 0, 0.4f, 0.2f);
+      SceneFrame sounding = voice switch
+      {
+         "bass" => silent with { Bass = 0.85f },
+         "pluck" => silent with { Pluck = 0.92f },
+         _ => silent with { Lead = 0.96f },
+      };
+      byte[] first = BlueHour.Capture(silent);
+      byte[] second = BlueHour.Capture(sounding);
+      int visible = 0;
+      for(int i = 0; i < first.Length; i += 4)
+      {
+         int delta = Math.Abs(first[i] - second[i]) + Math.Abs(first[i + 1] - second[i + 1]) + Math.Abs(first[i + 2] - second[i + 2]);
+         if(delta >= 45)
+         {
+            ++visible;
+         }
+      }
+      Assert.True(visible >= minimum, $"{voice} changed only {visible} pixels by at least 45 RGB levels.");
    }
 
 

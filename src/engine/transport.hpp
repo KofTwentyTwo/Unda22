@@ -108,6 +108,7 @@ struct Tempo
 /*******************************************************************************
  ** The bounded queue serves offline and live consumers without allocation.
  ******************************************************************************/
+template <int Scale = 1>
 class Transport
 {
  public:
@@ -180,7 +181,7 @@ class Transport
     ******************************************************************************/
    Pulse plan(uint64_t tick) const noexcept
    {
-      constexpr uint64_t scale = UNDA22_SAMPLE_RATE * 60 / 4;
+      constexpr uint64_t scale = UNDA22_SAMPLE_RATE * Scale * 60 / 4;
       const auto frame = tick / tempo_ * scale + (tick % tempo_) * scale / tempo_;
       return {frame, tick, choice(seed_, tick, Lane::melody), choice(seed_, tick, Lane::rhythm), choice(seed_, tick, Lane::timbre)};
    }

@@ -29,10 +29,14 @@ internal sealed partial class NativePlayer : SafeHandleZeroOrMinusOneIsInvalid, 
 
 
 
+   internal static NativePlayer OpenAtRate(ulong seed, uint rate) => Open(seed, Abi, rate);
+
+
+
    /// <summary>Validate compatibility before marshaling any version-dependent data.</summary>
-   internal static NativePlayer Open(ulong seed, uint version)
+   internal static NativePlayer Open(ulong seed, uint version, uint rate = 48000)
    {
-      int status = Create(version, out nint pointer, seed);
+      int status = Create(version, out nint pointer, seed, rate);
       if(status == 2)
       {
          throw new NotSupportedException("The installed audio engine requires another player version.");
@@ -79,6 +83,11 @@ internal sealed partial class NativePlayer : SafeHandleZeroOrMinusOneIsInvalid, 
 
 
 
+   /// <summary>Copy a bounded history of the submitted mix for the optional spectrum.</summary>
+   internal bool ReadSamples(ulong position, Span<float> stereo) => Samples(this, position, stereo, (nuint)stereo.Length) == 0;
+
+
+
    /// <summary>The allocating DLL joins the workers and consumes the pointer.</summary>
    protected override bool ReleaseHandle() => Destroy(ref handle) == 0;
 
@@ -96,9 +105,9 @@ internal sealed partial class NativePlayer : SafeHandleZeroOrMinusOneIsInvalid, 
 
 
    /// <summary>Bind the create operation to the matching Windows player library.</summary>
-   [LibraryImport(Library, EntryPoint = "unda22_player_create")]
+   [LibraryImport(Library, EntryPoint = "unda22_player_create_rate")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
-   private static partial int Create(uint version, out nint player, ulong seed);
+   private static partial int Create(uint version, out nint player, ulong seed, uint rate);
 
 
 
@@ -141,6 +150,13 @@ internal sealed partial class NativePlayer : SafeHandleZeroOrMinusOneIsInvalid, 
    [LibraryImport(Library, EntryPoint = "unda22_player_direct")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
    private static partial int Direct(NativePlayer player, PhraseRequest direction);
+
+
+
+   /// <summary>No reference to managed storage survives the copy.</summary>
+   [LibraryImport(Library, EntryPoint = "unda22_player_samples")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int Samples(NativePlayer player, ulong position, Span<float> stereo, nuint samples);
 
 
 

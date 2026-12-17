@@ -33,6 +33,27 @@ void check(bool condition, const char* detail)
 
 
 /*******************************************************************************
+ ** The optional meter sees only the requested stereo history before playback gain.
+ ******************************************************************************/
+void metering()
+{
+   auto history = std::make_unique<unda::MeterHistory>();
+   const std::array samples{0.125f, -0.125f, 0.25f, 0.75f};
+   std::array<float, 6> result{};
+   history->publish(0, samples);
+   check(history->read(1, result), "One submitted frame");
+   check(result == std::array{0.0f, 0.0f, 0.0f, 0.0f, 0.125f, -0.125f}, "Leaked future music");
+   history->publish(unda::Playback::capacity, samples);
+   check(!history->read(2, result), "Stale meter frame");
+   const uint64_t wrap = (uint64_t{1} << 32) - 1;
+   history->publish(wrap, samples);
+   std::array<float, 4> wrapped{};
+   check(history->read(wrap + 2, wrapped) && wrapped == samples, "Wrapped stereo history");
+}
+
+
+
+/*******************************************************************************
  ** Preserve sentinels, ramp gain on the audio consumer, keep user gain
  ** outside the master, and retain pending frames on a failed device write.
  ******************************************************************************/
@@ -241,6 +262,7 @@ try
    starved->pause();
    starved->commit(starved->prepare(tail));
    check(starved->quiet() && tail.front() == 0 && starved->position() == 16, "Pause hung on empty ring");
+   metering();
    aligned();
    packets();
    wraps();

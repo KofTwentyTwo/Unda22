@@ -134,17 +134,17 @@ Describe 'Test evidence' {
 
    It 'requires each player text measurement once, including compact at double text size' {
       $report = Join-Path $TestDrive 'layouts.trx'
-      $cases = foreach($sample in '320, percent: 100', '320, percent: 200', '340, percent: 125', '440, percent: 200', '460, percent: 150', '640, percent: 200')
+      $cases = foreach($sample in '320, percent: 100', '320, percent: 200', '340, percent: 125', '440, percent: 200', '460, percent: 150', '640, percent: 200', '1440, percent: 100', '2048, percent: 125')
       {
          '<UnitTestResult testName="Unda22.UiTests.LayoutTests.FitsPlayerText(width: ' + $sample + ')" outcome="Passed"/>'
       }
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='6' executed='6' passed='6'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='8' executed='8' passed='8'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
-      { Assert-UndaTestRun $report 6 -Layout } | Should -Not -Throw
+      { Assert-UndaTestRun $report 8 -Layout } | Should -Not -Throw
       foreach($change in '640, percent: 200', '320, percent: 100', '320, percent: 20')
       {
          Set-Content -LiteralPath $report -Value $xml.Replace('320, percent: 200', $change)
-         { Assert-UndaTestRun $report 6 -Layout } | Should -Throw '*player layout*'
+         { Assert-UndaTestRun $report 8 -Layout } | Should -Throw '*player layout*'
       }
    }
 
@@ -190,7 +190,7 @@ Describe 'Test evidence' {
          Set-Content -LiteralPath $path -Value $file
          "Player $file $((Get-FileHash -LiteralPath $path).Hash)"
       }
-      $order = 'Transport Mute Volume Stay Move Visuals Quit'
+      $order = 'Transport Mute Volume Stay Move Visuals Settings Quit'
       $receipt = "Keyboard normal - $order`r`nKeyboard compact - $order`r`nTray registration - present, removed, restored, released on Quit"
       $size = 'Compact save - 425x450 pixels at 120 DPI'
       $restart = 'Restart - compact bounds and volume restored, ready without playback'

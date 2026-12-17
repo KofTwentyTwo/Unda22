@@ -26,6 +26,7 @@ struct MixFrame
 /*******************************************************************************
  ** A single set of instruments survives phrase boundaries and score changes.
  ******************************************************************************/
+template <int Scale = 1>
 class Ensemble
 {
  public:
@@ -82,9 +83,9 @@ class Ensemble
    }
 
  private:
-   Voices voices_;
-   Rhythm rhythm_;
-   Master master_;
+   Voices<Scale> voices_;
+   Rhythm<Scale> rhythm_;
+   Master<Scale> master_;
 };
 }
 #endif

@@ -3,11 +3,21 @@
  * SPDX-License-Identifier: MIT
  */
 
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 
 namespace Unda22.Core;
 
-/// <summary>Three sixteen-byte shader registers with the final twelve bytes reserved.</summary>
-[StructLayout(LayoutKind.Sequential, Size = 48)]
-public readonly record struct SceneFrame(float Width, float Height, float Seconds, float Arc, float Bass, float Pluck, float Lead, float Harmonic, float Afterglow);
+/// <summary>Three scene registers followed by six registers of spectrum data.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public readonly record struct SceneFrame(float Width, float Height, float Seconds, float Arc, float Bass, float Pluck, float Lead, float Harmonic, float Afterglow)
+{
+   /// <summary>Enable the spectrum in X. The other two components are reserved for alignment.</summary>
+   public Vector3 Meter { get; init; }
+
+
+
+   /// <summary>Low to high frequency levels, paired with peak markers.</summary>
+   public SpectrumLevels Bands { get; init; }
+}

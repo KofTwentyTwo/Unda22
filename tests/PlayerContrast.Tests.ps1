@@ -6,7 +6,7 @@ Describe 'Windows player contrast' {
    BeforeAll {
       [xml]$player = Get-Content -LiteralPath "$PSScriptRoot/../src/Unda22/MainWindow.xaml" -Raw
       $brushes = @{}
-      foreach($theme in 'Default', 'HighContrast')
+      foreach($theme in 'Default', 'Light', 'HighContrast')
       {
          $brushes[$theme] = @{}
          foreach($brush in $player.SelectNodes("//*[local-name()='ResourceDictionary' and @*[local-name()='Key']='$theme']/*[local-name()='SolidColorBrush']"))
@@ -53,7 +53,8 @@ Describe 'Windows player contrast' {
          $value | Should -Match '^(Transparent|\{ThemeResource \w+\})$'
       }
       $player.SelectNodes("//*[local-name()='Button']//*[local-name()='FontIcon']/@Foreground").Count | Should -Be 0
-      $player.SelectNodes("//*[local-name()='SolidColorBrush']").Count | Should -Be (2 * $brushes.Default.Count)
+      $player.SelectNodes("//*[local-name()='SolidColorBrush']").Count | Should -Be (3 * $brushes.Default.Count)
+      @($brushes.Light.Keys | Sort-Object) | Should -BeExactly @($brushes.Default.Keys | Sort-Object)
       @($brushes.HighContrast.Keys | Sort-Object) | Should -BeExactly @($brushes.Default.Keys | Sort-Object)
       foreach($key in $brushes.Default.Keys)
       {
@@ -68,12 +69,14 @@ Describe 'Windows player contrast' {
       {
          $brushes.HighContrast[$key] | Should -BeExactly '{ThemeResource SystemColorWindowTextColor}' -Because $key
          Measure-Contrast $brushes.Default[$key] $brushes.Default.PlayerSurface | Should -BeGreaterOrEqual 4.5 -Because $key
+         Measure-Contrast $brushes.Light[$key] $brushes.Light.PlayerSurface | Should -BeGreaterOrEqual 4.5 -Because $key
       }
       $brushes.HighContrast.IconSurface | Should -BeExactly '{ThemeResource SystemColorButtonFaceColor}'
       foreach($key in 'IconText', 'MuteText')
       {
          $brushes.HighContrast[$key] | Should -BeExactly '{ThemeResource SystemColorButtonTextColor}' -Because $key
          Measure-Contrast $brushes.Default[$key] $brushes.Default.PlayerSurface | Should -BeGreaterOrEqual 3 -Because $key
+         Measure-Contrast $brushes.Light[$key] $brushes.Light.PlayerSurface | Should -BeGreaterOrEqual 3 -Because $key
       }
    }
 
@@ -87,7 +90,9 @@ Describe 'Windows player contrast' {
       $brushes.HighContrast[$Ink] | Should -BeExactly ($State -eq 'normal' ? $label : $highlight)
       $brushes.HighContrast[$Fill] | Should -BeExactly ($State -eq 'normal' ? $highlight : $label)
       Measure-Contrast $brushes.Default[$Ink] $brushes.Default[$Fill] | Should -BeGreaterOrEqual 4.5
+      Measure-Contrast $brushes.Light[$Ink] $brushes.Light[$Fill] | Should -BeGreaterOrEqual 4.5
       Measure-Contrast $brushes.Default[$Fill] $brushes.Default.PlayerSurface | Should -BeGreaterOrEqual 3
+      Measure-Contrast $brushes.Light[$Fill] $brushes.Light.PlayerSurface | Should -BeGreaterOrEqual 3
    }
 
    It 'keeps the volume indicator distinct against the deck' {
@@ -96,6 +101,7 @@ Describe 'Windows player contrast' {
       foreach($key in 'SliderThumbBackground', 'SliderTrackValueFill')
       {
          Measure-Contrast $brushes.Default[$key] $brushes.Default.PlayerSurface | Should -BeGreaterOrEqual 3 -Because $key
+         Measure-Contrast $brushes.Light[$key] $brushes.Light.PlayerSurface | Should -BeGreaterOrEqual 3 -Because $key
       }
    }
 }

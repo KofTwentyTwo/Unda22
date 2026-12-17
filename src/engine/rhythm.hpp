@@ -13,7 +13,26 @@
 
 namespace unda
 {
-constexpr uint32_t beat_frames = UNDA22_SAMPLE_RATE / 2;
+/*******************************************************************************
+ ** Match a 48 kHz one-pole time constant at twice the update rate.
+ ** Two consecutive half steps retain exactly the original fraction.
+ ******************************************************************************/
+template <int Scale, typename Value>
+inline Value response(Value amount) noexcept
+{
+   static_assert(Scale == 1 || Scale == 2);
+   if constexpr(Scale == 2)
+   {
+      return amount / (1 + std::sqrt(1 - amount));
+   }
+   else
+   {
+      return amount;
+   }
+}
+
+
+
 constexpr double tau = 2.0 * std::numbers::pi;
 
 
@@ -32,9 +51,10 @@ struct Stereo
 /*******************************************************************************
  ** Pitch increments in cycles per sample at concert A.
  ******************************************************************************/
+template <int Scale>
 inline double increment(int midi) noexcept
 {
-   return 440.0 * std::exp2((midi - 69) / 12.0) / UNDA22_SAMPLE_RATE;
+   return 440.0 * std::exp2((midi - 69) / 12.0) / (UNDA22_SAMPLE_RATE * Scale);
 }
 
 
@@ -66,14 +86,16 @@ struct Groove
  ** Precompute the immutable percussion transients. The 50 Hz tail releases
  ** before the next kick and the duck closes just ahead of that downbeat.
  ******************************************************************************/
+template <int Scale>
 struct Kit
 {
+   static constexpr uint32_t beat_frames = UNDA22_SAMPLE_RATE * Scale / 2;
    std::array<float, beat_frames> kick{};
    std::array<float, beat_frames> duck{};
    std::array<float, beat_frames> articulation{};
-   std::array<float, 21000> clap{};
-   std::array<float, 18000> open_hat{};
-   std::array<float, 7200> tick{};
+   std::array<float, 21000ULL * Scale> clap{};
+   std::array<float, 18000ULL * Scale> open_hat{};
+   std::array<float, 7200ULL * Scale> tick{};
 
 
 
@@ -88,11 +110,11 @@ struct Kit
       double low = 0;
       for(size_t i = 0; i < beat_frames; ++i)
       {
-         const double t = static_cast<double>(i) / UNDA22_SAMPLE_RATE;
+         const double t = static_cast<double>(i) / (UNDA22_SAMPLE_RATE * Scale);
          const double noise = choice(80731, i, Lane::rhythm) / 2147483648.0 - 1;
-         high += 0.64 * (noise - high);
-         mid += 0.13 * (noise - mid);
-         low += 0.026 * (mid - low);
+         high += response<Scale>(0.64) * (noise - high);
+         mid += response<Scale>(0.13) * (noise - mid);
+         low += response<Scale>(0.026) * (mid - low);
          const auto ramp = std::min(1.0, t * 3500);
          const double phase = tau * (50 * t + 2.40 * (1 - std::exp(-27 * t)) + 1.37 * (1 - std::exp(-350 * t)));
          const auto body = std::sin(phase) + 0.08 * std::sin(2 * phase) * std::exp(-17 * t);
@@ -106,24 +128,25 @@ struct Kit
             const auto bursts = t < 0.0315 ? 1.8 * std::exp(-380 * std::fmod(t, 0.0105)) : 0;
             const auto env = 0.54 * std::exp(-11 * t) + bursts + 1.4 * std::exp(-58 * std::abs(t - 0.032));
             const auto shell = 0.10 * std::sin(tau * 183 * t) * std::exp(-24 * t);
-            clap[i] = static_cast<float>(0.112 * ramp * std::min(1.0, static_cast<double>(clap.size() - i) / 550.0) * ((mid - low + 0.32 * (high - mid)) * env + shell));
+            clap[i] = static_cast<float>(0.112 * ramp * std::min(1.0, static_cast<double>(clap.size() - i) / (550.0 * Scale)) * ((mid - low + 0.32 * (high - mid)) * env + shell));
          }
          if(i < open_hat.size())
          {
             const auto metal = std::sin(tau * 7901 * t) * std::sin(tau * 5234 * t)
                + std::sin(tau * 6245 * t) * std::sin(tau * 8703 * t);
-            const auto edge = (noise - high + 0.073 * metal) * ramp;
-            open_hat[i] = static_cast<float>(edge * (std::exp(-16 * t) + 0.65 * std::exp(-168 * t)) * std::min(1.0, static_cast<double>(open_hat.size() - i) / 550.0));
+            const auto edge = ((Scale == 1 ? 1.0 : 0.48) * (noise - high) + 0.073 * metal) * ramp;
+            open_hat[i] = static_cast<float>(edge * (std::exp(-16 * t) + 0.65 * std::exp(-168 * t)) * std::min(1.0, static_cast<double>(open_hat.size() - i) / (550.0 * Scale)));
             if(i < tick.size())
             {
-               tick[i] = static_cast<float>(edge * (std::exp(-45 * t) + 0.65 * std::exp(-168 * t)) * std::min(1.0, static_cast<double>(tick.size() - i) / 400.0));
+               tick[i] = static_cast<float>(edge * (std::exp(-45 * t) + 0.65 * std::exp(-168 * t)) * std::min(1.0, static_cast<double>(tick.size() - i) / (400.0 * Scale)));
             }
          }
       }
    }
 };
 
-inline const Kit kit{};
+template <int Scale>
+inline const Kit<Scale> percussion_kit{};
 
 
 
@@ -163,6 +186,7 @@ struct Hit
 /*******************************************************************************
  ** A single bass pair and kick serve every chord and section, including fills.
  ******************************************************************************/
+template <int Scale = 1>
 class Rhythm
 {
  public:
@@ -178,20 +202,20 @@ class Rhythm
       if(part == 0)
       {
          frame_ = 0;
-         target_ = increment(root);
+         target_ = increment<Scale>(root);
          energy_ = energy;
          if(backbeat)
          {
-            clap_ = {-350 - lean, 0.63f + 0.51f * energy, 0};
+            clap_ = {(-350 - lean) * Scale, 0.63f + 0.51f * energy, 0};
          }
       }
       else if(part == 2)
       {
-         hat_ = {-64 - lean, (0.095f + 0.075f * energy) * ((backbeat ? 0.86f : 0.95f) + shade), 0};
+         hat_ = {(-64 - lean) * Scale, (0.095f + 0.075f * energy) * ((backbeat ? 0.86f : 0.95f) + shade), 0};
       }
       else if((part == 3 && (energy > 0.34f || pulse.step() == 15)) || (part == 1 && energy > 0.67f))
       {
-         tick_ = {-370 - lean, (part == 3 ? 0.05f : 0.036f) * (0.94f + shade), backbeat ? -0.32f : 0.32f};
+         tick_ = {(-370 - lean) * Scale, (part == 3 ? 0.05f : 0.036f) * (0.94f + shade), backbeat ? -0.32f : 0.32f};
       }
    }
 
@@ -203,9 +227,10 @@ class Rhythm
     ******************************************************************************/
    Groove next() noexcept
    {
+      const auto& kit = percussion_kit<Scale>;
       const auto i = frame_;
-      frame_ = (frame_ + 1) % beat_frames;
-      pitch_ += 0.003 * (target_ - pitch_);
+      frame_ = (frame_ + 1) % Kit<Scale>::beat_frames;
+      pitch_ += response<Scale>(0.003) * (target_ - pitch_);
       phase_ = cycle(phase_ + pitch_);
       upper_ = cycle(upper_ + pitch_ * 1.0027);
       const double a = tau * phase_;
@@ -213,7 +238,7 @@ class Rhythm
       const auto sub = 0.158 * std::sin(a) + 0.048 * std::sin(2 * a);
       const auto mid = 0.052 * std::sin(2 * b) + 0.038 * std::sin(3 * a)
          + 0.024 * std::sin(4 * a) + 0.013 * std::sin(6 * b);
-      const auto t = static_cast<double>(i % 12000) / UNDA22_SAMPLE_RATE;
+      const auto t = static_cast<double>(i % (12000 * Scale)) / (UNDA22_SAMPLE_RATE * Scale);
       const auto gate = 0.5 + 0.5 * std::exp(-7.2 * t);
       const auto bass = sub * (0.77 + 0.23 * gate) + mid * gate * (0.58 + 0.71 * energy_);
       Stereo percussion;
@@ -226,7 +251,7 @@ class Rhythm
  private:
    double phase_ = 0;
    double upper_ = 0;
-   double pitch_ = increment(38);
+   double pitch_ = increment<Scale>(38);
    double target_ = pitch_;
    uint32_t frame_ = 0;
    float energy_ = 0;

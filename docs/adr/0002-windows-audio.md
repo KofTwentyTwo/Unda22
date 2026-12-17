@@ -4,11 +4,15 @@ Accepted for Windows x64. The listener can keep the same performance through pau
 
 ## Contract
 
-The [player ABI](../../include/unda22/player.h) owns one engine and two workers. The caller serializes controls, reads snapshots and destroys the player exactly once. Creation starts paused at 20% linear gain. An explicit Play starts production. Only the producer touches the engine. It writes 1,024 frames per call until about two seconds are ready, then waits. The ring has 131,072 stereo frames. A late render is one block taking longer than its duration.
+The [player ABI](../../include/unda22/player.h) owns one engine and two workers. The caller serializes controls, reads snapshots and destroys the player exactly once. Creation starts paused at 20% linear gain. An explicit Play starts production. Only the producer touches the engine. It writes 1,024 frames at 48 kHz or 2,048 frames at 96 kHz per call until about two seconds are ready, then waits. The ring has 262,144 stereo frames. A late render is one block taking longer than its duration.
 
-The endpoint thread opens the default multimedia render device in [shared mode](https://learn.microsoft.com/en-us/windows/win32/coreaudio/rendering-a-stream) and registers a [packet event](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-seteventhandle) before starting. WASAPI converts 48 kHz stereo float to the Windows mix format. The reported rate, channels and container width describe that mix. Physical converter precision, hardware latency and Bluetooth codec are unknown.
+The endpoint thread opens the default multimedia render device in [shared mode](https://learn.microsoft.com/en-us/windows/win32/coreaudio/rendering-a-stream) and registers a [packet event](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-seteventhandle) before starting. The client sends stereo float at the selected native synthesis rate and requests high-quality Windows rate conversion when necessary. The reported rate, channels and container width describe that mix. Physical converter precision, hardware latency and Bluetooth codec are unknown.
 
-After 8,192 frames are ready, prime the endpoint with silence. On each event, copy and ramp only the free frames. Only a successful packet release advances the submitted frame count. The packet loop does no synthesis, allocation, logging or waiting for the producer. On a shortage, zero the remainder and restart from silence. Ramp gain over 240 frames. Muting advances music at zero output. Pause drains the short fade, then releases the endpoint.
+The original create and start functions remain at 48 kHz. The rate-selecting entry points accept either 48 or 96 kHz. Each session selects a single synthesis clock. Timing, envelopes, transients, reverb and delay lengths scale with it. The endpoint never sets the synthesis clock.
+
+For the optional spectrum, the producer stores a separate bounded copy of the pre-gain master. Each atomic word carries the 32-bit float sample and its frame tag. A read ends at a submitted position and rejects future, overwritten and stale frames. The graphics client measures both channels with a Hann window of 4,096 or 8,192 frames. The audio workers never wait for analysis.
+
+After eight packets are ready, prime the endpoint with silence. On each event, copy and ramp only the free frames. Only a successful packet release advances the submitted frame count. The packet loop does no synthesis, allocation, logging or waiting for the producer. On a shortage, zero the remainder and restart from silence. Ramp gain over 240 frames. Muting advances music at zero output. Pause drains the short fade, then releases the endpoint.
 
 ## Route changes
 

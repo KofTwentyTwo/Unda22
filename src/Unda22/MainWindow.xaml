@@ -27,6 +27,26 @@
                   <SolidColorBrush x:Key="PlayFill" Color="#F5BB79" />
                   <SolidColorBrush x:Key="PlayText" Color="#161416" />
                </ResourceDictionary>
+               <ResourceDictionary x:Key="Light">
+                  <SolidColorBrush x:Key="PlayerSurface" Color="#F7F6F3" />
+                  <SolidColorBrush x:Key="PlayerText" Color="#182132" />
+                  <SolidColorBrush x:Key="BrandMark" Color="#974306" />
+                  <SolidColorBrush x:Key="Emphasis" Color="#934200" />
+                  <SolidColorBrush x:Key="Metadata" Color="#485976" />
+                  <SolidColorBrush x:Key="Separator" Color="#56677B" />
+                  <SolidColorBrush x:Key="StatusText" Color="#465774" />
+                  <SolidColorBrush x:Key="VolumeText" Color="#39496A" />
+                  <SolidColorBrush x:Key="QualityText" Color="#4E5D74" />
+                  <SolidColorBrush x:Key="OutputIcon" Color="#4D5F77" />
+                  <SolidColorBrush x:Key="DividerBrush" Color="#CDD2DA" />
+                  <SolidColorBrush x:Key="IconSurface" Color="Transparent" />
+                  <SolidColorBrush x:Key="IconText" Color="#435372" />
+                  <SolidColorBrush x:Key="MuteText" Color="#374567" />
+                  <SolidColorBrush x:Key="SliderThumbBackground" Color="#A04909" />
+                  <SolidColorBrush x:Key="SliderTrackValueFill" Color="#A04909" />
+                  <SolidColorBrush x:Key="PlayFill" Color="#924208" />
+                  <SolidColorBrush x:Key="PlayText" Color="#FFFFFF" />
+               </ResourceDictionary>
                <ResourceDictionary x:Key="HighContrast">
                   <SolidColorBrush x:Key="PlayerSurface" Color="{ThemeResource SystemColorWindowColor}" />
                   <SolidColorBrush x:Key="PlayerText" Color="{ThemeResource SystemColorWindowTextColor}" />
@@ -57,115 +77,142 @@
       </Grid.Style>
       <Grid x:Name="DragRegion" Background="Transparent">
          <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="10" VerticalAlignment="Center">
-            <Viewbox Width="30" Height="20" AutomationProperties.AccessibilityView="Raw">
-               <Path Data="M0,71 C32,10 99,0 119,46 C146,107 32,124 10,189 C59,155 93,213 141,168 M153,59 C188,-3 256,0 274,48 C294,112 187,119 161,188 C211,155 246,213 288,168"
-                     Stroke="{ThemeResource BrandMark}" StrokeThickness="30" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            <Viewbox Width="27" Height="27" AutomationProperties.AccessibilityView="Raw">
+               <Canvas Width="48" Height="48">
+                  <Path Data="M6,25 A18,18 0 1 1 42,25 M3,30 C15,30 18,22 28,25 C34,27 36,30 45,30 M11,37 C23,37 25,31 37,36 M19,43 L29,41"
+                        Stroke="{ThemeResource BrandMark}" StrokeThickness="3.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+               </Canvas>
             </Viewbox>
             <TextBlock Text="Unda22" Foreground="{ThemeResource PlayerText}" CharacterSpacing="30" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
          </StackPanel>
       </Grid>
-      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled"
-                    VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch" IsTabStop="False">
-         <Grid x:Name="Surface" Margin="36,8,36,28" MaxWidth="650" RowDefinitions="*,Auto,Auto,*,Auto,Auto,Auto">
-            <StackPanel Grid.Row="1" Spacing="5">
-               <TextBlock Text="FLOW" FontSize="12" FontWeight="SemiBold" CharacterSpacing="220"
+      <ScrollViewer x:Name="Viewport" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" ZoomMode="Disabled"
+                    VerticalContentAlignment="Center" HorizontalContentAlignment="Stretch" IsTabStop="False">
+         <Grid x:Name="Surface" Margin="36,16,36,28" RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="0,*">
+            <Border x:Name="Artwork" Grid.ColumnSpan="2" Visibility="Collapsed" CornerRadius="16" Background="{ThemeResource DividerBrush}" />
+            <StackPanel x:Name="Identity" Grid.Row="1" Grid.ColumnSpan="2" Spacing="5" VerticalAlignment="Center">
+               <TextBlock x:Name="Flow" Text="FLOW" FontSize="12" FontWeight="SemiBold" CharacterSpacing="220"
                           Foreground="{ThemeResource Emphasis}" AutomationProperties.AutomationId="Mode" />
                <TextBlock x:Name="Heading" Text="Blue Hour" Foreground="{ThemeResource PlayerText}" TextWrapping="Wrap" FontFamily="Segoe UI Variable Display" FontWeight="SemiBold"
                           CharacterSpacing="-32" FontSize="51" AutomationProperties.AutomationId="Performance" />
                <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,3,0,0">
-                  <TextBlock Text="120 BPM" Foreground="{ThemeResource Metadata}" FontSize="15" />
+                  <TextBlock x:Name="Tempo" Text="120 BPM" Foreground="{ThemeResource Metadata}" FontSize="15" />
                   <TextBlock Text="·" Foreground="{ThemeResource Separator}" />
-                  <TextBlock Text="F♯ minor" Foreground="{ThemeResource Metadata}" FontSize="15" />
+                  <TextBlock x:Name="KeyLabel" Text="F♯ minor" Foreground="{ThemeResource Metadata}" FontSize="15" />
                </StackPanel>
-            </StackPanel>
-            <Button x:Name="UpdatesButton" Grid.Row="1" Visibility="Collapsed" Width="36" Height="36"
-                    HorizontalAlignment="Right" VerticalAlignment="Top" Background="{ThemeResource IconSurface}" Foreground="{ThemeResource IconText}"
-                    BorderThickness="0" Padding="0"
-                    AutomationProperties.Name="Check for updates" AutomationProperties.AutomationId="CheckUpdates"
-                    ToolTipService.ToolTip="Check for updates">
-               <FontIcon Glyph="&#xE895;" FontSize="16" />
-            </Button>
-            <StackPanel Grid.Row="2">
-               <TextBlock x:Name="Feedback" Margin="0,21,0,8" Text="{x:Bind Model.Status, Mode=OneWay}" Foreground="{ThemeResource StatusText}"
+               <TextBlock x:Name="Feedback" Margin="0,13,0,0" Text="{x:Bind Model.Status, Mode=OneWay}" Foreground="{ThemeResource StatusText}"
                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="Status" />
                <TextBlock x:Name="SceneNotice" Visibility="Collapsed" Margin="0,0,0,8" Foreground="{ThemeResource Emphasis}" TextWrapping="Wrap"
                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="SceneNotice" />
             </StackPanel>
-            <Grid Grid.Row="3" HorizontalAlignment="Left" VerticalAlignment="Center" ColumnDefinitions="*,*,40" ColumnSpacing="10">
-               <Button Command="{x:Bind Model.StayCommand}" MinWidth="110" CornerRadius="16" Padding="6,5"
-                       HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Stay"
-                       AutomationProperties.Name="{x:Bind Model.HoldLabel, Mode=OneWay}"
-                       ToolTipService.ToolTip="Keep the current groove at the next phrase">
-                  <TextBlock Text="{x:Bind Model.HoldLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
-               </Button>
-               <Button Grid.Column="1" Command="{x:Bind Model.MoveCommand}" MinWidth="110" CornerRadius="16" Padding="6,5"
-                       HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Move"
-                       AutomationProperties.Name="{x:Bind Model.MoveLabel, Mode=OneWay}"
-                       ToolTipService.ToolTip="Change direction at the next phrase">
-                  <TextBlock Text="{x:Bind Model.MoveLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
-               </Button>
-               <Button x:Name="VisualsButton" Grid.Column="2" Width="40" Height="34" Padding="0" CornerRadius="17"
-                       AutomationProperties.AutomationId="Visuals" AutomationProperties.Name="Visuals"
-                       ToolTipService.ToolTip="Show Blue Hour on a display">
-                  <FontIcon Glyph="&#xE7B3;" FontSize="17" />
-               </Button>
+            <Grid x:Name="NotesPanel" Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto"
+                  ColumnSpacing="12" RowSpacing="4" Margin="0,16,0,0">
+               <TextBlock Text="NOW" FontSize="11" CharacterSpacing="130" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{ThemeResource Emphasis}" />
+               <TextBlock Grid.Column="1" Text="{x:Bind Model.Notes.Now, Mode=OneWay}" AutomationProperties.AutomationId="Now"
+                          FontSize="14" TextWrapping="Wrap" Foreground="{ThemeResource Metadata}" />
+               <TextBlock Grid.Row="1" Text="NEXT" FontSize="11" CharacterSpacing="130" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{ThemeResource Emphasis}" />
+               <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind Model.Notes.Next, Mode=OneWay}" AutomationProperties.AutomationId="Next"
+                          FontSize="14" TextWrapping="Wrap" Foreground="{ThemeResource Metadata}" />
             </Grid>
-            <Border x:Name="Divider" Grid.Row="4" Height="1" Background="{ThemeResource DividerBrush}" Margin="0,8,0,22" />
-            <Grid x:Name="Deck" Grid.Row="5" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="10">
-               <Button x:Name="Transport" TabIndex="0" AutomationProperties.AutomationId="Transport"
-                       AutomationProperties.Name="{x:Bind Model.ActionText, Mode=OneWay}"
-                       Command="{x:Bind Model.ToggleCommand}" Background="{ThemeResource PlayFill}" Foreground="{ThemeResource PlayText}"
-                       MinHeight="52" MinWidth="128" BorderThickness="0" CornerRadius="26" UseSystemFocusVisuals="True">
-                  <Button.Resources>
-                     <ResourceDictionary>
-                        <ResourceDictionary.ThemeDictionaries>
-                           <ResourceDictionary x:Key="Default">
-                              <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FFD198" />
-                              <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E4A765" />
-                              <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#161416" />
-                              <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#161416" />
-                           </ResourceDictionary>
-                           <ResourceDictionary x:Key="HighContrast">
-                              <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource SystemColorHighlightTextColor}" />
-                              <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource SystemColorHighlightTextColor}" />
-                              <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{ThemeResource SystemColorHighlightColor}" />
-                              <SolidColorBrush x:Key="ButtonForegroundPressed" Color="{ThemeResource SystemColorHighlightColor}" />
-                           </ResourceDictionary>
-                        </ResourceDictionary.ThemeDictionaries>
-                     </ResourceDictionary>
-                  </Button.Resources>
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                     <FontIcon Glyph="{x:Bind Model.ActionGlyph, Mode=OneWay}" FontSize="16" />
-                     <TextBlock Text="{x:Bind Model.ActionText, Mode=OneWay}" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" />
-                  </StackPanel>
-               </Button>
-               <Grid x:Name="Gain" Grid.Column="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                  <Button TabIndex="1" Padding="0" Command="{x:Bind Model.ToggleMuteCommand}" Width="40" Height="40"
-                          AutomationProperties.AutomationId="Mute" AutomationProperties.Name="{x:Bind Model.MuteLabel, Mode=OneWay}"
-                          Background="{ThemeResource IconSurface}" Foreground="{ThemeResource MuteText}"
-                          BorderThickness="0" ToolTipService.ToolTip="{x:Bind Model.MuteLabel, Mode=OneWay}">
-                     <FontIcon Glyph="{x:Bind Model.VolumeGlyph, Mode=OneWay}" FontSize="18" />
+            <Grid x:Name="Controls" Grid.Row="3" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
+               <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                  <Button x:Name="StayButton" Command="{x:Bind Model.StayCommand}" MinWidth="0" CornerRadius="16" Padding="6,5"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Stay"
+                          AutomationProperties.Name="{x:Bind Model.HoldLabel, Mode=OneWay}"
+                          ToolTipService.ToolTip="Keep the current groove at the next phrase">
+                     <TextBlock Text="{x:Bind Model.HoldLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
                   </Button>
-                  <Slider Grid.Column="1" TabIndex="2" Value="{x:Bind Model.Volume, Mode=TwoWay}" Minimum="0" Maximum="100"
-                          SmallChange="1" LargeChange="5" StepFrequency="1" VerticalAlignment="Center"
-                          AutomationProperties.AutomationId="Volume" AutomationProperties.Name="Volume" ToolTipService.ToolTip="Volume" />
-                  <TextBlock x:Name="Readout" Grid.Column="2" Text="{x:Bind Model.VolumeLabel, Mode=OneWay}" Foreground="{ThemeResource VolumeText}" FontSize="13"
-                             VerticalAlignment="Center" TextAlignment="Right" MinWidth="36" AutomationProperties.AutomationId="VolumeReadout" />
+                  <Button x:Name="MoveButton" Grid.Column="1" Command="{x:Bind Model.MoveCommand}" MinWidth="0" CornerRadius="16" Padding="6,5"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Move"
+                          AutomationProperties.Name="{x:Bind Model.MoveLabel, Mode=OneWay}"
+                          ToolTipService.ToolTip="Change direction at the next phrase">
+                     <TextBlock Text="{x:Bind Model.MoveLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
+                  </Button>
                </Grid>
-            </Grid>
-            <Grid x:Name="FormatLine" Grid.Row="6" ColumnDefinitions="Auto,*,34" ColumnSpacing="9" Margin="0,13,0,-7">
-               <FontIcon Glyph="&#xE7F6;" FontSize="14" Foreground="{ThemeResource OutputIcon}" AutomationProperties.AccessibilityView="Raw" />
-               <TextBlock Grid.Column="1" Text="{x:Bind Model.Quality, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
-                          FontSize="13" Foreground="{ThemeResource QualityText}" AutomationProperties.AutomationId="Quality" />
-               <Button x:Name="QuitButton" Grid.Column="2" Width="34" Height="34"
-                       HorizontalAlignment="Right" Background="{ThemeResource IconSurface}" Foreground="{ThemeResource IconText}"
-                       BorderThickness="0" Padding="0"
-                       AutomationProperties.Name="Quit Unda22" AutomationProperties.AutomationId="Quit" ToolTipService.ToolTip="Quit Unda22">
-                  <Button.KeyboardAccelerators>
-                     <KeyboardAccelerator Key="Q" Modifiers="Control" />
-                  </Button.KeyboardAccelerators>
-                  <FontIcon Glyph="&#xE7E8;" FontSize="15" />
-               </Button>
+               <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,8,0,0">
+                  <Button x:Name="VisualsButton" Padding="6,5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" CornerRadius="16"
+                          AutomationProperties.AutomationId="Visuals" AutomationProperties.Name="Visuals"
+                          ToolTipService.ToolTip="Show Blue Hour in the player or on a display">
+                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <FontIcon x:Name="Eye" Glyph="&#xE7B3;" FontSize="16" />
+                        <TextBlock x:Name="VisualsLabel" Grid.Column="1" Text="Visuals" TextWrapping="Wrap" TextAlignment="Center" />
+                     </Grid>
+                  </Button>
+                  <Button x:Name="SettingsButton" Grid.Column="1" Padding="6,5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" CornerRadius="16"
+                          AutomationProperties.Name="Settings" AutomationProperties.AutomationId="Settings" ToolTipService.ToolTip="Settings and help">
+                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <FontIcon x:Name="Gear" Glyph="&#xE713;" FontSize="16" />
+                        <TextBlock Grid.Column="1" Text="Settings" TextWrapping="Wrap" TextAlignment="Center" />
+                     </Grid>
+                  </Button>
+               </Grid>
+               <Border x:Name="Divider" Grid.Row="2" Height="1" Background="{ThemeResource DividerBrush}" Margin="0,22,0,20" />
+               <Grid x:Name="Deck" Grid.Row="3" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Button x:Name="Transport" TabIndex="0" AutomationProperties.AutomationId="Transport"
+                          AutomationProperties.Name="{x:Bind Model.ActionText, Mode=OneWay}"
+                          Command="{x:Bind Model.ToggleCommand}" Background="{ThemeResource PlayFill}" Foreground="{ThemeResource PlayText}"
+                          MinHeight="52" MinWidth="128" BorderThickness="0" CornerRadius="26" UseSystemFocusVisuals="True">
+                     <Button.Resources>
+                        <ResourceDictionary>
+                           <ResourceDictionary.ThemeDictionaries>
+                              <ResourceDictionary x:Key="Default">
+                                 <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FFD198" />
+                                 <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E4A765" />
+                                 <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#161416" />
+                                 <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#161416" />
+                              </ResourceDictionary>
+                              <ResourceDictionary x:Key="Light">
+                                 <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#A84E0A" />
+                                 <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#773200" />
+                                 <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFFFFF" />
+                                 <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#FFFFFF" />
+                              </ResourceDictionary>
+                              <ResourceDictionary x:Key="HighContrast">
+                                 <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                                 <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                                 <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{ThemeResource SystemColorHighlightColor}" />
+                                 <SolidColorBrush x:Key="ButtonForegroundPressed" Color="{ThemeResource SystemColorHighlightColor}" />
+                              </ResourceDictionary>
+                           </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
+                     </Button.Resources>
+                     <StackPanel Orientation="Horizontal" Spacing="10">
+                        <FontIcon Glyph="{x:Bind Model.ActionGlyph, Mode=OneWay}" FontSize="16" />
+                        <TextBlock Text="{x:Bind Model.ActionText, Mode=OneWay}" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" />
+                     </StackPanel>
+                  </Button>
+                  <Grid x:Name="Gain" Grid.Column="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                     <Button TabIndex="1" Padding="0" Command="{x:Bind Model.ToggleMuteCommand}" Width="40" Height="40"
+                             AutomationProperties.AutomationId="Mute" AutomationProperties.Name="{x:Bind Model.MuteLabel, Mode=OneWay}"
+                             Background="{ThemeResource IconSurface}" Foreground="{ThemeResource MuteText}"
+                             BorderThickness="0" ToolTipService.ToolTip="{x:Bind Model.MuteLabel, Mode=OneWay}">
+                        <FontIcon Glyph="{x:Bind Model.VolumeGlyph, Mode=OneWay}" FontSize="18" />
+                     </Button>
+                     <Slider x:Name="VolumeSlider" Grid.Column="1" TabIndex="2" Value="{x:Bind Model.Volume, Mode=TwoWay}" Minimum="0" Maximum="100"
+                             SmallChange="1" LargeChange="5" StepFrequency="1" VerticalAlignment="Center"
+                             AutomationProperties.AutomationId="Volume" AutomationProperties.Name="Volume" ToolTipService.ToolTip="Volume" />
+                     <Grid x:Name="Readout" Grid.Column="2" MinWidth="36" VerticalAlignment="Center">
+                        <TextBlock Text="100%" FontSize="13" Opacity="0" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Text="{x:Bind Model.VolumeLabel, Mode=OneWay}" Foreground="{ThemeResource VolumeText}" FontSize="13"
+                                   TextAlignment="Right" AutomationProperties.AutomationId="VolumeReadout" />
+                     </Grid>
+                  </Grid>
+               </Grid>
+               <Grid x:Name="FormatLine" Grid.Row="4" ColumnDefinitions="Auto,*,34" ColumnSpacing="9" Margin="0,13,0,-7">
+                  <FontIcon Glyph="&#xE7F6;" FontSize="14" Foreground="{ThemeResource OutputIcon}" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock x:Name="QualityLabel" Grid.Column="1" Text="{x:Bind Model.Quality, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
+                             FontSize="13" Foreground="{ThemeResource QualityText}" AutomationProperties.AutomationId="Quality" />
+                  <Button x:Name="QuitButton" Grid.Column="2" Width="34" Height="34"
+                          HorizontalAlignment="Right" Background="{ThemeResource IconSurface}" Foreground="{ThemeResource IconText}"
+                          BorderThickness="0" Padding="0"
+                          AutomationProperties.Name="Quit Unda22" AutomationProperties.AutomationId="Quit" ToolTipService.ToolTip="Quit Unda22">
+                     <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Q" Modifiers="Control" />
+                     </Button.KeyboardAccelerators>
+                     <FontIcon Glyph="&#xE7E8;" FontSize="15" />
+                  </Button>
+               </Grid>
             </Grid>
          </Grid>
       </ScrollViewer>

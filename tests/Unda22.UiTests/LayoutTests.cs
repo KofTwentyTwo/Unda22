@@ -21,6 +21,8 @@ public sealed class LayoutTests
    [InlineData(440, 200)]
    [InlineData(460, 150)]
    [InlineData(640, 200)]
+   [InlineData(1440, 100)]
+   [InlineData(2048, 125)]
    public void FitsPlayerText(int width, int percent)
    {
       string exe = Environment.GetEnvironmentVariable("UNDA22_PROMPT_HOST") ?? throw new InvalidOperationException("No layout host.");
@@ -39,7 +41,7 @@ public sealed class LayoutTests
             Assert.Fail("Layout measurement timed out.");
          }
          Assert.True(process.ExitCode == 0, File.ReadAllText(path));
-         string[] expected = ["CheckUpdates", "Mode", "Move", "Mute", "Performance", "Quality", "Quit", "Status", "Stay",
+         string[] expected = ["Mode", "Move", "Mute", "Performance", "Quality", "Quit", "Settings", "Status", "Stay",
             "Transport", "Visuals", "Volume", "VolumeReadout"];
          Assert.Equal(expected, File.ReadAllLines(path));
       }

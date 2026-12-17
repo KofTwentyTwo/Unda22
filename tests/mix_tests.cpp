@@ -219,11 +219,12 @@ void exercise(uint32_t rate)
 int main(int argc, char** argv)
 try
 {
-   check(argc == 2, "Pass 44100 or 48000");
+   check(argc == 2, "Pass 44100, 48000 or 96000");
    const std::string_view requested(argv[1]);
-   check(requested == "44100" || requested == "48000", "Invalid rate");
+   check(requested == "44100" || requested == "48000" || requested == "96000", "Invalid rate");
    check(SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)), "COM initialization");
-   exercise(requested == "44100" ? 44100U : 48000U);
+   const uint32_t higher = requested == "96000" ? 96000U : 48000U;
+   exercise(requested == "44100" ? 44100U : higher);
    CoUninitialize();
    return EXIT_SUCCESS;
 }

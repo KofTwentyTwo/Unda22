@@ -9,8 +9,27 @@ using KofTwentyTwo.AppKit.Settings;
 namespace Unda22.Core;
 
 /// <summary>Retain the listener's gain and normal window rectangle. Never persist playback consent.</summary>
-public sealed class PlayerSettings : ISanitizable
+public sealed class PlayerSettings : ShellSettings
 {
+   /// <summary>Open directly on the player unless the listener asks for a splash.</summary>
+   public PlayerSettings()
+   {
+      ShowSplashScreen = false;
+      ThemeKind = AppTheme.Dark;
+   }
+
+
+
+   /// <summary>Choose the native synthesis clock for the next session.</summary>
+   public bool ReferenceRate { get; set; } = true;
+
+
+
+   /// <summary>Show the current phrase and the next turn in the score.</summary>
+   public bool ShowNotes { get; set; } = true;
+
+
+
    /// <summary>Keep a first launch quiet.</summary>
    public double Volume { get; set; } = 20;
 
@@ -22,8 +41,9 @@ public sealed class PlayerSettings : ISanitizable
 
 
    /// <summary>Discard nonsensical values from a damaged or hand-edited preferences file.</summary>
-   public void Sanitize()
+   public override void Sanitize()
    {
+      base.Sanitize();
       if(!double.IsFinite(Volume) || Volume is < 0 or > 100)
       {
          Volume = 20;

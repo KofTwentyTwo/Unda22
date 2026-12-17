@@ -101,6 +101,7 @@ inline const Wave wave{};
  ** A note owns three softly detuned oscillators, two filter stages and an
  ** envelope. The pad follows chord changes. Shorter notes end on their own.
  ******************************************************************************/
+template <int Scale>
 struct Voice
 {
    Note note{};
@@ -130,12 +131,16 @@ struct Voice
       const bool pad = note.part == Part::pad;
       const bool lead = note.part == Part::lead;
       held = pad;
-      rate = increment(note.midi);
+      rate = increment<Scale>(note.midi);
       spread = pad ? 0.0033 : (lead ? 0.0048 : 0.0017);
-      phase = {cycle(rate * 281), cycle(rate * 151), cycle(rate * 397)};
+      phase = {cycle(rate * 281 * Scale), cycle(rate * 151 * Scale), cycle(rate * 397 * Scale)};
       focus = static_cast<float>(tau * rate);
       brightness = pad ? 0.0f : 1.0f;
       decay = pad ? 1.0f : (lead ? 0.999966f : 0.999895f + note.color * 0.000021f);
+      if constexpr(Scale == 2)
+      {
+         decay = std::sqrt(decay);
+      }
       width_target = pad ? 0.42f + note.color * 0.41f : (lead ? 0.52f : 0.30f);
    }
 
@@ -163,13 +168,13 @@ struct Voice
       const bool lead = note.part == Part::lead;
       const auto attack = pad ? 0.000072f : (lead ? 0.00072f : 0.015f);
       const auto target = (!pad || held) ? note.gain : 0.0f;
-      envelope += (target - envelope) * (held ? attack : std::max(attack, 0.00014f));
+      envelope += (target - envelope) * response<Scale>(held ? attack : std::max(attack, 0.00014f));
       note.gain *= decay;
-      width += (width_target - width) * 0.00020f;
-      brightness += ((pad ? note.color : 0.0f) - brightness) * (pad ? 0.00009f : (lead ? 0.00009f : 0.00032f));
-      const float cutoff = pad ? 0.034f + focus * (1.15f + 1.45f * brightness)
-                               : (lead ? 0.056f + focus * (0.95f + (1.25f + 1.9f * note.color) * brightness)
-                                       : 0.022f + focus * (0.72f + (5.2f + 4.2f * note.color) * brightness));
+      width += (width_target - width) * response<Scale>(0.00020f);
+      brightness += ((pad ? note.color : 0.0f) - brightness) * response<Scale>(pad || lead ? 0.00009f : 0.00032f);
+      const float cutoff = pad ? 0.034f / Scale + focus * (1.15f + 1.45f * brightness)
+                               : (lead ? 0.056f / Scale + focus * (0.95f + (1.25f + 1.9f * note.color) * brightness)
+                                       : 0.022f / Scale + focus * (0.72f + (5.2f + 4.2f * note.color) * brightness));
       const auto filter = cutoff / (1 + 0.65f * cutoff);
       phase[0] = cycle(phase[0] + rate);
       phase[1] = cycle(phase[1] + rate * (1 - spread));
@@ -196,6 +201,7 @@ struct Voice
  ** The score caps attacks below capacity. Under overload omit an ornament
  ** instead of cutting an audible voice or allocating on the render thread.
  ******************************************************************************/
+template <int Scale = 1>
 class Voices
 {
  public:
@@ -214,7 +220,7 @@ class Voices
          {
             continue;
          }
-         auto existing = std::find_if(pool_.begin(), pool_.end(), [midi](const Voice& v)
+         auto existing = std::find_if(pool_.begin(), pool_.end(), [midi](const Voice<Scale>& v)
                                       { return v.note.part == Part::pad && v.note.midi == midi; });
          if(existing != pool_.end())
          {
@@ -267,7 +273,7 @@ class Voices
    }
 
  private:
-   std::array<Voice, 48> pool_{};
+   std::array<Voice<Scale>, 48> pool_{};
 };
 }
 #endif

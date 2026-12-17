@@ -43,7 +43,7 @@ public sealed partial class MainWindow : Window, IDisposable
       _store = store;
       _settings = store.Load();
       _dispatcher = DispatcherQueue;
-      Model = new PlayerViewModel(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong))), _settings.Volume);
+      Model = new PlayerViewModel(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong))), _settings.Volume, _settings.ReferenceRate ? 96000u : 48000u);
       InitializeComponent();
       _feedbackObserver = Feedback.RegisterPropertyChangedCallback(TextBlock.TextProperty, OnFeedbackChanged);
       ObserveLayout();
@@ -57,7 +57,7 @@ public sealed partial class MainWindow : Window, IDisposable
       RestoreBounds();
       AppWindow.Changed += OnWindowChanged;
       QuitButton.Click += OnQuit;
-      UpdatesButton.Click += OnUpdates;
+      SetUpShell();
       PopulateDisplays();
       if(Model.ToggleCommand.CanExecute(null))
       {
@@ -158,6 +158,7 @@ public sealed partial class MainWindow : Window, IDisposable
    {
       Model.Refresh();
       _scene?.Publish(Model.Snapshot);
+      PublishEmbedded(Model.Snapshot);
       long now = Environment.TickCount64;
       if(_trace && now >= _nextTrace)
       {
@@ -171,7 +172,7 @@ public sealed partial class MainWindow : Window, IDisposable
    /// <summary>Opt in to local counters. Never read or write files on the audio or graphics worker.</summary>
    private void RecordPerformance(long now, PlaybackInfo info)
    {
-      (string view, int width, int height, int rate) = _scene?.Presentation ?? (AppWindow.IsVisible ? "off" : "tray", 0, 0, 0);
+      (string view, int width, int height, int rate) = _scene?.Presentation ?? _embedded?.Presentation ?? (AppWindow.IsVisible ? "off" : "tray", 0, 0, 0);
       long draws = _presentations?.Invoke() ?? 0;
       ((App)Application.Current).Activity.Info(FormattableString.Invariant($"Performance {now},{info.Position},{draws},{info.Underruns},{info.LateRenders},{view},{width},{height},{rate}"));
    }
@@ -203,46 +204,70 @@ public sealed partial class MainWindow : Window, IDisposable
    private void PopulateDisplays()
    {
       var menu = new MenuFlyout();
+      AddScenes("In player", "InPlayer", null);
       DisplayArea[] displays = ConnectedDisplays();
       for(int i = 0; i < displays.Length; ++i)
       {
          DisplayArea area = displays[i];
          int index = i + 1;
          RectInt32 bounds = area.OuterBounds;
-         string label = FormattableString.Invariant($"Display {index}  ·  {bounds.Width} × {bounds.Height}");
-         var item = new MenuFlyoutItem { Text = area.IsPrimary ? label + "  ·  Primary" : label };
-         AutomationProperties.SetAutomationId(item, "Display" + index.ToString(System.Globalization.CultureInfo.InvariantCulture));
-         item.Click += (_, _) => OpenScene(area);
-         menu.Items.Add(item);
+         string label = FormattableString.Invariant($"Full screen · Display {index}  ·  {bounds.Width} × {bounds.Height}");
+         menu.Items.Add(new MenuFlyoutSeparator());
+         AddScenes(area.IsPrimary ? label + "  ·  Primary" : label, "Display" + index.ToString(System.Globalization.CultureInfo.InvariantCulture), area);
       }
       VisualsButton.Flyout = menu;
-      VisualsButton.IsEnabled = Model.ToggleCommand.CanExecute(null) && menu.Items.Count != 0;
+      VisualsButton.IsEnabled = Model.ToggleCommand.CanExecute(null);
+
+      void AddScenes(string location, string id, DisplayArea? display)
+      {
+         foreach(bool spectrum in new[] { false, true })
+         {
+            string name = spectrum ? "Hi-Fi Spectrum" : "Blue Hour";
+            var item = new MenuFlyoutItem
+            {
+               Text = name + "  ·  " + location,
+               Icon = new FontIcon { Glyph = spectrum ? "\uE9D9" : "\uE8B9" },
+            };
+            AutomationProperties.SetAutomationId(item, spectrum ? "Spectrum" + id : id);
+            item.Click += (_, _) => OpenScene(display, spectrum);
+            menu.Items.Add(item);
+         }
+      }
    }
 
 
 
    /// <summary>The selected monitor gets its own window. The music window never changes size.</summary>
-   private void OpenScene(DisplayArea area)
+   private void OpenScene(DisplayArea? area, bool spectrum)
    {
-      if(_scene is not null)
+      if(_scene is not null || _embedded is not null)
       {
          return;
       }
       try
       {
          SceneNotice.Visibility = Visibility.Collapsed;
-         StartScene(area);
+         if(area is null)
+         {
+            StartEmbedded(spectrum);
+         }
+         else
+         {
+            StartScene(area, spectrum);
+         }
       }
       catch(Exception error) when(error is FileNotFoundException or FileLoadException or BadImageFormatException or TypeLoadException or DllNotFoundException)
       {
          ((App)Application.Current).Activity.Error("Could not load the Blue Hour renderer.", error);
          _scene?.Close();
+         StopEmbedded();
          ReportSceneFailure("Visuals unavailable. Reinstall Unda22 to restore them.");
       }
       catch(Exception error) when(error is COMException or ArgumentException or InvalidOperationException)
       {
          ((App)Application.Current).Activity.Error("The selected screen is no longer available.", error);
          _scene?.Close();
+         StopEmbedded();
          ReportSceneFailure("Display unavailable. Select a display to retry.");
       }
    }
@@ -284,19 +309,15 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
    /// <summary>Show the overlay only after constructing the optional surface.</summary>
-   private void StartScene(DisplayArea area)
+   private void StartScene(DisplayArea area, bool spectrum)
    {
-      var scene = new EclipseWindow(area);
+      var scene = new EclipseWindow(area, spectrum ? Model : null);
       _scene = scene;
       // The tracing path must not load optional graphics code before a scene exists.
       _presentations ??= static () => Graphics.BlueHour.Presentations;
       scene.Closed += OnSceneClosed;
       scene.Publish(Model.Snapshot);
-      VisualsButton.Flyout = null;
-      VisualsButton.Click += OnStopVisuals;
-      AutomationProperties.SetName(VisualsButton, "Hide visuals");
-      ToolTipService.SetToolTip(VisualsButton, "Hide visuals");
-      _timer.Interval = TimeSpan.FromMilliseconds(25);
+      ActivateVisuals();
       scene.Activate();
       scene.Start();
    }
@@ -304,7 +325,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
    /// <summary>The player button is a second exit path for a remote display.</summary>
-   private void OnStopVisuals(object sender, RoutedEventArgs args) => _scene?.Close();
+   private void OnStopVisuals(object sender, RoutedEventArgs args)
+   {
+      _scene?.Close();
+      StopEmbedded();
+   }
 
 
 
@@ -315,18 +340,11 @@ public sealed partial class MainWindow : Window, IDisposable
       _scene = null;
       if(!_closed)
       {
-         _timer.Interval = TimeSpan.FromMilliseconds(200);
-         VisualsButton.Click -= OnStopVisuals;
-         AutomationProperties.SetName(VisualsButton, "Visuals");
+         ResetVisuals();
          if(failed)
          {
             ReportSceneFailure("Visuals unavailable. Try again or reinstall Unda22.");
          }
-         else
-         {
-            ToolTipService.SetToolTip(VisualsButton, "Show Blue Hour on a display");
-         }
-         PopulateDisplays();
       }
    }
 
@@ -359,7 +377,10 @@ public sealed partial class MainWindow : Window, IDisposable
          if(!_closed)
          {
             _scene?.Close();
-            PopulateDisplays();
+            if(_embedded is null)
+            {
+               PopulateDisplays();
+            }
          }
          if(!_closed && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
          {
@@ -378,6 +399,7 @@ public sealed partial class MainWindow : Window, IDisposable
          args.Cancel = true;
          _updatePrompt?.Cancel();
          _scene?.Close();
+         _embedded?.Stop();
          _settings.Volume = Model.Volume;
          _store.Save(_settings);
          sender.Hide();
@@ -410,14 +432,18 @@ public sealed partial class MainWindow : Window, IDisposable
       _closed = true;
       _updatePrompt?.Cancel();
       _scene?.Close();
+      StopEmbedded();
       QuitButton.Click -= OnQuit;
-      UpdatesButton.Click -= OnUpdates;
+      PlayerRoot.ActualThemeChanged -= OnThemeChanged;
+      _updatesItem.Click -= OnUpdates;
+      KofTwentyTwo.AppKit.WinUI.LogWindow.CloseCurrent();
       AppWindow.Closing -= OnClosing;
       _tray?.Dispose();
       _media?.Dispose();
       Feedback.UnregisterPropertyChangedCallback(TextBlock.TextProperty, _feedbackObserver);
       PlayerRoot.SizeChanged -= OnPlayerSizeChanged;
       Deck.SizeChanged -= FitVolume;
+      NotesPanel.SizeChanged -= OnNotesSizeChanged;
       Transport.SizeChanged -= FitVolume;
       Readout.SizeChanged -= FitVolume;
       SystemEvents.PowerModeChanged -= OnPowerChanged;

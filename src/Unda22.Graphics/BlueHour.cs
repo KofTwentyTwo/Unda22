@@ -56,7 +56,7 @@ public static class BlueHour
    private static void WithSurface(ID3D11Device device, ID3D11DeviceContext context, ID3D11Texture2D image, Action<Action<SceneFrame>> present)
    {
       using ID3D11RenderTargetView target = device.CreateRenderTargetView(image);
-      using ID3D11Buffer constants = device.CreateBuffer(new BufferDescription(48, BindFlags.ConstantBuffer, ResourceUsage.Default));
+      using ID3D11Buffer constants = device.CreateBuffer(new BufferDescription((uint)Marshal.SizeOf<SceneFrame>(), BindFlags.ConstantBuffer, ResourceUsage.Default));
       using ID3D11VertexShader vertex = device.CreateVertexShader(s_vertex.Value);
       using ID3D11PixelShader pixel = device.CreatePixelShader(s_pixel.Value);
       context.VSSetShader(vertex);

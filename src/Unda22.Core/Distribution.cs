@@ -15,8 +15,19 @@ public static class Distribution
    public static AppInfo Identity(string version)
    {
       ArgumentNullException.ThrowIfNull(version);
-      return version.Split('+', 2)[0].Contains('-', StringComparison.Ordinal)
-         ? new AppInfo { Id = "unda22-dev", DisplayName = "Unda22 Dev" }
-         : new AppInfo { Id = "unda22", DisplayName = "Unda22" };
+      bool dev = version.Split('+', 2)[0].Contains('-', StringComparison.Ordinal);
+      return new AppInfo
+      {
+         Id = dev ? "unda22-dev" : "unda22",
+         DisplayName = dev ? "Unda22 Dev" : "Unda22",
+         Tagline = "Music for deep focus",
+         Description = "Blue Hour is a continuous progressive house performance generated on this PC. Each session takes a different path.",
+         RepositoryUrl = new Uri("https://git.kof22.com/KofTwentyTwo/Unda22"),
+         Author = "James Maes",
+         Copyright = "Copyright © 2026 James Maes (KofTwentyTwo)",
+         Brand = new AppBrand { GradientStart = "#264260", GradientEnd = "#101726" },
+         Attributions = [new Attribution("KofTwentyTwo AppKit", "MIT"), new Attribution("Windows App SDK", "MIT"),
+            new Attribution("CommunityToolkit.Mvvm", "MIT"), new Attribution("Vortice.Windows", "MIT")],
+      };
    }
 }

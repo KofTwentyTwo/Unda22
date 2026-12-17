@@ -24,8 +24,9 @@ public sealed class SceneMotion
       uint note = info.MusicalEvent;
       float energy = note == 0 ? 0.18f : (note >> 24) / 255f;
       float harmony = Math.Clamp(((note & 255) - 27f) / 14f, 0, 1);
-      double seconds = position / 48000.0;
-      float elapsed = _last is { } previous && previous <= position ? (position - previous) / 48000f : 60f;
+      double rate = info.SourceRate == 96000 ? 96000 : 48000;
+      double seconds = position / rate;
+      float elapsed = _last is { } previous && previous <= position ? (float)((position - previous) / rate) : 60f;
       _last = position;
       _arc += (energy - _arc) * (1 - MathF.Exp(-elapsed / 3));
       _harmonic += (harmony - _harmonic) * (1 - MathF.Exp(-elapsed / 1.6f));
