@@ -14,7 +14,7 @@ Describe 'Manual Windows alpha' {
       $workflow | Should -Match "(?m)^    if: github\.ref == 'refs/heads/main'$"
       $workflow | Should -Match '(?m)^    uses: self:KofTwentyTwo/ci-workflows/\.gitea/workflows/windows\.yaml@[0-9a-f]{40}$'
       $workflow | Should -Match '(?m)^        pwsh -NoProfile -NonInteractive -File \./tools/Invoke-Alpha\.ps1\r?$'
-      $workflow | Should -Not -Match '(?i)secrets:|artifacts:|publish|signing'
+      $workflow | Should -Not -Match '(?i)secrets:|artifacts:|publish|signing|dotnet-version:'
    }
 
    Context 'Isolated build tools' {
@@ -24,6 +24,7 @@ Describe 'Manual Windows alpha' {
          $script:invoke = Join-Path $script:tools 'Invoke-Alpha.ps1'
          $script:probe = Join-Path $script:tools 'Test-Windows.ps1'
          $script:archives = @{
+            'dotnet-sdk-10.0.403-win-x64.zip' = 'dotnet.exe'
             'cmake-4.2.3-windows-x86_64.zip'  = 'cmake-4.2.3-windows-x86_64/bin/cmake.exe'
             'ffmpeg-9.1-essentials_build.zip' = 'ffmpeg-9.1-essentials_build/bin/ffmpeg.exe'
             'Pester'                          = 'Pester.psd1'
@@ -34,6 +35,7 @@ Describe 'Manual Windows alpha' {
       BeforeEach {
          $fixture = @{ Paths = [Collections.Generic.List[string]]::new(); Bad = ''; Archives = $script:archives }
          $script:originalPath = $env:PATH
+         $script:originalDotnet = $env:DOTNET_ROOT
          $script:originalModules = $env:PSModulePath
          $script:originalCI = $env:CI
          Mock Invoke-WebRequest {
@@ -58,6 +60,7 @@ Describe 'Manual Windows alpha' {
             {
                switch -Wildcard (Split-Path -Leaf $LiteralPath)
                {
+                  'dotnet*'           { 'F398979A9CAC2DBA760771C4E01F16E431DCD6BCFB2213E3E8F5B3D354095CC0' }
                   'cmake*'            { 'EB4EBF5155DBB05436D675706B2A08189430DF58904257AE5E91BCBA4C86933C' }
                   'ffmpeg*'           { 'B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD' }
                   'Pester*'           { '4A27904C6814A5FBE4758F8E49861F6A1994AEE77B71165A5C43C0371BA6C580' }
@@ -71,7 +74,8 @@ $ErrorActionPreference = 'Stop'
 if($env:CI -ne 'true' -or $args.Count) { throw 'Unexpected build mode' }
 $native = @($env:PATH -split ';' | Where-Object { $_ -like '*unda22-build-*' })
 $modules = @($env:PSModulePath -split ';' | Where-Object { $_ -like '*unda22-build-*' })[0]
-foreach($file in "$($native[0])/cmake.exe", "$($native[1])/ffmpeg.exe", "$($native[1])/ffprobe.exe",
+if($native[2] -cne $env:DOTNET_ROOT) { throw 'Unexpected SDK directory' }
+foreach($file in "$env:DOTNET_ROOT/dotnet.exe", "$($native[0])/cmake.exe", "$($native[1])/ffmpeg.exe", "$($native[1])/ffprobe.exe",
    "$modules/Pester/5.7.1/Pester.psd1", "$modules/PSScriptAnalyzer/1.25.0/PSScriptAnalyzer.psd1")
 {
    if(!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing $file" }
@@ -81,19 +85,20 @@ foreach($file in "$($native[0])/cmake.exe", "$($native[1])/ffmpeg.exe", "$($nati
       }
 
       AfterEach {
+         $env:DOTNET_ROOT | Should -BeExactly $script:originalDotnet
          $env:PATH | Should -BeExactly $script:originalPath
          $env:PSModulePath | Should -BeExactly $script:originalModules
          $env:CI | Should -BeExactly $script:originalCI
          foreach($file in $fixture.Paths) { Split-Path -Parent $file | Should -Not -Exist }
       }
 
-      It 'provides all four verified downloads exclusively to the child build' {
+      It 'provides all five verified downloads exclusively to the child build' {
          (& $script:invoke) | Should -Contain 'Build reached'
-         Should -Invoke Invoke-WebRequest -Times 4 -Exactly
-         Should -Invoke Get-FileHash -ParameterFilter { $Algorithm -eq 'SHA256' } -Times 4 -Exactly
+         Should -Invoke Invoke-WebRequest -Times 5 -Exactly
+         Should -Invoke Get-FileHash -ParameterFilter { $Algorithm -eq 'SHA256' } -Times 5 -Exactly
       }
 
-      It 'rejects an altered <_> archive before calling the build' -ForEach @('cmake', 'ffmpeg', 'Pester', 'PSScriptAnalyzer') {
+      It 'rejects an altered <_> archive before calling the build' -ForEach @('dotnet', 'cmake', 'ffmpeg', 'Pester', 'PSScriptAnalyzer') {
          $fixture.Bad = $_
          { & $script:invoke } | Should -Throw '*checksum mismatch*'
       }
