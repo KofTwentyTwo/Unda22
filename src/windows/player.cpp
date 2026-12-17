@@ -218,6 +218,8 @@ struct unda22_player
    unda::Playback queue;
    unda::Directions directions;
    unda::EventHistory history;
+   unda::EventHistory current_music;
+   unda::EventHistory upcoming_music;
    unda::MeterHistory meter;
    unda22_engine* engine = nullptr;
    Event wake;
@@ -301,6 +303,9 @@ struct unda22_player
          }
          const auto start = Clock::now();
          const auto status = unda22_render(engine, samples.data(), samples.size(), frames);
+         const auto cue = unda22_cue(engine);
+         current_music.publish(rendered + frames, static_cast<uint32_t>(cue), {queue.rate});
+         upcoming_music.publish(rendered + frames, static_cast<uint32_t>(cue >> 32), {queue.rate});
          history.publish(rendered + frames, unda22_event(engine), {queue.rate});
          meter.publish(rendered, samples);
          if(status != UNDA22_OK || !queue.push(samples))
@@ -596,7 +601,8 @@ unda22_status unda22_player_query(const unda22_player* player, unda22_playback_i
    const bool answering = player->directions.in_answer(submitted, queue.rate);
    *output = {submitted, queue.underruns(), player->late.load(), queue.available(), queue.state(), queue.rate,
               active ? player->rate.load() : 0u, active ? player->channels.load() : 0u, active ? player->bits.load() : 0u,
-              player->error.load(), active ? 1u : 0u, held ? 1u : 0u, player->directions.pending.load(), player->history.at(submitted, queue.rate), answering ? 1u : 0u, origin};
+              player->error.load(), active ? 1u : 0u, held ? 1u : 0u, player->directions.pending.load(), player->history.at(submitted, queue.rate), answering ? 1u : 0u, origin,
+              player->current_music.at(submitted, queue.rate), player->upcoming_music.at(submitted, queue.rate)};
    return UNDA22_OK;
 }
 

@@ -40,6 +40,63 @@ void require(bool passed, const char* reason)
 
 
 /*******************************************************************************
+ ** Compare a half-hour of forecasts to the actual notes that follow. Do this
+ ** again after departing from the written score, including the return to it.
+ ******************************************************************************/
+void listening_cues()
+{
+   unda::PhraseControl music(22);
+   for(int pass = 0; pass < 3; ++pass)
+   {
+      if(pass)
+      {
+         music.request(UNDA22_HOLD);
+         static_cast<void>(music.next());
+         require(music.cue() == 0, "A hold kept the old forecast");
+         music.request(pass == 1 ? UNDA22_FLOW : UNDA22_MOVE);
+      }
+      uint32_t expected = 0;
+      for(int section = 0; section < 225; ++section)
+      {
+         std::array<unda::Bar, 4> bars;
+         bars.front() = music.next();
+         const auto cue = music.cue();
+         const auto word = static_cast<uint32_t>(cue);
+         require(section == 0 || expected == word, "A four-bar forecast did not materialize");
+         expected = static_cast<uint32_t>(cue >> 32);
+         require(expected != 0, "Missing continuation");
+         for(size_t i = 1; i < bars.size(); ++i)
+         {
+            bars[i] = music.next();
+            require(music.cue() == cue, "Notes changed inside a passage");
+         }
+         require(static_cast<int>(word & 15) == bars[0].chord.bass % 12 + 1, "First bass");
+         require(static_cast<int>((word >> 4) & 15) == bars[2].chord.bass % 12 + 1, "Second bass");
+         const auto leads = std::count_if(bars.begin(), bars.end(), [](const auto& bar) { return bar.lead != unda::Line{}; });
+         require(((word >> 22) & 1) == (leads > 0) && ((word >> 23) & 1) == (leads > 1), "Lead count");
+         require(((word >> 27) & 3) == unda::subdivisions(bars[0].energy), "Percussion density");
+         require((word >> 29) == static_cast<uint32_t>(bars[0].energy * 8), "Build contour");
+         uint32_t notes = 0;
+         unsigned int shift = 0;
+         for(const auto& bar : bars)
+         {
+            for(const auto midi : leads ? bar.lead : bar.pluck)
+            {
+               if(midi && shift < 12)
+               {
+                  notes |= static_cast<uint32_t>(midi % 12 + 1) << shift;
+                  shift += 4;
+               }
+            }
+         }
+         require(((word >> 8) & 4095) == notes, "Invented foreground pitches");
+      }
+   }
+}
+
+
+
+/*******************************************************************************
  ** Four opening chords, two bars each. Keep identical kicks across chords.
  ** The bass needs a pocket at the downbeat and a strong audible return.
  ******************************************************************************/
@@ -670,6 +727,7 @@ try
    arrival_mix(capture);
    space_and_headroom();
    long_form();
+   listening_cues();
    listening_study();
    direction_contrast();
    groove_control();

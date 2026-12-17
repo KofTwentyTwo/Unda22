@@ -90,6 +90,20 @@ UNDA22_API uint32_t unda22_event(const unda22_engine* engine);
 
 
 /*******************************************************************************
+ ** Render owner only. Low and high words describe this and the following
+ ** four bars. Zero means no forecast (including a held phrase). Each word
+ ** starts with five nibbles, C=1 through B=12, missing=0. Two bass roots
+ ** precede up to three foreground notes. Bits 20/21 flag a net rise/fall,
+ ** 22/23 lead in one or multiple bars, 24 a final bar without new melodic
+ ** attacks, 25 an upper lead octave and 26 an upper pluck octave.
+ ** Bits 27-28 give extra percussion subdivisions, 29-31 the energy band,
+ ** both on the first downbeat of the passage.
+ ******************************************************************************/
+UNDA22_API uint64_t unda22_cue(const unda22_engine* engine);
+
+
+
+/*******************************************************************************
  ** Pass UNDA22_ABI_VERSION and an empty handle slot. Failure preserves the slot.
  ** The DLL owns the allocation. Serialize calls on a given handle.
  ******************************************************************************/

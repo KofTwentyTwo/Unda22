@@ -44,7 +44,6 @@ public sealed partial class MainWindow
       Explain(StayButton, "Listen for a descending echo, then this groove repeats with variations. Release returns to the build.");
       Explain(MoveButton, "A new bass line and higher melody enter on the next available bar, usually in two to four seconds.");
       Explain(VolumeSlider, "Adjust this player from silence to full volume. Use the arrow keys for one percent steps.");
-      Explain(NotesPanel, "Now describes the current phrase. Next shows a queued change or the distance to the next phrase.");
       Explain(VisualsButton, "Show Blue Hour, Hi-Fi Spectrum or Stereo VU in the player or full screen. Both meters follow the music before volume control.");
       Explain(SettingsButton, "Personalize the player, read the listening guide or get help.");
       Explain(QuitButton, Model.HasEngine ? "Quit stops the music. Closing the window keeps it playing in the tray." : "Close Unda22.");

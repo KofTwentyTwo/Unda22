@@ -26,4 +26,6 @@ public readonly record struct PlaybackInfo(
    PhraseRequest Pending,
    uint MusicalEvent,
    uint Answering = 0,
-   ulong PhraseOrigin = 0);
+   ulong PhraseOrigin = 0,
+   uint CurrentMusic = 0,
+   uint UpcomingMusic = 0);

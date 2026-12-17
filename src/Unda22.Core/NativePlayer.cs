@@ -13,7 +13,7 @@ namespace Unda22.Core;
 internal sealed partial class NativePlayer : SafeHandleZeroOrMinusOneIsInvalid, IPlayer
 {
    private const string Library = "unda22_player.dll";
-   private const uint Abi = 5;
+   private const uint Abi = 6;
 
 
 

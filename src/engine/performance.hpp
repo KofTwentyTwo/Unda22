@@ -67,6 +67,16 @@ class Performance
       return event_;
    }
 
+
+
+   /*******************************************************************************
+    ** Describe the phrase being rendered, independent of audio packet size.
+    ******************************************************************************/
+   uint64_t cue() const noexcept
+   {
+      return plan_.cue();
+   }
+
  private:
    uint32_t event_ = 0;
    Transport<Scale> clock_;

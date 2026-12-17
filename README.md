@@ -21,7 +21,7 @@ When 1.0 is ready, [Releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases
 ## How to use Unda22
 
 - **Play** starts Blue Hour. **Stay here** echoes the current chord, then repeats the groove with small variations. Choose **Release** to let it move forward again.
-- **Move on** brings in a new bass line and higher melody for eight bars. Both controls wait for the next available bar, usually two to four seconds. **Now** and **Next** show what you’re hearing and what’s coming up. Hide DJ notes in **Settings** for a quieter player.
+- **Move on** brings in a new bass line and higher melody for eight bars. Both controls wait for the next available bar, usually two to four seconds. **Now** points out a part to follow. **Next** describes what the DJ has lined up. Hover over either line for the notes and the bass underneath. Hide DJ notes in **Settings** for a quieter player.
 - The eclipse appears inside the player on first launch. **Visuals** remembers your last choice, including **Off**. Switch between the Blue Hour eclipse, a 24-band Hi-Fi Spectrum and twin Stereo VU meters. Use **Show in** to keep the scene in the player or fill another display. Press **Esc** to leave full screen.
 - Close the window to keep listening in the tray. Click the tray icon for the mini player, double-click for the full player or right-click for the menu. Press **Ctrl+Q** to quit.
 

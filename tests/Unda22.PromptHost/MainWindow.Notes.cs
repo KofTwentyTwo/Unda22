@@ -15,20 +15,31 @@ namespace Unda22;
 
 public sealed partial class MainWindow
 {
-   /// <summary>Exercise live one-way bindings after the normal text enlargement, including held and queued states.</summary>
-   private async Task CheckNotesAsync(RenderTargetBitmap bitmap)
-   {
-      PlayerRoot.Height = 900;
-      PlaybackInfo held = Cue(16, 0x2d003926) with { Held = 1 };
-      PlaybackInfo[] states = [
+   /// <summary>Exercise silence, direction requests, scored changes and long clocks.</summary>
+   private static PlaybackInfo[] NoteSequence(PlaybackInfo held) =>
+      [
          Cue(0, 0) with { Position = 0, State = PlaybackState.Paused },
          Cue(0, 0x2d003926), Cue(1, 0x2d000026) with { Pending = PhraseRequest.Hold },
          held, held with { State = PlaybackState.Paused },
          Cue(17, 0x2d000026) with { Held = 1, Pending = PhraseRequest.Flow },
          Cue(33, 0x32000026), Cue(47, 0x3600001c) with { Pending = PhraseRequest.Move },
          Cue(49, 0x36000026), Cue(572, 0xef453926), Cue(752, 0x44003d23), Cue(800, 0x55004026), Cue(896, 0xa9454026),
+         Cue(0, 0x2d003926) with { CurrentMusic = 0x20175a23, UpcomingMusic = 0x20195a57 },
+         Cue(112, 0) with { CurrentMusic = 0x41152a5c, UpcomingMusic = 0x41552a23 },
+         Cue(296, 0) with { CurrentMusic = 0x89552a33, UpcomingMusic = 0x88e7ac32 },
+         Cue(712, 0) with { CurrentMusic = 0x41000035, UpcomingMusic = 0x402a723c },
+         Cue(1328, 0) with { CurrentMusic = 0x8c4022c3, UpcomingMusic = 0x8d405557 },
          Cue(3599, 0x2d003926), Cue(3600, 0x2d003926), Cue(90061, 0x2d003926),
       ];
+
+
+
+   /// <summary>Exercise live one-way bindings after the normal text enlargement, including held and queued states.</summary>
+   private async Task CheckNotesAsync(RenderTargetBitmap bitmap)
+   {
+      PlayerRoot.Height = 900;
+      PlaybackInfo held = Cue(16, 0x2d003926) with { Held = 1 };
+      PlaybackInfo[] states = NoteSequence(held);
       TextBlock now = Note("Now");
       TextBlock next = Note("Next");
       foreach(Visibility artwork in new[] { Visibility.Visible, Visibility.Collapsed })
@@ -57,9 +68,12 @@ public sealed partial class MainWindow
             await bitmap.RenderAsync(PlayerRoot);
             var notes = ListeningNotes.From(state);
             CheckClock(state.Position);
-            CheckText(now, notes.Now);
-            CheckText(next, notes.Next);
+            CheckGuide(now, next, notes);
             CheckPositions(anchors, positions, now, next);
+            if(state.CurrentMusic == 0x41152a5c && artwork == Visibility.Collapsed)
+            {
+               await CaptureAsync(bitmap, "entrance");
+            }
             if(state == held && artwork == Visibility.Visible)
             {
                await CaptureAsync(bitmap, "held");
@@ -74,6 +88,21 @@ public sealed partial class MainWindow
          {
             throw new InvalidOperationException("A new phrase exposed disabled notes.");
          }
+      }
+   }
+
+
+
+   /// <summary>Keep hover and accessible descriptions in step with both visible lines.</summary>
+   private void CheckGuide(TextBlock now, TextBlock next, ListeningNotes notes)
+   {
+      CheckText(now, notes.Now);
+      CheckText(next, notes.Next);
+      if(ToolTipService.GetToolTip(NotesPanel) is not ToolTip { Content: TextBlock guide } ||
+         !string.Equals(guide.Text, notes.Detail, StringComparison.Ordinal) ||
+         !string.Equals(AutomationProperties.GetHelpText(NotesPanel), notes.Detail, StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("The DJ guide did not follow the visible notes.");
       }
    }
 

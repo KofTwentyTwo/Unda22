@@ -41,6 +41,8 @@ void reference_rate()
    CHECK(unda22_create(UNDA22_ABI_VERSION, &high) == UNDA22_OK);
    CHECK(unda22_start_rate(nullptr, 22, {96000}) == UNDA22_INVALID_ARGUMENT);
    CHECK(unda22_start_rate(high, 22, {44100}) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_cue(nullptr) == 0);
+   CHECK(unda22_cue(normal) == 0);
    CHECK(unda22_start(normal, 22) == UNDA22_OK);
    CHECK(unda22_start_rate(high, 22, {96000}) == UNDA22_OK);
    std::array<float, 12000> low{};
@@ -54,6 +56,8 @@ void reference_rate()
       CHECK(unda22_render(normal, low.data(), low.size(), 6000) == UNDA22_OK);
       CHECK(unda22_render(high, full.data(), full.size(), 12000) == UNDA22_OK);
       CHECK(unda22_event(normal) == unda22_event(high));
+      CHECK(unda22_cue(normal) == unda22_cue(high));
+      CHECK(unda22_cue(normal) == (tick < 16 ? 0x20195a5720175a23ULL : 0));
       if(tick == 0)
       {
          start = full;
@@ -83,6 +87,7 @@ void reference_rate()
    CHECK(unda22_render(high, full.data(), full.size(), 511) == UNDA22_OK);
    CHECK(unda22_render(high, full.data() + 1022, full.size() - 1022, 11489) == UNDA22_OK);
    CHECK(full == start);
+   CHECK(unda22_cue(high) == 0x20195a5720175a23ULL);
    CHECK(unda22_destroy(&normal) == UNDA22_OK);
    CHECK(unda22_destroy(&high) == UNDA22_OK);
 }

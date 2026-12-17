@@ -19,7 +19,7 @@ extern "C"
 {
 #endif
 
-#define UNDA22_PLAYER_ABI 5u
+#define UNDA22_PLAYER_ABI 6u
 #define UNDA22_PAUSED 0u
 #define UNDA22_PLAYING 1u
 #define UNDA22_DEVICE_LOST 2u
@@ -58,6 +58,9 @@ typedef struct unda22_playback_info
    uint32_t musical_event;
    uint32_t answering;
    uint64_t phrase_origin;
+   /* The unda22_cue pair at the last submitted sixteenth. */
+   uint32_t current_music;
+   uint32_t upcoming_music;
 } unda22_playback_info;
 
 

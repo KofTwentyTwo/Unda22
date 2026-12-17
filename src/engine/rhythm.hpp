@@ -33,6 +33,16 @@ inline Value response(Value amount) noexcept
 
 
 
+/*******************************************************************************
+ ** Additional sixteenths enter in two steps. The DJ follows the same rule.
+ ******************************************************************************/
+inline uint32_t subdivisions(float energy) noexcept
+{
+   return energy > 0.67f ? 2u : energy > 0.34f ? 1u : 0u;
+}
+
+
+
 constexpr double tau = 2.0 * std::numbers::pi;
 
 
@@ -213,7 +223,7 @@ class Rhythm
       {
          hat_ = {(-64 - lean) * Scale, (0.095f + 0.075f * energy) * ((backbeat ? 0.86f : 0.95f) + shade), 0};
       }
-      else if((part == 3 && (energy > 0.34f || pulse.step() == 15)) || (part == 1 && energy > 0.67f))
+      else if((part == 3 && (subdivisions(energy) >= 1 || pulse.step() == 15)) || (part == 1 && subdivisions(energy) == 2))
       {
          tick_ = {(-370 - lean) * Scale, (part == 3 ? 0.05f : 0.036f) * (0.94f + shade), backbeat ? -0.32f : 0.32f};
       }

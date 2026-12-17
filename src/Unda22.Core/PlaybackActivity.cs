@@ -108,7 +108,7 @@ internal sealed class PlaybackActivity(IActivityLog log)
       }
       ulong phrase = ListeningNotes.Bar(info) / 8;
       if(info.Held != previous.Held || info.Answering != previous.Answering || info.PhraseOrigin != previous.PhraseOrigin
-         || phrase != ListeningNotes.Bar(previous) / 8 || (previous.Position == 0 && info.Position > 0))
+         || ListeningNotes.Bar(info) / 4 != ListeningNotes.Bar(previous) / 4 || (previous.Position == 0 && info.Position > 0))
       {
          var notes = ListeningNotes.From(info);
          log.Info($"Score · Phrase {1 + phrase} · {notes.Now}. Next · {notes.Next}.");

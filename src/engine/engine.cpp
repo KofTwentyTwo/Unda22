@@ -70,6 +70,20 @@ uint32_t unda22_event(const unda22_engine* engine)
 
 
 /*******************************************************************************
+ ** Expose only the rendered score. No composition work crosses to the UI.
+ ******************************************************************************/
+uint64_t unda22_cue(const unda22_engine* engine)
+{
+   if(engine && engine->reference)
+   {
+      return engine->reference->cue();
+   }
+   return engine && engine->music ? engine->music->cue() : 0;
+}
+
+
+
+/*******************************************************************************
  ** Reject incompatible clients before allocating. A live slot is never overwritten.
  ******************************************************************************/
 unda22_status unda22_create(uint32_t abi_version, unda22_engine** destination)

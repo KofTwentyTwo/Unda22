@@ -51,7 +51,7 @@ class Ensemble
          const auto accent = step == 0 || step == 6 ? 1.0f : 0.78f;
          const float level = lead == 0 ? 0.199f : 0.105f;
          voices_.strike({Part::pluck, midi, level * accent, pan, energy + shade});
-         if(energy > 0.59f && lead == 0 && (step == 0 || step == 6))
+         if(bar.upper_pluck(step))
          {
             voices_.strike({Part::pluck, midi + 12, 0.053f, -0.17f, 0.14f});
          }
@@ -60,7 +60,7 @@ class Ensemble
       {
          const float strength = std::clamp((energy - 0.24f) * 1.8f, 0.12f, 1.0f);
          voices_.strike({Part::lead, lead, 0.149f * strength, -pan, energy});
-         if(energy > 0.71f && lead <= 76)
+         if(bar.upper_lead(step))
          {
             voices_.strike({Part::lead, lead + 12, 0.021f, -0.21f, 0.25f});
          }

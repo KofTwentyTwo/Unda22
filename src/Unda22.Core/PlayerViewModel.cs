@@ -288,7 +288,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
    /// <summary>Reflect worker state without driving the sample clock from a timer.</summary>
    public void Refresh()
    {
-      PhraseRequest previous = Snapshot.Pending;
+      PlaybackInfo previous = Snapshot;
       bool armed;
       lock(_transport)
       {
@@ -301,8 +301,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       }
       _activity?.Observe(Snapshot, Volume, Environment.TickCount64);
       UpdateElapsed();
-      UpdateDirection(previous);
-      Notes = ListeningNotes.From(Snapshot);
+      UpdateDirection(previous.Pending);
+      if(ListeningNotes.Changed(previous, Snapshot))
+      {
+         Notes = ListeningNotes.From(Snapshot);
+      }
       IsPlaying = Snapshot.State == PlaybackState.Playing;
       MediaKeysEnabled = armed;
       NeedsOutputCheck = Snapshot.State == PlaybackState.Lost || (!armed && Snapshot.Position > 0);

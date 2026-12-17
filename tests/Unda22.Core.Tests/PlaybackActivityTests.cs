@@ -103,8 +103,10 @@ public sealed class PlaybackActivityTests
       activity.Observe(frame, 20, 0);
       Assert.Contains(log.Entries, entry => entry.Contains("New bass and melody", StringComparison.Ordinal));
       int count = log.Entries.Count;
-      activity.Observe(frame with { Position = 768001 }, 20, 10000);
+      activity.Observe(frame with { Position = 672000 }, 20, 8000);
       Assert.Equal(count, log.Entries.Count);
+      activity.Observe(frame with { Position = 672001 }, 20, 8001);
+      Assert.Equal(count + 1, log.Entries.Count);
       activity.Observe(frame with { Position = 1056001, Answering = 0 }, 20, 16000);
       Assert.Contains("Phrase 2", log.Entries[^1], StringComparison.Ordinal);
    }
@@ -126,8 +128,8 @@ public sealed class PlaybackActivityTests
       Assert.Equal(count, log.Entries.Count);
       activity.Observe(state, 0, 5400);
       Assert.Contains("Muted", log.Entries[^1], StringComparison.Ordinal);
-      activity.Observe(state with { Position = 1536000, Pending = PhraseRequest.Hold }, 23, 5500);
-      activity.Observe(state with { Position = 1536000, Held = 1, LateRenders = 1, Underruns = 2 }, 23, 5900);
+      activity.Observe(state with { Position = 1536001, Pending = PhraseRequest.Hold }, 23, 5500);
+      activity.Observe(state with { Position = 1536001, Held = 1, LateRenders = 1, Underruns = 2 }, 23, 5900);
       activity.Observe(state with { State = PlaybackState.Lost, Active = 0, DeviceError = -1 }, 23, 6100);
       activity.Observe(state with { Active = 0 }, 23, 6500);
       activity.Observe(state with { MixRate = 96000 }, 23, 6700);

@@ -55,11 +55,17 @@
                              AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="SceneNotice" />
                </Grid>
                <Grid x:Name="NotesPanel" Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto"
-                     ColumnSpacing="12" RowSpacing="4" Margin="0,16,0,0">
+                     ColumnSpacing="12" RowSpacing="4" Margin="0,16,0,0"
+                     AutomationProperties.HelpText="{x:Bind Model.Notes.Detail, Mode=OneWay}">
+                  <ToolTipService.ToolTip>
+                     <ToolTip>
+                        <TextBlock Text="{x:Bind Model.Notes.Detail, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
+                     </ToolTip>
+                  </ToolTipService.ToolTip>
                   <!-- Measure the longer cues in the same cells, at the listener's text scale. -->
-                  <TextBlock Grid.Column="1" Text="{x:Bind core:ListeningNotes.Melody}" FontSize="14" TextWrapping="Wrap"
+                  <TextBlock Grid.Column="1" Text="{x:Bind core:ListeningNotes.NowMeasure}" FontSize="14" TextWrapping="Wrap"
                              Style="{StaticResource MeasureLabel}" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind core:ListeningNotes.Variations}" FontSize="14" TextWrapping="Wrap"
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind core:ListeningNotes.NextMeasure}" FontSize="14" TextWrapping="Wrap"
                              Style="{StaticResource MeasureLabel}" />
                   <TextBlock Text="NOW" FontSize="11" CharacterSpacing="130" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{ThemeResource Emphasis}" />
                   <TextBlock Grid.Column="1" Text="{x:Bind Model.Notes.Now, Mode=OneWay}" AutomationProperties.AutomationId="Now"

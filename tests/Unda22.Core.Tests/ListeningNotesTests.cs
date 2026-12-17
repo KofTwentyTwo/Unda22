@@ -11,57 +11,60 @@ namespace Unda22.Core.Tests;
 /// <summary>Keep directions tied to the heard music and the chosen controls.</summary>
 public sealed class ListeningNotesTests
 {
-   /// <summary>Describe the submitted signal, including the boundaries between intensity bands.</summary>
-   [Theory]
-   [InlineData(0, "opening")]
-   [InlineData(38, "Space")]
-   [InlineData(104, "groove")]
-   [InlineData(160, "melody")]
-   [InlineData(242, "crest")]
-   public void NamesTheActualEnergy(int level, string phrase)
+   /// <summary>Seed 22 at eight seconds per passage. The first lead enters two minutes into the score.</summary>
+   [Fact]
+   public void FollowsTheScoreAtConstantEnergy()
    {
-      var info = new PlaybackInfo { MusicalEvent = (uint)level << 24, Position = 96000 };
-      var notes = ListeningNotes.From(info);
-      Assert.Contains(phrase, notes.Now, StringComparison.OrdinalIgnoreCase);
-      Assert.Contains("7 bars", notes.Next, StringComparison.Ordinal);
-      Assert.Equal(notes, ListeningNotes.From(info with { State = PlaybackState.Playing }));
+      var opening = new PlaybackInfo { Position = 1, CurrentMusic = 0x00175a23, UpcomingMusic = 0x00195a57 };
+      PlaybackInfo later = opening with { Position = 112 * 48000 + 1, CurrentMusic = 0x01152a5c, UpcomingMusic = 0x01552a23 };
+      var start = ListeningNotes.From(opening);
+      Assert.Equal("Follow the opening pluck", start.Now);
+      Assert.Contains("F♯", start.Next, StringComparison.Ordinal);
+      Assert.Contains("A · E · F♯", start.Detail, StringComparison.Ordinal);
+      Assert.Contains("D to C♯", start.Detail, StringComparison.Ordinal);
+      Assert.Equal("I’ll bring in the lead on A", ListeningNotes.From(later).Next);
+      Assert.Contains("A · C♯ · E", ListeningNotes.From(later).Detail, StringComparison.Ordinal);
+      Assert.False(ListeningNotes.Changed(opening, opening with { Position = 384000, MusicalEvent = uint.MaxValue }));
+      Assert.True(ListeningNotes.Changed(opening, opening with { Position = 384001 }));
+      Assert.True(ListeningNotes.Changed(opening, later));
+      Assert.Equal(start, ListeningNotes.From(opening with { Position = 384000, State = PlaybackState.Paused }));
    }
 
 
 
-   /// <summary>Only a pending request or held state can promise a particular next action.</summary>
+   /// <summary>A requested change cancels the old preview, including its detailed guide.</summary>
    [Theory]
-   [InlineData(PhraseRequest.None, 0, "1 bar")]
-   [InlineData(PhraseRequest.None, 1, "variations")]
-   [InlineData(PhraseRequest.Hold, 0, "Hold")]
-   [InlineData(PhraseRequest.Flow, 1, "flow")]
-   [InlineData(PhraseRequest.Move, 1, "answer")]
-   public void DescribesNextPhrase(PhraseRequest pending, int held, string expected)
+   [InlineData(PhraseRequest.None, 1, "vary")]
+   [InlineData(PhraseRequest.Hold, 0, "echo")]
+   [InlineData(PhraseRequest.Flow, 1, "build")]
+   [InlineData(PhraseRequest.Move, 1, "bass")]
+   public void PrioritizesDirections(PhraseRequest pending, int held, string expected)
    {
-      var info = new PlaybackInfo { Position = 767999, Pending = pending, Held = (uint)held };
+      var info = new PlaybackInfo { Position = 767999, Pending = pending, Held = (uint)held, CurrentMusic = 0x00175a23, UpcomingMusic = 0x00195a57 };
       var notes = ListeningNotes.From(info);
       Assert.Contains(expected, notes.Next, StringComparison.OrdinalIgnoreCase);
-      if(held == 1)
-      {
-         Assert.Contains("holding", notes.Now, StringComparison.OrdinalIgnoreCase);
-      }
-      Assert.Contains("8 bars", ListeningNotes.From(new PlaybackInfo { Position = 768000 }).Next, StringComparison.Ordinal);
+      Assert.DoesNotContain("F♯", notes.Detail, StringComparison.Ordinal);
+      Assert.Equal(held == 1, notes.Now.Contains("holding", StringComparison.OrdinalIgnoreCase));
+      Assert.True(ListeningNotes.Changed(info, info with { Pending = PhraseRequest.None, Held = 0 }));
    }
 
 
 
-   /// <summary>A mid-phrase Move begins a full eight-bar response on the submitted bar.</summary>
+   /// <summary>A mid-phrase Move starts its own question and answer. Release never restarts the introduction.</summary>
    [Theory]
    [InlineData(48000u)]
    [InlineData(96000u)]
    public void FollowsTheNewDownbeat(uint rate)
    {
-      var info = new PlaybackInfo { SourceRate = rate, Position = rate * 6 + 1, PhraseOrigin = 6 * rate, Answering = 1 };
+      var info = new PlaybackInfo { SourceRate = rate, Position = rate * 6 + 1, PhraseOrigin = 6 * rate, Answering = 1, CurrentMusic = 0x002a723c, UpcomingMusic = 0x01195a57 };
       var notes = ListeningNotes.From(info);
       Assert.Equal("New bass and melody", notes.Now);
-      Assert.StartsWith("8 bars", notes.Next, StringComparison.Ordinal);
-      Assert.StartsWith("1 bar ", ListeningNotes.From(info with { Position = rate * 21 }).Next, StringComparison.Ordinal);
-      Assert.Equal(notes, ListeningNotes.From(info with { State = PlaybackState.Paused }));
+      Assert.Equal("One more reply, then space", notes.Next);
+      Assert.Equal(notes, ListeningNotes.From(info with { Position = rate * 14, State = PlaybackState.Paused }));
+      Assert.Equal("Back to the set over F♯", ListeningNotes.From(info with { Position = rate * 14 + 1 }).Next);
+      Assert.DoesNotContain("opening", ListeningNotes.From(info with { Answering = 0 }).Now, StringComparison.Ordinal);
+      Assert.True(ListeningNotes.Changed(info, info with { Answering = 0 }));
+      Assert.True(ListeningNotes.Changed(info, info with { PhraseOrigin = 0 }));
    }
 
 
@@ -85,24 +88,61 @@ public sealed class ListeningNotesTests
 
 
 
-   /// <summary>After the shared opening, the two native sessions crest at different times despite identical clocks.</summary>
+   /// <summary>Exercise the score transitions used by both guide text and compact player wording.</summary>
    [Theory]
-   [InlineData(48000u)]
-   [InlineData(96000u)]
-   public void UsesSubmittedMusicAcrossLaterArcs(uint sourceRate)
+   [InlineData(0x00175a23u, 0x08175a23u, "ticks between beats")]
+   [InlineData(0x08175a23u, 0x00175a23u, "thin out the drums")]
+   [InlineData(0x20175a23u, 0x40175a23u, "lift the groove")]
+   [InlineData(0x40175a23u, 0x20175a23u, "ease the groove")]
+   [InlineData(0x00152a7cu, 0x01000035u, "without the tune")]
+   [InlineData(0x01000035u, 0x002a723cu, "pluck back")]
+   [InlineData(0x01552a23u, 0x00195a57u, "pluck take over")]
+   [InlineData(0x00e7ac32u, 0x02e7ac32u, "high octave")]
+   [InlineData(0x02e7ac32u, 0x00e7ac32u, "high lead")]
+   [InlineData(0x01da7975u, 0x05da7935u, "higher pluck")]
+   [InlineData(0x05da7935u, 0x01da7975u, "high pluck")]
+   [InlineData(0x01552a33u, 0x00e7ac32u, "answers itself")]
+   [InlineData(0x00e7ac32u, 0x01552a33u, "one bar of lead")]
+   public void NamesUpcomingChange(uint current, uint upcoming, string text)
    {
-      var atTurn = new PlaybackInfo { SourceRate = sourceRate, State = PlaybackState.Playing, Position = 1328UL * sourceRate + sourceRate / 40 };
-      var first = ListeningNotes.From(atTurn with { MusicalEvent = 0x82494023 });
-      var second = ListeningNotes.From(atTurn with { MusicalEvent = 0xd4453d23 });
-      Assert.Equal("A steady, rolling groove", first.Now);
-      Assert.Equal("Near the crest of the build", second.Now);
-      Assert.Equal("8 bars to the next phrase", first.Next);
-      Assert.Equal(first.Next, second.Next);
-      PlaybackInfo later = atTurn with { Position = atTurn.Position + 128UL * sourceRate, MusicalEvent = 0xd14c4226 };
-      var crest = ListeningNotes.From(later);
-      Assert.Equal(second.Now, crest.Now);
-      Assert.Equal(first.Now, ListeningNotes.From(later with { MusicalEvent = 0x6d453d23 }).Now);
-      Assert.Equal(crest, ListeningNotes.From(later with { State = PlaybackState.Paused }));
+      var info = new PlaybackInfo { CurrentMusic = current, UpcomingMusic = upcoming };
+      var notes = ListeningNotes.From(info);
+      Assert.Contains(text, notes.Next, StringComparison.Ordinal);
+      Assert.True(ListeningNotes.Changed(info, info with { UpcomingMusic = current }));
+      Assert.Equal(notes, ListeningNotes.From(info with { State = PlaybackState.Paused }));
+   }
+
+
+
+   /// <summary>Repeated music still offers different ways in. A ninth second can change the cue, a new sixteenth cannot.</summary>
+   [Fact]
+   public void GuidesTheEarThroughRepeatedFigures()
+   {
+      const uint Rise = 0x00175a23;
+      const uint Fall = 0x012a723c;
+      uint[] words = [Rise, Fall, 0x01175a23, 0x00175a57, 0x006022c3, 0x066a5523, 0x04505a72, 0x0040223c, 0x00e7ac32, 0x04175a57];
+      var crest = new PlaybackInfo { Position = 384001, CurrentMusic = 0xf6e7ac7c, UpcomingMusic = 0xf6da7935 };
+      Assert.Contains("crest", ListeningNotes.From(crest).Now, StringComparison.Ordinal);
+      Assert.Contains("ticks", ListeningNotes.From(crest with { Position = 4 * 384000 + 1 }).Now, StringComparison.Ordinal);
+      foreach(uint current in words)
+      {
+         var cues = new HashSet<ListeningNotes>();
+         for(ulong section = 1; section <= 5; ++section)
+         {
+            foreach(uint next in words)
+            {
+               var info = new PlaybackInfo { Position = 1 + section * 384000, CurrentMusic = current, UpcomingMusic = next };
+               var cue = ListeningNotes.From(info);
+               Assert.DoesNotContain("next phrase", cue.Next, StringComparison.Ordinal);
+               Assert.DoesNotContain(" · .", cue.Detail, StringComparison.Ordinal);
+               if(next == Rise)
+               {
+                  cues.Add(cue);
+               }
+            }
+         }
+         Assert.True(cues.Count >= 3, $"Insufficient variety over {current:x8}.");
+      }
    }
 
 

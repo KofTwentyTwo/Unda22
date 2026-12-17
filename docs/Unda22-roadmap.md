@@ -16,7 +16,7 @@ The remaining work is listening review, usability, testing, fixes and signed rel
 
 - **Music.** Blue Hour, in Flow, around 120 BPM. Compose changing melodies and chords locally over a steady kick and bass. Give a short motif time to grow, resolve and return. Carry the pulse through transitions. Each new session takes a different route. Keep the [original listening study](aphelion-blue-hour-24bit.flac) as the quality reference.
 - **Sound.** Generate 32-bit float stereo at 96 kHz by default. Offer a 48 kHz option for lower CPU use and show the Windows mix rate separately. Preserve dynamics, control peaks and handle headphone removal safely. Same fidelity with the window closed.
-- **Player.** Play or pause, volume, Stay here, Move on and a live scene selector. Show elapsed listening time and optional DJ notes for the current phrase and next turn. Stay here keeps the groove alive with small variations. Move on requests a new direction at the next musical transition. Support media keys and tray playback. A single click opens a compact controller with transport, volume and musical directions. Double-click brings the player forward. Quit stops the app.
+- **Player.** Play or pause, volume, Stay here, Move on and a live scene selector. Show elapsed listening time and [optional DJ notes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/94) that follow the instruments, bass and next four bars. Offer a deeper listening guide on hover. Stay here keeps the groove alive with small variations. Move on requests a new direction at the next musical transition. Support media keys and tray playback. A single click opens a compact controller with transport, volume and musical directions. Double-click brings the player forward. Quit stops the app.
 - **Visuals.** Open the player with the Blue Hour eclipse on first launch. Remember the eclipse, 24-band Hi-Fi Spectrum, twin Stereo VU meters or Off. Drive the shaders from the music. Switch scenes in the player or on a selected full-screen display. Fit both meters and all bands on narrow and ultrawide screens. Stop drawing when hidden. The [visual study](Unda22-shader-study.html) is a reference for the look.
 - **Startup and support.** Show the live eclipse during startup by default and in About. Include version, build and package publish date in both views. Link James Maes and KofTwentyTwo directly from the About credit. List Windows inputs and outputs with roles and formats in the local log, even when the splash is skipped. Record the music seed and phrases, stream transitions and queued audio. Provide the AppKit activity log, credits and support links through Settings.
 - **Delivery.** Ship signed, self-contained Windows 11 x64 Setup, MSI and portable packages. Offer optional AppKit updates for verified installations. No account, setup wizard, model, service or network connection required to listen. Ship only working controls.
@@ -54,6 +54,23 @@ Each version keeps the earlier experience intact and adds one complete reason to
 | [**2.1 · Learn my taste**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) | Opt in to private, mode-specific recommendations and compare passages in Listening Lab. Inspect, freeze, export or reset learned preferences. | Blind comparisons favor the learned choices over the existing composer without making sessions repetitive. Reset removes the learned state and restores the original behavior. |
 
 **Stop after any row.** If the music feels repetitive, improve the compositions first. If Studio is easier than typing, skip the language feature. Preference learning can work independently.
+
+## How the music develops
+
+**1.0 · Make the movement audible.** [Review Blue Hour](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) with the screen off. Keep the pulse while the same musical idea passes from a pluck to keys, a glassy reply or a sustained lead. Compare the original and candidate at matched loudness. Listen through the first arrival and the handoff into the next arc. Keep the instrument study separate until it earns a second coding session. Check the DJ only after the listening decision.
+
+**1.4 · Give each set an identity.** A focus setting changes how much attention the music asks for. A musical style changes how the music is written. Start [the eight preset studies](https://git.kof22.com/KofTwentyTwo/Unda22/issues/49) with these listening tests.
+
+| Study | What to hear with the screen off | What the DJ can point out |
+| --- | --- | --- |
+| Blue Hour | A rising pluck over changing bass notes, a slow melodic build and a broad lead that pays it off. | The same figure returning in another register. |
+| Midnight Protocol | Short bass replies in the spaces between kicks. A low, darker synth carries the hook while the drums gradually open up. | The bass taking the place of the lead. |
+| Solar Drift | Longer, brighter chords and a high answering melody. Skip a beat in the accompaniment to make the return feel wider. | A chord ringing through the space before the answer. |
+| Zero Gravity | Soft keys, long decays and a light pulse. Let an instrument fall away for several phrases before bringing it back. | The line that disappears and the note that brings it home. |
+
+Render two fresh seeds per study. Match loudness, hide the names, and ask which takes belong together. Run a half-hour work session with each finalist. Record what changed, when it became distracting and which one the listener wants tomorrow. Reject a style if it takes a label or a color change to identify it.
+
+**2.0 · Give the DJ a longer memory.** [Local phrasing](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102) can connect a returning idea to an earlier moment or explain what a direction changed. Supply verified score events, discard stale responses and keep the short offline cues available.
 
 ## The local AI decision
 
