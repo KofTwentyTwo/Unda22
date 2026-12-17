@@ -10,7 +10,7 @@ Describe 'Manual Windows alpha' {
 
    It 'keeps the pinned main-only workflow manual and delegates to the local launcher' {
       $workflow = Get-Content -LiteralPath $script:job -Raw
-      $workflow | Should -Match '(?m)^on:\s+workflow_dispatch:\s+permissions:\s+contents: read\s+jobs:'
+      $workflow | Should -Match '(?m)^on:\s+workflow_dispatch:\s+inputs:\s+policy_only:(?:[^\n]*\n){5}permissions:\s+contents: read\s+jobs:'
       $workflow | Should -Match "(?m)^    if: github\.ref == 'refs/heads/main'$"
       $workflow | Should -Match '(?m)^    uses: self:KofTwentyTwo/ci-workflows/\.gitea/workflows/windows\.yaml@[0-9a-f]{40}$'
       $workflow | Should -Match '(?m)^        pwsh -NoProfile -NonInteractive -File \./tools/Invoke-Alpha\.ps1\r?$'

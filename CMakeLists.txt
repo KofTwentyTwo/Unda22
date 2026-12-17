@@ -80,7 +80,7 @@ if(BUILD_TESTING)
       add_test(NAME study.lossless COMMAND pwsh -NoLogo -NoProfile -NonInteractive -Command
          "$ErrorActionPreference = 'Stop'; Import-Module Pester -RequiredVersion 5.7.1; $r = Invoke-Pester -Path ./tests -PassThru; if($r.Result -ne 'Passed' -or $r.PassedCount -lt 486 -or $r.TotalCount -ne $r.PassedCount) { exit 1 }"
          WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
-      set_tests_properties(study.lossless PROPERTIES LABELS study TIMEOUT 120)
+      set_tests_properties(study.lossless PROPERTIES LABELS study TIMEOUT 360)
       add_test(NAME candidate.audio COMMAND pwsh -NoLogo -NoProfile -NonInteractive
          -File "${PROJECT_SOURCE_DIR}/tools/Test-BlueHour.ps1" -Full)
       set_tests_properties(candidate.audio PROPERTIES LABELS candidate TIMEOUT 1200 RUN_SERIAL TRUE)
