@@ -112,16 +112,23 @@ public sealed partial class MainWindow
          }
          finally
          {
-            if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 } folder)
-            {
-               await using FileStream file = File.Create(Path.Combine(folder, $"panel-{name}.png"));
-               using Windows.Storage.Streams.IRandomAccessStream stream = file.AsRandomAccessStream();
-               BitmapEncoder encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
-               encoder.SetSoftwareBitmap(image);
-               await encoder.FlushAsync();
-            }
+            await SaveAsync(image, $"panel-{name}");
          }
          return;
+      }
+   }
+
+
+
+   private static async Task SaveAsync(SoftwareBitmap image, string name)
+   {
+      if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 } folder)
+      {
+         await using FileStream file = File.Create(Path.Combine(folder, name + ".png"));
+         using Windows.Storage.Streams.IRandomAccessStream stream = file.AsRandomAccessStream();
+         BitmapEncoder encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+         encoder.SetSoftwareBitmap(image);
+         await encoder.FlushAsync();
       }
    }
 }

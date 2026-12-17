@@ -62,6 +62,7 @@ internal sealed class MediaControls : IDisposable
       {
          if(!_disposed && button is SystemMediaTransportControlsButton.Play or SystemMediaTransportControlsButton.Pause)
          {
+            ((App)Microsoft.UI.Xaml.Application.Current).Activity.Info($"Transport · Windows requested {button}.");
             _model.MediaRequest(playing: button == SystemMediaTransportControlsButton.Play);
          }
       });

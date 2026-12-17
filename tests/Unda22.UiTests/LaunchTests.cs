@@ -90,6 +90,14 @@ public sealed class LaunchTests(ITestOutputHelper output)
       settings.Invoke();
       FindInPlayer(process, automation, "ShowNotes").Patterns.Toggle.Pattern.Toggle();
       Assert.False(Find(window, "Now").IsOffscreen);
+      settings.Invoke();
+      FindInPlayer(process, automation, "About").AsMenuItem().Invoke();
+      AutomationElement build = Find(window, "AboutVersionText");
+      Assert.Contains("Version ", build.Name, StringComparison.Ordinal);
+      Assert.Contains("Build ", build.Name, StringComparison.Ordinal);
+      Assert.True(build.Name.Contains("Published ", StringComparison.Ordinal) || build.Name.Contains("Unpublished", StringComparison.Ordinal));
+      Find(window, "CloseAbout").AsButton().Invoke();
+      Assert.False(Find(window, "Settings").IsOffscreen);
    }
 
 
@@ -778,7 +786,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
    /// <summary>Simulate an incomplete installation in a private temporary directory.</summary>
-   private static string IncompleteCopy(string exe, DirectoryInfo root, string missing)
+   internal static string IncompleteCopy(string exe, DirectoryInfo root, string missing)
    {
       string source = Path.GetDirectoryName(exe)!;
       Assert.True(File.Exists(Path.Combine(source, missing)));

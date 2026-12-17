@@ -37,7 +37,7 @@ public sealed partial class MainWindow
    /// <summary>Debounce resizes and stop GPU work when the panel scrolls out of view or the player hides.</summary>
    private void PublishEmbedded(PlaybackInfo info)
    {
-      if(_embedded is not { } surface || Artwork.XamlRoot is null)
+      if(_overlay is not null || _embedded is not { } surface || Artwork.XamlRoot is null)
       {
          return;
       }
@@ -138,13 +138,7 @@ public sealed partial class MainWindow
                StartScene(area, style);
             }
          }
-         _display = area;
-         _activeVisual = choice;
-         _timer.Interval = TimeSpan.FromMilliseconds(25);
-         string status = style.Label() + (area is null ? " · In player" : " · Full screen");
-         AutomationProperties.SetItemStatus(VisualsButton, status);
-         Eye.Glyph = "\uE73E";
-         Explain(VisualsButton, status + ". Change the visual, move it or turn it off.");
+         DescribeVisual(style, area);
       }
       catch(Exception error) when(error is FileNotFoundException or FileLoadException or BadImageFormatException or TypeLoadException or DllNotFoundException)
       {
@@ -158,6 +152,20 @@ public sealed partial class MainWindow
          StopVisuals();
          ReportSceneFailure("Display unavailable. Select a display to retry.");
       }
+   }
+
+
+
+   private void DescribeVisual(PlayerScene style, DisplayArea? area)
+   {
+      _display = area;
+      _activeVisual = style;
+      _timer.Interval = TimeSpan.FromMilliseconds(25);
+      string status = style.Label() + (area is null ? " · In player" : " · Full screen");
+      Activity.Info($"Visuals · Selected {status}.");
+      AutomationProperties.SetItemStatus(VisualsButton, status);
+      Eye.Glyph = "\uE73E";
+      Explain(VisualsButton, status + ". Change the visual, move it or turn it off.");
    }
 
 
@@ -178,6 +186,10 @@ public sealed partial class MainWindow
 
    private void ResetVisuals()
    {
+      if(_activeVisual is { } previous)
+      {
+         Activity.Info($"Visuals · Closed {previous.Label()}.");
+      }
       _activeVisual = null;
       _display = null;
       _timer.Interval = TimeSpan.FromMilliseconds(200);

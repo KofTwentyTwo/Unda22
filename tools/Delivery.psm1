@@ -278,6 +278,8 @@ function Assert-UndaTestRun
    }
    if($Composition)
    {
+      $overlay = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LayoutTests.ShowsBrandedOverlays' and @outcome='Passed']"
+      if($report.SelectNodes($overlay).Count -ne 1) { throw "Missing or duplicate composition overlay test in $Path." }
       $case = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LayoutTests.FitsComposedVisuals' and @outcome='Passed']"
       $receipts = $report.SelectNodes("$case/*[local-name()='Output']/*[local-name()='StdOut']")
       if($report.SelectNodes($case).Count -ne 1 -or $receipts.Count -ne 1)

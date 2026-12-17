@@ -21,7 +21,7 @@ function Get-UndaDesktopSnapshot
    $player = 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64'
    $paths = @(
       foreach($name in 'Unda22.exe', 'Unda22.dll', 'Unda22.Core.dll', 'Unda22.Graphics.dll',
-         'unda22_player.dll', 'unda22_engine.dll', 'Unda22.deps.json', 'Unda22.pri', 'App.xbf', 'MainWindow.xbf')
+         'unda22_player.dll', 'unda22_engine.dll', 'Unda22.deps.json', 'Unda22.pri', 'App.xbf', 'MainWindow.xbf', 'BlueHourOverlay.xbf')
       {
          "$player/$name"
       }

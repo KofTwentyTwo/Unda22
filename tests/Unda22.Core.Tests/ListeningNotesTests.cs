@@ -102,7 +102,13 @@ public sealed class ListeningNotesTests
    public void PreservesListeningDefaults()
    {
       var value = new PlayerSettings();
-      Assert.False(value.ShowSplashScreen);
+      Assert.True(value.ShowSplashScreen);
+      value.ShowSplashScreen = false;
+      string json = System.Text.Json.JsonSerializer.Serialize(value, PlayerJsonContext.Default.PlayerSettings);
+      PlayerSettings? saved = System.Text.Json.JsonSerializer.Deserialize(json, PlayerJsonContext.Default.PlayerSettings);
+      Assert.NotNull(saved);
+      saved.Sanitize();
+      Assert.False(saved.ShowSplashScreen);
       Assert.True(value.ShowNotes);
       Assert.True(value.ReferenceRate);
       Assert.Equal(AppTheme.Dark, value.ThemeKind);

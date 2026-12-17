@@ -33,6 +33,7 @@ public sealed partial class MainWindow
          IVelopackLocator locator = VelopackLocator.Current;
          if(locator.IsPortable || locator.CurrentlyInstalledVersion is null)
          {
+            Activity.Info("Updates · Portable or source build. Installed update checks are off.");
             return;
          }
 
@@ -41,6 +42,7 @@ public sealed partial class MainWindow
          _updates = await Task.Run(() => InstalledUpdates.Open(local));
          if(!_closed && _updates is not null)
          {
+            Activity.Info("Updates · Installed application verified. Update controls enabled.");
             _updatePreferences = new UpdatePreferences(_settings, new CredentialManagerVault(Program.Product.Id), () => _store.Save(_settings));
             _updatesItem.Visibility = _automaticItem.Visibility = Visibility.Visible;
             _tray?.EnableUpdates(CheckUpdatesAsync);
@@ -49,7 +51,7 @@ public sealed partial class MainWindow
       }
       catch(Exception)
       {
-         // Discovery is optional. An unreadable installation must still work offline.
+         Activity.Warning("Updates · Local discovery or startup check unavailable. Playback remains offline.");
       }
    }
 
@@ -63,9 +65,11 @@ public sealed partial class MainWindow
       try
       {
          using var feed = new UpdateFeed();
+         Activity.Info(_settings.CheckForUpdatesOnStartup ? "Updates · Evaluating startup check." : "Updates · Automatic checks disabled.");
          string? version = await access.CheckAtStartupAsync(_updates, feed, cancellation.Token);
          if(!_closed && !cancellation.IsCancellationRequested && version is not null)
          {
+            Activity.Info("Updates · New version available for review.");
             ShowUpdateNotice(version);
          }
       }
@@ -108,6 +112,7 @@ public sealed partial class MainWindow
 
       _startupCheck?.Cancel();
       ShowUpdateNotice(null);
+      Activity.Info("Updates · Opened manual check.");
       using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot);
       _updatePrompt = prompt;
       try
@@ -120,7 +125,9 @@ public sealed partial class MainWindow
             {
                await service.DownloadAndApplyAsync(new Progress<int>(prompt.ReportDownload), ct);
             }
-            return service.Outcome ?? throw new InvalidDataException("Update unavailable.");
+            UpdateResult outcome = service.Outcome ?? throw new InvalidDataException("Update unavailable.");
+            Activity.Info($"Updates · Manual check finished. {outcome}.");
+            return outcome;
          }
 
          if(await prompt.ShowAsync(RunAsync, _updatePreferences.SavedToken()) && !_closed)
@@ -134,6 +141,7 @@ public sealed partial class MainWindow
       }
       finally
       {
+         Activity.Info("Updates · Closed manual check.");
          _updatePrompt = null;
       }
    }
@@ -162,6 +170,7 @@ public sealed partial class MainWindow
          ShowUpdateNotice(null);
          bool saved = result == ContentDialogResult.Primary ? _updatePreferences.Enable(input.Password) : _updatePreferences.Forget();
          input.Password = "";
+         Activity.Info(saved ? "Updates · Saved preferences." : "Updates · Could not save preferences.");
          if(!saved)
          {
             await DialogGuard.ShowAsync(new ContentDialog

@@ -11,10 +11,9 @@ namespace Unda22.Core;
 /// <summary>Retain the listener's gain and normal window rectangle. Never persist playback consent.</summary>
 public sealed class PlayerSettings : ShellSettings
 {
-   /// <summary>Open directly on the player unless the listener asks for a splash.</summary>
+   /// <summary>Keep the AppKit splash default and start quietly without a network check.</summary>
    public PlayerSettings()
    {
-      ShowSplashScreen = false;
       CheckForUpdatesOnStartup = false;
       ThemeKind = AppTheme.Dark;
    }

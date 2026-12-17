@@ -2,6 +2,16 @@
 
 Blue Hour is one continuous progressive-house performance for Windows 11 x64. The melody unfolds over a steady pulse. Unda22 generates the music on your PC and starts quietly. Playback works offline without an account, a music library or an AI service.
 
+### Startup and About
+
+The Blue Hour eclipse appears on a new installation. **Skip** or **Escape** opens the player immediately. Change **Settings → Show splash at startup** to remember your preference. An existing profile keeps its saved choice. Launching a second time brings back the same player.
+
+The splash shows the built-in synthesizer, Windows audio and visual renderer. It lists available Windows outputs and inputs by name. Discovery reads device information only. It leaves the current output alone and never opens a microphone. Long lists advance automatically. If a device scan times out, the player still opens.
+
+**Settings → About Unda22** brings back the eclipse. Select **Project** to visit the repository or **Credits and licenses** for the author, license and dependencies. Both screens identify the version, Git build and UTC package publish date. A source build shows **Unpublished**. The eclipse follows the playing set and uses a quiet idle animation when paused. Turning off Windows animations keeps the image still.
+
+**Settings → Activity log** opens a local timeline. Select **Follow** for live events or **Errors only** to isolate failures. It records startup and discovery counts, transport, musical turns, mixer format, level changes, audio interruptions, visual placement, preferences, updates and shutdown. The device list stays on the splash. Review any copied lines before sharing them.
+
 ### First session
 
 1. Select your headphones or speakers in Windows and set a comfortable volume. Open Unda22 and press **Play**.

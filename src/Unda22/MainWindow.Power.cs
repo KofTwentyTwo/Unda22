@@ -19,20 +19,21 @@ public sealed partial class MainWindow
    {
       if(args.Mode == PowerModes.Suspend)
       {
-         InterruptOutput();
+         InterruptOutput("Suspend");
       }
    }
 
 
 
    /// <summary>Preserve the performance. Repeated notifications never choose a device or press Play.</summary>
-   private void InterruptOutput()
+   private void InterruptOutput(string reason)
    {
       Model.SuspendOutput();
       _dispatcher.TryEnqueue(DispatcherQueuePriority.High, () =>
       {
          if(!_closed)
          {
+            Activity.Info($"Power · {reason}. Output requires deliberate playback.");
             Model.Refresh();
             _scene?.Close();
          }
@@ -68,7 +69,7 @@ public sealed partial class MainWindow
          {
             if(GCHandle.FromIntPtr(data).Target is MainWindow { _closed: false } player)
             {
-               player.InterruptOutput();
+               player.InterruptOutput("Wake");
             }
          }
          catch(Exception error)

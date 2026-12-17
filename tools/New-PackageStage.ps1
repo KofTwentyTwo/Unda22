@@ -13,6 +13,7 @@ Pass the resulting archive digest to verification independently of the staged fi
 param(
    [Parameter(Mandatory)] [string]$Tag,
    [switch]$Gitea,
+   [datetime]$PublishDate = [datetime]::UtcNow,
    [string]$SigningModule = (Join-Path $PSScriptRoot '../../standards/tools/WindowsSigning.psm1')
 )
 
@@ -30,6 +31,7 @@ Push-Location (Join-Path $PSScriptRoot '..')
 try
 {
    $version = $release.Version
+   $stamp = $PublishDate.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
    $tools = Join-Path $PWD 'out/tools'
    if(!(Test-Path -LiteralPath "$tools/vpk.exe"))
    {
@@ -47,9 +49,9 @@ try
    # Keep the random staging directory out of compiler records and debug symbols.
    dotnet publish src/Unda22/Unda22.csproj -c Release -r win-x64 --self-contained true --no-restore -p:Platform=x64 `
       --artifacts-path $build "-p:PathMap=$build=/_/build" -p:ContinuousIntegrationBuild=true `
-      "-p:Version=$version" -p:PublishDocumentationFiles=false -p:CopyOutputSymbolsToPublishDirectory=false -o $publish | Out-Host
+      "-p:Version=$version" "-p:UndaPublishDate=$stamp" -p:PublishDocumentationFiles=false -p:CopyOutputSymbolsToPublishDirectory=false -o $publish | Out-Host
    $owned = @('Unda22.exe', 'Unda22.dll', 'Unda22.Core.dll', 'Unda22.Graphics.dll', 'unda22_player.dll', 'unda22_engine.dll')
-   $required = $owned + @('App.xbf', 'MainWindow.xbf', 'Unda22.pri', 'coreclr.dll', 'Microsoft.ui.xaml.dll',
+   $required = $owned + @('App.xbf', 'MainWindow.xbf', 'BlueHourOverlay.xbf', 'Unda22.pri', 'coreclr.dll', 'Microsoft.ui.xaml.dll',
       'Microsoft.WindowsAppRuntime.dll', 'Assets/Brand/app.ico', 'Unda22.runtimeconfig.json')
    foreach($name in $required)
    {

@@ -56,6 +56,26 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   [Fact]
+   [Trait("Category", "Composition")]
+   public void ShowsBrandedOverlays()
+   {
+      string[] expected = ["splash", "about", "devices", "fallback", "skip"];
+      Assert.Equal(expected, Measure(560, 100, "overlay"));
+      DirectoryInfo root = Directory.CreateTempSubdirectory("unda22-overlay-");
+      try
+      {
+         string copy = LaunchTests.IncompleteCopy(Host(), root, "Unda22.Graphics.dll");
+         Assert.Equal("no graphics", Assert.Single(Measure(560, 100, "overlay", copy)));
+      }
+      finally
+      {
+         root.Delete(recursive: true);
+      }
+   }
+
+
+
    private static void Run(int width, int percent, string scenario)
    {
       string[] expected = ["Mode", "Move", "Mute", "Performance", "Quality", "Quit", "Settings", "Status", "Stay",
@@ -65,9 +85,13 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
-   private static string[] Measure(int width, int percent, string scenario)
+   private static string Host() => Environment.GetEnvironmentVariable("UNDA22_PROMPT_HOST") ?? throw new InvalidOperationException("No layout host.");
+
+
+
+   private static string[] Measure(int width, int percent, string scenario, string? executable = null)
    {
-      string exe = Environment.GetEnvironmentVariable("UNDA22_PROMPT_HOST") ?? throw new InvalidOperationException("No layout host.");
+      string exe = executable ?? Host();
       string path = Path.GetTempFileName();
       var start = new ProcessStartInfo(exe)
       {

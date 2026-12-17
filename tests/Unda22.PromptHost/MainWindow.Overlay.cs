@@ -1,0 +1,193 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+
+using KofTwentyTwo.AppKit.Logging;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
+using Microsoft.UI.Xaml.Controls;
+using Windows.Devices.Enumeration;
+using Windows.Foundation;
+using Windows.Graphics.Imaging;
+
+
+namespace Unda22;
+
+public sealed partial class MainWindow
+{
+   private async Task CheckOverlayAsync(string report)
+   {
+      ((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
+      Viewport.Visibility = Visibility.Collapsed;
+      if(!File.Exists(Path.Combine(AppContext.BaseDirectory, "Unda22.Graphics.dll")))
+      {
+         await CheckMissingRendererAsync();
+         File.WriteAllText(report, "no graphics");
+         return;
+      }
+      var results = new List<string>();
+      foreach(bool about in new[] { false, true })
+      {
+         var info = new PlaybackInfo { SourceRate = 96000 };
+         using var view = new BlueHourOverlay(Distribution.Identity("1.0.0-dev"), about ? 0 : 12000,
+            () => info, () => true, NullActivityLog.Instance)
+         {
+            Enumerate = (kind, _) => Task.FromResult(kind == DeviceClass.AudioRender
+               ? new[] { "Studio headphones  ·  Default", "USB audio interface", "Display audio" }
+               : new[] { "Desktop microphone" }),
+         };
+         bool closed = false;
+         view.Dismissed += (_, _) => closed = true;
+         Grid.SetRowSpan(view, 2);
+         PlayerRoot.Children.Add(view);
+         await Task.Delay(650);
+         foreach((int w, int h) in new[] { (560, 470), (340, 360), (913, 992), (1600, 520) })
+         {
+            PlayerRoot.Width = w;
+            PlayerRoot.Height = h;
+            AppWindow.ResizeClient(new Windows.Graphics.SizeInt32((int)Math.Ceiling(w * PlayerRoot.XamlRoot.RasterizationScale),
+               (int)Math.Ceiling(h * PlayerRoot.XamlRoot.RasterizationScale)));
+            PlayerRoot.UpdateLayout();
+            await Task.Delay(420);
+            await CheckViewAsync(view, about, w, h);
+         }
+         Button button = Descendants(view).OfType<Button>().Single(item => item.Flyout is null);
+         var peer = new ButtonAutomationPeer(button);
+         ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+         await Task.Delay(60);
+         if(!closed)
+         {
+            throw new InvalidOperationException("The overlay did not close.");
+         }
+         PlayerRoot.Children.Remove(view);
+         results.Add(about ? "about" : "splash");
+      }
+      await CheckDeviceNamesAsync();
+      results.Add("devices");
+      await CheckDismissalAsync(skip: false);
+      results.Add("fallback");
+      await CheckDismissalAsync(skip: true);
+      results.Add("skip");
+      File.WriteAllLines(report, results);
+   }
+
+
+
+   private static async Task CheckDeviceNamesAsync()
+   {
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+      foreach(DeviceClass kind in new[] { DeviceClass.AudioRender, DeviceClass.AudioCapture })
+      {
+         string[] names = await BlueHourOverlay.ReadDevicesAsync(kind, timeout.Token);
+         if(names.Any(string.IsNullOrWhiteSpace))
+         {
+            throw new InvalidOperationException("Unexpected empty endpoint label.");
+         }
+      }
+   }
+
+
+
+   private async Task CheckMissingRendererAsync()
+   {
+      using var view = new BlueHourOverlay(Distribution.Identity("1.0.0-dev"), 2000, () => default, () => true, NullActivityLog.Instance)
+      {
+         Enumerate = (_, _) => Task.FromResult(Array.Empty<string>()),
+      };
+      Grid.SetRowSpan(view, 2);
+      PlayerRoot.Children.Add(view);
+      await Task.Delay(350);
+      if(!Descendants(view).OfType<TextBlock>().Any(label => label.Text.Contains("Visuals unavailable", StringComparison.Ordinal)))
+      {
+         throw new InvalidOperationException("Missing graphics must leave usable startup controls.");
+      }
+      view.Dispose();
+      PlayerRoot.Children.Remove(view);
+   }
+
+
+
+   private async Task CheckDismissalAsync(bool skip)
+   {
+      var pending = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+      using var view = new BlueHourOverlay(Distribution.Identity("1.0.0-dev"), 1000, () => default, () => true, NullActivityLog.Instance)
+      {
+         Enumerate = (kind, _) => skip ? pending.Task :
+            kind == DeviceClass.AudioRender ? Task.FromResult(Array.Empty<string>()) : throw new UnauthorizedAccessException(),
+      };
+      int closed = 0;
+      view.Dismissed += (_, _) => ++closed;
+      Grid.SetRowSpan(view, 2);
+      PlayerRoot.Children.Add(view);
+      await Task.Delay(420);
+      if(skip)
+      {
+         view.Dispose();
+         pending.SetResult(["Late device"]);
+         await Task.Delay(50);
+      }
+      else
+      {
+         string[] labels = [.. Descendants(view).OfType<TextBlock>().Select(text => text.Text)];
+         if(!labels.Contains("No devices found", StringComparer.Ordinal) || !labels.Contains("Discovery unavailable", StringComparer.Ordinal))
+         {
+            throw new InvalidOperationException("Device errors must not prevent the player from starting.");
+         }
+         await Task.Delay(800);
+      }
+      if(closed != 1)
+      {
+         throw new InvalidOperationException("Splash did not finish exactly once.");
+      }
+      PlayerRoot.Children.Remove(view);
+   }
+
+
+
+   private async Task CheckViewAsync(BlueHourOverlay view, bool about, int w, int h)
+   {
+      string name = about ? "about" : "splash";
+      using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
+      await SaveAsync(image, $"{name}-{w}x{h}");
+      SwapChainPanel panel = Descendants(view).OfType<SwapChainPanel>().Single();
+      new PanelPixels(image, WindowFrame.Bounds(this, panel)).RequireBlueHour();
+      if(w == 560 && new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
+      {
+         long start = Graphics.BlueHour.Presentations;
+         await Task.Delay(350);
+         if(Graphics.BlueHour.Presentations <= start + 1)
+         {
+            throw new InvalidOperationException($"The {name} eclipse stopped drawing.");
+         }
+      }
+      Button button = Descendants(view).OfType<Button>().Single(item => item.Flyout is null);
+      Rect box = button.TransformToVisual(view).TransformBounds(new Rect(0, 0, button.ActualWidth, button.ActualHeight));
+      if(box.Left < 0 || box.Top < 0 || box.Right > w + 1 || box.Bottom > h + 1)
+      {
+         throw new InvalidOperationException($"Dismiss button outside {w}x{h}.");
+      }
+      string[] labels = [.. Descendants(view).OfType<TextBlock>().Select(text => text.Text)];
+      if(!labels.Any(label => label.Contains("Version ", StringComparison.Ordinal) && label.Contains("Build ", StringComparison.Ordinal)
+         && label.Contains("Published 2026-12-17", StringComparison.Ordinal)))
+      {
+         throw new InvalidOperationException("Missing release details.");
+      }
+      if(about)
+      {
+         Button credits = Descendants(view).OfType<Button>().Single(link => link.Flyout is Flyout);
+         var dialog = (Flyout)credits.Flyout;
+         if(!Descendants(((ScrollViewer)dialog.Content).Content as StackPanel ?? throw new InvalidOperationException())
+            .OfType<TextBlock>().Any(label => label.Text.Contains("KofTwentyTwo AppKit", StringComparison.Ordinal)))
+         {
+            throw new InvalidOperationException("Missing license information.");
+         }
+      }
+      else if(!labels.Contains("Desktop microphone", StringComparer.Ordinal) || !labels.Contains("Display audio", StringComparer.Ordinal))
+      {
+         throw new InvalidOperationException($"Missing {name} content.");
+      }
+   }
+}

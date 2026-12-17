@@ -44,10 +44,11 @@ try
 {
    $desktopInputs = @(Get-UndaDesktopSnapshot -Root $PWD)
    $version = $release.Version
-   $build = & "$PSScriptRoot/New-PackageStage.ps1" -Tag $Tag -SigningModule $SigningModule
+   $publishDate = [datetime]::UtcNow
+   $build = & "$PSScriptRoot/New-PackageStage.ps1" -Tag $Tag -PublishDate $publishDate -SigningModule $SigningModule
    if($Reproducible)
    {
-      $repeat = & "$PSScriptRoot/New-PackageStage.ps1" -Tag $Tag -SigningModule $SigningModule
+      $repeat = & "$PSScriptRoot/New-PackageStage.ps1" -Tag $Tag -PublishDate $publishDate -SigningModule $SigningModule
       $expected = Get-UndaStageDigest -Run $build.Run -ApplicationOnly
       if((Get-UndaStageDigest -Run $repeat.Run -ApplicationOnly) -cne $expected)
       {

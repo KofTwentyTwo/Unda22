@@ -8,7 +8,7 @@ Adapt the [Windows app template](https://git.kof22.com/KofTwentyTwo/windows-app-
 - Core owns a view model, a SafeHandle and a sequential structure matching [the player ABI](../../include/unda22/player.h). Use the release DLL pair beside the application. Search the assembly and system directories. Reject an ABI mismatch before reading a snapshot. A missing or incompatible installation opens with recovery advice and a disabled transport.
 - Keep UI actions on the dispatcher. SystemEvents captures a synchronization context for synchronous delivery. WinUI rejects that operation. Register callbacks with a plain context and restore the caller's context immediately. Only the system event thread needs to handle the suspend signal before Windows can sleep. It cancels active output and disarms media commands, then schedules the UI refresh. Display repairs also run on the dispatcher.
 - Serialize suspend, transport commands and detachment of the native handle. No audio worker takes this lock. A queued media key must check current transport state. Forward media Play to the native same-device resume command so a late loss or an output change during pause cannot reopen on speakers. Only an explicit Play in the player can start or rearm a session after sleep. Quit joins the workers outside the lock. A saved preference never implies consent to play.
-- AppKit stores only volume and normal window bounds in settings. Validate input and clamp the prior rectangle to a connected work area. Keep a visible mute state, readable percentage, standard keyboard controls and a compact arrangement for small client areas.
+- AppKit stores player preferences and normal window bounds in settings. Validate input and clamp the prior rectangle to a connected work area. Keep a visible mute state, readable percentage, standard keyboard controls and a compact arrangement for small client areas.
 
 ## Graphics and lifecycle
 
@@ -18,7 +18,7 @@ Compile two HLSL stages with the pinned Windows SDK before embedding the bytecod
 
 ## Template choices
 
-Only x64 is in scope. Skip the template splash, sample pages and initial update check. Opening Player immediately is the launch experience. The listening path has no download, service, account, model or external player. Deployment and update policy remain separate work. The graphical environment belongs to the optional shader view.
+Only x64 is in scope. Use the AppKit opt-out and duration for an in-window splash sharing its WinUI layout, build identity and shader with About. Query Windows audio endpoint metadata with a bounded wait. Do not open capture streams. Leave initial update checks off until configured. The listening path has no download, service, account, model or external player. Deployment and update policy remain separate work. The optional renderer can fail independently. Release its worker on dismissal and keep a readable background when graphics are unavailable.
 
 ## Verification
 

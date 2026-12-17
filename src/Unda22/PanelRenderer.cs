@@ -113,6 +113,7 @@ internal sealed class PanelRenderer(SwapChainPanel panel, SceneFeed feed, bool r
          try
          {
             panel.As<ISwapChainPanelNative>().SetSwapChain(surface);
+            log.Info($"Visuals · Bound Direct3D surface {Bounds.Width} × {Bounds.Height} at {panel.CompositionScaleX:P0} scale.");
             attached.SetResult();
          }
          catch(Exception error)

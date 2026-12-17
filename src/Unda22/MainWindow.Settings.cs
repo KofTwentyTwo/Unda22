@@ -32,7 +32,10 @@ public sealed partial class MainWindow
       SettingsButton.Flyout = SettingsMenu();
       PlayerRoot.ActualThemeChanged += OnThemeChanged;
       ApplyPlayerTheme();
-      SplashOverlay.ShowOver(PlayerRoot, Program.Product, _settings);
+      if(_settings.ShowSplashScreen)
+      {
+         ShowOverlay(about: false);
+      }
    }
 
 
@@ -70,6 +73,7 @@ public sealed partial class MainWindow
          option.Click += (_, _) =>
          {
             _settings.ThemeKind = choice;
+            Activity.Info($"Settings · Theme changed to {choice}.");
             ApplyPlayerTheme();
             SavePreferences();
          };
@@ -96,7 +100,7 @@ public sealed partial class MainWindow
       Add("Issues", "Issues", () => OpenHelpAsync("/issues"));
       Add("Report an issue", "ReportIssue", () => OpenHelpAsync("/issues/new"));
       menu.Items.Add(new MenuFlyoutSeparator());
-      Add("About Unda22", "About", () => AboutDialog.ShowAsync(Program.Product, PlayerRoot.XamlRoot));
+      Add("About Unda22", "About", ShowAboutAsync);
       return menu;
 
       static Task ShowLog()
@@ -109,7 +113,11 @@ public sealed partial class MainWindow
       {
          var item = new MenuFlyoutItem { Text = label };
          AutomationProperties.SetAutomationId(item, id);
-         item.Command = new AsyncRelayCommand(handler);
+         item.Command = new AsyncRelayCommand(() =>
+         {
+            Activity.Info($"Settings · Selected {label.TrimEnd('…')}.");
+            return handler();
+         });
          menu.Items.Add(item);
       }
    }
@@ -131,6 +139,7 @@ public sealed partial class MainWindow
          option.Click += (_, _) =>
          {
             _settings.ReferenceRate = reference;
+            Activity.Info($"Settings · Next session will use {(reference ? 96 : 48)} kHz.");
             SavePreferences();
          };
          rate.Items.Add(option);
@@ -155,6 +164,7 @@ public sealed partial class MainWindow
       item.Click += (_, _) =>
       {
          changed(item.IsChecked);
+         Activity.Info($"Settings · {text} {(item.IsChecked ? "on" : "off")}.");
          SavePreferences();
       };
       return item;
@@ -180,7 +190,7 @@ public sealed partial class MainWindow
 
    private void OnThemeChanged(FrameworkElement sender, object args)
    {
-      AppWindow.TitleBar.ButtonForegroundColor = sender.ActualTheme == ElementTheme.Light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
+      AppWindow.TitleBar.ButtonForegroundColor = _overlay is null && sender.ActualTheme == ElementTheme.Light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
    }
 
 

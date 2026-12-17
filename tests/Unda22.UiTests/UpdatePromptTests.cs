@@ -85,7 +85,8 @@ public sealed class UpdatePromptTests
       }
       else
       {
-         input.Patterns.Value.Pattern.SetValue("local-fixture");
+         using var signal = EventWaitHandle.OpenExisting($@"Local\Unda22.PromptHost.{window.Properties.ProcessId.Value}");
+         Assert.True(signal.Set());
          Assert.True(Retry.WhileFalse(() => check.IsEnabled, TimeSpan.FromSeconds(3)).Success);
          check.Invoke();
          if(scenario is not "save")

@@ -41,8 +41,9 @@ public sealed partial class MainWindow : Window, IDisposable
    {
       _store = store;
       _settings = store.Load();
+      Activity.Info($"Startup · {Program.Product.DisplayName} {Program.BuildVersion}. Theme {_settings.ThemeKind}. Notes {_settings.ShowNotes}. Splash {_settings.ShowSplashScreen}.");
       _dispatcher = DispatcherQueue;
-      Model = new PlayerViewModel(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong))), _settings.Volume, _settings.ReferenceRate ? 96000u : 48000u);
+      Model = new PlayerViewModel(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong))), _settings.Volume, _settings.ReferenceRate ? 96000u : 48000u, Activity);
       InitializeComponent();
       _feedbackObserver = Feedback.RegisterPropertyChangedCallback(TextBlock.TextProperty, OnFeedbackChanged);
       ObserveLayout();
@@ -63,9 +64,11 @@ public sealed partial class MainWindow : Window, IDisposable
       {
          _tray = new PlayerTray(Model, ShowPlayer, Quit);
          AppWindow.Closing += OnClosing;
+         Activity.Info("Shell · Tray icon registered.");
          try
          {
             _media = new MediaControls(WinRT.Interop.WindowNative.GetWindowHandle(this), Model, DispatcherQueue);
+            Activity.Info("Shell · Windows media controls ready.");
          }
          catch(COMException error)
          {
@@ -95,6 +98,7 @@ public sealed partial class MainWindow : Window, IDisposable
       {
          presenter.Restore();
       }
+      Activity.Info("Window · Showing the player.");
       AppWindow.Show();
       Activate();
    }
@@ -274,6 +278,7 @@ public sealed partial class MainWindow : Window, IDisposable
       {
          if(!_closed)
          {
+            Activity.Info("Displays · Screen configuration changed. Checking window placement.");
             _scene?.Close();
             VisualsButton.Flyout?.Hide();
          }
@@ -292,6 +297,7 @@ public sealed partial class MainWindow : Window, IDisposable
       if(!_quitting)
       {
          args.Cancel = true;
+         _overlay?.Dispose();
          _updatePrompt?.Cancel();
          _updateOptions?.Hide();
          _scene?.Close();
@@ -299,6 +305,7 @@ public sealed partial class MainWindow : Window, IDisposable
          _settings.Volume = Model.Volume;
          _store.Save(_settings);
          sender.Hide();
+         Activity.Info("Window · Saved preferences and minimized to the tray.");
       }
    }
 
@@ -326,6 +333,7 @@ public sealed partial class MainWindow : Window, IDisposable
          return;
       }
       _closed = true;
+      _overlay?.Dispose();
       _startupCheck?.Cancel();
       _updateOptions?.Hide();
       _updatePrompt?.Cancel();
@@ -352,6 +360,7 @@ public sealed partial class MainWindow : Window, IDisposable
       _timer.Tick -= OnTick;
       _settings.Volume = Model.Volume;
       Model.Dispose();
+      Activity.Info("Shutdown · Audio, visuals and tray released.");
       _store.Save(_settings);
    }
 }

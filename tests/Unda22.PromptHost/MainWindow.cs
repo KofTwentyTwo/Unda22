@@ -54,9 +54,9 @@ public sealed partial class MainWindow : Window
       {
          var bitmap = new RenderTargetBitmap();
          await bitmap.RenderAsync(PlayerRoot);
-         if(_args[^1] is "composition")
+         if(_args[^1] is "composition" or "overlay")
          {
-            await CheckCompositionAsync(report);
+            await (_args[^1] is "composition" ? CheckCompositionAsync(report) : CheckOverlayAsync(report));
             return;
          }
          if(_args[^1] is "resize")
@@ -380,7 +380,7 @@ public sealed partial class MainWindow : Window
 
 
 
-   private static IEnumerable<FrameworkElement> Descendants(DependencyObject parent)
+   internal static IEnumerable<FrameworkElement> Descendants(DependencyObject parent)
    {
       for(int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); ++index)
       {

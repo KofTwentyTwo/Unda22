@@ -28,7 +28,7 @@ public sealed partial class PromptApp : Application
 
    protected override void OnLaunched(LaunchActivatedEventArgs args)
    {
-      if(_scenario is "layout" or "resize" or "composition")
+      if(_scenario is "layout" or "resize" or "composition" or "overlay")
       {
          _window = new MainWindow();
          _window.AppWindow.Move(new Windows.Graphics.PointInt32(-12000, -12000));
@@ -45,10 +45,29 @@ public sealed partial class PromptApp : Application
 
 
 
+   /// <summary>Set the inert value on the owning dispatcher after the test verifies the empty, protected field.</summary>
+   private static async Task SupplyFixtureAsync(Grid root)
+   {
+      using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\Unda22.PromptHost.{Environment.ProcessId}");
+      if(!await Task.Run(() => signal.WaitOne(TimeSpan.FromSeconds(15))))
+      {
+         return;
+      }
+      PasswordBox input = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot)
+         .SelectMany(popup => MainWindow.Descendants(popup.Child)).OfType<PasswordBox>().Single();
+      input.Password = "local-fixture";
+   }
+
+
+
    private async void Show(object sender, RoutedEventArgs args)
    {
       var root = (Grid)sender;
       root.Loaded -= Show;
+      if(_scenario is not ("cancel" or "forget" or "saved"))
+      {
+         _ = SupplyFixtureAsync(root);
+      }
       if(_scenario is "save" or "forget")
       {
          PasswordBox input = UpdatePrompt.TokenInput();

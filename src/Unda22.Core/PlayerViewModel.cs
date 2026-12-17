@@ -6,6 +6,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using KofTwentyTwo.AppKit.Logging;
 
 
 namespace Unda22.Core;
@@ -14,6 +15,7 @@ namespace Unda22.Core;
 public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 {
    private readonly Lock _transport = new();
+   private readonly PlaybackActivity? _activity;
    private bool _mediaArmed;
    private IPlayer? _output;
    private double _lastAudibleVolume = 20;
@@ -21,14 +23,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
    /// <summary>Create the single in-process Windows player with a fresh musical seed.</summary>
-   public PlayerViewModel(ulong seed, double volume, uint sourceRate = 48000) : this(() => NativePlayer.OpenAtRate(seed, sourceRate), volume)
+   public PlayerViewModel(ulong seed, double volume, uint sourceRate = 48000, IActivityLog? log = null)
+      : this(() => NativePlayer.OpenAtRate(seed, sourceRate), volume, log)
    {
    }
 
 
 
    /// <summary>Apply the saved gain before any possible Play command.</summary>
-   internal PlayerViewModel(Func<IPlayer> open, double volume)
+   internal PlayerViewModel(Func<IPlayer> open, double volume, IActivityLog? log = null)
    {
       ArgumentNullException.ThrowIfNull(open);
       Volume = double.IsFinite(volume) ? Math.Clamp(volume, 0, 100) : 20;
@@ -36,6 +39,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       {
          _output = open();
          _output.SetVolume((float)(Volume / 100));
+         _activity = log is null ? null : new PlaybackActivity(log);
          Refresh();
       }
       catch(Exception error) when(error is DllNotFoundException or EntryPointNotFoundException or NotSupportedException or BadImageFormatException or InvalidOperationException)
@@ -44,6 +48,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          Status = error is InvalidOperationException
             ? "Audio could not start. Close and reopen Unda22."
             : "Audio components are missing or incompatible. Reinstall Unda22 for Windows x64.";
+         log?.Error(Status);
       }
    }
 
@@ -237,6 +242,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          Snapshot = _output.Read();
          armed = _mediaArmed && Snapshot.State != PlaybackState.Lost;
       }
+      _activity?.Observe(Snapshot, Volume, Environment.TickCount64);
       UpdateDirection(previous);
       Notes = ListeningNotes.From(Snapshot);
       IsPlaying = Snapshot.State == PlaybackState.Playing;
@@ -312,6 +318,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          _output = null;
          _mediaArmed = false;
       }
+      _activity?.FlushGain(Volume);
       retired?.Dispose();
       MediaKeysEnabled = false;
       IsPlaying = false;

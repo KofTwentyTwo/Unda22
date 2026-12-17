@@ -274,7 +274,7 @@ function Test-StagedLibrary
    {
       $graphics = $type -eq 'Graphics'
       $framework = $graphics ? 'net10.0-windows' : 'net10.0'
-      $minimum = $graphics ? 42 : 142
+      $minimum = $graphics ? 42 : 143
       $assembly = "Unda22.$type.Tests"
       $bin = Join-Path $tests $type
       Copy-Item -LiteralPath "$PSScriptRoot/../tests/$assembly/bin/Release/$framework" -Destination $bin -Recurse

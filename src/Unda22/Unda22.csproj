@@ -42,6 +42,7 @@
 
    <ItemGroup>
       <Using Include="Unda22.Core" />
+      <AssemblyMetadata Include="UndaPublishDate" Value="$(UndaPublishDate)" Condition="'$(UndaPublishDate)' != ''" />
    </ItemGroup>
 
    <!-- Unpackaged WinUI publishes omit the app PRI/XBF items (WindowsAppSDK#6720).
