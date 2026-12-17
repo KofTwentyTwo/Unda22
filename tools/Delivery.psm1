@@ -243,7 +243,7 @@ function Get-UndaSuiteMinimum
 
    return @{
       Core            = 174
-      Warp            = 45
+      Warp            = 53
       Hardware        = 11
       Offscreen       = 27
       Desktop         = 28

@@ -14,6 +14,8 @@ Adapt the [Windows app template](https://git.kof22.com/KofTwentyTwo/windows-app-
 
 Keep one music owner alive when the player moves to the tray. Associate Windows media controls with its HWND and activate them on deliberate playback. The optional D3D11 surface reads immutable playback values. A worker owns the device and presentation queue. An atomic event history tracks what has reached the Windows stream. A stalled or absent renderer cannot hold the audio thread. Dropping a display, closing the overlay and suspending the computer retire the visual surface.
 
+While playback is active, the scene clock can advance from the last submitted position by at most the source frames already buffered, capped at one sixteenth note (125 ms at 120 BPM). A short dispatcher stall can otherwise freeze the renderer during builds. Only the presentation thread eases meter movements toward measured readings. Peak markers keep their measured values. Pause, device loss and reduced motion do not add any smoothing. A longer stall holds the last frame.
+
 Compile two HLSL stages with the pinned Windows SDK before embedding the bytecode. Hardware and software capture tests use these resources. The visibility check uses only window geometry. It never reads desktop pixels. Opaque window rectangles approximate coverage, so unusual nonrectangular windows can hide more or less of the scene than expected.
 
 ## Template choices

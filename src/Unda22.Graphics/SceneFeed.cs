@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: MIT
  */
 
-using System.Diagnostics;
 using System.Numerics;
 using Unda22.Core;
 
@@ -22,6 +21,11 @@ public sealed class SceneFeed
    private long _draws;
    private bool _covered;
    private int _targetRate;
+
+
+
+   /// <summary>Use one monotonic clock for both the publisher and the presentation worker.</summary>
+   internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
 
 
@@ -62,7 +66,7 @@ public sealed class SceneFeed
 
    /// <summary>Publish from the UI owner. New information always supersedes stale frames.</summary>
    public void Publish(PlaybackInfo info, SpectrumLevels? bands = null, Vector2? needles = null) =>
-      Volatile.Write(ref _current, new Sample(info, Stopwatch.GetTimestamp(), bands, needles));
+      Volatile.Write(ref _current, new Sample(info, Clock.GetTimestamp(), bands, needles));
 
 
 
@@ -76,7 +80,7 @@ public sealed class SceneFeed
 
 
 
-   /// <summary>Interpolate only between nearby observations. Stop extrapolating if the UI stalls.</summary>
+   /// <summary>Keep motion within queued music and at most one sixteenth note at 120 BPM.</summary>
    internal PlaybackInfo Latest() => Latest(out _, out _);
 
 
@@ -95,7 +99,8 @@ public sealed class SceneFeed
       {
          return info;
       }
-      double age = Stopwatch.GetElapsedTime(sample.Time).TotalSeconds;
-      return info with { Position = info.Position + (ulong)(Math.Min(0.04, age) * info.SourceRate) };
+      double age = Math.Min(0.125, Clock.GetElapsedTime(sample.Time).TotalSeconds);
+      uint advance = Math.Min(info.BufferedFrames, (uint)(age * info.SourceRate));
+      return info with { Position = info.Position + advance };
    }
 }
