@@ -47,11 +47,45 @@
          "configuration": "Release",
          "filter": {
             "exclude": {
-               "label": "^hardware$"
+               "label": "^(hardware|study|candidate)$"
             }
          },
          "output": {
             "outputOnFailure": true
+         },
+         "execution": {
+            "noTestsAction": "error"
+         }
+      },
+      {
+         "name": "windows-study",
+         "displayName": "Short lossless study and injected regressions",
+         "configurePreset": "windows-x64",
+         "configuration": "Release",
+         "filter": {
+            "include": {
+               "label": "^study$"
+            }
+         },
+         "output": {
+            "verbosity": "verbose"
+         },
+         "execution": {
+            "noTestsAction": "error"
+         }
+      },
+      {
+         "name": "windows-candidate",
+         "displayName": "Blue Hour candidate render and meters",
+         "configurePreset": "windows-x64",
+         "configuration": "Release",
+         "filter": {
+            "include": {
+               "label": "^candidate$"
+            }
+         },
+         "output": {
+            "verbosity": "verbose"
          },
          "execution": {
             "noTestsAction": "error"

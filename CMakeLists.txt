@@ -61,6 +61,13 @@ if(BUILD_TESTING)
       target_compile_definitions(device_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
       target_link_libraries(device_tests PRIVATE unda22_player ole32)
       add_test(NAME playback.lifecycle COMMAND device_tests)
+      add_test(NAME study.lossless COMMAND pwsh -NoLogo -NoProfile -NonInteractive -Command
+         "$r = Invoke-Pester -Path ./tests -PassThru; if($r.Result -ne 'Passed' -or $r.TotalCount -eq 0 -or $r.SkippedCount) { exit 1 }"
+         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+      set_tests_properties(study.lossless PROPERTIES LABELS study TIMEOUT 120)
+      add_test(NAME candidate.audio COMMAND pwsh -NoLogo -NoProfile -NonInteractive
+         -File "${PROJECT_SOURCE_DIR}/tools/Test-BlueHour.ps1" -Full)
+      set_tests_properties(candidate.audio PROPERTIES LABELS candidate TIMEOUT 1200 RUN_SERIAL TRUE)
       add_test(NAME hardware.muted COMMAND device_tests --muted-endpoint)
       set_tests_properties(hardware.muted PROPERTIES LABELS hardware TIMEOUT 40 RUN_SERIAL TRUE)
       set_tests_properties(playback.lifecycle PROPERTIES LABELS fast TIMEOUT 15)

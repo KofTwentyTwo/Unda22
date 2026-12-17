@@ -1,0 +1,15 @@
+{
+   "content": 2,
+   "seed": "22",
+   "short": "5991890E508A3E46613A3CD9A48645CC49AF47394B7BEA9A971A523EC8B47F4C",
+   "full": "6D1F9F179B0D90219A9BD561FFD6BF3DB1F815DE0CE6A61EA88A30B7082A11C7",
+   "loudnessToleranceLU": 0.5,
+   "peakToleranceDB": 0.5,
+   "ceilingDBTP": -1,
+   "windows": [
+      { "name": "opening", "start": 0, "seconds": 8, "lufs": -15.3, "dbtp": -4.4 },
+      { "name": "arrival", "start": 530, "seconds": 8, "lufs": -14.8, "dbtp": -4.3 },
+      { "name": "late", "start": 1792, "seconds": 8, "lufs": -15.1, "dbtp": -4.5 },
+      { "name": "full", "start": 0, "seconds": 1800, "lufs": -15.1, "dbtp": -4.1 }
+   ]
+}
