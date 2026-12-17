@@ -19,7 +19,7 @@ extern "C"
 {
 #endif
 
-#define UNDA22_PLAYER_ABI 4u
+#define UNDA22_PLAYER_ABI 5u
 #define UNDA22_PAUSED 0u
 #define UNDA22_PLAYING 1u
 #define UNDA22_DEVICE_LOST 2u
@@ -37,6 +37,8 @@ typedef struct unda22_player unda22_player;
 /*******************************************************************************
  ** Source and device mix fields are separate. Zero mix fields mean unknown.
  ** Position counts consumed source frames, not frames rendered in advance.
+ ** Phrase origin is the last submitted Move or release. Answering covers
+ ** only the eight bars of a Move that has not been held or superseded.
  ******************************************************************************/
 typedef struct unda22_playback_info
 {
@@ -54,6 +56,8 @@ typedef struct unda22_playback_info
    uint32_t held;
    uint32_t pending;
    uint32_t musical_event;
+   uint32_t answering;
+   uint64_t phrase_origin;
 } unda22_playback_info;
 
 

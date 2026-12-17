@@ -27,7 +27,7 @@ extern "C"
 #endif
 
 #define UNDA22_ABI_VERSION 1u
-#define UNDA22_ENGINE_REVISION 1u
+#define UNDA22_ENGINE_REVISION 2u
 #define UNDA22_CONTENT_REVISION 2u
 #define UNDA22_SAMPLE_RATE 48000u
 #define UNDA22_REFERENCE_RATE 96000u
@@ -115,14 +115,14 @@ UNDA22_API unda22_status unda22_start_rate(unda22_engine* engine, uint64_t seed,
 
 /*******************************************************************************
  ** Request a hold, release or one new direction on the render owner.
- ** Return the first source frame affected. The opening phrase always plays.
+ ** Return the first source frame affected. Keep the first bar intact.
  ******************************************************************************/
 UNDA22_API unda22_status unda22_direct(unda22_engine* engine, uint32_t action, uint64_t* boundary);
 
 
 
 /*******************************************************************************
- ** Write 48 kHz interleaved stereo floats to caller-owned memory.
+ ** Write native-rate interleaved stereo floats to caller-owned memory.
  ** Capacity counts samples. The DLL never retains the pointer. Zero frames
  ** allow a null output. Failure preserves the buffer and render position.
  ******************************************************************************/

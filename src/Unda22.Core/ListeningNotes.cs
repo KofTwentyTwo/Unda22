@@ -26,10 +26,16 @@ public readonly record struct ListeningNotes(string Now, string Next)
 
 
 
-   /// <summary>At 120 BPM each four-beat bar takes two seconds. The planner owns the next eight-bar turn.</summary>
+   /// <summary>Measure turns from the last submitted direction, even when a snapshot spans a boundary.</summary>
+   internal static ulong Bar(PlaybackInfo info) =>
+      (info.Position - Math.Min(info.Position, info.PhraseOrigin)) / (info.SourceRate == 96000 ? 192000u : 96000u);
+
+
+
+   /// <summary>At 120 BPM each four-beat bar takes two seconds. Moves and releases reset the phrase clock.</summary>
    public static ListeningNotes From(PlaybackInfo info)
    {
-      string now = info.Held != 0 ? "Holding this groove" : (info.MusicalEvent >> 24) switch
+      string now = info.Held != 0 ? "Holding this groove" : info.Answering != 0 ? "New bass and melody" : (info.MusicalEvent >> 24) switch
       {
          0 => "The opening pulse",
          < 80 => "Space between the notes",
@@ -39,11 +45,11 @@ public readonly record struct ListeningNotes(string Now, string Next)
       };
       string next = info.Pending switch
       {
-         PhraseRequest.Hold => "Hold this phrase at the turn",
-         PhraseRequest.Flow => "Return to the longer flow",
-         PhraseRequest.Move => "A new eight-bar answer",
+         PhraseRequest.Hold => "Hold on the next available bar",
+         PhraseRequest.Flow => "Resume flow on the next free bar",
+         PhraseRequest.Move => "New answer on the next free bar",
          _ when info.Held != 0 => Variations,
-         _ => s_boundaries[info.Position / (info.SourceRate == 96000 ? 192000u : 96000u) % 8],
+         _ => s_boundaries[Bar(info) % 8],
       };
       return new ListeningNotes(now, next);
    }

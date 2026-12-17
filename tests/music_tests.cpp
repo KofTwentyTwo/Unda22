@@ -544,6 +544,53 @@ void late_handoff(bool capture)
 
 
 /*******************************************************************************
+ ** Try all eight entry points during the opening, build, crest and later arcs.
+ ** A new theme alone cannot prove that a listener hears a different line.
+ ******************************************************************************/
+void direction_contrast()
+{
+   for(const auto seed : {0ULL, 22ULL, 712ULL, UINT64_MAX})
+   {
+      unda::PhraseControl flow(seed);
+      auto previous = flow.next();
+      for(int i = 1; i < 512; ++i)
+      {
+         auto stay = flow;
+         auto move = flow;
+         const auto natural = flow.next();
+         stay.request(UNDA22_HOLD);
+         move.request(UNDA22_MOVE);
+         const auto echo = stay.next();
+         const auto lift = move.next();
+         require(echo.chord.pad == previous.chord.pad && echo.chord.bass == previous.chord.bass && echo.energy == previous.energy, "Changed the held harmony");
+         require(echo.pluck != natural.pluck && echo.pluck[0] != 0, "Inaudible hold");
+         require(lift.chord.bass != previous.chord.bass && lift.chord.bass != natural.chord.bass, "Indistinct move");
+         require(lift.pluck[2] != 0 && lift.pluck[5] != 0 && lift.pluck != natural.pluck, "Missing syncopation");
+         if(i % 2)
+         {
+            move.request(UNDA22_HOLD);
+         }
+         static_cast<void>(move.next());
+         move.request(UNDA22_MOVE);
+         const auto second = move.next();
+         require(second.pluck[2] == 0 && second.pluck[3] != 0 && second.chord.bass != lift.chord.bass, "Move repeated the last answer");
+         stay.request(UNDA22_FLOW);
+         auto continuation = flow;
+         for(int j = i % 8 + 1; j < 8; ++j)
+         {
+            static_cast<void>(continuation.next());
+         }
+         const auto resumed = stay.next();
+         const auto expected = i % 8 == 0 ? natural : continuation.next();
+         require(resumed.pluck == expected.pluck && resumed.chord.pad == expected.chord.pad, "Release missed the next written phrase");
+         previous = natural;
+      }
+   }
+}
+
+
+
+/*******************************************************************************
  ** Hold through an accelerated workday. Only ornaments may change.
  ** Move on must leave the held phrase once without changing tempo.
  ******************************************************************************/
@@ -558,6 +605,9 @@ void groove_control()
       require(bar.pluck == written.next().pluck, "Changed unheld composition");
    }
    music.request(UNDA22_HOLD);
+   const auto echo = music.next();
+   require(echo.chord.bass == first.back().chord.bass && echo.chord.pad == first.back().chord.pad && echo.energy == first.back().energy, "Hold lost the current chord");
+   require(echo.pluck[0] > echo.pluck[3] && echo.pluck[3] > echo.pluck[6], "Missing hold echo");
    unsigned variations = 0;
    for(unsigned lap = 0; lap < 1800; ++lap)
    {
@@ -575,11 +625,27 @@ void groove_control()
    music.request(UNDA22_MOVE);
    music.request(UNDA22_HOLD);
    const auto answer = music.next();
+   require(answer.chord.bass != first.back().chord.bass && answer.chord.bass != first.front().chord.bass, "Move repeated the old bass");
    require(answer.theme != first.front().theme && std::abs(answer.energy - first.back().energy) < 0.04f, "Unrelated arrival");
    for(size_t i = 1; i < 8; ++i)
    {
       require(music.next().theme == answer.theme, "Move repeated");
    }
+   auto repeated = music;
+   repeated.request(UNDA22_MOVE);
+   const auto displaced = repeated.next();
+   repeated.request(UNDA22_HOLD);
+   static_cast<void>(repeated.next());
+   bool varied = false;
+   for(unsigned bar = 1; bar <= 128; ++bar)
+   {
+      const auto held = repeated.next();
+      if(bar % 8 == 0 && held.pluck != displaced.pluck)
+      {
+         varied = true;
+      }
+   }
+   require(varied, "Second answer froze during hold");
    require(music.next().pluck == written.next().pluck, "Natural score did not resume");
    music.request(UNDA22_HOLD);
    music.request(UNDA22_FLOW);
@@ -605,6 +671,7 @@ try
    space_and_headroom();
    long_form();
    listening_study();
+   direction_contrast();
    groove_control();
    score_examples();
    melodic_voices(capture);

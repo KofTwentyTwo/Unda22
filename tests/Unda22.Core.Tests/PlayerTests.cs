@@ -234,7 +234,7 @@ public sealed class PlayerTests
    public void RealHandleRejectsStaleAbi()
    {
       Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 0));
-      Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 3));
+      Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 4));
       using var output = NativePlayer.Open(22);
       output.SetVolume(0);
       Assert.Equal(48000u, output.Read().SourceRate);
@@ -271,7 +271,7 @@ public sealed class PlayerTests
       Assert.Equal(0UL, fresh.LateRenders);
       Assert.Equal(0u, fresh.BufferedFrames);
       Assert.Equal(0u, fresh.MusicalEvent);
-      Assert.Equal(72, System.Runtime.InteropServices.Marshal.SizeOf<PlaybackInfo>());
+      Assert.Equal(80, System.Runtime.InteropServices.Marshal.SizeOf<PlaybackInfo>());
    }
 
 

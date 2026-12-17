@@ -29,11 +29,11 @@ class Performance
 
 
    /*******************************************************************************
-    ** The first unrendered eight-bar downbeat at 120 BPM is the boundary.
+    ** The first unrendered bar downbeat at 120 BPM is the boundary.
     ******************************************************************************/
    uint64_t direct(uint32_t action) noexcept
    {
-      constexpr uint64_t duration = 8ULL * 2 * UNDA22_SAMPLE_RATE * Scale;
+      constexpr uint64_t duration = 2ULL * UNDA22_SAMPLE_RATE * Scale;
       plan_.request(action);
       return std::max(uint64_t{1}, (clock_.position() + duration - 1) / duration) * duration;
    }

@@ -282,17 +282,19 @@ struct unda22_player
       {
          if(queue.state() != UNDA22_PLAYING)
          {
+            directions.acknowledge(queue.position());
             WaitForSingleObject(refill.handle, INFINITE);
             continue;
          }
-         if(!directions.advance(queue.position(), engine, rendered))
+         const auto submitted = queue.position();
+         if(!directions.advance(submitted, engine, rendered))
          {
             error = E_FAIL;
             queue.lost();
             SetEvent(wake.handle);
             continue;
          }
-         if(queue.available() >= queue.rate * 2)
+         if(!unda::Directions::can_render(submitted, rendered, frames, queue.rate))
          {
             WaitForSingleObject(refill.handle, 15);
             continue;
@@ -366,6 +368,7 @@ struct unda22_player
          }
          if(queue.state() == UNDA22_PAUSED && queue.quiet())
          {
+            SetEvent(refill.handle);
             // Let the short ramp already submitted to Windows reach the device.
             UINT32 pending = 0;
             hr = audio.client->GetCurrentPadding(&pending);
@@ -588,9 +591,12 @@ unda22_status unda22_player_query(const unda22_player* player, unda22_playback_i
    const bool active = player->active.load();
    const auto& queue = player->queue;
    const auto submitted = queue.position();
+   const auto origin = player->directions.origin.load();
+   const bool held = player->directions.held.load();
+   const bool answering = player->directions.in_answer(submitted, queue.rate);
    *output = {submitted, queue.underruns(), player->late.load(), queue.available(), queue.state(), queue.rate,
               active ? player->rate.load() : 0u, active ? player->channels.load() : 0u, active ? player->bits.load() : 0u,
-              player->error.load(), active ? 1u : 0u, player->directions.held.load() ? 1u : 0u, player->directions.pending.load(), player->history.at(submitted, queue.rate)};
+              player->error.load(), active ? 1u : 0u, held ? 1u : 0u, player->directions.pending.load(), player->history.at(submitted, queue.rate), answering ? 1u : 0u, origin};
    return UNDA22_OK;
 }
 

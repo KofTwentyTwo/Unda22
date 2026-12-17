@@ -61,7 +61,7 @@ void reference_rate()
          uint64_t b = 0;
          CHECK(unda22_direct(normal, UNDA22_HOLD, &a) == UNDA22_OK);
          CHECK(unda22_direct(high, UNDA22_HOLD, &b) == UNDA22_OK);
-         CHECK(a == 768000 && b == 1536000);
+         CHECK(a == 96000 && b == 192000);
       }
       for(size_t i = 0; i < full.size(); ++i)
       {
@@ -85,6 +85,69 @@ void reference_rate()
    CHECK(full == start);
    CHECK(unda22_destroy(&normal) == UNDA22_OK);
    CHECK(unda22_destroy(&high) == UNDA22_OK);
+}
+
+
+
+/*******************************************************************************
+ ** Compare actual stereo samples from the same take. Commands midway through
+ ** a bar must preserve its tail, then diverge audibly within the next beat.
+ ******************************************************************************/
+void audible_directions(uint32_t rate, uint64_t seed)
+{
+   std::array<unda22_engine*, 3> takes{};
+   constexpr std::array actions{UNDA22_CONTINUE, UNDA22_HOLD, UNDA22_MOVE};
+   std::array<std::array<float, 2048>, 3> samples{};
+   std::array<double, 3> power{};
+   std::array<double, 3> difference{};
+   std::array<std::array<float, 2>, 3> previous{};
+   const uint32_t boundary = 2 * rate;
+   for(auto& engine : takes)
+   {
+      CHECK(unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK);
+      CHECK(unda22_start_rate(engine, seed, {rate}) == UNDA22_OK);
+   }
+   for(uint32_t frame = 0; frame < boundary + rate / 2;)
+   {
+      const auto end = frame < rate ? rate : (frame < boundary ? boundary : boundary + rate / 2);
+      const auto count = std::min(1024u, end - frame);
+      for(size_t i = 0; i < takes.size(); ++i)
+      {
+         if(frame == rate && i)
+         {
+            uint64_t scheduled = 0;
+            CHECK(unda22_direct(takes[i], actions[i], &scheduled) == UNDA22_OK && scheduled == boundary);
+         }
+         CHECK(unda22_render(takes[i], samples[i].data(), samples[i].size(), count) == UNDA22_OK);
+      }
+      for(size_t sample = 0; sample < 2ULL * count; ++sample)
+      {
+         for(size_t i = 0; i < takes.size(); ++i)
+         {
+            const double value = samples[i][sample];
+            auto& last = previous[i][sample % 2];
+            CHECK(std::isfinite(value) && std::abs(value) < 0.9 && std::abs(value - last) < 0.35);
+            last = static_cast<float>(value);
+            const double delta = value - samples[(i + 1) % takes.size()][sample];
+            if(frame < boundary)
+            {
+               CHECK(delta == 0);
+            }
+            else
+            {
+               power[i] += value * value;
+               difference[i] += delta * delta;
+            }
+         }
+      }
+      frame += count;
+   }
+   for(size_t i = 0; i < takes.size(); ++i)
+   {
+      CHECK(power[i] > 0.5 * power[0] && power[i] < 2 * power[0]);
+      CHECK(difference[i] > 0.01 * power[0]);
+      CHECK(unda22_destroy(&takes[i]) == UNDA22_OK);
+   }
 }
 
 
@@ -194,8 +257,8 @@ void play_music()
    CHECK(unda22_start(engine, 22) == UNDA22_OK);
    CHECK(unda22_direct(engine, 97, &boundary) == UNDA22_INVALID_ARGUMENT);
    CHECK(unda22_direct(engine, UNDA22_HOLD, nullptr) == UNDA22_INVALID_ARGUMENT);
-   CHECK(unda22_direct(engine, UNDA22_HOLD, &boundary) == UNDA22_OK && boundary == 768000);
-   CHECK(unda22_direct(engine, UNDA22_FLOW, &boundary) == UNDA22_OK && boundary == 768000);
+   CHECK(unda22_direct(engine, UNDA22_HOLD, &boundary) == UNDA22_OK && boundary == 96000);
+   CHECK(unda22_direct(engine, UNDA22_FLOW, &boundary) == UNDA22_OK && boundary == 96000);
    CHECK(unda22_render(engine, full.data(), full.size(), frames) == UNDA22_OK);
    CHECK(unda22_event(engine) != 0);
    CHECK(unda22_reset(engine) == UNDA22_OK);
@@ -206,7 +269,7 @@ void play_music()
       offset += count;
    }
    CHECK(full == split);
-   CHECK(unda22_direct(engine, UNDA22_MOVE, &boundary) == UNDA22_OK && boundary == 1536000);
+   CHECK(unda22_direct(engine, UNDA22_MOVE, &boundary) == UNDA22_OK && boundary == 864000);
    float peak = 0;
    for(auto sample : full)
    {
@@ -254,6 +317,8 @@ void play_music()
  ******************************************************************************/
 int main()
 {
+   audible_directions(48000, 22);
+   audible_directions(96000, 712);
    reference_rate();
    lifetime_and_errors();
    continuous_and_independent();

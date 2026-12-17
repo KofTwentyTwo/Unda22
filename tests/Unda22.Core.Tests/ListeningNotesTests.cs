@@ -50,6 +50,22 @@ public sealed class ListeningNotesTests
 
 
 
+   /// <summary>A mid-phrase Move begins a full eight-bar response on the submitted bar.</summary>
+   [Theory]
+   [InlineData(48000u)]
+   [InlineData(96000u)]
+   public void FollowsTheNewDownbeat(uint rate)
+   {
+      var info = new PlaybackInfo { SourceRate = rate, Position = rate * 6 + 1, PhraseOrigin = 6 * rate, Answering = 1 };
+      var notes = ListeningNotes.From(info);
+      Assert.Equal("New bass and melody", notes.Now);
+      Assert.StartsWith("8 bars", notes.Next, StringComparison.Ordinal);
+      Assert.StartsWith("1 bar ", ListeningNotes.From(info with { Position = rate * 21 }).Next, StringComparison.Ordinal);
+      Assert.Equal(notes, ListeningNotes.From(info with { State = PlaybackState.Paused }));
+   }
+
+
+
    /// <summary>Native reference playback doubles the sample clock, preserving musical and visual time.</summary>
    [Fact]
    public void ReferenceClockKeepsTheSamePhrase()

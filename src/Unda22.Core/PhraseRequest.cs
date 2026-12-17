@@ -5,7 +5,7 @@
 
 namespace Unda22.Core;
 
-/// <summary>The planner consumes a single request on the next available phrase boundary.</summary>
+/// <summary>The planner consumes a single request on the next available bar boundary.</summary>
 public enum PhraseRequest : uint
 {
    None,

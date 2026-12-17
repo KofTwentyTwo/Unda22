@@ -140,6 +140,16 @@ class Arrangement
 
 
    /*******************************************************************************
+    ** Phrase control always reads intact phrases with a queued bar in reserve.
+    ******************************************************************************/
+   int next_bass() const noexcept
+   {
+      return queue_[read_].chord.bass;
+   }
+
+
+
+   /*******************************************************************************
     ** Revoice the next uncommitted phrase after the written opening. Keep its
     ** bass route and tension so no queued music or sounding note changes.
     ******************************************************************************/

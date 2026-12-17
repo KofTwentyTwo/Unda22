@@ -10,11 +10,13 @@
 
 #include <unda22/engine.h>
 
+#include <utility>
+
 namespace unda
 {
 /*******************************************************************************
- ** Cache the current eight bars. Holds and answers borrow the next phrase
- ** slot without discarding any of the underlying score or resetting voices.
+ ** Keep phrase decisions on the render thread. Only note choices change.
+ ** The sample clock, sounding voices and effects keep running.
  ******************************************************************************/
 class PhraseControl
 {
@@ -42,57 +44,130 @@ class PhraseControl
 
 
    /*******************************************************************************
-    ** Change direction only on the first beat of a complete phrase.
+    ** Cache one complete phrase. A hold echoes the last bar, then circles the
+    ** phrase. A move or a release starts a fresh phrase on this downbeat.
     ******************************************************************************/
    Bar next() noexcept
    {
-      const auto index = bar_ % phrase_.size();
-      if(bar_ && index == 0)
-      {
-         transition();
-      }
+      const auto action = bar_ ? std::exchange(pending_, UNDA22_CONTINUE) : UNDA22_CONTINUE;
       const auto current = bar_++;
-      if(held_)
+      if(action == UNDA22_HOLD && !held_)
       {
-         return ornament(phrase_[index], current);
+         held_ = true;
+         return echo(previous());
       }
-      phrase_[index] = answering_ ? answer_.write(360 + current, direction_) : written_.next();
-      return phrase_[index];
+      if(action == UNDA22_MOVE)
+      {
+         answer(current);
+         held_ = false;
+         cursor_ = 0;
+      }
+      if(action == UNDA22_FLOW && held_)
+      {
+         held_ = false;
+         cursor_ = phrase_.size();
+      }
+      if(cursor_ == phrase_.size())
+      {
+         if(!held_)
+         {
+            for(auto& bar : phrase_)
+            {
+               bar = written_.next();
+            }
+         }
+         cursor_ = 0;
+      }
+      const auto& bar = phrase_[cursor_++];
+      return held_ ? ornament(bar, current) : bar;
    }
 
  private:
    uint64_t seed_;
    Arrangement written_;
    Score answer_;
-   Direction direction_;
    std::array<Bar, 8> phrase_{};
+   size_t cursor_ = phrase_.size();
    uint64_t bar_ = 0;
    uint32_t pending_ = UNDA22_CONTINUE;
    bool held_ = false;
-   bool answering_ = false;
 
 
 
    /*******************************************************************************
-    ** Use a related progression and a contrasting theme at the outgoing
-    ** energy. One answer lasts exactly eight bars, then written flow resumes.
+    ** The cursor advances only after returning a bar. A hold echoes that bar.
     ******************************************************************************/
-   void transition() noexcept
+   const Bar& previous() const noexcept
    {
-      answering_ = pending_ == UNDA22_MOVE;
-      if(pending_ != UNDA22_CONTINUE)
+      return phrase_[cursor_ - 1];
+   }
+
+
+
+   /*******************************************************************************
+    ** Answer the last chord with a descending octave echo. Keep the original
+    ** bass, pad, drums and energy even if the last bar was a melodic rest.
+    ******************************************************************************/
+   static Bar echo(Bar bar) noexcept
+   {
+      const auto& shape = bar.chord.outline;
+      bar.lead = {};
+      bar.pluck = {};
+      bar.pluck[0] = shape[1] + 12;
+      bar.pluck[3] = shape[0] + 12;
+      bar.pluck[6] = shape[1];
+      bar.pluck[12] = shape[3];
+      return bar;
+   }
+
+
+
+   /*******************************************************************************
+    ** Start on a different bass root from both the outgoing chord and its
+    ** expected continuation. Give the new progression a syncopated upper
+    ** figure with a shorter response, leaving the last bar clear to resolve.
+    ******************************************************************************/
+   void answer(uint64_t current) noexcept
+   {
+      const auto& last = previous();
+      const auto next = cursor_ == phrase_.size() && !held_ ? written_.next_bass() : phrase_[cursor_ % 8].chord.bass;
+      const auto roll = choice(seed_, current, Lane::melody);
+      Direction direction;
+      direction.theme = (static_cast<uint32_t>(last.theme) + 1 + roll % 3) % 4;
+      direction.energy = last.energy;
+      direction.route = (roll / 3) % routes.size();
+      for(size_t i = 0; i < routes.size(); ++i)
       {
-         held_ = pending_ == UNDA22_HOLD;
-         pending_ = UNDA22_CONTINUE;
+         const auto root = harmony[routes[direction.route][0]].bass;
+         if(root != last.chord.bass && root != next)
+         {
+            break;
+         }
+         direction.route = (direction.route + 1) % routes.size();
       }
-      if(answering_)
+      // Alternate the accents when leaving another answer, including a held one.
+      const bool displaced = phrase_.front().pluck[2] != 0;
+      for(size_t i = 0; i < phrase_.size(); ++i)
       {
-         const auto& last = phrase_.back();
-         const auto roll = choice(seed_, bar_, Lane::melody);
-         direction_.theme = (static_cast<uint32_t>(last.theme) + 1 + roll % 3) % 4;
-         direction_.energy = last.energy;
-         direction_.route = (roll / 3) % 9;
-         direction_.phrase = static_cast<uint32_t>(bar_ / 8);
+         auto& bar = phrase_[i];
+         bar = answer_.write(360 + current / 8 * 8 + i, direction);
+         const auto& shape = bar.chord.outline;
+         bar.pluck = {};
+         if(i % 2 == 0)
+         {
+            bar.pluck[0] = shape[0] + 12;
+            bar.pluck[displaced ? 3 : 2] = shape[1] + 12;
+            bar.pluck[5] = shape[2];
+            bar.pluck[displaced ? 7 : 8] = shape[direction.theme % 2] + 12;
+            bar.pluck[displaced ? 10 : 11] = shape[1];
+            bar.pluck[14] = shape[3];
+         }
+         else if(i < 7)
+         {
+            bar.pluck[2] = shape[2];
+            bar.pluck[6] = shape[1];
+            bar.pluck[displaced ? 11 : 9] = shape[0];
+         }
       }
    }
 
@@ -108,6 +183,10 @@ class PhraseControl
       if(roll % 3 && bar.pluck[3] && bar.pluck[6])
       {
          std::swap(bar.pluck[3], bar.pluck[6]);
+      }
+      else if(roll % 3 && bar.pluck[3] && bar.pluck[5])
+      {
+         std::swap(bar.pluck[3], bar.pluck[5]);
       }
       else if(roll % 2 && bar.pluck[2] && bar.pluck[5])
       {

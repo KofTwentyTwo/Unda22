@@ -176,24 +176,33 @@ void aligned()
    }
    check(history.at(0) == 0 && history.at(1) == 0, "Stale visual event");
    check(history.at(76ULL * 6000) == 76 && history.at(76ULL * 6000 + 1) == 77, "Lookahead reached the screen");
+   check(!unda::Directions::can_render(95520, 191488, 1024, 48000), "Crossed the next unscheduled bar");
+   check(unda::Directions::can_render(96512, 191488, 1024, 48000), "A complete bar fits");
+   check(!unda::Directions::can_render(191040, 382976, 2048, 96000), "Crossed the reference-rate bar");
    unda::Directions controls;
    controls.post(UNDA22_HOLD);
    check(!controls.advance(0, nullptr, 0), "Ignored invalid control path");
    check(controls.advance(0, live, 48128), "Hold request");
-   for(unsigned i = 47; i < 751; ++i)
+   for(unsigned i = 47; i < 94; ++i)
    {
       check(unda22_render(live, block.data(), block.size(), 1024) == UNDA22_OK, "Render to first transition");
    }
-   check(controls.advance(768000, live, 769024) && !controls.held, "Advanced before submission");
+   check(controls.advance(96000, live, 96256) && !controls.held, "Advanced before submission");
    controls.post(UNDA22_MOVE);
    controls.post(UNDA22_MOVE);
-   check(controls.advance(768000, live, 769024) && !controls.held, "Changed committed buffer");
-   check(controls.advance(768001, live, 769024) && controls.held && controls.pending == UNDA22_MOVE, "Late move lost");
-   for(unsigned i = 751; i < 1501; ++i)
+   check(controls.advance(96000, live, 96256) && !controls.held, "Changed committed buffer");
+   check(controls.advance(96001, live, 96256) && controls.held && controls.pending == UNDA22_MOVE, "Late move lost");
+   for(unsigned i = 94; i < 188; ++i)
    {
       check(unda22_render(live, block.data(), block.size(), 1024) == UNDA22_OK, "Render into reply");
    }
-   check(controls.advance(1536001, live, 1537024) && !controls.held && !controls.pending, "Repeated move");
+   controls.acknowledge(192001);
+   check(!controls.held && !controls.pending, "Paused fade did not acknowledge Move");
+   check(controls.in_answer(192001, 48000) && controls.in_answer(959999, 48000) && !controls.in_answer(960000, 48000), "Answer duration");
+   check(controls.origin == 192000 && controls.answering, "Missing submitted answer");
+   controls.post(UNDA22_FLOW);
+   check(controls.advance(192001, live, 192512), "Cancel unused hold");
+   check(controls.advance(288001, live, 288768) && controls.origin == 192000 && controls.answering, "Cancellation reset the answer");
    unda22_destroy(&live);
    unda22_destroy(&offline);
 }
@@ -216,9 +225,9 @@ void hold_take()
    uint64_t boundary = 0;
    for(uint64_t i = 0; i < 960; ++i)
    {
-      if(i == 64 || i == 704)
+      if(i == 127 || i == 767)
       {
-         const bool holding = i == 64;
+         const bool holding = i == 127;
          check(unda22_direct(engine, holding ? UNDA22_HOLD : UNDA22_MOVE, &boundary) == UNDA22_OK, "Command rejected");
          check(boundary == (holding ? 768000u : 4608000u), "Wrong downbeat");
       }

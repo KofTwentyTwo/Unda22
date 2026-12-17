@@ -93,6 +93,24 @@ public sealed class PlaybackActivityTests
 
 
 
+   /// <summary>A Move at six seconds starts a new phrase clock through the return to flow.</summary>
+   [Fact]
+   public void LogsTurnsFromTheSubmittedMove()
+   {
+      var log = new Journal();
+      var activity = new PlaybackActivity(log);
+      var frame = new PlaybackInfo { SourceRate = 48000, Position = 288001, PhraseOrigin = 288000, Answering = 1 };
+      activity.Observe(frame, 20, 0);
+      Assert.Contains(log.Entries, entry => entry.Contains("New bass and melody", StringComparison.Ordinal));
+      int count = log.Entries.Count;
+      activity.Observe(frame with { Position = 768001 }, 20, 10000);
+      Assert.Equal(count, log.Entries.Count);
+      activity.Observe(frame with { Position = 1056001, Answering = 0 }, 20, 16000);
+      Assert.Contains("Phrase 2", log.Entries[^1], StringComparison.Ordinal);
+   }
+
+
+
    [Fact]
    public void ReportsChangesWithoutWritingEveryRefresh()
    {

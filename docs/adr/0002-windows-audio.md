@@ -16,6 +16,8 @@ After eight packets are ready, prime the endpoint with silence. On each event, c
 
 ## Route changes
 
+Player ABI 5 adds the submitted phrase origin and a flag for the eight-bar Move response. The UI uses the same frame clock as the device queue, including after a hold or pause. The producer stops before a block would extend the reserve past one bar, so a second command can still reach the next bar while the first waits for acknowledgement. Requests never rewrite rendered samples.
+
 The selected device ID stays private to the adapter. Player ABI 4 separates a deliberate Play from a media-key resume. A media request uses a single conditional transition from paused to playing on the same destination. A concurrent loss takes precedence. The endpoint worker retains the last approved ID across pause after it releases the client and unregisters callbacks. It checks that ID before activation and again after starting with silence. A missing approval or a different candidate on media resume returns device loss without sending music. Only an explicit Play can approve the current default. Recheck the default after subscribing. A different render default, missing endpoint, removal, timeout or [invalidated audio client](https://learn.microsoft.com/en-us/windows/win32/coreaudio/recovering-from-an-invalid-device-error) ends the attempt. A suspend notification also invalidates the attempt. Never automatically reopen on a newly connected device. The shell must explain the pause and offer intentional Play on the current output. Retain the unread frames, mix, seed, user gain and musical state. Frames already accepted by Windows might be lost at physical disconnect.
 
 ## Verification
