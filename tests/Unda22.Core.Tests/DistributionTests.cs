@@ -22,6 +22,7 @@ public sealed class DistributionTests
       Assert.Equal(expected, info.Id);
       Assert.Equal("https://git.kof22.com/KofTwentyTwo/Unda22", info.RepositoryUrl?.AbsoluteUri);
       Assert.Equal("https://kof22.com/", info.Website?.AbsoluteUri);
+      Assert.Equal("Endless music for your flow state.", info.Tagline);
       Assert.Contains("Blue Hour", info.Description, StringComparison.Ordinal);
       Assert.NotEmpty(info.Attributions);
       Assert.Equal(variable, info.DataDirectoryVariable);
