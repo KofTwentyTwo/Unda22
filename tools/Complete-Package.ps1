@@ -31,6 +31,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 Import-Module "$PSScriptRoot/Delivery.psm1" -Force
 Import-Module "$PSScriptRoot/WindowsPackage.psm1" -Force
 $release = Get-UndaRelease $Tag
+$msiVersion = Get-UndaMsiVersion $release
 if(!$Gitea -and $release.Channel -cne 'dev') { throw 'Local packaging requires a prerelease tag.' }
 if($env:AZURE_CLIENT_SECRET) { throw 'Keep signing credentials out of the packaging process.' }
 $root = (Get-Item -LiteralPath $Run).FullName
@@ -94,7 +95,7 @@ try
    & "$tools/vpk.exe" pack --packId $release.Id --packTitle $release.Title --packAuthors KofTwentyTwo `
       --packVersion $release.Version --channel $release.Channel --runtime win-x64 --packDir $publish --mainExe Unda22.exe `
       --icon "$publish/Assets/Brand/app.ico" --outputDir $artifacts --delta None `
-      --msi --instLocation PerUser --instLicense "$root/packing/License.md" --signTemplate $template --signExclude $exclude
+      --msi --msiVersion $msiVersion --instLocation PerUser --instLicense "$root/packing/License.md" --signTemplate $template --signExclude $exclude
 }
 finally
 {

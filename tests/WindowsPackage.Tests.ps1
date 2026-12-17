@@ -6,6 +6,47 @@ BeforeAll {
    Import-Module (Join-Path $PSScriptRoot '../tools/Delivery.psm1') -Force
 }
 
+Describe 'Windows Installer version ordering' {
+   BeforeAll {
+      Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force
+   }
+
+   It 'distinguishes the two development previews from legacy 1.0.0.0 using the first three fields' {
+      Get-UndaMsiVersion (Get-UndaRelease 'v1.0.0-alpha.0.8') | Should -BeExactly '1.0.8.0'
+      Get-UndaMsiVersion (Get-UndaRelease 'v1.0.0-alpha.0.9') | Should -BeExactly '1.0.9.0'
+   }
+
+   It 'keeps the stable channel independent and preserves <Tag>' -ForEach @(
+      @{ Tag = 'v1.0.0'; Expected = '1.0.0.0' }
+      @{ Tag = 'v2.3.4'; Expected = '2.3.4.0' }
+      @{ Tag = 'v255.255.65535'; Expected = '255.255.65535.0' }
+   ) {
+      Get-UndaMsiVersion (Get-UndaRelease $Tag) | Should -BeExactly $Expected
+   }
+
+   It 'orders the transitions across preview, alpha, beta, candidate, patch, minor and major' {
+      $previous = [version]'1.0.0'
+      foreach($tag in 'v1.0.0-alpha.0.1', 'v1.0.0-alpha.0.99', 'v1.0.0-alpha.1', 'v1.0.0-alpha.199',
+         'v1.0.0-beta.0.1', 'v1.0.0-beta.2', 'v1.0.0-beta.10', 'v1.0.0-beta.199', 'v1.0.0-rc.0.1',
+         'v1.0.0-rc.1', 'v1.0.0-rc.199', 'v1.0.1-alpha.0.1', 'v1.0.64-rc.199', 'v1.1.0-alpha.0.1',
+         'v1.255.64-rc.199', 'v2.0.0-alpha.0.1')
+      {
+         $current = [version](Get-UndaMsiVersion (Get-UndaRelease $tag))
+         $current.Build | Should -BeLessOrEqual 65535
+         $previous.CompareTo([version]$current.ToString(3)) | Should -Be -1 -Because $tag
+         $previous = [version]$current.ToString(3)
+      }
+   }
+
+   It 'rejects unrepresentable or ambiguous MSI version <_> before packing' -ForEach @(
+      'v256.1.1', 'v1.256.0', 'v1.0.65536', 'v999999999999999999999999999.0.0', 'v1.0.65-alpha.1',
+      'v1.0.0-rc.0.100', 'v1.0.0-beta.200', 'v1.0.0-alpha.0', 'v1.0.0-alpha.0.0',
+      'v1.0.0-alpha.1.1', 'v1.0.0-Alpha.1', 'v1.0.0-nightly.1'
+   ) {
+      { Get-UndaMsiVersion (Get-UndaRelease $_) } | Should -Throw '*MSI version*'
+   }
+}
+
 Describe 'Desktop output isolation' {
    BeforeAll {
       Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force

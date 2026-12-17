@@ -20,6 +20,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Import-Module "$PSScriptRoot/PackageInventory.psm1" -Scope Local
+Import-Module "$PSScriptRoot/WindowsPackage.psm1" -Scope Local
 
 
 
@@ -42,7 +43,53 @@ function Read-InstallerTable
          Write-Output -NoEnumerate -InputObject $values
       }
    }
-   finally { $null = $view.Close() }
+   finally
+   {
+      $null = $view.Close()
+      $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Check the pinned per-channel upgrade family and both interactive and quiet paths.
+#>
+function Assert-InstallerUpgrade
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [hashtable]$Properties)
+
+   $code = $Properties.UpgradeCode
+   $version = $Properties.ProductVersion
+   $secure = $Properties.SecureCustomProperties.Split(';')
+   # WiX migrates earlier versions (1) and only detects newer ones (2).
+   # Both bounds are exclusive so the installed product can enter maintenance.
+   $rules = @(foreach($row in Read-InstallerTable 'SELECT * FROM `Upgrade`') { $row -join '|' })
+   if($rules.Count -ne 2 -or $rules -cnotcontains "$code||$version|1033|1||WIX_UPGRADE_DETECTED" -or
+      $rules -cnotcontains "$code|$version||1033|2||WIX_DOWNGRADE_DETECTED" -or
+      $secure -cnotcontains 'WIX_UPGRADE_DETECTED' -or $secure -cnotcontains 'WIX_DOWNGRADE_DETECTED')
+   {
+      throw 'Incorrect MSI upgrade rules.'
+   }
+   $conditions = @(Read-InstallerTable 'SELECT * FROM `LaunchCondition`')
+   if(!$conditions.Where({ $_[0] -ceq 'NOT WIX_DOWNGRADE_DETECTED' }).Count)
+   {
+      throw 'Missing MSI downgrade protection.'
+   }
+
+   foreach($table in 'InstallUISequence', 'InstallExecuteSequence')
+   {
+      $steps = @('FindRelatedProducts', 'LaunchConditions')
+      if($table -ceq 'InstallExecuteSequence') { $steps += 'InstallValidate', 'RemoveExistingProducts', 'InstallInitialize' }
+      $query = 'SELECT `Action`, `Condition`, `Sequence` FROM `' + $table + '` ORDER BY `Sequence`'
+      $found = @(foreach($row in Read-InstallerTable $query)
+         {
+            if($row[0] -cin $steps -and !$row[1] -and [int]$row[2] -gt 0) { $row[0] }
+         })
+      if(($found -join ',') -cne ($steps -join ',')) { throw "Incorrect MSI upgrade sequence in $table." }
+   }
 }
 
 
@@ -67,15 +114,21 @@ function Assert-InstallerIdentity
       RustMainExeFileName   = 'Unda22.exe'
       RustStubFileName      = "$($Product.Title).exe"
       RustAppVersion        = $Product.Version
-      ProductVersion        = ($Product.Version.Split('-')[0] + '.0')
+      ProductLanguage       = '1033'
+      # Velopack 1.2.161 uses UUIDv5 in the OID namespace with "<packId>:UpgradeCode".
+      UpgradeCode           = $Product.Channel -ceq 'dev' ? '{24519B28-6524-5C31-91FC-013B7AA1F053}' : '{B490E715-B121-5179-8062-79E9A0A725AC}'
    }
    foreach($key in $identity.Keys)
    {
       if($properties[$key] -cne $identity[$key]) { throw "Incorrect MSI property $key." }
    }
+   if($properties.ProductVersion -cne (Get-UndaMsiVersion $Product)) { throw 'Incorrect MSI property ProductVersion.' }
+   Assert-InstallerUpgrade -Properties $properties
    $summary = $database.SummaryInformation(0)
-   if($summary.Property(7) -cnotlike 'x64;*' -or $properties.ContainsKey('ALLUSERS') -or
-      [guid]::Parse($properties.ProductCode) -eq [guid]::Empty -or [guid]::Parse($properties.UpgradeCode) -eq [guid]::Empty)
+   try { $platform = $summary.Property(7) }
+   finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($summary) }
+   if($platform -cnotlike 'x64;*' -or $properties.ContainsKey('ALLUSERS') -or
+      [guid]::Parse($properties.ProductCode) -eq [guid]::Empty)
    {
       throw 'Expected a per-user x64 installer.'
    }
@@ -159,23 +212,35 @@ function Export-InstallerCabinet
             $output.Write($block, 0, $size)
          }
       }
-      finally { $output.Dispose() }
+      finally
+      {
+         $output.Dispose()
+         $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($record)
+      }
    }
-   finally { $null = $view.Close() }
+   finally
+   {
+      $null = $view.Close()
+      $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)
+   }
 }
 
 
 
 $expected = Get-UndaMsiEntry -Archive $Portable
 $installer = New-Object -ComObject WindowsInstaller.Installer
-$database = $installer.OpenDatabase($Msi.FullName, 0)
-Assert-InstallerIdentity -Product $Release
-$map = Get-InstallerFileMap
 $temp = [IO.Directory]::CreateTempSubdirectory('unda22-msi-')
 try
 {
    $cab = Join-Path $temp.FullName 'app.cab'
-   Export-InstallerCabinet -Destination $cab
+   $database = $installer.OpenDatabase($Msi.FullName, 0)
+   try
+   {
+      Assert-InstallerIdentity -Product $Release
+      $map = Get-InstallerFileMap
+      Export-InstallerCabinet -Destination $cab
+   }
+   finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($database) }
    $expand = Join-Path ([Environment]::SystemDirectory) 'expand.exe'
    # Only extract opaque, unique WiX keys that have already been mapped to known files.
    $listed = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -192,7 +257,7 @@ try
       $digest = (Get-FileHash -LiteralPath (Join-Path $temp.FullName $id)).Hash
       if($digest -cne $expected[$map[$id]]) { throw "MSI payload mismatch for $($map[$id])." }
    }
-   Write-Output "Verified the per-user x64 MSI identity, license and all $($map.Count) embedded files."
+   Write-Output "Verified the per-user x64 MSI identity, upgrade rules, license and all $($map.Count) embedded files."
 }
 finally
 {

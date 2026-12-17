@@ -24,6 +24,7 @@ Import-Module (Join-Path $PSScriptRoot 'Delivery.psm1') -Force
 $release = Get-UndaRelease -Tag $Tag
 Import-Module "$PSScriptRoot/WindowsPackage.psm1" -Force
 if(!$Gitea -and $release.Channel -cne 'dev') { throw 'Local packaging requires a prerelease tag.' }
+$null = Get-UndaMsiVersion $release
 if($env:AZURE_CLIENT_SECRET) { throw 'Keep signing credentials out of the build process.' }
 Import-Module (Get-UndaSigningModule $SigningModule) -Scope Local
 $origin = Get-UndaPackageOrigin -Tag $Tag -Gitea:$Gitea

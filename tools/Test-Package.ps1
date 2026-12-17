@@ -87,6 +87,48 @@ try
       if($_.Exception.Message -cne 'Incorrect MSI property RustAppVersion.') { throw }
    }
 
+   # Corrupt only private copies of the generated MSI. The verifier must reject each for its specific defect.
+   $installer = New-Object -ComObject WindowsInstaller.Installer
+   $cases = [ordered]@{
+      'UPDATE `Property` SET `Value`=''0.0.0.0'' WHERE `Property`=''ProductVersion'''  = 'Incorrect MSI property ProductVersion.'
+      'DELETE FROM `Upgrade`'                                                          = 'Incorrect MSI upgrade rules.'
+      'DELETE FROM `LaunchCondition`'                                                  = 'Missing MSI downgrade protection.'
+      'DELETE FROM `InstallUISequence` WHERE `Action`=''FindRelatedProducts'''         = 'Incorrect MSI upgrade sequence in InstallUISequence.'
+      'DELETE FROM `InstallExecuteSequence` WHERE `Action`=''RemoveExistingProducts''' = 'Incorrect MSI upgrade sequence in InstallExecuteSequence.'
+   }
+   foreach($case in $cases.GetEnumerator())
+   {
+      $copy = Copy-Item -LiteralPath $msi.FullName -Destination "$run/$([guid]::NewGuid()).msi" -PassThru
+      try
+      {
+         $database = $installer.OpenDatabase($copy.FullName, 1)
+         try
+         {
+            $view = $database.OpenView($case.Key)
+            try { $null = $view.Execute() }
+            finally
+            {
+               $null = $view.Close()
+               $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)
+            }
+            $null = $database.Commit()
+         }
+         finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($database) }
+
+         try
+         {
+            & "$PSScriptRoot/Test-MsiPackage.ps1" -Msi $copy -Portable $portable -Release $release
+            throw "Accepted a damaged MSI. Expected $($case.Value)"
+         }
+         catch
+         {
+            if($_.Exception.Message -cne $case.Value) { throw }
+         }
+      }
+      finally { Remove-Item -LiteralPath $copy.FullName -Force }
+   }
+   Write-Output 'Rejected a stale MSI version and broken upgrade rules, downgrade protection and installation sequences.'
+
    # Compare the real cabinet to an independently altered copy of the same portable release.
    $changed = Join-Path $run 'mismatched.zip'
    Copy-Item -LiteralPath $portable.FullName -Destination $changed
