@@ -25,7 +25,7 @@ A media key can resume playback on the same output. After sleep or a change of o
 
 ### Installation and recovery
 
-Use the installer for a per-user installation. For portable use, extract the whole ZIP and open the launcher in its root. Both forms share settings on the same channel. Development and stable builds use separate profiles.
+Choose either the full Windows Installer package (`.msi`) or Setup for a per-user installation. Both include the runtime and support offline listening. Install one format per channel. For portable use, extract the whole ZIP and open the launcher in its root. All three forms share settings on the same channel. Development and stable builds use separate profiles.
 
 A signed installed player can show **Check for updates** in Settings and notification area. Use your own read-only token for the private Unda22 repository on git.kof22.com. Unda22 uses it for this check only. Choose **Download** to verify a new release while you listen. Choose **Later** to discard it, or **Restart and install** to end this session and apply it. You can always listen offline.
 

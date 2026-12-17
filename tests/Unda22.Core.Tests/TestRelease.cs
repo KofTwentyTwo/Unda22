@@ -57,6 +57,7 @@ internal sealed class TestRelease : HttpMessageHandler
          "Unda22-1.1.0-full.cdx.json", "Unda22-1.1.0.build.json",
          "Unda22-1.1.0-setup.cdx.sigstore.json", "Unda22-1.1.0-portable.cdx.sigstore.json",
          "Unda22-1.1.0-full.cdx.sigstore.json", "Unda22-1.1.0-provenance.sigstore.json",
+         "Unda22-stable.msi", "Unda22-1.1.0-msi.cdx.json", "Unda22-1.1.0-msi.cdx.sigstore.json",
          "Unda22-1.1.0.md", "THIRD-PARTY-NOTICES.txt"];
       foreach(string file in files)
       {
@@ -128,6 +129,7 @@ internal sealed class TestRelease : HttpMessageHandler
             "Unda22.dev-1.0.0-beta.2-full.cdx.json", "Unda22.dev-1.0.0-beta.2.build.json",
             "Unda22.dev-1.0.0-beta.2-setup.cdx.sigstore.json", "Unda22.dev-1.0.0-beta.2-portable.cdx.sigstore.json",
             "Unda22.dev-1.0.0-beta.2-full.cdx.sigstore.json", "Unda22.dev-1.0.0-beta.2-provenance.sigstore.json",
+            "Unda22.dev-dev.msi", "Unda22.dev-1.0.0-beta.2-msi.cdx.json", "Unda22.dev-1.0.0-beta.2-msi.cdx.sigstore.json",
             "Unda22.dev-1.0.0-beta.2.md", "THIRD-PARTY-NOTICES.txt"];
          foreach(string name in names)
          {

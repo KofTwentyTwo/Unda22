@@ -71,7 +71,41 @@ try
    $run = $received.Run
    [ordered]@{ tag = $Tag; application = $digest; distribution = $packed } | ConvertTo-Json | Set-Content -LiteralPath "$run/transfer.json"
    Write-Output 'Verified both private transfers in fresh verification, packaging and publication workspaces.'
-   $setup, $portable, $full, $feed = Get-UndaPayload -Release $release -Directory "$run/artifacts"
+   $setup, $portable, $full, $feed, $msi = Get-UndaPayload -Release $release -Directory "$run/artifacts"
+
+   # Even an intact package must not pass for another prerelease of the same numeric version.
+   $other = $release.PSObject.Copy()
+   $other.Version = "$($release.Version).1"
+   try
+   {
+      & "$PSScriptRoot/Test-MsiPackage.ps1" -Msi $msi -Portable $portable -Release $other
+      throw 'Accepted an incorrect MSI prerelease.'
+   }
+   catch
+   {
+      if($_.Exception.Message -cne 'Incorrect MSI property RustAppVersion.') { throw }
+   }
+
+   # Compare the real cabinet to an independently altered copy of the same portable release.
+   $changed = Join-Path $run 'mismatched.zip'
+   Copy-Item -LiteralPath $portable.FullName -Destination $changed
+   $zip = [IO.Compression.ZipFile]::Open($changed, [IO.Compression.ZipArchiveMode]::Update)
+   try
+   {
+      $zip.GetEntry('current/Unda22.exe').Delete()
+      $null = $zip.CreateEntry('current/Unda22.exe')
+   }
+   finally { $zip.Dispose() }
+   try
+   {
+      & "$PSScriptRoot/Test-MsiPackage.ps1" -Msi $msi -Portable (Get-Item -LiteralPath $changed) -Release $release
+      throw 'Accepted different player bytes in the MSI and portable release.'
+   }
+   catch
+   {
+      if($_.Exception.Message -cne 'MSI payload mismatch for current/Unda22.exe.') { throw }
+   }
+   finally { Remove-Item -LiteralPath $changed -Force }
 
    # Exercise the production verifier on the actual unsigned rehearsal. An unrelated failure is fatal.
    Import-Module $SigningModule -Scope Local
@@ -124,10 +158,10 @@ try
       if($_.Exception.Message -cne 'Invalid CycloneDX 1.6 inventory in invalid-inventory.json.') { throw }
    }
 
-   $assets = @($setup, $portable, $full, $feed) + @(Get-UndaEvidence $release "$run/evidence" (git rev-parse HEAD))
+   $assets = @($setup, $portable, $full, $feed, $msi) + @(Get-UndaEvidence $release "$run/evidence" (git rev-parse HEAD))
    $assets += @(& "$PSScriptRoot/Test-LocalAttestation.ps1" -Run $run -Tag $Tag)
-   if($assets.Count -ne 14) { throw 'Missing attestation files in the local distribution.' }
-   Write-Output 'Verified four Cosign attestations. Rejected an unrelated key, hosted replay and damaged signature.'
+   if($assets.Count -ne 17) { throw 'Missing attestation files in the local distribution.' }
+   Write-Output 'Verified five Cosign attestations. Rejected an unrelated key, hosted replay and damaged signature.'
    $download = (New-Item -ItemType Directory -Path "$run/download").FullName
    foreach($asset in $assets)
    {

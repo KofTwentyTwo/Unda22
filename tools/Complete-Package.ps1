@@ -90,9 +90,11 @@ try
    # The pinned packager quotes {{file}}. Adding quotes splits the dev stub at its first space.
    $template = 'pwsh -NoProfile -NonInteractive -File "' + $PSScriptRoot + '\Invoke-PackageHook.ps1" -FilePath {{file}}'
    $exclude = '(?i)[\\/](?!(?:Squirrel\.exe|.*_ExecutionStub\.exe)$)[^\\/]+$'
+   Copy-Item -LiteralPath "$PSScriptRoot/../LICENSE" -Destination "$root/packing/License.md"
    & "$tools/vpk.exe" pack --packId $release.Id --packTitle $release.Title --packAuthors KofTwentyTwo `
       --packVersion $release.Version --channel $release.Channel --runtime win-x64 --packDir $publish --mainExe Unda22.exe `
-      --icon "$publish/Assets/Brand/app.ico" --outputDir $artifacts --delta None --signTemplate $template --signExclude $exclude
+      --icon "$publish/Assets/Brand/app.ico" --outputDir $artifacts --delta None `
+      --msi --instLocation PerUser --instLicense "$root/packing/License.md" --signTemplate $template --signExclude $exclude
 }
 finally
 {
@@ -105,17 +107,18 @@ $payload = @(Get-UndaPayload -Release $release -Directory $artifacts)
 New-UndaInventory -Run $root -Release $release -Payload $payload
 $evidence = @(Get-UndaEvidence -Release $release -Directory "$root/evidence" -Revision $origin.revision)
 & "$PSScriptRoot/Assert-InventorySchema.ps1" -Path $evidence.Where({ $_.Name -clike '*.cdx.json' }).FullName
-Write-Output 'Validated all three CycloneDX 1.6 inventories against the pinned schema.'
+Write-Output 'Validated all four CycloneDX 1.6 inventories against the pinned schema.'
 if($Gitea)
 {
    & "$PSScriptRoot/Test-SignedPackage.ps1" -Run $root -Tag $Tag -SigningModule $SigningModule -ExpectedSubject $ExpectedSubject
 }
 else
 {
-   $setup, $portable, $full, $feed = $payload
-   Assert-UndaHelperDigest -Run $root -Release $release -Installer $setup.FullName -Portable $portable.FullName -Full $full.FullName
+   $setup, $portable, $full, $feed, $msi = $payload
+   Assert-UndaHelperDigest -Run $root -Release $release -Installer $setup.FullName -Portable $portable.FullName -Full $full.FullName -Msi $msi.FullName
    & "$PSScriptRoot/Assert-PackageBytes.ps1" -PublishDirectory $publish -PortableArchive $portable.FullName `
       -FullPackage $full.FullName -PackageId $release.Id -Version $release.Version
+   & "$PSScriptRoot/Test-MsiPackage.ps1" -Msi $msi -Portable $portable -Release $release
    Assert-VelopackInstallerPayload -Installer $setup.FullName -FullPackage $full.FullName
    Write-Output "Verified hook receipts for the unsigned $($feed.Name) rehearsal."
 }

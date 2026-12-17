@@ -141,7 +141,29 @@ function Get-ArchiveDigest
 
 <#
 .SYNOPSIS
-Describe the three compiled downloads. Setup embeds the exact full archive checked by the installer gate.
+Map the portable archive to the files installed by the single embedded MSI cabinet.
+#>
+function Get-UndaMsiEntry
+{
+   [CmdletBinding(DefaultParameterSetName = 'Archive')]
+   [OutputType([Collections.Generic.Dictionary[string, string]])]
+   param(
+      [Parameter(Mandatory, ParameterSetName = 'Archive')] [IO.FileInfo]$Archive,
+      [Parameter(Mandatory, ParameterSetName = 'Entries')] [Collections.Generic.Dictionary[string, string]]$Entries
+   )
+
+   if($Archive) { $Entries = Get-ArchiveDigest $Archive }
+   $installed = [Collections.Generic.Dictionary[string, string]]::new($Entries, [StringComparer]::Ordinal)
+   if(!$installed.Remove('.portable')) { throw 'Missing portable package marker.' }
+   $installed.Add('.msi-installed', [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([byte[]]::new(0))))
+   return $installed
+}
+
+
+
+<#
+.SYNOPSIS
+Describe the four compiled downloads. Setup embeds the exact full archive checked by the installer gate.
 #>
 function Get-InventorySubject
 {
@@ -154,7 +176,11 @@ function Get-InventorySubject
    $embedded = [Collections.Generic.Dictionary[string, string]]::new($updateFiles, [StringComparer]::Ordinal)
    $embedded.Add($full.Name, (Get-FileHash -LiteralPath $full.FullName).Hash)
    @{ kind = 'setup'; file = $setup; prefix = 'lib/app/'; entries = $embedded }
-   @{ kind = 'portable'; file = $portable; prefix = 'current/'; entries = Get-ArchiveDigest $portable }
+   $entries = Get-ArchiveDigest $portable
+   @{ kind = 'portable'; file = $portable; prefix = 'current/'; entries = $entries }
+   # The installer verifier checks these entries against the embedded MSI cabinet.
+   $installed = Get-UndaMsiEntry -Entries $entries
+   @{ kind = 'msi'; file = $Payload[4]; prefix = 'current/'; entries = $installed }
    @{ kind = 'full'; file = $full; prefix = 'lib/app/'; entries = $updateFiles }
 }
 
@@ -338,4 +364,4 @@ function Assert-UndaInventory
    }
 }
 
-Export-ModuleMember -Function Read-UndaPackageRestore, Get-UndaNativeOwner, New-UndaInventory, Assert-UndaInventory
+Export-ModuleMember -Function Get-UndaMsiEntry, Read-UndaPackageRestore, Get-UndaNativeOwner, New-UndaInventory, Assert-UndaInventory

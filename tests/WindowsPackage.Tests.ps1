@@ -54,6 +54,8 @@ Describe 'Velopack signing boundary' {
       Set-Content -LiteralPath "$scratch/Squirrel.exe" -Value 'updater'
       Get-UndaHelper -Run $root -Release $release -File "$scratch/Squirrel.exe" | Should -BeExactly 'updater'
       $stable = Get-UndaRelease 'v1.0.0'
+      Set-Content -LiteralPath "$root/packing/temp.1/Unda22-stable.msi" -Value 'msi'
+      Get-UndaHelper -Run $root -Release $stable -File "$root/packing/temp.1/Unda22-stable.msi" | Should -BeExactly 'msi'
       Set-Content -LiteralPath "$root/packing/temp.1/Unda22-stable-Setup.exe" -Value 'setup'
       Get-UndaHelper -Run $root -Release $stable -File "$root/packing/temp.1/Unda22-stable-Setup.exe" | Should -BeExactly 'installer'
    }
@@ -110,7 +112,7 @@ Describe 'Velopack signing boundary' {
 
    It 'accepts only the same launcher and updater in the full package and the portable archive' {
       $null = New-Item -ItemType Directory -Path "$root/hooks", "$root/portable", "$root/full/lib/app"
-      foreach($name in 'launcher', 'updater', 'installer')
+      foreach($name in 'launcher', 'updater', 'installer', 'msi')
       {
          Set-Content -LiteralPath "$root/$name" -Value $name
          $hash = (Get-FileHash -LiteralPath "$root/$name").Hash
@@ -124,6 +126,7 @@ Describe 'Velopack signing boundary' {
          Run       = $root
          Release   = $release
          Installer = "$root/installer"
+         Msi       = "$root/msi"
          Portable  = "$root/portable.zip"
          Full      = "$root/full.nupkg"
       }
@@ -143,6 +146,9 @@ Describe 'Velopack signing boundary' {
          $inputs[$part] = $original
          [IO.File]::WriteAllBytes($file, $bytes)
       }
+      Set-Content -LiteralPath $inputs.Msi -Value 'changed'
+      { Assert-UndaHelperDigest @inputs } | Should -Throw '*MSI changed*'
+      Set-Content -LiteralPath $inputs.Msi -Value 'msi'
       Set-Content -LiteralPath $inputs.Installer -Value 'changed'
       { Assert-UndaHelperDigest @inputs } | Should -Throw '*Installer changed*'
       Set-Content -LiteralPath "$root/hooks/unexpected" -Value 'extra'

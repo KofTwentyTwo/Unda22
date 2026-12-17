@@ -202,6 +202,7 @@ function Get-UndaHelper
    }
    if($relative -ceq 'PreprocessPackDirWin/Squirrel.exe') { return 'updater' }
    if($relative -ceq "PreprocessPackDirWin/$($Release.Title)_ExecutionStub.exe") { return 'launcher' }
+   if($relative -ceq "$($Release.Id)-$($Release.Channel).msi") { return 'msi' }
    if($relative -ceq "$($Release.Id)-$($Release.Channel)-Setup.exe") { return 'installer' }
    throw 'Unexpected Velopack signing target.'
 }
@@ -250,20 +251,22 @@ function Assert-UndaHelperDigest
       [Parameter(Mandatory)] [string]$Run,
       [Parameter(Mandatory)] [psobject]$Release,
       [Parameter(Mandatory)] [string]$Installer,
+      [Parameter(Mandatory)] [string]$Msi,
       [Parameter(Mandatory)] [string]$Portable,
       [Parameter(Mandatory)] [string]$Full
    )
 
    $hashes = @{}
    $folder = Join-Path $Run 'hooks'
-   if(@(Get-ChildItem -LiteralPath $folder -Force).Count -ne 3) { throw 'Incomplete Velopack signing receipts.' }
-   foreach($kind in 'launcher', 'updater', 'installer')
+   if(@(Get-ChildItem -LiteralPath $folder -Force).Count -ne 4) { throw 'Incomplete Velopack signing receipts.' }
+   foreach($kind in 'launcher', 'updater', 'installer', 'msi')
    {
       $hash = Get-Content -LiteralPath "$folder/$kind.sha256" -Raw
       if($hash -cnotmatch '\A[0-9A-F]{64}\z') { throw "Invalid signing receipt for $kind." }
       $hashes[$kind] = $hash
    }
    if((Get-FileHash -LiteralPath $Installer).Hash -cne $hashes.installer) { throw 'Installer changed after the signing hook.' }
+   if((Get-FileHash -LiteralPath $Msi).Hash -cne $hashes.msi) { throw 'MSI changed after the signing hook.' }
    foreach($path in $Portable, $Full)
    {
       $archive = [IO.Compression.ZipFile]::OpenRead($path)

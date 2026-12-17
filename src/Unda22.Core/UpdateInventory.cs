@@ -36,6 +36,7 @@ internal sealed class UpdateInventory
       _full = $"{stem}-{installed.Channel}-full.nupkg";
       var expected = new HashSet<string>(StringComparer.Ordinal)
       {
+         $"{prefix}.msi", $"{stem}-msi.cdx.json", $"{stem}-msi.cdx.sigstore.json",
          _setup, _full, $"{prefix}-Portable.zip", $"releases.{installed.Channel}.json",
          $"{stem}-setup.cdx.json", $"{stem}-portable.cdx.json", $"{stem}-full.cdx.json",
          $"{stem}-setup.cdx.sigstore.json", $"{stem}-portable.cdx.sigstore.json",

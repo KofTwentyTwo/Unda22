@@ -85,6 +85,9 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
    [InlineData("setup.cdx.json")]
    [InlineData("portable.cdx.json")]
    [InlineData("full.cdx.json")]
+   [InlineData("msi.cdx.json")]
+   [InlineData("msi.cdx.sigstore.json")]
+   [InlineData("msi")]
    [InlineData("setup.cdx.sigstore.json")]
    [InlineData("portable.cdx.sigstore.json")]
    [InlineData("full.cdx.sigstore.json")]
@@ -92,7 +95,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
    public async Task RequiresEveryInventoryAndAttestation(string suffix)
    {
       using var server = new TestRelease();
-      string name = $"Unda22-1.1.0-{suffix}";
+      string name = suffix is "msi" ? "Unda22-stable.msi" : $"Unda22-1.1.0-{suffix}";
       server.Assets.Remove(server.Assets.Single(asset => string.Equals(asset!["name"]!.GetValue<string>(), name, StringComparison.Ordinal)));
       server.Seal();
       using var feed = new UpdateFeed(server);

@@ -426,7 +426,7 @@ Describe 'Feed and package inventory' {
       $null = New-Item -Path $script:Root -ItemType Directory
       $script:Version = Get-UndaRelease 'v1.0.0-rc.1'
       $file = 'Unda22.dev-1.0.0-rc.1-dev-full.nupkg'
-      foreach($name in $file, 'Unda22.dev-dev-Setup.exe', 'Unda22.dev-dev-Portable.zip', 'RELEASES-dev', 'assets.dev.json')
+      foreach($name in $file, 'Unda22.dev-dev-Setup.exe', 'Unda22.dev-dev-Portable.zip', 'Unda22.dev-dev.msi', 'RELEASES-dev', 'assets.dev.json')
       {
          Set-Content -LiteralPath (Join-Path $script:Root $name) -Value 'fixture'
       }
@@ -444,7 +444,12 @@ Describe 'Feed and package inventory' {
    }
 
    It 'selects only the four transport assets from an exact build' {
-      (Get-UndaPayload -Release $script:Version -Directory $script:Root).Count | Should -Be 4
+      (Get-UndaPayload -Release $script:Version -Directory $script:Root).Count | Should -Be 5
+   }
+
+   It 'rejects a missing Windows Installer package' {
+      Remove-Item -LiteralPath "$script:Root/Unda22.dev-dev.msi"
+      { Get-UndaPayload $script:Version $script:Root } | Should -Throw '*inventory*'
    }
 
    It 'rejects a stale or unverified delta' {

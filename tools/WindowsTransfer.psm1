@@ -50,9 +50,9 @@ function Assert-TransferContent
    Assert-UndaCatalog -Run $Run -BeforeSigning:(!$Distribution)
    if($Distribution)
    {
-      $setup, $portable, $full, $feed = Get-UndaPayload -Release $Release -Directory "$Run/artifacts"
+      $setup, $portable, $full, $feed, $msi = Get-UndaPayload -Release $Release -Directory "$Run/artifacts"
       $null = Get-UndaEvidence -Release $Release -Directory "$Run/evidence" -Revision $Revision
-      Assert-UndaHelperDigest -Run $Run -Release $Release -Installer $setup.FullName -Portable $portable.FullName -Full $full.FullName
+      Assert-UndaHelperDigest -Run $Run -Release $Release -Installer $setup.FullName -Portable $portable.FullName -Full $full.FullName -Msi $msi.FullName
    }
 }
 
@@ -274,7 +274,7 @@ function Test-StagedLibrary
    {
       $graphics = $type -eq 'Graphics'
       $framework = $graphics ? 'net10.0-windows' : 'net10.0'
-      $minimum = $graphics ? 10 : 121
+      $minimum = $graphics ? 38 : 137
       $assembly = "Unda22.$type.Tests"
       $bin = Join-Path $tests $type
       Copy-Item -LiteralPath "$PSScriptRoot/../tests/$assembly/bin/Release/$framework" -Destination $bin -Recurse

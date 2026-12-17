@@ -49,7 +49,7 @@ function Get-UndaPayload
    $prefix = "$($Release.Id)-$channel"
    $full = "$($Release.Id)-$($Release.Version)-$channel-full.nupkg"
    $feed = "releases.$channel.json"
-   $files = @("$prefix-Setup.exe", "$prefix-Portable.zip", $full, $feed)
+   $files = @("$prefix-Setup.exe", "$prefix-Portable.zip", $full, $feed, "$prefix.msi")
    $expected = $files + @("assets.$channel.json", "RELEASES-$channel")
    $found = @(Get-ChildItem -Force -LiteralPath $Directory)
    if($found.Count -ne $expected.Count -or $found.Where({
@@ -645,7 +645,7 @@ function Get-UndaEvidence
    )
 
    $stem = "$($Release.Id)-$($Release.Version)"
-   $names = @("$stem-setup.cdx.json", "$stem-portable.cdx.json", "$stem-full.cdx.json",
+   $names = @("$stem-setup.cdx.json", "$stem-portable.cdx.json", "$stem-full.cdx.json", "$stem-msi.cdx.json",
       "$stem.build.json", "$stem.md", 'THIRD-PARTY-NOTICES.txt')
    $files = @(Get-ChildItem -LiteralPath $Directory -Force)
    if($files.Count -ne $names.Count -or $files.Where({

@@ -40,12 +40,13 @@ Assert-UndaCatalog $root
    Assert-WindowsSigningManifest -ManifestPath $Path -ExpectedSubject $Subject
 } $manifest $ExpectedSubject
 
-$setup, $portable, $full, $feed = Get-UndaPayload -Release $release -Directory $artifacts
-Assert-WindowsSignature -Files @($setup.FullName) -ExpectedSubject $ExpectedSubject
+$setup, $portable, $full, $feed, $msi = Get-UndaPayload -Release $release -Directory $artifacts
+Assert-WindowsSignature -Files @($setup.FullName, $msi.FullName) -ExpectedSubject $ExpectedSubject
+& "$PSScriptRoot/Test-MsiPackage.ps1" -Msi $msi -Portable $portable -Release $release
 Assert-VelopackInstallerPayload -Installer $setup.FullName -FullPackage $full.FullName
 & "$PSScriptRoot/Assert-PackageBytes.ps1" -PublishDirectory "$root/app" -PortableArchive $portable.FullName `
    -FullPackage $full.FullName -PackageId $release.Id -Version $release.Version
-Assert-UndaHelperDigest -Run $root -Release $release -Installer $setup.FullName -Portable $portable.FullName -Full $full.FullName
+Assert-UndaHelperDigest -Run $root -Release $release -Installer $setup.FullName -Portable $portable.FullName -Full $full.FullName -Msi $msi.FullName
 Assert-WindowsDistribution -Directory $artifacts -ManifestPath $manifest -ExpectedSubject $ExpectedSubject
 
 # The development launcher has a branded name distinct from the main executable.

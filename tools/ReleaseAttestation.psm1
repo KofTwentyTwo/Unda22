@@ -68,7 +68,7 @@ function Get-UndaAttestationPlan
       }
       $invocation = "$repository/actions/runs/$WorkflowRun"
    }
-   if($Assets.Count -ne 10) { throw 'Expected ten primary release files.' }
+   if($Assets.Count -ne 12) { throw 'Expected twelve primary release files.' }
    $byName = [Collections.Generic.Dictionary[string, IO.FileInfo]]::new([StringComparer]::Ordinal)
    foreach($asset in $Assets) { $byName.Add($asset.Name, $asset) }
    [string[]]$names = $byName.Keys
@@ -104,6 +104,7 @@ function Get-UndaAttestationPlan
       setup    = "$($Release.Id)-$($Release.Channel)-Setup.exe"
       portable = "$($Release.Id)-$($Release.Channel)-Portable.zip"
       full     = "$stem-$($Release.Channel)-full.nupkg"
+      msi      = "$($Release.Id)-$($Release.Channel).msi"
    }
    foreach($kind in $downloads.Keys)
    {
@@ -154,7 +155,7 @@ function Assert-UndaStatement
 
 <#
 .SYNOPSIS
-Require four Cosign verifications against an independently supplied public key.
+Require five Cosign verifications against an independently supplied public key.
 #>
 function Get-UndaVerifiedAttestation
 {
@@ -180,7 +181,7 @@ function Get-UndaVerifiedAttestation
    }
    $proofs = @(Get-UndaAttestationPlan @Inputs)
    $files = @(Get-ChildItem -LiteralPath $Directory -Force)
-   if((Get-Item -LiteralPath $Directory).LinkType -or $files.Count -ne 4 -or $files.Where({
+   if((Get-Item -LiteralPath $Directory).LinkType -or $files.Count -ne $proofs.Count -or $files.Where({
             $_.Name -cnotin $proofs.Name -or $_.PSIsContainer -or $_.LinkType -or !$_.Length -or $_.Length -gt 8MB
          }).Count)
    {

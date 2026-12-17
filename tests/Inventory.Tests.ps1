@@ -138,6 +138,8 @@ Describe 'Versioned release evidence' {
       Set-Content -LiteralPath "$root/portable/Unda22 Dev.exe" -Value 'launcher'
       Set-Content -LiteralPath "$root/package/lib/app/Squirrel.exe" -Value 'updater'
       $output = "$root/artifacts"
+      Set-Content -LiteralPath "$output/Unda22.dev-dev.msi" -Value 'msi'
+      Set-Content -LiteralPath "$root/portable/.portable" -Value '' -NoNewline
       Set-Content -LiteralPath "$output/Unda22.dev-dev-Setup.exe" -Value 'setup'
       $full = "$output/Unda22.dev-1.0.0-rc.1-dev-full.nupkg"
       [IO.Compression.ZipFile]::CreateFromDirectory("$root/portable", "$output/Unda22.dev-dev-Portable.zip")
@@ -156,26 +158,31 @@ Describe 'Versioned release evidence' {
       New-UndaInventory -Run $root -Release $release -Payload $payload
    }
 
-   It 'collects separate inventories bound to Setup, portable and the full package' {
-      (Get-UndaEvidence $release $folder $revision).Count | Should -Be 6
-      $ids = foreach($kind in 'setup', 'portable', 'full')
+   It 'collects separate inventories bound to Setup, MSI, portable and the full package' {
+      (Get-UndaEvidence $release $folder $revision).Count | Should -Be 7
+      $ids = foreach($kind in 'setup', 'portable', 'full', 'msi')
       {
          $bill = Get-Content -LiteralPath "$stem-$kind.cdx.json" -Raw | ConvertFrom-Json
-         $subject = $payload[@('setup', 'portable', 'full').IndexOf($kind)]
+         $subject = $payload[@('setup', 'portable', 'full', 'feed', 'msi').IndexOf($kind)]
          $bill.metadata.component.name | Should -BeExactly $subject.Name
          $bill.metadata.component.hashes[0].content | Should -Be (Get-FileHash $subject.FullName).Hash
          $files = @($bill.components | Where-Object type -EQ 'file')
-         $files.Count | Should -Be ($kind -eq 'setup' ? 7 : 6)
+         $files.Count | Should -Be ($kind -eq 'full' ? 6 : 7)
+         if($kind -eq 'msi')
+         {
+            $files.name | Should -Contain '.msi-installed'
+            $files.name | Should -Not -Contain '.portable'
+         }
          $files.Where({ $_.name -like '*.xbf' }).Count | Should -Be 2
          $files.'bom-ref' | Should -Contain 'original'
          $files.hashes.Count | Should -Be $files.Count
          $files.hashes.alg | Should -Not -Contain 'SHA-1'
          $bill.serialNumber
       }
-      ($ids | Sort-Object -Unique).Count | Should -Be 3
+      ($ids | Sort-Object -Unique).Count | Should -Be 4
    }
 
-   It 'rejects a missing <_> document' -ForEach @('setup', 'portable', 'full') {
+   It 'rejects a missing <_> document' -ForEach @('setup', 'portable', 'full', 'msi') {
       Remove-Item -LiteralPath "$stem-$_.cdx.json"
       { Get-UndaEvidence $release $folder $revision } | Should -Throw '*evidence*'
    }
