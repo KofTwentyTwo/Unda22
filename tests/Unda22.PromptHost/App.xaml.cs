@@ -59,11 +59,15 @@ public sealed partial class PromptApp : Application
          _window!.Close();
          return;
       }
-      using var prompt = new UpdatePrompt(root.XamlRoot);
+      var log = new TestActivityLog();
+      using var prompt = new UpdatePrompt(root.XamlRoot, log);
       _prompt = prompt;
       bool restart = await prompt.ShowAsync(SimulateAsync);
       _prompt = null;
-      Environment.ExitCode = string.Equals(_scenario, _outcome, StringComparison.Ordinal) && restart == (_scenario is "restart") ? 0 : 1;
+      bool logged = _scenario is "failure"
+         ? log.Errors is { Count: 1 } && log.Errors.Single() is "Updates · Manual check ended unexpectedly. Try again or use a signed offline installer."
+         : log.Errors.IsEmpty;
+      Environment.ExitCode = logged && string.Equals(_scenario, _outcome, StringComparison.Ordinal) && restart == (_scenario is "restart") ? 0 : 1;
       _window!.Close();
    }
 
@@ -87,6 +91,12 @@ public sealed partial class PromptApp : Application
       {
          _outcome = "failure";
          throw new InvalidDataException("Private error local-fixture");
+      }
+
+      if(_scenario is "unavailable")
+      {
+         _outcome = _scenario;
+         return UpdateResult.Unavailable;
       }
 
       if(_scenario is "current")

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+using KofTwentyTwo.AppKit.Logging;
 using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -18,14 +19,18 @@ internal sealed class UpdatePrompt : IDisposable
 
 
    private readonly CancellationTokenSource _lifetime = new();
+   /// <summary>Report exceptional dialog failures without logging untrusted content.</summary>
+   private readonly IActivityLog _log;
    private readonly ContentDialog _dialog;
    private TaskCompletionSource<bool>? _answer;
    private bool _downloading;
 
 
 
-   internal UpdatePrompt(XamlRoot root)
+   /// <summary>Share the player log so even a failed dialog callback leaves a safe diagnostic.</summary>
+   internal UpdatePrompt(XamlRoot root, IActivityLog log)
    {
+      _log = log;
       _dialog = new ContentDialog
       {
          XamlRoot = root,
@@ -86,7 +91,8 @@ internal sealed class UpdatePrompt : IDisposable
       }
       catch(Exception)
       {
-         Finish("Update unavailable", "Unda22 couldn’t verify the update. Check your connection or use a signed offline installer. You can keep listening.");
+         _log.Error("Updates · Manual check ended unexpectedly. Try again or use a signed offline installer.");
+         ShowOutcome(UpdateResult.Unavailable);
       }
 
       if(restart && !_lifetime.IsCancellationRequested)
@@ -105,6 +111,10 @@ internal sealed class UpdatePrompt : IDisposable
       if(result == UpdateResult.Current)
       {
          Finish("You’re up to date", "There’s no newer release for this channel.");
+      }
+      else if(result == UpdateResult.Unavailable)
+      {
+         Finish("Update unavailable", "Unda22 couldn’t verify the update. Check your connection or use a signed offline installer. You can keep listening.");
       }
       else if(result == UpdateResult.LaunchFailed)
       {

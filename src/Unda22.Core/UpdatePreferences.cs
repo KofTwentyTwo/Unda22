@@ -4,6 +4,7 @@
  */
 
 using System.Runtime.Versioning;
+using KofTwentyTwo.AppKit.Logging;
 using KofTwentyTwo.AppKit.Updates;
 
 
@@ -35,14 +36,14 @@ public sealed class UpdatePreferences(PlayerSettings settings, Func<bool> save)
 
 
    /// <summary>Return only a version for a passive notice. No dialogs, downloads or restarts.</summary>
-   public async Task<string?> CheckAtStartupAsync(InstalledUpdates? installed, UpdateFeed feed, CancellationToken cancellationToken)
+   public async Task<string?> CheckAtStartupAsync(InstalledUpdates? installed, UpdateFeed feed, IActivityLog log, CancellationToken cancellationToken)
    {
       if(installed is null || !settings.CheckForUpdatesOnStartup || cancellationToken.IsCancellationRequested)
       {
          return null;
       }
 
-      var service = new UpdateSession(installed, feed);
+      var service = new UpdateSession(installed, feed, log);
       UpdateCheckResult result = await service.CheckAsync(cancellationToken);
       return cancellationToken.IsCancellationRequested ? null : result.AvailableVersion;
    }

@@ -233,6 +233,28 @@ function Assert-GraphicsRecovery
 
 <#
 .SYNOPSIS
+Use the same required test counts in the desktop run and its coverage replay.
+#>
+function Get-UndaSuiteMinimum
+{
+   [CmdletBinding()]
+   [OutputType([hashtable])]
+   param()
+
+   return @{
+      Core            = 159
+      Warp            = 44
+      Hardware        = 11
+      Offscreen       = 27
+      Desktop         = 28
+      DesktopHardware = 30
+   }
+}
+
+
+
+<#
+.SYNOPSIS
 Fail a requested suite on missing, filtered-out, skipped or incomplete test cases.
 #>
 function Assert-UndaTestRun
@@ -318,7 +340,7 @@ function Assert-UndaTestRun
    if($UpdateDialogs)
    {
       $cases = $report.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Passed']")
-      foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
+      foreach($scenario in 'cancel', 'failure', 'unavailable', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
       {
          $name = 'Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: "' + $scenario + '")'
          if(@($cases.Where({ $_.testName -ceq $name })).Count -ne 1)
@@ -881,4 +903,4 @@ function Get-UndaBuildOrigin
    return $origin
 }
 
-Export-ModuleMember -Function Assert-UndaMix, Assert-UndaNativeCoverage, Get-UndaBuildOrigin, Assert-UndaCatalog, Get-UndaReleaseNote, Get-UndaEvidence, Get-UndaRelease, Get-UndaPayload, Assert-UndaTestRun, Assert-UndaVersion, Get-UndaDraftStep, Test-UndaUpgrade, Assert-UndaDownload
+Export-ModuleMember -Function Assert-UndaMix, Assert-UndaNativeCoverage, Get-UndaBuildOrigin, Assert-UndaCatalog, Get-UndaReleaseNote, Get-UndaEvidence, Get-UndaRelease, Get-UndaPayload, Get-UndaSuiteMinimum, Assert-UndaTestRun, Assert-UndaVersion, Get-UndaDraftStep, Test-UndaUpgrade, Assert-UndaDownload

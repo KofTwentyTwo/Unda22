@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+using KofTwentyTwo.AppKit.Logging;
 using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -38,7 +39,8 @@ public sealed partial class MainWindow
 
          var local = new UpdateInstallation(locator.AppId, locator.Channel, locator.CurrentlyInstalledVersion.ToFullString(),
             Program.Build.Version, locator.IsPortable, Environment.ProcessPath ?? "", locator.UpdateExePath ?? "", locator.PackagesDir ?? "");
-         _updates = await Task.Run(() => InstalledUpdates.Open(local));
+         IActivityLog log = Activity;
+         _updates = await Task.Run(() => InstalledUpdates.Open(local, log));
          if(!_closed && _updates is not null)
          {
             Activity.Info("Updates · Installed application verified. Update controls enabled.");
@@ -65,10 +67,9 @@ public sealed partial class MainWindow
       {
          using var feed = new UpdateFeed();
          Activity.Info(_settings.CheckForUpdatesOnStartup ? "Updates · Evaluating startup check." : "Updates · Automatic checks disabled.");
-         string? version = await access.CheckAtStartupAsync(_updates, feed, cancellation.Token);
+         string? version = await access.CheckAtStartupAsync(_updates, feed, Activity, cancellation.Token);
          if(!_closed && !cancellation.IsCancellationRequested && version is not null)
          {
-            Activity.Info("Updates · New version available for review.");
             ShowUpdateNotice(version);
          }
       }
@@ -112,21 +113,19 @@ public sealed partial class MainWindow
       _startupCheck?.Cancel();
       ShowUpdateNotice(null);
       Activity.Info("Updates · Opened manual check.");
-      using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot);
+      using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
       _updatePrompt = prompt;
       try
       {
          using var feed = new UpdateFeed();
          async Task<UpdateResult> RunAsync(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken ct)
          {
-            var service = new UpdateSession(_updates, feed, confirm, LaunchUpdate);
+            var service = new UpdateSession(_updates, feed, Activity, confirm, LaunchUpdate);
             if((await service.CheckAsync(ct)).IsUpdateAvailable)
             {
                await service.DownloadAndApplyAsync(new Progress<int>(prompt.ReportDownload), ct);
             }
-            UpdateResult outcome = service.Outcome ?? throw new InvalidDataException("Update unavailable.");
-            Activity.Info($"Updates · Manual check finished. {outcome}.");
-            return outcome;
+            return service.Outcome ?? UpdateResult.Unavailable;
          }
 
          if(await prompt.ShowAsync(RunAsync) && !_closed)

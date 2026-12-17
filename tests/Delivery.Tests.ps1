@@ -118,20 +118,20 @@ Describe 'Version tags' {
 Describe 'Test evidence' {
    It 'requires all consent and cancellation paths exactly once even when the total looks right' {
       $report = Join-Path $TestDrive 'prompts.trx'
-      $cases = foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
+      $cases = foreach($scenario in 'cancel', 'failure', 'unavailable', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
       {
          '<UnitTestResult testName="Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: &quot;' + $scenario + '&quot;)" outcome="Passed"/>'
       }
       $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.KeepsHelpAndUpdatesSeparate" outcome="Passed"/>'
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='13' executed='13' passed='13'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='14' executed='14' passed='14'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
-      { Assert-UndaTestRun $report 13 -UpdateDialogs } | Should -Not -Throw
+      { Assert-UndaTestRun $report 14 -UpdateDialogs } | Should -Not -Throw
       Set-Content -LiteralPath $report -Value $xml.Replace('KeepsHelpAndUpdatesSeparate', 'Unrelated')
-      { Assert-UndaTestRun $report 13 -UpdateDialogs } | Should -Throw '*help and update dialog*'
-      foreach($missing in 'interrupt', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
+      { Assert-UndaTestRun $report 14 -UpdateDialogs } | Should -Throw '*help and update dialog*'
+      foreach($missing in 'unavailable', 'interrupt', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
       {
          Set-Content -LiteralPath $report -Value $xml.Replace($missing, 'unrelated')
-         { Assert-UndaTestRun $report 13 -UpdateDialogs } | Should -Throw '*update dialog case*'
+         { Assert-UndaTestRun $report 14 -UpdateDialogs } | Should -Throw '*update dialog case*'
       }
    }
 

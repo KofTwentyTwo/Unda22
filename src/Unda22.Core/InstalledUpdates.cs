@@ -5,6 +5,7 @@
 
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
+using KofTwentyTwo.AppKit.Logging;
 using Velopack;
 
 
@@ -32,7 +33,15 @@ public sealed class InstalledUpdates
 
 
    /// <summary>Cache-only discovery never requires network access.</summary>
-   public static InstalledUpdates? Open(UpdateInstallation local) => Open(local, WindowsPublisher.Verify);
+   public static InstalledUpdates? Open(UpdateInstallation local, IActivityLog log)
+   {
+      InstalledUpdates? updates = Open(local, WindowsPublisher.Verify);
+      if(updates is null)
+      {
+         log.Warning("Updates · Could not verify this installation. Installed update checks are off.");
+      }
+      return updates;
+   }
 
 
 

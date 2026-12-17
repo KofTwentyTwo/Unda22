@@ -235,35 +235,9 @@ public sealed partial class MainWindow
 
 
 
-   private sealed class DeviceLog : IActivityLog
-   {
-      internal System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = new();
-      internal System.Collections.Concurrent.ConcurrentQueue<string> Warnings { get; } = new();
-      public string LogDirectory => "";
-      public string CurrentLogFilePath => "";
-
-
-
-      public void Info(string message) => Lines.Enqueue(message);
-
-
-
-      public void Warning(string message)
-      {
-         Warnings.Enqueue(message);
-         Lines.Enqueue(message);
-      }
-
-
-
-      public void Error(string message, Exception? exception = null) => Lines.Enqueue(message);
-   }
-
-
-
    private static async Task CheckDeviceNamesAsync()
    {
-      var log = new DeviceLog();
+      var log = new TestActivityLog();
       AudioDiscovery scan = await AudioDiscovery.ScanAsync(log);
       if(scan.Outputs is null || scan.Inputs is null || scan.Outputs.Concat(scan.Inputs).Any(string.IsNullOrWhiteSpace))
       {

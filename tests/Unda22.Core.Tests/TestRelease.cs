@@ -31,6 +31,9 @@ internal sealed class TestRelease : HttpMessageHandler
 
    public int? Total { get; set; }
 
+   /// <summary>Simulate a timeout or cancellation after the request reaches the service.</summary>
+   public Action? OnRequest { get; set; }
+
    public Action? AfterFirstWrite { get; set; }
 
    public bool Interrupt { get; set; }
@@ -205,6 +208,7 @@ internal sealed class TestRelease : HttpMessageHandler
       Assert.False(request.Headers.Contains("Cookie"));
       Uri uri = Assert.IsType<Uri>(request.RequestUri);
       Assert.Equal("https://git.kof22.com", uri.GetLeftPart(UriPartial.Authority));
+      OnRequest?.Invoke();
       var response = new HttpResponseMessage(Status);
       if(uri.AbsolutePath.StartsWith("/attachments/", StringComparison.Ordinal))
       {

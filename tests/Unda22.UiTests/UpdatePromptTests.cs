@@ -20,6 +20,7 @@ public sealed class UpdatePromptTests
    [Trait("Category", "Prompt")]
    [InlineData("cancel")]
    [InlineData("failure")]
+   [InlineData("unavailable")]
    [InlineData("current")]
    [InlineData("decline")]
    [InlineData("interrupt")]
@@ -78,7 +79,7 @@ public sealed class UpdatePromptTests
       {
          return;
       }
-      if(scenario is "failure" or "current")
+      if(scenario is "failure" or "unavailable" or "current")
       {
          _ = Named(window, scenario is "current" ? "You’re up to date" : "Update unavailable");
          Assert.DoesNotContain(window.FindAllDescendants(), element =>

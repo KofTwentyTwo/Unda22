@@ -12,4 +12,6 @@ public enum UpdateResult
    Deferred,
    Restarting,
    LaunchFailed,
+   /// <summary>Display a safe failure message without requesting a restart.</summary>
+   Unavailable,
 }

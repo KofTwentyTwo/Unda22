@@ -20,7 +20,7 @@ public sealed partial class MainWindow
 {
    private readonly PlayerSettings _settings = new();
    private readonly SettingsStore<PlayerSettings> _store;
-   private static DeviceLog Activity { get; } = new();
+   private static TestActivityLog Activity { get; } = new();
 
 
 
@@ -216,7 +216,7 @@ public sealed partial class MainWindow
       using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
       await SaveAsync(image, "guide-compact");
       bool attempted = false;
-      using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot);
+      using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
       await prompt.ShowAsync((_, _) =>
       {
          attempted = true;
@@ -271,7 +271,7 @@ public sealed partial class MainWindow
    private async Task CheckUpdateOverlapAsync(Task link, TaskCompletionSource<bool> pending)
    {
       Exception? failure = null;
-      using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot);
+      using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
       await prompt.ShowAsync(async (_, token) =>
       {
          try
