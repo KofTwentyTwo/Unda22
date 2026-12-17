@@ -57,16 +57,15 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Require a complete startup sequence and matching release labels on both overlays.</summary>
    [Fact]
    [Trait("Category", "Composition")]
    public void ShowsBrandedOverlays()
    {
       string[] results = Measure(560, 100, "overlay");
       (string channel, string label) = ExpectedIdentity();
-      Assert.Equal(5, results.Length);
-      Assert.Equal("Splash | " + label, results[0]);
-      Assert.Equal($"ABOUT UNDA22  ·  {channel} | {label}", results[1]);
-      Assert.Equal(new[] { "devices", "fallback", "skip" }, results[2..]);
+      string[] expected = ["Splash | " + label, $"ABOUT UNDA22  ·  {channel} | {label}", "devices", "fallback", "skip", "pending", "pages", "expired"];
+      Assert.Equal(expected, results);
       output.WriteLine(results[0]);
       output.WriteLine(results[1]);
       DirectoryInfo root = Directory.CreateTempSubdirectory("unda22-overlay-");

@@ -41,6 +41,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Keep startup timing and accessibility checks in the same build as the rendered identity.</summary>
    private async Task CheckOverlayAsync(string report)
    {
       ((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
@@ -85,12 +86,7 @@ public sealed partial class MainWindow
          }
          PlayerRoot.Children.Remove(view);
       }
-      await CheckDeviceNamesAsync();
-      results.Add("devices");
-      await CheckDismissalAsync(skip: false);
-      results.Add("fallback");
-      await CheckDismissalAsync(skip: true);
-      results.Add("skip");
+      await CheckStartupAsync(results);
       File.WriteAllLines(report, results);
    }
 
@@ -123,10 +119,7 @@ public sealed partial class MainWindow
    {
       ResizeOverlay(340, 360);
       await Task.Delay(220);
-      foreach(TextBlock text in Descendants(view).OfType<TextBlock>())
-      {
-         text.FontSize *= 2;
-      }
+      EnlargeOverlay(view);
       PlayerRoot.UpdateLayout();
       await Task.Delay(300);
       using SoftwareBitmap image = await WindowFrame.ReadAsync(this);

@@ -19,6 +19,7 @@
 
    <ItemGroup>
       <PackageReference Include="KofTwentyTwo.AppKit.WinUI" />
+      <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" PrivateAssets="all" />
       <PackageReference Include="Microsoft.WindowsAppSDK" />
       <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
       <ProjectReference Include="../../src/Unda22.Core/Unda22.Core.csproj" />

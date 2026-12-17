@@ -17,6 +17,11 @@ public sealed partial class BlueHourOverlay
 
 
 
+   /// <summary>Use one monotonic clock for the splash deadline and page changes.</summary>
+   internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+
+
    private string EngineName() => _snapshot().SourceRate switch
    {
       96000 => "96 kHz synth  ·  WASAPI",
@@ -26,31 +31,42 @@ public sealed partial class BlueHourOverlay
 
 
 
-   /// <summary>Bound discovery by the AppKit splash time. A device or driver cannot hold up the player.</summary>
+   /// <summary>Stop waiting at the AppKit deadline while the shared scan finishes logging independently.</summary>
    private async Task DiscoverAsync(CancellationToken token)
    {
       try
       {
-         var elapsed = Task.Delay(_duration, token);
+         long start = Clock.GetTimestamp();
+         var elapsed = Task.Delay(TimeSpan.FromMilliseconds(_duration), Clock, token);
          Progress.Value += 1;
          if(Scene.Visibility == Visibility.Visible)
          {
             Modules.Text = EngineName() + "  ·  Loading visuals…";
          }
          Task<AudioDiscovery> scan = Discovery ?? AudioDiscovery.ScanAsync(_log);
-         await Task.Delay(Math.Min(350, _duration / 5), token);
-         Stage.Text = "FINDING AUDIO DEVICES";
-         AudioDiscovery devices = await scan.WaitAsync(token);
+         await Task.Delay(TimeSpan.FromMilliseconds(Math.Min(350, _duration / 5)), Clock, token);
+         if(!elapsed.IsCompleted && RemainingMilliseconds(start) > 0)
+         {
+            Stage.Text = "FINDING AUDIO DEVICES";
+         }
+         await Task.WhenAny(elapsed, scan);
+         if(elapsed.IsCompleted || RemainingMilliseconds(start) <= 0)
+         {
+            return;
+         }
+         AudioDiscovery devices = await scan;
          token.ThrowIfCancellationRequested();
          AppendDevices("OUT", devices.Outputs);
          AppendDevices("IN", devices.Inputs);
          Stage.Text = devices.Summary;
-         await ScrollDevicesAsync(token);
+         await ScrollDevicesAsync(start, token);
          await elapsed;
       }
       catch(OperationCanceledException) when(token.IsCancellationRequested)
       {
-         // The listener skipped the splash or closed the window.
+         ///////////////////////////////////////////////////////////
+         // Skip and window close both release this view promptly. //
+         ///////////////////////////////////////////////////////////
       }
       catch(Exception)
       {
@@ -94,16 +110,32 @@ public sealed partial class BlueHourOverlay
 
 
 
-   /// <summary>Page through long lists within the remaining time. All rows remain accessible.</summary>
-   private async Task ScrollDevicesAsync(CancellationToken token)
+   /// <summary>Account for time spent waiting for Windows and the UI thread between pages.</summary>
+   private int RemainingMilliseconds(long start) => _duration - (int)Clock.GetElapsedTime(start).TotalMilliseconds;
+
+
+
+   /// <summary>Recheck layout on each page in case the listener resized the window.</summary>
+   private async Task ScrollDevicesAsync(long start, CancellationToken token)
    {
       Details.UpdateLayout();
-      double page = Math.Max(1, Details.ViewportHeight - 20);
-      int count = (int)Math.Ceiling(Details.ScrollableHeight / page);
-      for(int i = 1; i <= count; ++i)
+      int first = 0;
+      while(Details.ScrollableHeight > 0)
       {
-         await Task.Delay(Math.Max(1, _duration / (2 * (count + 1))), token);
-         Details.ChangeView(null, Math.Min(i * page, Details.ScrollableHeight), null, disableAnimation: true);
+         (int advance, int delay) = DevicePage.Next(Rows.Children.Count - first, Details.ViewportHeight,
+            Rows.Children[first].ActualSize.Y, Rows.Spacing, RemainingMilliseconds(start));
+         if(advance == 0)
+         {
+            return;
+         }
+         await Task.Delay(TimeSpan.FromMilliseconds(delay), Clock, token);
+         if(token.IsCancellationRequested || RemainingMilliseconds(start) <= 0)
+         {
+            return;
+         }
+         first += advance;
+         double offset = Math.Min(Rows.Children[first].ActualOffset.Y, Details.ScrollableHeight);
+         Details.ChangeView(null, offset, null, disableAnimation: true);
       }
    }
 }

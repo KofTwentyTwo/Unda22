@@ -29,10 +29,12 @@ internal sealed record AudioDiscovery(string[]? Outputs, string[]? Inputs)
 
 
 
-   internal static async Task<AudioDiscovery> ScanAsync(IActivityLog log, Func<DeviceClass, CancellationToken, Task<string[]>>? enumerate = null)
+   /// <summary>Give both endpoint queries one bounded lifetime independent of the splash.</summary>
+   internal static async Task<AudioDiscovery> ScanAsync(IActivityLog log,
+      Func<DeviceClass, CancellationToken, Task<string[]>>? enumerate = null, TimeProvider? clock = null)
    {
       log.Info("Startup · Discovering audio outputs and inputs.");
-      using var scan = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));
+      using var scan = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500), clock ?? TimeProvider.System);
       Task<string[]?> outputs = FindAsync(DeviceClass.AudioRender);
       Task<string[]?> inputs = FindAsync(DeviceClass.AudioCapture);
       var devices = new AudioDiscovery(await outputs, await inputs);
