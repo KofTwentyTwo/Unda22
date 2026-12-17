@@ -119,8 +119,10 @@ class PhraseControl
     ******************************************************************************/
    uint32_t describe(size_t offset) const noexcept
    {
-      const auto at = [&](size_t i) -> const Bar& { return offset < 8 ? phrase_[offset + i] : written_.upcoming(i); };
-      const auto pitch = [](int midi) { return static_cast<uint32_t>(midi % 12 + 1); };
+      const auto at = [&](size_t i) -> const Bar&
+      { return offset < 8 ? phrase_[offset + i] : written_.upcoming(i); };
+      const auto pitch = [](int midi)
+      { return static_cast<uint32_t>(midi % 12 + 1); };
       uint32_t word = pitch(at(0).chord.bass) | (pitch(at(2).chord.bass) << 4);
       constexpr Line rest{};
       int replies = 0;

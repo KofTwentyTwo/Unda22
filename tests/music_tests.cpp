@@ -72,7 +72,8 @@ void listening_cues()
          }
          require(static_cast<int>(word & 15) == bars[0].chord.bass % 12 + 1, "First bass");
          require(static_cast<int>((word >> 4) & 15) == bars[2].chord.bass % 12 + 1, "Second bass");
-         const auto leads = std::count_if(bars.begin(), bars.end(), [](const auto& bar) { return bar.lead != unda::Line{}; });
+         const auto leads = std::count_if(bars.begin(), bars.end(), [](const auto& bar)
+                                          { return bar.lead != unda::Line{}; });
          require(((word >> 22) & 1) == (leads > 0) && ((word >> 23) & 1) == (leads > 1), "Lead count");
          require(((word >> 27) & 3) == unda::subdivisions(bars[0].energy), "Percussion density");
          require((word >> 29) == static_cast<uint32_t>(bars[0].energy * 8), "Build contour");

@@ -38,7 +38,8 @@ inline Value response(Value amount) noexcept
  ******************************************************************************/
 inline uint32_t subdivisions(float energy) noexcept
 {
-   return energy > 0.67f ? 2u : energy > 0.34f ? 1u : 0u;
+   return energy > 0.67f ? 2u : energy > 0.34f ? 1u
+                                               : 0u;
 }
 
 
