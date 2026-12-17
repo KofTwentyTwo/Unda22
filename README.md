@@ -16,14 +16,14 @@ When 1.0 is ready, [Releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases
 
 - **Play** starts Blue Hour. **Stay here** lets a groove develop for longer. Choose **Release** to let it move forward again.
 - **Move on** asks for a new direction at a musical boundary. **Now** and **Next** show what you’re hearing and what’s coming up. Hide DJ notes in **Settings** for a quieter player.
-- **Visuals** lets you switch between the Blue Hour eclipse, a 24-band Hi-Fi Spectrum and twin Stereo VU meters. Use **Show in** to keep the scene in the player or fill another display. Press **Esc** to leave full screen.
+- The eclipse appears inside the player on first launch. **Visuals** remembers your last choice, including **Off**. Switch between the Blue Hour eclipse, a 24-band Hi-Fi Spectrum and twin Stereo VU meters. Use **Show in** to keep the scene in the player or fill another display. Press **Esc** to leave full screen.
 - Close the window to keep listening in the tray. Press **Ctrl+Q** to quit.
 
 The player generates 32-bit floating-point stereo at **96 kHz** by default. Pick **48 kHz** in Settings for lower CPU use on the next launch. **Source** is the rate the music is generated at. **Windows mix** is the rate Windows uses for your current output.
 
 ## Help and feedback
 
-[Report an issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) or [explore the roadmap](docs/Unda22-roadmap.md). When reporting a problem, include the version and build from **Settings → About Unda22** and what you were doing. Please remove personal details from screenshots and log excerpts. [Report security concerns privately](SECURITY.md).
+[Read the Windows player guide](docs/Windows-player.md), [report an issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) or [explore the roadmap](docs/Unda22-roadmap.md). When reporting a problem, include the version and build from **Settings → About Unda22** and what you were doing. Please remove personal details, including device names, from screenshots and log excerpts. [Report security concerns privately](SECURITY.md).
 
 Created by **James Maes · KofTwentyTwo**. [MIT license](LICENSE) · [Contribute](CONTRIBUTING.md)
 
