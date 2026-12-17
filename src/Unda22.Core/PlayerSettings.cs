@@ -15,6 +15,7 @@ public sealed class PlayerSettings : ShellSettings
    public PlayerSettings()
    {
       ShowSplashScreen = false;
+      CheckForUpdatesOnStartup = false;
       ThemeKind = AppTheme.Dark;
    }
 

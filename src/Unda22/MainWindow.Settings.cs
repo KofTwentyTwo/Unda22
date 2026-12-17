@@ -20,6 +20,7 @@ public sealed partial class MainWindow
    private const string PulseHelp = "120 beats per minute is two beats a second. Four beats make a bar and eight bars make a phrase.";
    private const string KeyHelp = "F sharp minor is the home key. The chords move away from it and return as the set develops.";
    private const string MixHelp = "Source is the native 32-bit float stereo render. 96 kHz uses more CPU than 48 kHz. Windows mixes apps at the rate set for this output. If the rates differ, Windows resamples the music. A higher mix rate adds no detail to the source.";
+   private readonly MenuFlyoutItem _automaticItem = new() { Text = "Automatic update checks…", Visibility = Visibility.Collapsed };
    private readonly MenuFlyoutItem _updatesItem = new() { Text = "Check for updates…", Visibility = Visibility.Collapsed };
 
 
@@ -85,6 +86,9 @@ public sealed partial class MainWindow
       AutomationProperties.SetAutomationId(_updatesItem, "CheckUpdates");
       _updatesItem.Click += OnUpdates;
       menu.Items.Add(_updatesItem);
+      AutomationProperties.SetAutomationId(_automaticItem, "AutomaticUpdates");
+      _automaticItem.Click += OnAutomaticUpdates;
+      menu.Items.Add(_automaticItem);
       menu.Items.Add(new MenuFlyoutSeparator());
       Add("Listening guide", "Guide", ShowGuideAsync);
       Add("Activity log", "ActivityLog", ShowLog);

@@ -61,21 +61,27 @@ public sealed class InstalledUpdates
 
 
 
-   /// <summary>Resume on the caller's dispatcher for each decision. Staging does not confer permission to install.</summary>
-   public async Task<UpdateResult> RunAsync(UpdateFeed feed, string token, Func<UpdateOffer, UpdateStep, Task<bool>> confirm,
-      Action<VelopackAsset> launch, CancellationToken cancellationToken)
+   internal string? Version => _local.InstalledVersion;
+
+
+
+   /// <summary>Check the installed publisher before making a private request.</summary>
+   internal Task<UpdateOffer?> FindAsync(UpdateFeed feed, string token, CancellationToken cancellationToken)
    {
-      UpdateOffer? offer = await Task.Run(async () =>
+      return Task.Run(async () =>
       {
          using FileStream player = File.OpenRead(_local.Player);
          CheckPublisher(player);
          return await feed.FindAsync(_channel, token, cancellationToken);
       }, cancellationToken);
-      if(offer is null)
-      {
-         return UpdateResult.Current;
-      }
+   }
 
+
+
+   /// <summary>Resume on the caller's dispatcher for each decision. Staging does not confer permission to install.</summary>
+   internal async Task<UpdateResult> ApplyAsync(UpdateFeed feed, string token, UpdateOffer offer,
+      Func<UpdateOffer, UpdateStep, Task<bool>> confirm, Action<VelopackAsset> launch, CancellationToken cancellationToken, IProgress<int>? progress = null)
+   {
       cancellationToken.ThrowIfCancellationRequested();
       if(!await confirm(offer, UpdateStep.Download))
       {
@@ -84,7 +90,7 @@ public sealed class InstalledUpdates
 
       await using FileStream package = await Task.Run(async () =>
       {
-         await using FileStream setup = await feed.StageAsync(_channel, offer, token, cancellationToken);
+         await using FileStream setup = await feed.StageAsync(_channel, offer, token, cancellationToken, progress);
          CheckPublisher(setup);
          FileStream payload = feed.TemporaryFile();
          try

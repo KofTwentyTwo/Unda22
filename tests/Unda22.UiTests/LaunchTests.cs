@@ -31,6 +31,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
          Assert.Contains("96 kHz", Find(window, "Quality").Name, StringComparison.Ordinal);
          Assert.Equal("Ready", Find(window, "Status").Name);
          Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("CheckUpdates")));
+         Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("AutomaticUpdates")));
          Button button = Find(window, "Transport").AsButton();
          Assert.Equal("Play", button.Name);
          Assert.True(button.IsEnabled);
@@ -479,6 +480,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
          Assert.Equal(title, window.Title);
          Assert.Equal("Ready", Find(window, "Status").Name);
          Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("CheckUpdates")));
+         Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("AutomaticUpdates")));
          Assert.Equal("Play", Find(window, "Transport").Name);
          Slider volume = Find(window, "Volume").AsSlider();
          Assert.Equal(17, volume.Value);

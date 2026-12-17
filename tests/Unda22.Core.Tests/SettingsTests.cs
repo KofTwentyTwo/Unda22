@@ -21,17 +21,21 @@ public sealed class SettingsTests
          string path = Path.Combine(temporary.FullName, "settings.json");
          var store = new SettingsStore<PlayerSettings>(path, PlayerJsonContext.Default.PlayerSettings);
          Assert.Equal(20, store.Load().Volume);
+         Assert.False(store.Load().CheckForUpdatesOnStartup);
          File.WriteAllText(path, "{");
          Assert.Null(store.Load().Bounds);
          var settings = new PlayerSettings { Volume = double.NaN, Bounds = new WindowBounds(int.MaxValue, 1, 100, 100) };
          Assert.True(store.Save(settings));
          Assert.Null(store.Load().Bounds);
          Assert.Equal(20, store.Load().Volume);
+         Assert.False(store.Load().CheckForUpdatesOnStartup);
          var saved = new WindowBounds(-1920, 350, 560, 450);
          settings.Volume = 0;
+         settings.CheckForUpdatesOnStartup = true;
          settings.Bounds = saved;
          Assert.True(store.Save(settings));
          Assert.Equal(0, store.Load().Volume);
+         Assert.True(store.Load().CheckForUpdatesOnStartup);
          Assert.Equal(saved, store.Load().Bounds);
       }
       finally

@@ -118,17 +118,17 @@ Describe 'Version tags' {
 Describe 'Test evidence' {
    It 'requires all consent and cancellation paths exactly once even when the total looks right' {
       $report = Join-Path $TestDrive 'prompts.trx'
-      $cases = foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure')
+      $cases = foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'save', 'forget', 'saved')
       {
          '<UnitTestResult testName="Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: &quot;' + $scenario + '&quot;)" outcome="Passed"/>'
       }
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='9' executed='9' passed='9'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='12' executed='12' passed='12'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
-      { Assert-UndaTestRun $report 9 -UpdateDialogs } | Should -Not -Throw
-      foreach($missing in 'interrupt', 'close', 'launchFailure')
+      { Assert-UndaTestRun $report 12 -UpdateDialogs } | Should -Not -Throw
+      foreach($missing in 'interrupt', 'close', 'launchFailure', 'save', 'forget', 'saved')
       {
          Set-Content -LiteralPath $report -Value $xml.Replace($missing, 'unrelated')
-         { Assert-UndaTestRun $report 9 -UpdateDialogs } | Should -Throw '*update dialog case*'
+         { Assert-UndaTestRun $report 12 -UpdateDialogs } | Should -Throw '*update dialog case*'
       }
    }
 

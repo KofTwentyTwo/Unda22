@@ -39,7 +39,8 @@ public sealed partial class PromptApp : Application
       _window = new Window { Title = "Unda22 · Dialog test", Content = root };
       _window.AppWindow.Resize(new Windows.Graphics.SizeInt32(640, 560));
       root.Loaded += Show;
-      _window.Activate();
+      _window.AppWindow.Move(new Windows.Graphics.PointInt32(-12000, -12000));
+      _window.AppWindow.Show(activateWindow: false);
    }
 
 
@@ -48,9 +49,20 @@ public sealed partial class PromptApp : Application
    {
       var root = (Grid)sender;
       root.Loaded -= Show;
+      if(_scenario is "save" or "forget")
+      {
+         PasswordBox input = UpdatePrompt.TokenInput();
+         ContentDialog dialog = UpdatePrompt.Options(root, input, _scenario is "forget");
+         ContentDialogResult choice = await dialog.ShowAsync();
+         bool expected = _scenario is "forget" ? choice == ContentDialogResult.Secondary && input.Password.Length == 0 :
+            choice == ContentDialogResult.Primary && input.Password is "local-fixture";
+         Environment.ExitCode = expected ? 0 : 1;
+         _window!.Close();
+         return;
+      }
       using var prompt = new UpdatePrompt(root.XamlRoot);
       _prompt = prompt;
-      bool restart = await prompt.ShowAsync(SimulateAsync);
+      bool restart = await prompt.ShowAsync(SimulateAsync, _scenario is "saved" ? "local-fixture" : null);
       _prompt = null;
       Environment.ExitCode = string.Equals(_scenario, _outcome, StringComparison.Ordinal) && restart == (_scenario is "restart") ? 0 : 1;
       _window!.Close();
@@ -78,9 +90,9 @@ public sealed partial class PromptApp : Application
          throw new InvalidDataException("Private error local-fixture");
       }
 
-      if(_scenario is "current")
+      if(_scenario is "current" or "saved")
       {
-         _outcome = "current";
+         _outcome = _scenario;
          return UpdateResult.Current;
       }
 
@@ -91,12 +103,14 @@ public sealed partial class PromptApp : Application
          return UpdateResult.Deferred;
       }
 
+      _prompt!.ReportDownload(20);
       if(_scenario is "interrupt")
       {
          _outcome = "interrupt";
          await Task.Delay(Timeout.Infinite, cancellationToken);
       }
 
+      _prompt.ReportDownload(100);
       _outcome = "later";
       if(!await confirm(offer, UpdateStep.Restart))
       {

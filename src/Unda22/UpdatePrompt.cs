@@ -19,6 +19,7 @@ internal sealed class UpdatePrompt : IDisposable
    private readonly CancellationTokenSource _lifetime = new();
    private readonly ContentDialog _dialog;
    private TaskCompletionSource<bool>? _answer;
+   private bool _downloading;
 
 
 
@@ -30,7 +31,7 @@ internal sealed class UpdatePrompt : IDisposable
          Title = "Check for updates",
          CloseButtonText = "Cancel",
          DefaultButton = ContentDialogButton.Close,
-         RequestedTheme = ElementTheme.Dark,
+         RequestedTheme = root.Content is FrameworkElement content ? content.ActualTheme : ElementTheme.Default,
       };
       _dialog.PrimaryButtonClick += OnConfirm;
       _dialog.Closing += OnClosing;
@@ -38,8 +39,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
-   /// <summary>Keep credential input out of settings, command lines and error messages.</summary>
-   internal async Task<bool> ShowAsync(Check run)
+   internal static PasswordBox TokenInput()
    {
       var password = new PasswordBox
       {
@@ -49,30 +49,90 @@ internal sealed class UpdatePrompt : IDisposable
          MaxLength = 512,
       };
       Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(password, "ListenerToken");
+      return password;
+   }
+
+
+
+   internal static ContentDialog Options(FrameworkElement root, PasswordBox input, bool enabled)
+   {
+      var body = new StackPanel { Spacing = 14 };
+      body.Children.Add(new TextBlock
+      {
+         Text = (enabled ? "On. Enter a new token to replace the saved one. " : "Off. ") +
+            "Save your read-only token in Windows Credential Manager to check git.kof22.com when Unda22 starts. " +
+            "You decide when to download and restart. Listening works offline.",
+         TextWrapping = TextWrapping.Wrap,
+      });
+      body.Children.Add(input);
+      var dialog = new ContentDialog
+      {
+         XamlRoot = root.XamlRoot,
+         RequestedTheme = root.ActualTheme,
+         Title = "Automatic update checks",
+         Content = body,
+         PrimaryButtonText = enabled ? "Replace token" : "Save and enable",
+         IsPrimaryButtonEnabled = false,
+         SecondaryButtonText = "Turn off and forget",
+         CloseButtonText = "Cancel",
+         DefaultButton = ContentDialogButton.Close,
+      };
+      void Changed(object sender, RoutedEventArgs args) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(input.Password);
+      input.PasswordChanged += Changed;
+      dialog.Closed += (_, _) => input.PasswordChanged -= Changed;
+      return dialog;
+   }
+
+
+
+   private Task<bool> RequestCredential(PasswordBox password)
+   {
       var intro = new StackPanel { Spacing = 16 };
       intro.Children.Add(new TextBlock
       {
-         Text = "Unda22 checks your private releases only when you ask. Your token is used for this check and is never saved.",
+         Text = "Use a read-only token for this check only. Choose Automatic update checks in Settings to save one for future checks.",
          TextWrapping = TextWrapping.Wrap,
       });
       intro.Children.Add(password);
       Task<bool> check = AskAsync(intro, "Check");
       _dialog.IsPrimaryButtonEnabled = false;
-      void EnableCheck(object sender, RoutedEventArgs args) =>
-         _dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(password.Password);
-
       password.PasswordChanged += EnableCheck;
+      return check;
+   }
+
+
+
+   private void EnableCheck(object sender, RoutedEventArgs args) =>
+      _dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(((PasswordBox)sender).Password);
+
+
+
+   /// <summary>Never display a saved credential. A one-time password stays out of settings and logs.</summary>
+   internal async Task<bool> ShowAsync(Check run, string? savedToken = null)
+   {
+      PasswordBox? password = savedToken is null ? TokenInput() : null;
+      Task<bool>? check = password is null ? null : RequestCredential(password);
+      if(check is null)
+      {
+         Busy("Checking the installed version and private releases…");
+      }
       Task<ContentDialogResult> visible = _dialog.ShowAsync().AsTask();
       bool restart = false;
       try
       {
-         Task first = await Task.WhenAny(visible, check);
-         password.PasswordChanged -= EnableCheck;
-         if(first == check && await check && !_lifetime.IsCancellationRequested)
+         if(check is not null)
          {
-            string token = password.Password;
-            password.Password = "";
-            Busy("Checking the installed version and private releases…");
+            await Task.WhenAny(visible, check);
+            password!.PasswordChanged -= EnableCheck;
+         }
+         if(!_lifetime.IsCancellationRequested && (check is null || (check.IsCompletedSuccessfully && await check)))
+         {
+            string token = savedToken ?? password!.Password;
+            if(password is not null)
+            {
+               password.Password = "";
+               Busy("Checking the installed version and private releases…");
+            }
             UpdateResult result = await run(token, ConfirmAsync, _lifetime.Token);
             restart = result == UpdateResult.Restarting;
             ShowOutcome(result);
@@ -88,7 +148,10 @@ internal sealed class UpdatePrompt : IDisposable
       }
       finally
       {
-         password.Password = "";
+         if(password is not null)
+         {
+            password.Password = "";
+         }
       }
 
       if(restart && !_lifetime.IsCancellationRequested)
@@ -118,6 +181,7 @@ internal sealed class UpdatePrompt : IDisposable
 
    private async Task<bool> ConfirmAsync(UpdateOffer offer, UpdateStep step)
    {
+      _downloading = false;
       bool download = step == UpdateStep.Download;
       _dialog.Title = $"Unda22 {offer.Version}";
       _dialog.CloseButtonText = "Later";
@@ -127,9 +191,21 @@ internal sealed class UpdatePrompt : IDisposable
       bool accepted = await AskAsync(message, download ? "Download" : "Restart and install");
       if(accepted)
       {
+         _downloading = download;
          Busy(download ? "Downloading and verifying the update…" : "Checking the release before restart…");
       }
       return accepted;
+   }
+
+
+
+   /// <summary>Ignore queued progress after cancellation or the next consent prompt.</summary>
+   internal void ReportDownload(int percent)
+   {
+      if(_downloading && !_lifetime.IsCancellationRequested)
+      {
+         _dialog.Content = percent < 100 ? $"Downloading update… {percent}%" : "Verifying the publisher and package…";
+      }
    }
 
 
@@ -167,6 +243,7 @@ internal sealed class UpdatePrompt : IDisposable
 
    private void Finish(string title, string message)
    {
+      _downloading = false;
       if(!_lifetime.IsCancellationRequested)
       {
          _dialog.Title = title;

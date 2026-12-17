@@ -293,6 +293,7 @@ public sealed partial class MainWindow : Window, IDisposable
       {
          args.Cancel = true;
          _updatePrompt?.Cancel();
+         _updateOptions?.Hide();
          _scene?.Close();
          _embedded?.Stop();
          _settings.Volume = Model.Volume;
@@ -325,12 +326,15 @@ public sealed partial class MainWindow : Window, IDisposable
          return;
       }
       _closed = true;
+      _startupCheck?.Cancel();
+      _updateOptions?.Hide();
       _updatePrompt?.Cancel();
       _scene?.Close();
       StopEmbedded();
       QuitButton.Click -= OnQuit;
       PlayerRoot.ActualThemeChanged -= OnThemeChanged;
       _updatesItem.Click -= OnUpdates;
+      _automaticItem.Click -= OnAutomaticUpdates;
       KofTwentyTwo.AppKit.WinUI.LogWindow.CloseCurrent();
       AppWindow.Closing -= OnClosing;
       _tray?.Dispose();

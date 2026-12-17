@@ -278,7 +278,7 @@ function Assert-UndaTestRun
    if($UpdateDialogs)
    {
       $cases = $report.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Passed']")
-      foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure')
+      foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'save', 'forget', 'saved')
       {
          $name = 'Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: "' + $scenario + '")'
          if(@($cases.Where({ $_.testName -ceq $name })).Count -ne 1)

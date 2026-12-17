@@ -67,7 +67,7 @@ public sealed class UpdateFeed : IDisposable
 
 
    /// <summary>Stage untrusted bytes only. The caller must verify Windows trust and the embedded package separately.</summary>
-   internal async Task<FileStream> StageAsync(UpdateChannel installed, UpdateOffer offer, string token, CancellationToken cancellationToken)
+   internal async Task<FileStream> StageAsync(UpdateChannel installed, UpdateOffer offer, string token, CancellationToken cancellationToken, IProgress<int>? progress = null)
    {
       if(await FindAsync(installed, token, cancellationToken) != offer)
       {
@@ -81,7 +81,7 @@ public sealed class UpdateFeed : IDisposable
       FileStream output = TemporaryFile();
       try
       {
-         await CopyVerifiedAsync(source, output, offer, timeout.Token);
+         await CopyVerifiedAsync(source, output, offer, progress, timeout.Token);
          output.Position = 0;
          return output;
       }
@@ -104,11 +104,13 @@ public sealed class UpdateFeed : IDisposable
 
 
 
-   private static async Task CopyVerifiedAsync(Stream source, Stream output, UpdateOffer offer, CancellationToken cancellationToken)
+   private static async Task CopyVerifiedAsync(Stream source, Stream output, UpdateOffer offer, IProgress<int>? progress, CancellationToken cancellationToken)
    {
       using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
       byte[] buffer = new byte[65536];
       long remaining = offer.SetupSize;
+      int reported = 0;
+      progress?.Report(reported);
       while(true)
       {
          int count = await source.ReadAsync(buffer, cancellationToken);
@@ -125,12 +127,19 @@ public sealed class UpdateFeed : IDisposable
 
          hash.AppendData(buffer, 0, count);
          await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+         int percent = (int)(100 * (offer.SetupSize - remaining) / offer.SetupSize);
+         if(percent > reported && percent < 100)
+         {
+            reported = percent;
+            progress?.Report(reported);
+         }
       }
 
       if(remaining != 0 || !string.Equals(offer.SetupHash, Convert.ToHexString(hash.GetHashAndReset()), StringComparison.Ordinal))
       {
          throw new InvalidDataException("The installer is incomplete or differs from the release.");
       }
+      progress?.Report(100);
    }
 
 

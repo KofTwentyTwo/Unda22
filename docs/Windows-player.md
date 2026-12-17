@@ -27,7 +27,11 @@ A media key can resume playback on the same output. After sleep or a change of o
 
 Choose either the full Windows Installer package (`.msi`) or Setup for a per-user installation. Both include the runtime and support offline listening. Install one format per channel. For portable use, extract the whole ZIP and open the launcher in its root. All three forms share settings on the same channel. Development and stable builds use separate profiles.
 
-A signed installed player can show **Check for updates** in Settings and notification area. Use your own read-only token for the private Unda22 repository on git.kof22.com. Unda22 uses it for this check only. Choose **Download** to verify a new release while you listen. Choose **Later** to discard it, or **Restart and install** to end this session and apply it. You can always listen offline.
+In a signed installation, choose **Check for updates** from Settings or the notification area. Enter your own read-only token for the private Unda22 repository on git.kof22.com. A one-time check leaves the token unsaved.
+
+To check once at launch, open **Settings → Automatic update checks**, enter your token and choose **Save and enable**. Windows Credential Manager stores it for this Windows account and release channel. If a newer version is available, look for **Review update** in Settings. You can still listen offline. To replace an expired token, enter a new one and choose **Replace token**. Choose **Turn off and forget** to stop automatic checks and delete the saved token. Do this before uninstalling if you want to remove the credential.
+
+Choose **Download** to verify a release while you listen. Choose **Later** to defer it, or **Restart and install** to end the session and apply it.
 
 If **Updater couldn’t start** appears, your session stays open. Select **Done** and choose **Check for updates** again to retry. Unda22 repeats the checks and asks before downloading and restarting. You can also quit when convenient and use a verified offline installer.
 
