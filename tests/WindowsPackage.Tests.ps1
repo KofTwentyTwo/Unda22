@@ -11,6 +11,15 @@ Describe 'Windows Installer version ordering' {
       Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force
    }
 
+   It 'uses an independent increasing MSI version across the nightly year boundary' {
+      $first = Get-UndaRelease 'v1.0.0-nightly.20261231'
+      $second = Get-UndaRelease 'v1.0.0-nightly.20270101'
+      $first.Id | Should -BeExactly 'Unda22.nightly'
+      $first.Channel | Should -BeExactly 'nightly'
+      [version](Get-UndaMsiVersion $second) | Should -BeGreaterThan ([version](Get-UndaMsiVersion $first))
+      { Get-UndaMsiVersion (Get-UndaRelease 'v1.0.0-nightly.20260229') } | Should -Throw
+   }
+
    It 'distinguishes the two development previews from legacy 1.0.0.0 using the first three fields' {
       Get-UndaMsiVersion (Get-UndaRelease 'v1.0.0-alpha.0.8') | Should -BeExactly '1.0.8.0'
       Get-UndaMsiVersion (Get-UndaRelease 'v1.0.0-alpha.0.9') | Should -BeExactly '1.0.9.0'

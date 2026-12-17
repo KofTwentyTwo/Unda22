@@ -97,7 +97,7 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
    /// <summary>Keep the project and license actions separate from the creator’s personal links.</summary>
    private void ShowCredits(AppInfo app, Func<Uri, Task> openLink)
    {
-      Stage.Text = app.Id is "unda22-dev" ? "ABOUT UNDA22  ·  DEV" : "ABOUT UNDA22  ·  STABLE";
+      Stage.Text = app.Id is "unda22-nightly" ? "ABOUT UNDA22  ·  NIGHTLY" : app.Id is "unda22-dev" ? "ABOUT UNDA22  ·  DEV" : "ABOUT UNDA22  ·  STABLE";
       Modules.Text = app.Tagline;
       ShowCreator(app, openLink);
       Progress.Visibility = Visibility.Collapsed;

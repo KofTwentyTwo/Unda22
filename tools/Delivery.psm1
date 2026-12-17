@@ -21,11 +21,13 @@ function Get-UndaRelease
       throw 'Invalid release tag. Use vMAJOR.MINOR.PATCH with an optional prerelease suffix.'
    }
    $dev = $Matches.ContainsKey('pre')
+   $nightly = $dev -and $Matches.pre.StartsWith('-nightly.', [StringComparison]::Ordinal)
+   if($nightly -and $Matches.pre -cnotmatch '\A-nightly\.[0-9]{8}\z') { throw 'Invalid nightly MSI version.' }
    [pscustomobject]@{
       Version = $Tag.Substring(1)
-      Channel = $dev ? 'dev' : 'stable'
-      Id      = $dev ? 'Unda22.dev' : 'Unda22'
-      Title   = $dev ? 'Unda22 Dev' : 'Unda22'
+      Channel = $nightly ? 'nightly' : ($dev ? 'dev' : 'stable')
+      Id      = $nightly ? 'Unda22.nightly' : ($dev ? 'Unda22.dev' : 'Unda22')
+      Title   = $nightly ? 'Unda22 Nightly' : ($dev ? 'Unda22 Dev' : 'Unda22')
    }
 }
 
@@ -687,7 +689,7 @@ function Get-UndaDraftStep
    if($null -ne $Remote)
    {
       if($Remote.Tag -cne $tag -or $Remote.Revision -cne $Revision -or $Remote.Prerelease -isnot [bool] -or
-         $Remote.Prerelease -ne ($release.Channel -ceq 'dev') -or $Remote.Draft -isnot [bool] -or $Remote.Hashes -isnot [hashtable])
+         $Remote.Prerelease -ne ($release.Channel -cne 'stable') -or $Remote.Draft -isnot [bool] -or $Remote.Hashes -isnot [hashtable])
       {
          throw 'Conflicting release identity.'
       }

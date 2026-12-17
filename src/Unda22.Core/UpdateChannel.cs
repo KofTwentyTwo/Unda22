@@ -43,8 +43,8 @@ public sealed partial class UpdateChannel
          return null;
       }
 
-      string id = current.IsPrerelease ? "Unda22.dev" : "Unda22";
-      string suffix = current.IsPrerelease ? "dev" : "stable";
+      string suffix = Train(current);
+      string id = current.IsPrerelease ? $"Unda22.{suffix}" : "Unda22";
       return string.Equals(package, id, StringComparison.Ordinal) && string.Equals(channel, suffix, StringComparison.Ordinal)
          ? new UpdateChannel(id, suffix, current) : null;
    }
@@ -59,8 +59,15 @@ public sealed partial class UpdateChannel
          return null;
       }
 
-      return candidate.IsPrerelease == prerelease && candidate > _installed ? candidate : null;
+      return candidate.IsPrerelease == prerelease && string.Equals(Train(candidate), Channel, StringComparison.Ordinal) &&
+         candidate > _installed ? candidate : null;
    }
+
+
+
+   /// <summary>Keep scheduled snapshots separate even when both releases are marked as prereleases.</summary>
+   private static string Train(SemanticVersion version) =>
+      !version.IsPrerelease ? "stable" : Distribution.IsNightly(version.ToFullString()) ? "nightly" : "dev";
 
 
 

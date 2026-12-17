@@ -6,11 +6,12 @@
 using System.Runtime.Versioning;
 using KofTwentyTwo.AppKit.Logging;
 using KofTwentyTwo.AppKit.Updates;
+using Velopack;
 
 
 namespace Unda22.Core;
 
-/// <summary>Only an explicit preference enables anonymous checks for verified installations.</summary>
+/// <summary>Anonymous checks and optional installation on intentional exit for verified installations.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class UpdatePreferences(PlayerSettings settings, Func<bool> save)
 {
@@ -35,8 +36,9 @@ public sealed class UpdatePreferences(PlayerSettings settings, Func<bool> save)
 
 
 
-   /// <summary>Return only a version for a passive notice. No dialogs, downloads or restarts.</summary>
-   public async Task<string?> CheckAtStartupAsync(InstalledUpdates? installed, UpdateFeed feed, IActivityLog log, CancellationToken cancellationToken)
+   /// <summary>Without both callbacks the startup check is advisory only. Automatic installation waits for Quit.</summary>
+   public async Task<string?> CheckAtStartupAsync(InstalledUpdates? installed, UpdateFeed feed, IActivityLog log, CancellationToken cancellationToken,
+      Func<string, Task<bool>>? waitForQuit = null, Action<VelopackAsset>? install = null)
    {
       if(installed is null || !settings.CheckForUpdatesOnStartup || cancellationToken.IsCancellationRequested)
       {
@@ -45,6 +47,17 @@ public sealed class UpdatePreferences(PlayerSettings settings, Func<bool> save)
 
       var service = new UpdateSession(installed, feed, log);
       UpdateCheckResult result = await service.CheckAsync(cancellationToken);
-      return cancellationToken.IsCancellationRequested ? null : result.AvailableVersion;
+      if(waitForQuit is null || install is null || service.Offer is not { } offer)
+      {
+         return cancellationToken.IsCancellationRequested ? null : result.AvailableVersion;
+      }
+
+      Task<bool> Decide(UpdateOffer update, UpdateStep step) =>
+         step == UpdateStep.Download ? Task.FromResult(true) : waitForQuit(update.Version);
+
+      log.Info($"Updates · Downloading and verifying {offer.Version} for installation on Quit.");
+      UpdateResult outcome = await installed.ApplyAsync(feed, offer, Decide, install, cancellationToken);
+      log.Info($"Updates · Automatic handoff for {offer.Version} returned {outcome}.");
+      return null;
    }
 }

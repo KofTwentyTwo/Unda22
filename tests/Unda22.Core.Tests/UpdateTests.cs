@@ -25,6 +25,7 @@ public sealed class UpdateTests
 
    /// <summary>The release publisher accepts only exact version tags. Keep the client equally strict.</summary>
    [Theory]
+   [InlineData("v1.0.0-nightly.20261218", true, false)]
    [InlineData("v1.0.0-beta.10", true, true)]
    [InlineData("v1.0.0-beta.10", false, false)]
    [InlineData("v1.0.0-beta.2", true, false)]
@@ -41,6 +42,25 @@ public sealed class UpdateTests
       var installed = UpdateChannel.Installed("Unda22.dev", "dev", "1.0.0-beta.2", portable: false, trusted: true);
       Assert.NotNull(installed);
       Assert.Equal(accepted, installed.NewerVersion(tag, prerelease) is not null);
+   }
+
+
+
+   /// <summary>A newer date or higher version in another train must never replace an installed build.</summary>
+   [Fact]
+   public void SeparatesNightliesFromNumberedPreviews()
+   {
+      const string Version = "1.0.0-nightly.20261217";
+      var installed = UpdateChannel.Installed("Unda22.nightly", "nightly", Version, portable: false, trusted: true);
+      Assert.NotNull(installed);
+      Assert.NotNull(installed.NewerVersion("v1.0.0-nightly.20261218", prerelease: true));
+      Assert.Null(installed.NewerVersion("v1.0.0-nightly.20261216", prerelease: true));
+      Assert.Null(installed.NewerVersion("v2.0.0-alpha.1", prerelease: true));
+      Assert.Null(installed.NewerVersion("v1.0.0", prerelease: false));
+      Assert.Null(UpdateChannel.Installed("Unda22.dev", "dev", Version, portable: false, trusted: true));
+      Assert.Equal("unda22-nightly", Distribution.Identity(Version + "+build").Id);
+      Assert.Equal("Unda22 Nightly", Distribution.Identity(Version).DisplayName);
+      Assert.False(Distribution.IsNightly("1.0.0+branch-nightly.20261217"));
    }
 
 

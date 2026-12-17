@@ -207,6 +207,47 @@ function Get-VerifiedPushRun
 
 <#
 .SYNOPSIS
+Verify the exact tag object independently of the runner's checkout and git config.
+.DESCRIPTION
+Gitea hides tag rules and the branch rule name from Actions. The maintainer
+checks both with Get-UndaReleasePolicy before signing. A job must instead prove
+that the maintainer personally signed this product, tag name and commit.
+#>
+function Assert-MaintainerTag
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [string]$Tag, [Parameter(Mandatory)] [string]$Revision)
+
+   $PSNativeCommandUseErrorActionPreference = $true
+   $null = Get-UndaRelease $Tag
+   if($env:GITHUB_REF -cne "refs/tags/$Tag" -or $env:GITHUB_EVENT_NAME -cne 'push' -or
+      $env:GITHUB_REPOSITORY -cne 'KofTwentyTwo/Unda22' -or $env:GITHUB_SHA -cne $Revision)
+   {
+      throw 'Expected the protected tag push in Unda22.'
+   }
+   $ref = "refs/tags/$Tag"
+   git fetch --quiet --no-tags --depth=1 https://git.kof22.com/KofTwentyTwo/Unda22.git $ref
+   $object = git rev-parse FETCH_HEAD
+   $identity = "Unda22 $Tag on protected main"
+   if($object -cnotmatch '^[0-9a-f]{40}$' -or (git cat-file -t $object) -cne 'tag')
+   {
+      throw 'A signed annotated release tag is required.'
+   }
+   $record = @(git cat-file tag $object)
+   if($record[0] -cne "object $Revision" -or $record[1] -cne 'type commit' -or $record[2] -cne "tag $Tag" -or
+      $record[5] -cne $identity -or $record[6] -cne '-----BEGIN SSH SIGNATURE-----')
+   {
+      throw 'Unexpected signed tag identity.'
+   }
+   $signers = Join-Path $PSScriptRoot 'release-signers'
+   git -c "gpg.ssh.allowedSignersFile=$signers" verify-tag $object
+   if($LASTEXITCODE) { throw 'Invalid maintainer signature.' }
+}
+
+
+
+<#
+.SYNOPSIS
 Read the protected revision and verify its main workflows without requiring a tag or a release token.
 #>
 function Get-UndaReleasePolicy
@@ -215,23 +256,33 @@ function Get-UndaReleasePolicy
    [OutputType([pscustomobject])]
    param(
       [Parameter(Mandatory)] [securestring]$Token,
-      [Parameter(Mandatory)] [ValidatePattern('\A[0-9a-f]{40}\z')] [string]$Revision
+      [Parameter(Mandatory)] [ValidatePattern('\A[0-9a-f]{40}\z')] [string]$Revision,
+      [string]$Tag,
+      [switch]$MainOnly
    )
 
    $repo = Invoke-ReleaseRequest $Token
    $main = Invoke-ReleaseRequest $Token '/branches/main'
    if($repo.full_name -cne 'KofTwentyTwo/Unda22' -or $repo.private -isnot [bool] -or $repo.private -or $repo.default_branch -cne 'main' -or
-      $main.protected -ne $true -or $main.effective_branch_protection_name -cne 'main' -or $main.user_can_push -ne $false -or
+      $main.protected -ne $true -or $main.user_can_push -ne $false -or
       $main.enable_status_check -ne $true -or $main.commit.id -cne $Revision -or $main.commit.verification.verified -ne $true)
    {
       throw 'Release requires a public repository and a verified signed commit on protected main.'
    }
-   $response = Invoke-ReleaseRequest $Token '/tag_protections?limit=50'
-   $rules = @($response)
-   if(!$response -or $rules.Count -ne 1 -or $rules[0].name_pattern -cne 'v*' -or $rules[0].whitelist_teams.Count -or
-      $rules[0].whitelist_usernames.Count -ne 1 -or $rules[0].whitelist_usernames[0] -cne 'james.maes')
+   if(!$main.effective_branch_protection_name -and $Tag)
    {
-      throw 'Unexpected release tag protection or maintainer list.'
+      Assert-MaintainerTag -Tag $Tag -Revision $Revision
+   }
+   elseif(!$MainOnly)
+   {
+      if($main.effective_branch_protection_name -cne 'main') { throw 'Expected the main branch protection rule.' }
+      $response = Invoke-ReleaseRequest $Token '/tag_protections?limit=50'
+      $rules = @($response)
+      if(!$response -or $rules.Count -ne 1 -or $rules[0].name_pattern -cne 'v*' -or $rules[0].whitelist_teams.Count -or
+         $rules[0].whitelist_usernames.Count -ne 1 -or $rules[0].whitelist_usernames[0] -cne 'james.maes')
+      {
+         throw 'Unexpected release tag protection or maintainer list.'
+      }
    }
    $runs = Get-VerifiedPushRun -Token $Token -Revision $Revision -Required $main.status_check_contexts
    [pscustomobject]@{ Revision = $Revision; RequiredChecks = $main.status_check_contexts.Count; PushRuns = $runs }
@@ -271,7 +322,7 @@ function Get-ReleaseAuthority
    [OutputType([hashtable])]
    param([Parameter(Mandatory)] [hashtable]$Context, [switch]$BeforeSigning)
 
-   $null = Get-UndaReleasePolicy -Token $Context.Token -Revision $Context.Revision
+   $null = Get-UndaReleasePolicy -Token $Context.Token -Revision $Context.Revision -Tag $Context.Tag
    $tag = $Context.Tag
    $remote = Invoke-ReleaseRequest $Context.Token "/tags/$tag"
    if($remote.name -cne $tag -or $remote.commit.sha -cne $Context.Revision) { throw 'Release tag does not resolve to main.' }
@@ -670,7 +721,7 @@ function Publish-UndaRelease
          body             = "$(Get-UndaReleaseNote $product)`n`nCosign public key`n`n$($sealed.Key)`n`nCommit ``$Revision`` / SHA256SUMS ``$($expected.SHA256SUMS)``"
          tag_name         = $tag
          target_commitish = $Revision
-         prerelease       = $product.Channel -ceq 'dev'
+         prerelease       = $product.Channel -cne 'stable'
          draft            = $true
       }
       Invoke-DraftUpload $context

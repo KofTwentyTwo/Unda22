@@ -108,10 +108,45 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
-   [Fact]
-   public async Task ChecksAreOptInAndNeverDownloadInTheBackground()
+   [Theory]
+   [InlineData(true)]
+   [InlineData(false)]
+   public async Task AutomaticUpdatesVerifyBeforeQuitAndNeverForceARestart(bool quit)
    {
       var settings = new PlayerSettings();
+      var access = new UpdatePreferences(settings, () => true);
+      var ready = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+      var exit = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+      Task<bool> WaitForQuit(string version)
+      {
+         ready.SetResult(version);
+         return exit.Task;
+      }
+
+      Task<string?> check = access.CheckAtStartupAsync(Open(), _feed, _log, default, WaitForQuit, _launches.Add);
+      Assert.Equal("1.1.0", await ready.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+      Assert.False(check.IsCompleted);
+      Assert.Empty(_launches);
+      Assert.False(Directory.Exists(_local.Packages));
+      Assert.Single(_root.EnumerateFiles("*.part"));
+      exit.SetResult(quit);
+      Assert.Null(await check);
+      if(quit)
+      {
+         Assert.Equal("Unda22", Assert.Single(_launches).PackageId);
+      }
+      else
+      {
+         Unchanged();
+      }
+   }
+
+
+
+   [Fact]
+   public async Task AdvisoryChecksRespectOptOutAndNeverDownload()
+   {
+      var settings = new PlayerSettings { CheckForUpdatesOnStartup = false };
       string path = Path.Combine(_root.FullName, "settings.json");
       var store = new KofTwentyTwo.AppKit.Settings.SettingsStore<PlayerSettings>(path, PlayerJsonContext.Default.PlayerSettings);
       var access = new UpdatePreferences(settings, () => store.Save(settings));

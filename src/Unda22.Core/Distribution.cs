@@ -11,15 +11,22 @@ namespace Unda22.Core;
 /// <summary>Derive the per-user profile from the version embedded in the application.</summary>
 public static class Distribution
 {
-   /// <summary>Local builds and all prereleases share only the development profile.</summary>
+   /// <summary>Only the first prerelease identifier determines the nightly train.</summary>
+   internal static bool IsNightly(string version) =>
+      version.Split('+', 2)[0].Split('-', 2) is [_, string suffix] && suffix.StartsWith("nightly.", StringComparison.Ordinal);
+
+
+
+   /// <summary>Stable, tagged previews and scheduled builds have independent profiles.</summary>
    public static AppInfo Identity(string version)
    {
       ArgumentNullException.ThrowIfNull(version);
+      bool nightly = IsNightly(version);
       bool dev = version.Split('+', 2)[0].Contains('-', StringComparison.Ordinal);
       return new AppInfo
       {
-         Id = dev ? "unda22-dev" : "unda22",
-         DisplayName = dev ? "Unda22 Dev" : "Unda22",
+         Id = nightly ? "unda22-nightly" : dev ? "unda22-dev" : "unda22",
+         DisplayName = nightly ? "Unda22 Nightly" : dev ? "Unda22 Dev" : "Unda22",
          Tagline = "Endless music for your flow state.",
          Description = "Blue Hour unfolds on this PC as you listen. A melody takes shape, the beat holds steady and the music keeps moving.",
          Website = new Uri("https://kof22.com/"),

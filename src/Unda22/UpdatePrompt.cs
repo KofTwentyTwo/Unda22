@@ -52,7 +52,7 @@ internal sealed class UpdatePrompt : IDisposable
       Title = "Automatic update checks",
       Content = (enabled ? "On. " : "Off. ") +
          "Check git.kof22.com for updates when Unda22 starts. No account is needed. " +
-         "You decide when to download and restart. Listening works offline.",
+         "Download signed updates for this channel and install when you choose Quit. Music keeps playing until then.",
       PrimaryButtonText = enabled ? "Turn off" : "Turn on",
       CloseButtonText = "Cancel",
       DefaultButton = ContentDialogButton.Close,

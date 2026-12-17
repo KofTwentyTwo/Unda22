@@ -428,12 +428,13 @@ function Invoke-StageSuite
    [CmdletBinding()]
    param(
       [Parameter(Mandatory)] [string]$Run,
-      [Parameter(Mandatory)] [hashtable]$LibraryHashes
+      [Parameter(Mandatory)] [hashtable]$LibraryHashes,
+      [switch]$Headless
    )
 
    $PSNativeCommandUseErrorActionPreference = $true
-   $player = Join-Path $Run 'app/Unda22.exe'
-   pwsh -NoProfile -NonInteractive -File "$PSScriptRoot/Test-Windows.ps1" -Desktop -Player $player | Out-Host
+   $options = if($Headless) { @() } else { @('-Desktop', '-Player', (Join-Path $Run 'app/Unda22.exe')) }
+   pwsh -NoProfile -NonInteractive -File "$PSScriptRoot/Test-Windows.ps1" @options | Out-Host
    $tests = (New-Item -ItemType Directory -Path "$Run/tests").FullName
    Test-UndaStagedLibrary -Application "$Run/app" -LibraryHashes $LibraryHashes -Results $tests `
       -CoreTests "$PSScriptRoot/../tests/Unda22.Core.Tests/bin/Release/net10.0" `
@@ -456,7 +457,7 @@ function Invoke-StageSuite
 
 <#
 .SYNOPSIS
-Return the original transfer digest only after the source, desktop and full audio checks pass.
+Return the original transfer digest only after the source, staged library and full audio checks pass.
 .DESCRIPTION
 Run on the verification host with a fresh destination. Keep the separate job output and
 original archive for signing. Verification neither signs nor republishes the player.
@@ -478,7 +479,7 @@ function Test-UndaTransfer
    $check = Import-UndaTransfer -Archive $Archive -Digest $Digest -Tag $Tag -Destination $Destination -Gitea:$Gitea
    $root = $check.Run
    $stage = Get-Content -LiteralPath "$root/stage.json" -Raw | ConvertFrom-Json
-   $take = Invoke-StageSuite -Run $root -LibraryHashes $check.LibraryHashes
+   $take = Invoke-StageSuite -Run $root -LibraryHashes $check.LibraryHashes -Headless:($Gitea -and ![Environment]::UserInteractive)
    if((Get-UndaStageDigest -Run $root) -cne $check.StageHash) { throw 'The application stage changed during verification.' }
    if((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $Digest) { throw 'The archive changed during verification.' }
    if($take.engineSHA256 -cne (Get-FileHash -LiteralPath "$root/app/unda22_engine.dll").Hash -or

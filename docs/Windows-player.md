@@ -53,13 +53,13 @@ A media key can resume playback on the same output. After sleep or a change of o
 
 ### Installation and updates
 
-Choose either the full Windows Installer package (`.msi`) or Setup for a per-user installation. Both include the runtime and support offline listening. Install one format per channel. For portable use, extract the whole ZIP and open the launcher in its root. All three forms share settings on the same channel. Development and stable builds use separate profiles.
+Choose either the full Windows Installer package (`.msi`) or Setup for a per-user installation. Both include the runtime and support offline listening. Install one format per channel. For portable use, extract the whole ZIP and open the launcher in its root. All three forms share settings on the same channel. Nightly builds, numbered previews (Dev) and stable releases each have a separate profile and update feed.
 
 In a signed installation, choose **Check for updates** from Settings or the notification area. The player reads the public release list at git.kof22.com without signing you in.
 
-To check once at launch, open **Settings → Automatic update checks** and choose **Turn on**. If a newer version is available, look for **Review update** in Settings. Select **Turn off** to stop startup checks. You can always listen offline.
+New signed installations check their channel at launch. Unda22 downloads a newer signed installer in the background, verifies its publisher and prepares the update. Choose **Quit** to finish installing. Closing to the tray keeps your session running. To disable automatic downloads, choose **Settings → Automatic update checks → Turn off**. You can always listen offline.
 
-Choose **Download** to verify a release while you listen. Choose **Later** to defer it, or **Restart and install** to end the session and apply it.
+For a manual check, choose **Download** to verify a release while you listen. Choose **Later** to defer it, or **Restart and install** to end the session and apply it.
 
 If **Updater couldn’t start** appears, your session stays open. Select **Done** and choose **Check for updates** again to retry. Unda22 repeats the checks and asks before downloading and restarting. You can also quit when convenient and use a verified offline installer.
 
