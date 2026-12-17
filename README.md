@@ -1,6 +1,12 @@
 # Unda22
 
-**Endless progressive house for deep work.** Press Play and let a few notes grow into a melody. Unda22 makes the music on your Windows PC as you listen. A steady pulse ties the set together, and each new session takes a different path.
+**Endless music for your flow state.**
+
+Press Play and get back to what you were doing. A steady beat settles in. A few notes come back as a melody, the bass opens up, and the music keeps moving without a break between tracks. Unda22 creates the whole performance on your PC as you listen.
+
+When a groove feels right, choose **Stay here**. When you want a change, choose **Move on**. Or leave the player in the tray and let the music carry you deeper into flow.
+
+Our goal is music that learns what keeps you in flow. The [plan for 2.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) adds optional learning from your choices, kept on your PC. The Windows preview follows your directions during the current session.
 
 [Listen to Blue Hour · 3:12 MP3](https://git.kof22.com/KofTwentyTwo/Unda22/raw/branch/main/docs/aphelion-blue-hour-prototype.mp3) · [Download the lossless FLAC](https://git.kof22.com/KofTwentyTwo/Unda22/raw/branch/main/docs/aphelion-blue-hour-24bit.flac) · [Windows releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases)
 
