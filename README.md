@@ -23,7 +23,7 @@ The player generates 32-bit floating-point stereo at **96 kHz** by default. Pick
 
 ## Help and feedback
 
-[Report an issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) or [explore the roadmap](docs/Unda22-roadmap.md). When reporting a problem, include the version and build from **Settings → About Unda22** and what you were doing. Please remove personal details, including device names, from screenshots and log excerpts. [Report security concerns privately](SECURITY.md).
+[Read the Windows player guide](docs/Windows-player.md), [report an issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) or [explore the roadmap](docs/Unda22-roadmap.md). When reporting a problem, include the version and build from **Settings → About Unda22** and what you were doing. Please remove personal details, including device names, from screenshots and log excerpts. [Report security concerns privately](SECURITY.md).
 
 Created by **James Maes · KofTwentyTwo**. [MIT license](LICENSE) · [Contribute](CONTRIBUTING.md)
 

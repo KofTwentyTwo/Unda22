@@ -1,6 +1,31 @@
-## Press Play
+## Unda22 for Windows
 
 Blue Hour is one continuous progressive-house performance for Windows 11 x64. The melody unfolds over a steady pulse. Unda22 generates the music on your PC and starts quietly. Playback works offline without an account, a music library or an AI service.
+
+For current availability, see the [project page](https://git.kof22.com/KofTwentyTwo/Unda22) and [official releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases). A preview build may have different controls. Check **Settings → About Unda22** for your version and build.
+
+### Press Play
+
+1. Select your headphones or speakers in Windows and set a comfortable volume. Open Unda22 and press **Play**.
+2. Leave **Flow** running to hear the full build. **Stay here** holds the groove at the next phrase. Use **Release** to let it develop again. **Move on** requests a change at a musical boundary.
+3. Choose **Visuals** to change the scene or select **Off** for audio only. You can switch while the music plays.
+4. Close the player to keep listening in the notification area. Launch it again to reopen the controls. Use **Quit** to stop the performance and exit.
+
+Unda22 remembers your window size and position when you quit. It reopens paused. If a display is disconnected, the window returns to an available work area.
+
+With larger text, controls can move onto a second row. Scroll down to reach volume and **Quit**, or use **Ctrl+Q** in the player.
+
+Hover over **Blue Hour**, the tempo, key or output line for an explanation. The **Listening guide** in **Settings** also covers these controls. **DJ notes** describes the current phrase and shows a queued direction or the number of bars until the next turn. You can hide it in **Settings**.
+
+### Choose a visual
+
+Open **Visuals** to switch scenes. Use **Show in** to keep the scene in the player or fill a connected display. When visuals are off, choose a scene to start it on the selected display. Unda22 remembers your scene or **Off**. An enabled scene always starts inside the player on the next launch.
+
+- **Blue Hour** follows the bass, plucks and lead across the eclipse and lake.
+- **Hi-Fi Spectrum** measures 24 frequency bands before the volume control.
+- **Stereo VU** shows the average rectified level of each channel before volume control. A 1 kHz sine at 0.2 peak amplitude (about −14 dBFS) reads 0 VU. Red indicates a strong passage and does not establish clipping.
+
+In full screen, move the pointer or press a key to reveal **Visuals** and **Exit full screen**. Controls hide after three seconds of inactivity. **Escape** closes the open chooser or exits full screen. Very short windows temporarily hide DJ notes. Enlarge the window to see them again. Visuals use Direct3D 11 and respect the Windows motion setting.
 
 ### Startup and About
 
@@ -14,28 +39,15 @@ The splash shows the built-in synthesizer, Windows audio and visual renderer. It
 
 The log also identifies the Blue Hour seed, tempo, key, musical phrases, controls and playback interruptions. Each output stream shows the source and Windows mix formats. Buffer entries show queued source frames and their duration at stream changes, on underruns and every 30 seconds while active. This queue keeps music ready ahead of playback. It does not measure speaker latency.
 
-### First session
-
-1. Select your headphones or speakers in Windows and set a comfortable volume. Open Unda22 and press **Play**.
-2. Leave **Flow** running to hear the full build. **Stay here** holds the groove at the next phrase. Use **Release** to let it develop again. **Move on** requests a change at a musical boundary.
-3. Open **Visuals** and pick **Blue Hour**, **Hi-Fi Spectrum** or **Stereo VU**. The player is the default destination. Use **Show in** to choose full screen on a connected display. While visuals are off, choosing a display waits for your visual selection. While a scene is running, you can switch styles or move the current scene directly. The eclipse follows the bass, plucks and lead. The spectrum measures 24 bands of the stereo master before the volume control. Each VU needle follows the average rectified level of one channel before volume control. A 1 kHz sine at 0.2 peak amplitude (about −14 dBFS) reads 0 VU. Red indicates a strong passage and does not establish clipping. In full screen, move the pointer or press a key to reveal **Visuals** and **Exit full screen**. Controls hide after three seconds of inactivity. Press **Escape** to close the open chooser or exit full screen. Choose **Off** under **Visuals** for audio only. Unda22 remembers the selected style or Off. When a visual is enabled, the next session always shows it inside the player. Very short windows temporarily hide DJ notes to leave room for the artwork and playback controls. Enlarge the window to see them again. The optional scene uses Direct3D 11 and respects the Windows motion setting.
-4. Close the player to keep listening in the notification area. Launch it again to reopen the controls. Use **Quit** to stop the performance and exit.
-
-Unda22 remembers your window size and position when you quit. It reopens paused. If a display is disconnected, the window returns to an available work area.
-
-With larger text, controls can move onto a second row. Scroll down to reach volume and **Quit**, or use **Ctrl+Q** in the player.
-
-Hover over **Blue Hour**, the tempo, key or output line for an explanation. The **Listening guide** in **Settings** also covers these controls. **DJ notes** describes the current phrase and shows a queued direction or the number of bars until the next turn. You can hide it in **Settings**.
-
 ### Audio quality
 
-The Windows preview generates stereo in 32-bit floating point at 96 kHz by default. For lower CPU use, choose **Settings → Audio quality on next launch → 48 kHz · Hi-Fi**. Use **Ctrl+Q** and reopen the app when ready to start a new session. Changing this preference leaves your current performance alone.
+Unda22 generates stereo in 32-bit floating point at 96 kHz by default. For lower CPU use, choose **Settings → Audio quality on next launch → 48 kHz · Hi-Fi**. Use **Ctrl+Q** and reopen the app when ready to start a new session. Changing this preference leaves your current performance alone.
 
 **Source** shows the native synthesis rate. **Windows mix** is the shared audio rate Windows reports for this output. When the rates differ, Windows resamples the music. A higher Windows mix rate by itself adds no detail. Neither number tells you the physical output precision or Bluetooth codec.
 
 A media key can resume playback on the same output. After sleep or a change of output while paused, playback stays stopped even if you press a media key. Check the selected output in Windows, then press **Play** in Unda22 to use it.
 
-### Installation and recovery
+### Installation and updates
 
 Choose either the full Windows Installer package (`.msi`) or Setup for a per-user installation. Both include the runtime and support offline listening. Install one format per channel. For portable use, extract the whole ZIP and open the launcher in its root. All three forms share settings on the same channel. Development and stable builds use separate profiles.
 
@@ -51,6 +63,14 @@ Portable, unsigned and unverified copies use manual updates. Extract a new porta
 
 For a distributed build, verify its checksum and trusted publisher before installation. Keep a verified previous installer and a backup of your settings. If an update fails, quit the player and use the last compatible installer. Remove an installed copy through Windows Settings. To remove a portable copy, quit and delete its extracted folder.
 
+### Troubleshooting
+
+If you see **Audio components are missing or incompatible**, reinstall the verified Windows x64 package or extract the entire portable ZIP to a fresh folder. If the player asks you to close and reopen it, use **Ctrl+Q**, then launch it again. For an output change, check your headphones or speakers in Windows and press **Play** to resume.
+
 If a display is unavailable, choose another connected screen. If the scene cannot open, the player returns to audio only and shows a message below the playback status. Try **Visuals** again. If files are missing, reinstall the verified package or extract the complete portable ZIP to a fresh folder.
 
-For help, [open a public issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) with your version, Windows build, output format, display resolution and steps to reproduce. Remove personal information from logs before sharing.
+### Get help
+
+**Settings → Support** opens this guide. [Browse known issues](https://git.kof22.com/KofTwentyTwo/Unda22/issues) or sign in to [report a problem](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new). Include your player version and build, Windows version and the steps to reproduce it. For audio problems, include the source and Windows mix rates. For display problems, include the window size, resolution and display scale.
+
+Remove device names, user names, paths and other personal details from screenshots and log excerpts. [Report security concerns privately](https://git.kof22.com/KofTwentyTwo/Unda22/src/branch/main/SECURITY.md).
