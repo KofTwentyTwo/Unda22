@@ -98,6 +98,12 @@ public sealed class LaunchTests(ITestOutputHelper output)
       Assert.Contains("Version ", build.Name, StringComparison.Ordinal);
       Assert.Contains("Build ", build.Name, StringComparison.Ordinal);
       Assert.True(build.Name.Contains("Published ", StringComparison.Ordinal) || build.Name.Contains("Unpublished", StringComparison.Ordinal));
+      if(Environment.GetEnvironmentVariable("UNDA22_TEST_PACKAGE") is { Length: > 0 })
+      {
+         (string channel, string label) = LayoutTests.ExpectedIdentity();
+         Assert.Equal(label, build.Name.ReplaceLineEndings(" | "));
+         Assert.Equal($"ABOUT UNDA22  ·  {channel}", Find(window, "StartupStage").Name);
+      }
       Find(window, "CloseAbout").AsButton().Invoke();
       Assert.False(Find(window, "Settings").IsOffscreen);
    }

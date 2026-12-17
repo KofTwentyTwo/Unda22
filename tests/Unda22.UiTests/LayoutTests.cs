@@ -5,6 +5,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using Xunit.Abstractions;
 
 
@@ -60,8 +61,14 @@ public sealed class LayoutTests(ITestOutputHelper output)
    [Trait("Category", "Composition")]
    public void ShowsBrandedOverlays()
    {
-      string[] expected = ["splash", "about", "devices", "fallback", "skip"];
-      Assert.Equal(expected, Measure(560, 100, "overlay"));
+      string[] results = Measure(560, 100, "overlay");
+      (string channel, string label) = ExpectedIdentity();
+      Assert.Equal(5, results.Length);
+      Assert.Equal("Splash | " + label, results[0]);
+      Assert.Equal($"ABOUT UNDA22  ·  {channel} | {label}", results[1]);
+      Assert.Equal(new[] { "devices", "fallback", "skip" }, results[2..]);
+      output.WriteLine(results[0]);
+      output.WriteLine(results[1]);
       DirectoryInfo root = Directory.CreateTempSubdirectory("unda22-overlay-");
       try
       {
@@ -72,6 +79,27 @@ public sealed class LayoutTests(ITestOutputHelper output)
       {
          root.Delete(recursive: true);
       }
+   }
+
+
+
+   /// <summary>Use the independent release record for a package and version resources for a local build.</summary>
+   internal static (string Channel, string Label) ExpectedIdentity()
+   {
+      if(Environment.GetEnvironmentVariable("UNDA22_TEST_PACKAGE") is { Length: > 0 } run)
+      {
+         string record = Directory.EnumerateFiles(Path.Combine(run, "evidence"), "*.build.json").Single();
+         using var document = JsonDocument.Parse(File.ReadAllText(record));
+         JsonElement release = document.RootElement.GetProperty("release");
+         string channel = release.GetProperty("Channel").GetString()!.ToUpperInvariant();
+         string? version = release.GetProperty("Version").GetString();
+         string revision = document.RootElement.GetProperty("revision").GetString()![..9];
+         string? date = document.RootElement.GetProperty("publishDate").GetString();
+         return (channel, $"Version {version}  ·  Build {revision} | Published {date}");
+      }
+      string[] parts = FileVersionInfo.GetVersionInfo(Host()).ProductVersion!.Split('+', 2);
+      string hash = parts.Length > 1 ? parts[1][..Math.Min(9, parts[1].Length)] : "local";
+      return (parts[0].Contains('-', StringComparison.Ordinal) ? "DEV" : "STABLE", $"Version {parts[0]}  ·  Build {hash} | Unpublished");
    }
 
 

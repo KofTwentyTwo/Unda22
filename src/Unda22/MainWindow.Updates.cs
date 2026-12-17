@@ -37,7 +37,7 @@ public sealed partial class MainWindow
          }
 
          var local = new UpdateInstallation(locator.AppId, locator.Channel, locator.CurrentlyInstalledVersion.ToFullString(),
-            Program.BuildVersion, locator.IsPortable, Environment.ProcessPath ?? "", locator.UpdateExePath ?? "", locator.PackagesDir ?? "");
+            Program.Build.Version, locator.IsPortable, Environment.ProcessPath ?? "", locator.UpdateExePath ?? "", locator.PackagesDir ?? "");
          _updates = await Task.Run(() => InstalledUpdates.Open(local));
          if(!_closed && _updates is not null)
          {

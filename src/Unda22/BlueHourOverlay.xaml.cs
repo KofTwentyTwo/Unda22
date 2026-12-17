@@ -3,8 +3,6 @@
  * SPDX-License-Identifier: MIT
  */
 
-
-using System.Reflection;
 using KofTwentyTwo.AppKit;
 using KofTwentyTwo.AppKit.Logging;
 using Microsoft.UI.Xaml;
@@ -30,14 +28,15 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
 
-   internal BlueHourOverlay(AppInfo app, int duration, Func<PlaybackInfo> snapshot, Func<bool> visible, IActivityLog log)
+   internal BlueHourOverlay(PlayerBuild build, int duration, Func<PlaybackInfo> snapshot, Func<bool> visible, IActivityLog log)
    {
       InitializeComponent();
       _snapshot = snapshot;
       _visible = visible;
       _log = log;
       _duration = duration;
-      Build.Text = BuildDetails();
+      AppInfo app = build.Product;
+      Build.Text = build.Label;
       AutomationProperties.SetAutomationId(this, duration == 0 ? "AboutOverlay" : "StartupSplash");
       AutomationProperties.SetName(this, duration == 0 ? "About " + app.DisplayName : "Starting " + app.DisplayName);
       if(duration == 0)
@@ -53,6 +52,9 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       };
       KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
       KeyboardAccelerators.Add(escape);
+      Wordmark.SizeChanged += FitDismissal;
+      ConsoleArea.SizeChanged += ShadeText;
+      Footer.SizeChanged += ShadeText;
       SizeChanged += Resize;
       Loaded += Start;
       Unloaded += OnUnloaded;
@@ -64,22 +66,9 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
 
-   private static string BuildDetails()
-   {
-      Assembly assembly = typeof(BlueHourOverlay).Assembly;
-      string identity = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "dev";
-      string[] parts = identity.Split('+', 2);
-      string revision = parts.Length == 2 ? parts[1][..Math.Min(9, parts[1].Length)] : "local";
-      string? date = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(field => field.Key is "UndaPublishDate")?.Value;
-      string publication = date is null ? "Unpublished" : "Published " + date;
-      return $"Version {parts[0]}  ·  Build {revision}\n{publication}";
-   }
-
-
-
    private void ShowCredits(AppInfo app)
    {
-      Stage.Text = "ABOUT UNDA22";
+      Stage.Text = app.Id is "unda22-dev" ? "ABOUT UNDA22  ·  DEV" : "ABOUT UNDA22  ·  STABLE";
       Modules.Text = app.Tagline;
       Creator.Text = $"Created by {app.Author}  ·  KofTwentyTwo";
       Creator.Visibility = Visibility.Visible;
@@ -88,9 +77,12 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       AutomationProperties.SetName(DismissButton, "Close About. Escape");
       AutomationProperties.SetAutomationId(DismissButton, "CloseAbout");
       AutomationProperties.SetAutomationId(Details, "AboutCredits");
-      Rows.Spacing = 8;
+      Details.VerticalScrollMode = ScrollMode.Disabled;
+      Details.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
       Rows.Children.Add(Caption(app.Description));
-      var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18 };
+      var links = new Grid { ColumnSpacing = 16 };
+      links.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+      links.ColumnDefinitions.Add(new ColumnDefinition());
       var gold = (Brush)Sky.Resources["Gold"];
       links.Children.Add(new HyperlinkButton { Content = "Project  ↗", NavigateUri = app.RepositoryUrl, Padding = default, Foreground = gold });
       var credits = new StackPanel { Spacing = 8, RequestedTheme = ElementTheme.Dark, MaxWidth = 260 };
@@ -102,13 +94,14 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       }
       var licenses = new Button
       {
-         Content = "Credits and licenses",
+         Content = new TextBlock { Text = "Credits and licenses", TextWrapping = TextWrapping.Wrap },
          Style = DismissButton.Style,
          Foreground = gold,
          Padding = default,
          Flyout = new Flyout { Content = new ScrollViewer { Content = credits, MaxHeight = 225, RequestedTheme = ElementTheme.Dark } },
       };
       AutomationProperties.SetAutomationId(licenses, "Credits");
+      Grid.SetColumn(licenses, 1);
       links.Children.Add(licenses);
       Rows.Children.Add(links);
    }
@@ -134,14 +127,42 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       Wordmark.FontSize = compact ? 22 : h < 560 ? 28 : 38;
       Mark.Width = Mark.Height = Wordmark.FontSize * 1.2;
       Brand.Margin = new Thickness(inset, compact ? 10 : inset * 0.75, 0, 0);
-      ConsoleArea.Margin = new Thickness(inset, 0, inset, compact ? 6 : inset * 0.55);
+      ConsoleArea.Margin = new Thickness(inset, 0, inset, 0);
+      Footer.Margin = new Thickness(inset, 0, inset, compact ? 6 : inset * 0.55);
+      FitDismissal(sender, args);
+      Stage.CharacterSpacing = compact ? 65 : 175;
       Scene.Height = h * (compact ? 0.78 : h < 560 ? 0.81 : 0.89);
       Details.Height = _duration == 0 ? double.NaN : compact ? 44 : h < 570 ? 88 : 110;
-      Details.MaxHeight = _duration == 0 ? Math.Clamp(h * 0.29, 78, 140) : 132;
+      Details.MaxHeight = _duration == 0 ? double.PositiveInfinity : 132;
       Modules.FontSize = compact ? 13 : 16;
       Creator.FontSize = compact ? 12 : 14;
       Rows.Spacing = _duration == 0 ? compact ? 1 : 6 : 3;
+      ShadeText(sender, args);
       Details.Margin = new Thickness(0, compact ? 4 : 10, 0, 4);
+   }
+
+
+
+   /// <summary>Make room for the published date at large text sizes without shrinking the action target.</summary>
+   private void FitDismissal(object sender, SizeChangedEventArgs args)
+   {
+      bool compact = ActualWidth < 450 || ActualHeight < 405;
+      bool iconOnly = ActualWidth < 450 && Wordmark.ActualHeight > 40;
+      DismissButton.Padding = compact ? new Thickness(5) : new Thickness(12, 5, 12, 5);
+      DismissLabel.Visibility = iconOnly ? Visibility.Collapsed : Visibility.Visible;
+      Arrow.Visibility = !compact || iconOnly ? Visibility.Visible : Visibility.Collapsed;
+      Arrow.Glyph = iconOnly && _duration == 0 ? "\uE711" : "\uE72A";
+      ToolTipService.SetToolTip(DismissButton, iconOnly ? AutomationProperties.GetName(DismissButton) : null);
+   }
+
+
+
+   /// <summary>Keep enlarged text legible even when it rises above the lake into the bright corona.</summary>
+   private void ShadeText(object sender, SizeChangedEventArgs args)
+   {
+      double start = 1 - (ConsoleArea.ActualHeight + Footer.ActualHeight + Footer.Margin.Bottom) / Math.Max(1, ActualHeight);
+      ReadingShade.Offset = Math.Clamp(start, 0.08, 0.72);
+      ClearSky.Offset = Math.Max(0, ReadingShade.Offset - 0.24);
    }
 
 
@@ -210,6 +231,9 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       _lifetime.Dispose();
       _animation?.Dispose();
       _animation = null;
+      Wordmark.SizeChanged -= FitDismissal;
+      ConsoleArea.SizeChanged -= ShadeText;
+      Footer.SizeChanged -= ShadeText;
       SizeChanged -= Resize;
       Loaded -= Start;
       Unloaded -= OnUnloaded;

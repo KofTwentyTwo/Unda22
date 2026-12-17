@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: MIT
  */
 
-using System.Reflection;
 using KofTwentyTwo.AppKit;
 using Microsoft.UI.Dispatching;
 using Velopack;
@@ -14,14 +13,12 @@ namespace Unda22;
 /// <summary>Let the per-user installer handle its hooks before creating a XAML apartment.</summary>
 public static class Program
 {
-   /// <summary>Compare the release version without SourceLink's commit suffix to the installation.</summary>
-   internal static string? BuildVersion { get; } =
-      typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+', 2)[0];
+   internal static PlayerBuild Build { get; } = new(typeof(Program).Assembly);
 
 
 
    /// <summary>Use a separate process, tray and data directory for each release channel.</summary>
-   internal static AppInfo Product { get; } = Distribution.Identity(BuildVersion ?? "1.0.0-dev");
+   internal static AppInfo Product => Build.Product;
 
 
 

@@ -40,7 +40,7 @@ public sealed partial class MainWindow
          return;
       }
       Activity.Info(about ? "About · Opening the credits." : "Startup · Showing the Blue Hour splash.");
-      var view = new BlueHourOverlay(Program.Product, about ? 0 : _settings.SplashMilliseconds,
+      var view = new BlueHourOverlay(Program.Build, about ? 0 : _settings.SplashMilliseconds,
          () => Model.Snapshot, OverlayVisible, Activity)
       {
          Discovery = discovery,

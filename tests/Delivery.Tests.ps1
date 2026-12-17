@@ -196,11 +196,33 @@ Describe 'Test evidence' {
       }
    }
 
-   It 'requires the actual root launcher case in portable results' {
+   It 'requires matching splash and About labels from the packaged player and both audio states' {
+      $report = Join-Path $TestDrive 'identity.trx'
+      $label = "Version 1.0.0-alpha.0.8  `u{00b7}  Build 123456789 | Published 2026-12-01"
+      $xml = @"
+<TestRun><ResultSummary outcome='Completed'><Counters total='2' executed='2' passed='2'/></ResultSummary><Results>
+<UnitTestResult testName='Unda22.UiTests.LayoutTests.ShowsAudioRecovery' outcome='Passed'/>
+<UnitTestResult testName='Unda22.UiTests.LayoutTests.ShowsBrandedOverlays' outcome='Passed'>
+<Output><StdOut>Splash | $label
+ABOUT UNDA22  `u{00b7}  DEV | $label</StdOut></Output></UnitTestResult></Results></TestRun>
+"@
+      Set-Content -LiteralPath $report -Value $xml
+      { Assert-UndaTestRun $report 2 -OverlayReceipt $label } | Should -Not -Throw
+      foreach($bad in $xml.Replace('DEV', 'STABLE'), $xml.Replace('Splash | Version 1', 'Splash | Version 2'),
+         $xml.Replace('123456789', '123456788'), $xml.Replace('2026-12-01', '2026-12-02'), $xml.Replace('ShowsAudioRecovery', 'AnotherTest'))
+      {
+         Set-Content -LiteralPath $report -Value $bad
+         { Assert-UndaTestRun $report 2 -OverlayReceipt $label } | Should -Throw '*packaged identity*'
+      }
+   }
+
+   It 'requires both the actual root launcher and repair case in portable results' {
       $report = Join-Path $TestDrive 'portable.trx'
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='3' executed='3' passed='3'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.StartsThroughPortableLauncher' outcome='Passed'/></Results></TestRun>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='3' executed='3' passed='3'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.StartsThroughPortableLauncher' outcome='Passed'/><UnitTestResult testName='Unda22.UiTests.LaunchTests.IncompleteInstallGivesRecoveryAdvice' outcome='Passed'/></Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml.Replace('StartsThroughPortableLauncher', 'AnotherTest')
       { Assert-UndaTestRun $report 3 -Portable } | Should -Throw '*launcher*'
+      Set-Content -LiteralPath $report -Value $xml.Replace('IncompleteInstallGivesRecoveryAdvice', 'AnotherTest')
+      { Assert-UndaTestRun $report 3 -Portable } | Should -Throw '*recovery*'
       Set-Content -LiteralPath $report -Value $xml
       { Assert-UndaTestRun $report 3 -Portable } | Should -Not -Throw
    }

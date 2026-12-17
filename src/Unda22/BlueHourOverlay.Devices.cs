@@ -70,11 +70,12 @@ public sealed partial class BlueHourOverlay
       foreach(string name in names)
       {
          var row = new Grid { ColumnSpacing = 10 };
-         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
+         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
          row.ColumnDefinitions.Add(new ColumnDefinition());
          row.Children.Add(new TextBlock
          {
             Text = label,
+            MinWidth = 38,
             Foreground = (Brush)Sky.Resources["Gold"],
             FontSize = 11,
             CharacterSpacing = 100,

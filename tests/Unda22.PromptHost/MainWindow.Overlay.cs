@@ -4,8 +4,10 @@
  */
 
 
+using System.Reflection;
 using KofTwentyTwo.AppKit.Logging;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
@@ -18,6 +20,13 @@ namespace Unda22;
 
 public sealed partial class MainWindow
 {
+   /// <summary>Read the extracted player identity without starting the single-instance application.</summary>
+   private static PlayerBuild OverlayBuild { get; } = new(Environment.GetEnvironmentVariable("UNDA22_TEST_PACKAGE") is { Length: > 0 } run
+      ? Assembly.LoadFrom(Path.Combine(run, "portable", "current", "Unda22.dll"))
+      : typeof(MainWindow).Assembly);
+
+
+
    private async Task CheckOverlayAsync(string report)
    {
       ((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
@@ -32,7 +41,7 @@ public sealed partial class MainWindow
       foreach(bool about in new[] { false, true })
       {
          var info = new PlaybackInfo { SourceRate = 96000 };
-         using var view = new BlueHourOverlay(Distribution.Identity("1.0.0-dev"), about ? 0 : 12000,
+         using var view = new BlueHourOverlay(OverlayBuild, about ? 0 : 30000,
             () => info, () => true, NullActivityLog.Instance)
          {
             Discovery = AudioDiscovery.ScanAsync(NullActivityLog.Instance, (kind, _) => Task.FromResult(kind == DeviceClass.AudioRender
@@ -54,6 +63,8 @@ public sealed partial class MainWindow
             await Task.Delay(420);
             await CheckViewAsync(view, about, w, h);
          }
+         results.Add(ReadIdentity(view, about));
+         await CheckEnlargedAsync(view, about);
          Button button = Descendants(view).OfType<Button>().Single(item => item.Flyout is null);
          var peer = new ButtonAutomationPeer(button);
          ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
@@ -63,7 +74,6 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("The overlay did not close.");
          }
          PlayerRoot.Children.Remove(view);
-         results.Add(about ? "about" : "splash");
       }
       await CheckDeviceNamesAsync();
       results.Add("devices");
@@ -72,6 +82,95 @@ public sealed partial class MainWindow
       await CheckDismissalAsync(skip: true);
       results.Add("skip");
       File.WriteAllLines(report, results);
+   }
+
+
+
+   /// <summary>Report the rendered labels independently of the metadata that supplied them.</summary>
+   private static string ReadIdentity(BlueHourOverlay view, bool about)
+   {
+      TextBlock Label(string id) => Descendants(view).OfType<TextBlock>()
+         .Single(item => string.Equals(AutomationProperties.GetAutomationId(item), id, StringComparison.Ordinal));
+      string title = about ? Label("StartupStage").Text : "Splash";
+      return title + " | " + Label("AboutVersionText").Text.ReplaceLineEndings(" | ");
+   }
+
+
+
+   /// <summary>Keep the release identity and dismissal reachable at the compact limit with double text.</summary>
+   private async Task CheckEnlargedAsync(BlueHourOverlay view, bool about)
+   {
+      PlayerRoot.Width = 340;
+      PlayerRoot.Height = 360;
+      double scale = PlayerRoot.XamlRoot.RasterizationScale;
+      AppWindow.ResizeClient(new Windows.Graphics.SizeInt32((int)Math.Ceiling(340 * scale), (int)Math.Ceiling(360 * scale)));
+      PlayerRoot.UpdateLayout();
+      await Task.Delay(220);
+      foreach(TextBlock text in Descendants(view).OfType<TextBlock>())
+      {
+         text.FontSize *= 2;
+      }
+      PlayerRoot.UpdateLayout();
+      await Task.Delay(300);
+      using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
+      await SaveAsync(image, about ? "about-large" : "splash-large");
+      var outside = new List<string>();
+      int found = 0;
+      ScrollViewer body = Descendants(view).OfType<ScrollViewer>().Single(item => item.Name is "ConsoleArea");
+      double end = body.TransformToVisual(view).TransformPoint(new Point(0, body.ActualHeight)).Y;
+      foreach(FrameworkElement item in Descendants(view))
+      {
+         string id = AutomationProperties.GetAutomationId(item);
+         if(id is not ("AboutVersionText" or "SkipSplash" or "CloseAbout" or "StartupStage") && !(about && id is "AboutCreator"))
+         {
+            continue;
+         }
+         ++found;
+         Rect box = item.TransformToVisual(view).TransformBounds(new Rect(0, 0, item.ActualWidth, item.ActualHeight));
+         if(box.Width <= 0 || box.Height <= 0 || box.Left < -1 || box.Top < -1 || box.Right > 341 || box.Bottom > 361 ||
+            (id is "StartupStage" or "AboutCreator" && box.Bottom > end + 1) || item is TextBlock { IsTextTrimmed: true })
+         {
+            outside.Add($"{id} {box}");
+         }
+      }
+      if(found != (about ? 4 : 3) || outside.Count != 0)
+      {
+         throw new InvalidOperationException("Compact identity outside the window: " + string.Join(", ", outside));
+      }
+      if(about)
+      {
+         await CheckLinksAsync(view);
+      }
+      else if(Descendants(view).OfType<TextBlock>().Any(item => item.Text is "IN" or "OUT" && item.IsTextTrimmed))
+      {
+         throw new InvalidOperationException("A device role was cut off.");
+      }
+   }
+
+
+
+   private async Task CheckLinksAsync(BlueHourOverlay view)
+   {
+      ScrollViewer body = Descendants(view).OfType<ScrollViewer>().Single(item => item.Name is "ConsoleArea");
+      body.ChangeView(null, body.ScrollableHeight, null, disableAnimation: true);
+      await Task.Delay(180);
+      using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
+      await SaveAsync(image, "about-large-links");
+      HyperlinkButton project = Descendants(view).OfType<HyperlinkButton>().Single();
+      Button credits = Descendants(view).OfType<Button>().Single(item => item.Flyout is Flyout);
+      if(project.NavigateUri?.AbsoluteUri is not "https://git.kof22.com/KofTwentyTwo/Unda22")
+      {
+         throw new InvalidOperationException("Incorrect project link.");
+      }
+      foreach(Control action in new Control[] { project, credits })
+      {
+         Rect box = action.TransformToVisual(body).TransformBounds(new Rect(0, 0, action.ActualWidth, action.ActualHeight));
+         if(box.Left < -1 || box.Right > body.ActualWidth + 1 || box.Top < -1 || box.Bottom > body.ActualHeight + 1 ||
+            !action.IsEnabled || Descendants(action).OfType<TextBlock>().Any(text => text.IsTextTrimmed))
+         {
+            throw new InvalidOperationException($"Inaccessible About link {box} in {body.ActualWidth} x {body.ActualHeight}.");
+         }
+      }
    }
 
 
@@ -125,7 +224,7 @@ public sealed partial class MainWindow
 
    private async Task CheckMissingRendererAsync()
    {
-      using var view = new BlueHourOverlay(Distribution.Identity("1.0.0-dev"), 2000, () => default, () => true, NullActivityLog.Instance)
+      using var view = new BlueHourOverlay(OverlayBuild, 2000, () => default, () => true, NullActivityLog.Instance)
       {
          Discovery = Task.FromResult(new AudioDiscovery([], [])),
       };
@@ -138,6 +237,20 @@ public sealed partial class MainWindow
       }
       view.Dispose();
       PlayerRoot.Children.Remove(view);
+
+      using var about = new BlueHourOverlay(OverlayBuild, 0, () => default, () => true, NullActivityLog.Instance);
+      Grid.SetRowSpan(about, 2);
+      PlayerRoot.Children.Add(about);
+      await Task.Delay(350);
+      if(Descendants(about).OfType<SwapChainPanel>().Single().Visibility != Visibility.Collapsed ||
+         !ReadIdentity(about, true).EndsWith(OverlayBuild.Label.ReplaceLineEndings(" | "), StringComparison.Ordinal) ||
+         !Descendants(about).OfType<TextBlock>().Any(label => label.Text is "Created by James Maes  ·  KofTwentyTwo"))
+      {
+         throw new InvalidOperationException("Missing graphics must preserve the About credits and build.");
+      }
+      await CheckLinksAsync(about);
+      about.Dispose();
+      PlayerRoot.Children.Remove(about);
    }
 
 
@@ -145,7 +258,7 @@ public sealed partial class MainWindow
    private async Task CheckDismissalAsync(bool skip)
    {
       var pending = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
-      using var view = new BlueHourOverlay(Distribution.Identity("1.0.0-dev"), 1000, () => default, () => true, NullActivityLog.Instance)
+      using var view = new BlueHourOverlay(OverlayBuild, 1000, () => default, () => true, NullActivityLog.Instance)
       {
          Discovery = AudioDiscovery.ScanAsync(NullActivityLog.Instance, (kind, _) => skip ? pending.Task :
             kind == DeviceClass.AudioRender ? Task.FromResult(Array.Empty<string>()) : throw new UnauthorizedAccessException()),
@@ -202,11 +315,6 @@ public sealed partial class MainWindow
          throw new InvalidOperationException($"Dismiss button outside {w}x{h}.");
       }
       string[] labels = [.. Descendants(view).OfType<TextBlock>().Select(text => text.Text)];
-      if(!labels.Any(label => label.Contains("Version ", StringComparison.Ordinal) && label.Contains("Build ", StringComparison.Ordinal)
-         && label.Contains("Published 2026-12-17", StringComparison.Ordinal)))
-      {
-         throw new InvalidOperationException("Missing release details.");
-      }
       if(about)
       {
          TextBlock byline = Descendants(view).OfType<TextBlock>().Single(text => text.Text is "Created by James Maes  ·  KofTwentyTwo");

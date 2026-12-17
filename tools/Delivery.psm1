@@ -247,6 +247,7 @@ function Assert-UndaTestRun
       [switch]$UpdateDialogs,
       [switch]$Layout,
       [switch]$Composition,
+      [string]$OverlayReceipt,
       [string]$StagingReceipt,
       [switch]$Portable
    )
@@ -317,6 +318,18 @@ function Assert-UndaTestRun
          }
       }
    }
+   if($OverlayReceipt)
+   {
+      $overlay = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LayoutTests.ShowsBrandedOverlays' and @outcome='Passed']"
+      $recovery = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LayoutTests.ShowsAudioRecovery' and @outcome='Passed']"
+      $receipts = $report.SelectNodes("$overlay/*[local-name()='Output']/*[local-name()='StdOut']")
+      $expected = "Splash | $OverlayReceipt`nABOUT UNDA22  `u{00b7}  DEV | $OverlayReceipt"
+      if($report.SelectNodes($overlay).Count -ne 1 -or $report.SelectNodes($recovery).Count -ne 1 -or
+         $receipts.Count -ne 1 -or $receipts[0].InnerText.Trim().Replace("`r`n", "`n") -cne $expected)
+      {
+         throw "Missing or mismatched packaged identity or audio recovery in $Path."
+      }
+   }
    if($StagingReceipt)
    {
       if($StagingReceipt -cnotmatch '\AStaged (\S+ [0-9A-F]{64} [0-9A-F]{64})\z')
@@ -341,6 +354,8 @@ function Assert-UndaTestRun
    {
       $launcher = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LaunchTests.StartsThroughPortableLauncher' and @outcome='Passed']"
       if($report.SelectNodes($launcher).Count -ne 1) { throw "Missing portable launcher result in $Path." }
+      $repair = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LaunchTests.IncompleteInstallGivesRecoveryAdvice' and @outcome='Passed']"
+      if($report.SelectNodes($repair).Count -ne 1) { throw "Missing portable recovery result in $Path." }
    }
    if($Live -or $Player)
    {

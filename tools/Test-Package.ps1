@@ -8,6 +8,8 @@ Build an unsigned, offline dev rehearsal and test the exact packaged player.
 .DESCRIPTION
 Requires the Release native binaries, .NET SDK, pinned WindowsSigning module,
 and Velopack CLI. Creates a fresh output tree. Never signs, installs or uploads.
+.PARAMETER Offscreen
+Use a private WinUI host to verify the packaged build labels and controls without launching the player.
 .PARAMETER Reproducible
 Repeat the locked publish in another directory and compare every application filename and hash.
 .EXAMPLE
@@ -18,6 +20,7 @@ param(
    [string]$Tag = 'v1.0.0-alpha.0.1',
    [string]$SigningModule = (Join-Path $PSScriptRoot '../../standards/tools/WindowsSigning.psm1'),
    [switch]$Reproducible,
+   [switch]$Offscreen,
    [switch]$Pointer,
    [switch]$Desktop,
    [switch]$Hardware
@@ -39,6 +42,8 @@ $originalPlayer = $env:K22_UITEST_EXE
 $originalPointer = $env:UNDA22_POINTER_TEST
 $originalLive = $env:UNDA22_LIVE_TEST
 $originalPackage = $env:UNDA22_TEST_PACKAGE
+$originalHost = $env:UNDA22_PROMPT_HOST
+$originalCapture = $env:UNDA22_CAPTURE_DIR
 Push-Location (Join-Path $PSScriptRoot '..')
 try
 {
@@ -177,13 +182,32 @@ try
    $extracted = Join-Path $run 'portable'
    [IO.Compression.ZipFile]::ExtractToDirectory($portable.FullName, $extracted)
 
+   $env:UNDA22_TEST_PACKAGE = $run
+   if($Offscreen -or $Hardware)
+   {
+      dotnet build tests/Unda22.PromptHost -c Release -p:Platform=x64 --no-restore --artifacts-path $buildDirectory "-p:Version=$version"
+      $fixture = Join-Path $buildDirectory 'bin/Unda22.PromptHost/release_win-x64'
+      $env:UNDA22_PROMPT_HOST = (Get-Item -LiteralPath "$fixture/Unda22.PromptHost.exe").FullName
+      $env:UNDA22_CAPTURE_DIR = (New-Item -ItemType Directory -Path "$run/captures").FullName
+      foreach($file in 'Unda22.Core.dll', 'Unda22.Graphics.dll', 'unda22_player.dll', 'unda22_engine.dll')
+      {
+         Copy-Item -LiteralPath "$extracted/current/$file" -Destination "$fixture/$file" -Force
+      }
+      $env:UNDA22_LIVE_TEST = '0'
+      dotnet test tests/Unda22.UiTests -c Release -p:Platform=x64 --no-restore --artifacts-path $buildDirectory `
+         "-p:Version=$version" --filter 'FullyQualifiedName~ShowsBrandedOverlays|FullyQualifiedName~ShowsAudioRecovery' `
+         --logger 'trx;LogFileName=identity.trx' --results-directory $run
+      $revision = (git rev-parse HEAD).Substring(0, 9)
+      $date = $publishDate.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+      Assert-UndaTestRun -Path "$run/identity.trx" -Minimum 2 -OverlayReceipt "Version $version  `u{00b7}  Build $revision | Published $date"
+   }
    if($Desktop)
    {
       $env:UNDA22_POINTER_TEST = $Pointer ? '1' : '0'
       $env:K22_UITEST_EXE = Join-Path $extracted 'current/Unda22.exe'
       $env:UNDA22_LIVE_TEST = $Hardware ? '1' : '0'
       dotnet test tests/Unda22.UiTests -c Release -p:Platform=x64 --no-restore --artifacts-path $buildDirectory `
-         "-p:Version=$version" --filter 'Category!=Prompt' --logger 'trx;LogFileName=portable.trx' --results-directory $run
+         "-p:Version=$version" --filter 'FullyQualifiedName~Unda22.UiTests.LaunchTests' --logger 'trx;LogFileName=portable.trx' --results-directory $run
       Assert-UndaTestRun -Path "$run/portable.trx" -Minimum 5 -Portable -Player $env:K22_UITEST_EXE -Live:$Hardware -Pointer:$Pointer
    }
 
@@ -213,7 +237,6 @@ try
       Copy-Item -LiteralPath $asset.FullName -Destination $download
    }
    Assert-UndaDownload -Directory $download -ChecksumFile "$run/UNSIGNED-SHA256SUMS"
-   $env:UNDA22_TEST_PACKAGE = $run
    $staging = 'FullyQualifiedName=Unda22.Core.Tests.UpdateFeedTests.StagesDevelopmentSetup'
    $retry = 'FullyQualifiedName=Unda22.Core.Tests.InstalledUpdatesTests.RetriesFailedHandoffWithFreshConsent'
    dotnet test tests/Unda22.Core.Tests -c Release --no-restore --artifacts-path $buildDirectory `
@@ -236,5 +259,7 @@ finally
    $env:UNDA22_LIVE_TEST = $originalLive
    $env:UNDA22_POINTER_TEST = $originalPointer
    $env:UNDA22_TEST_PACKAGE = $originalPackage
+   $env:UNDA22_PROMPT_HOST = $originalHost
+   $env:UNDA22_CAPTURE_DIR = $originalCapture
    Pop-Location
 }
