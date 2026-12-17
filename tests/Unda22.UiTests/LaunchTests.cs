@@ -718,10 +718,12 @@ public sealed class LaunchTests(ITestOutputHelper output)
          output.WriteLine($"Compact save - {width}x{height} pixels at {dpi} DPI");
          Assert.InRange(Math.Abs(width - 340 * dpi / 96.0), 0, 1);
          Assert.InRange(Math.Abs(height - 360 * dpi / 96.0), 0, 1);
+         CheckLogLifetime(app, automation, window);
          Find(window, "Quit").AsButton().Invoke();
          Assert.True(process.WaitForExit(8000));
          Assert.Equal(0, process.ExitCode);
          output.WriteLine("Restart - compact bounds and volume restored, ready without playback");
+         output.WriteLine("Activity log - two requests, one live window, released on Quit");
       }
       finally
       {
@@ -730,6 +732,31 @@ public sealed class LaunchTests(ITestOutputHelper output)
             process.Kill();
             process.WaitForExit(5000);
          }
+      }
+   }
+
+
+
+   /// <summary>Keep the real log window open through Quit. Observe its text without exporting device details.</summary>
+   private static void CheckLogLifetime(Application app, UIA3Automation automation, Window player)
+   {
+      nint? original = null;
+      for(int request = 1; request <= 2; ++request)
+      {
+         Button settings = Find(player, "Settings").AsButton();
+         settings.Focus();
+         settings.Invoke();
+         FindInPlayer(app, automation, "ActivityLog").AsMenuItem().Invoke();
+         AutomationElement log = FindInPlayer(app, automation, "LogText");
+         int count = request;
+         Assert.True(Retry.WhileFalse(() => log.Name.Split("Selected Activity log.", StringSplitOptions.None).Length == count + 1,
+            TimeSpan.FromSeconds(6), ignoreException: true).Success, "Activity log did not follow the menu requests.");
+         Window viewer = Assert.Single(app.GetAllTopLevelWindows(automation),
+            window => window.FindFirstDescendant(cf => cf.ByAutomationId("LogText")) is not null);
+         nint handle = viewer.Properties.NativeWindowHandle.Value;
+         Assert.NotEqual(0, handle);
+         original ??= handle;
+         Assert.Equal(original.Value, handle);
       }
    }
 

@@ -33,7 +33,7 @@ public sealed partial class MainWindow
       foreach(Visibility artwork in new[] { Visibility.Visible, Visibility.Collapsed })
       {
          Artwork.Visibility = artwork;
-         ShowNotes = true;
+         _settings.ShowNotes = true;
          ArrangePlayer(PlayerRoot.Width, PlayerRoot.Height);
          Viewport.ChangeView(null, 0, null, disableAnimation: true);
          PlayerRoot.UpdateLayout();
@@ -63,7 +63,7 @@ public sealed partial class MainWindow
                await CaptureAsync(bitmap, "held");
             }
          }
-         ShowNotes = false;
+         _settings.ShowNotes = false;
          ArrangePlayer(PlayerRoot.Width, PlayerRoot.Height);
          _sample.Snapshot = held;
          Model.Refresh();

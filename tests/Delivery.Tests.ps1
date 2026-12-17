@@ -122,13 +122,16 @@ Describe 'Test evidence' {
       {
          '<UnitTestResult testName="Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: &quot;' + $scenario + '&quot;)" outcome="Passed"/>'
       }
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='12' executed='12' passed='12'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
+      $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.KeepsHelpAndUpdatesSeparate" outcome="Passed"/>'
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='13' executed='13' passed='13'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
-      { Assert-UndaTestRun $report 12 -UpdateDialogs } | Should -Not -Throw
+      { Assert-UndaTestRun $report 13 -UpdateDialogs } | Should -Not -Throw
+      Set-Content -LiteralPath $report -Value $xml.Replace('KeepsHelpAndUpdatesSeparate', 'Unrelated')
+      { Assert-UndaTestRun $report 13 -UpdateDialogs } | Should -Throw '*help and update dialog*'
       foreach($missing in 'interrupt', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
       {
          Set-Content -LiteralPath $report -Value $xml.Replace($missing, 'unrelated')
-         { Assert-UndaTestRun $report 12 -UpdateDialogs } | Should -Throw '*update dialog case*'
+         { Assert-UndaTestRun $report 13 -UpdateDialogs } | Should -Throw '*update dialog case*'
       }
    }
 
@@ -200,19 +203,22 @@ Describe 'Test evidence' {
       $report = Join-Path $TestDrive 'identity.trx'
       $label = "Version 1.0.0-alpha.0.8  `u{00b7}  Build 123456789 | Published 2026-12-01"
       $xml = @"
-<TestRun><ResultSummary outcome='Completed'><Counters total='2' executed='2' passed='2'/></ResultSummary><Results>
+<TestRun><ResultSummary outcome='Completed'><Counters total='3' executed='3' passed='3'/></ResultSummary><Results>
+<UnitTestResult testName='Unda22.UiTests.LayoutTests.KeepsHelpAndUpdatesSeparate' outcome='Passed'/>
 <UnitTestResult testName='Unda22.UiTests.LayoutTests.ShowsAudioRecovery' outcome='Passed'/>
 <UnitTestResult testName='Unda22.UiTests.LayoutTests.ShowsBrandedOverlays' outcome='Passed'>
 <Output><StdOut>Splash | $label
 ABOUT UNDA22  `u{00b7}  DEV | $label</StdOut></Output></UnitTestResult></Results></TestRun>
 "@
       Set-Content -LiteralPath $report -Value $xml
-      { Assert-UndaTestRun $report 2 -OverlayReceipt $label } | Should -Not -Throw
+      { Assert-UndaTestRun $report 3 -OverlayReceipt $label } | Should -Not -Throw
+      Set-Content -LiteralPath $report -Value $xml.Replace('KeepsHelpAndUpdatesSeparate', 'AnotherTest')
+      { Assert-UndaTestRun $report 3 -OverlayReceipt $label } | Should -Throw '*help and update dialog*'
       foreach($bad in $xml.Replace('DEV', 'STABLE'), $xml.Replace('Splash | Version 1', 'Splash | Version 2'),
          $xml.Replace('123456789', '123456788'), $xml.Replace('2026-12-01', '2026-12-02'), $xml.Replace('ShowsAudioRecovery', 'AnotherTest'))
       {
          Set-Content -LiteralPath $report -Value $bad
-         { Assert-UndaTestRun $report 2 -OverlayReceipt $label } | Should -Throw '*packaged identity*'
+         { Assert-UndaTestRun $report 3 -OverlayReceipt $label } | Should -Throw '*packaged identity*'
       }
    }
 
@@ -241,7 +247,8 @@ ABOUT UNDA22  `u{00b7}  DEV | $label</StdOut></Output></UnitTestResult></Results
       $receipt = "Keyboard normal - $order`r`nKeyboard compact - $order`r`nTray registration - present, removed, restored, released on Quit"
       $size = 'Compact save - 425x450 pixels at 120 DPI'
       $restart = 'Restart - compact bounds and volume restored, ready without playback'
-      $receipt += "`r`n$size`r`n$restart"
+      $log = 'Activity log - two requests, one live window, released on Quit'
+      $receipt += "`r`n$size`r`n$restart`r`n$log"
       $receipt += "`r`n" + ($hashes -join "`r`n")
       $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='1' executed='1' passed='1'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$(Get-GraphicsFixture)</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
@@ -268,6 +275,11 @@ ABOUT UNDA22  `u{00b7}  DEV | $label</StdOut></Output></UnitTestResult></Results
       {
          Set-Content -LiteralPath $report -Value $xml.Replace($restart, $replacement)
          { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*restart*'
+      }
+      foreach($replacement in '', "$log`n$log", 'Activity log - opened twice')
+      {
+         Set-Content -LiteralPath $report -Value $xml.Replace($log, $replacement)
+         { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*activity log*'
       }
       Set-Content -LiteralPath $report -Value $xml.Replace('Keyboard compact', 'Keyboard normal')
       { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*keyboard*'

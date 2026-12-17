@@ -5,6 +5,7 @@
 
 
 using KofTwentyTwo.AppKit.Logging;
+using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -24,6 +25,31 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Bind Windows actions once and start device discovery even when the splash is disabled.</summary>
+   private void SetUpShell()
+   {
+      ExplainPlayer();
+      _updatesItem.Click += OnUpdates;
+      _automaticItem.Click += OnAutomaticUpdates;
+      SettingsButton.Flyout = SettingsMenu(Program.Product.RepositoryUrl!,
+         uri => Windows.System.Launcher.LaunchUriAsync(uri).AsTask(), ShowLog, ShowAboutAsync);
+      PlayerRoot.ActualThemeChanged += OnThemeChanged;
+      ApplyPlayerTheme();
+      Task<AudioDiscovery> discovery = AudioDiscovery.ScanAsync(Activity);
+      if(_settings.ShowSplashScreen)
+      {
+         ShowOverlay(about: false, discovery);
+      }
+
+      static Task ShowLog()
+      {
+         LogWindow.ShowSingle(Activity, Program.Product);
+         return Task.CompletedTask;
+      }
+   }
+
+
+
    private Task ShowAboutAsync()
    {
       ShowOverlay(about: true);
@@ -39,6 +65,7 @@ public sealed partial class MainWindow
       {
          return;
       }
+      DismissHelp();
       Activity.Info(about ? "About · Opening the credits." : "Startup · Showing the Blue Hour splash.");
       var view = new BlueHourOverlay(Program.Build, about ? 0 : _settings.SplashMilliseconds,
          () => Model.Snapshot, OverlayVisible, Activity)

@@ -27,6 +27,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
    public MainWindow()
    {
+      // Use the single-use report file for the preferences round trip before writing the final result.
+      _store = new(_args[3], PlayerJsonContext.Default.PlayerSettings);
       if(_args[^1] is "audio")
       {
          Model = new PlayerViewModel(seed: 22, volume: 0, sourceRate: 96000);
@@ -53,10 +55,6 @@ public sealed partial class MainWindow : Window, IDisposable
 
    /// <summary>Release the sample endpoint through its owning view model.</summary>
    public void Dispose() => Model.Dispose();
-
-
-
-   private bool ShowNotes { get; set; } = true;
 
 
 
@@ -131,6 +129,9 @@ public sealed partial class MainWindow : Window, IDisposable
       {
          case "composition":
             await CheckCompositionAsync(report);
+            break;
+         case "help":
+            await CheckHelpAsync(report);
             break;
          case "overlay":
             await CheckOverlayAsync(report);
@@ -256,7 +257,7 @@ public sealed partial class MainWindow : Window, IDisposable
             }
          }
       }
-      ShowNotes = false;
+      _settings.ShowNotes = false;
       ArrangePlayer(PlayerRoot.Width, PlayerRoot.Height);
       PlayerRoot.UpdateLayout();
       if(NotesPanel.Visibility != Visibility.Collapsed)

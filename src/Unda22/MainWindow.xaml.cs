@@ -301,6 +301,7 @@ public sealed partial class MainWindow : Window, IDisposable
       {
          args.Cancel = true;
          _overlay?.Dispose();
+         DismissHelp();
          _updatePrompt?.Cancel();
          _updateOptions?.Hide();
          _scene?.Close();
@@ -336,6 +337,7 @@ public sealed partial class MainWindow : Window, IDisposable
          return;
       }
       _closed = true;
+      DismissHelp();
       _overlay?.Dispose();
       _startupCheck?.Cancel();
       _updateOptions?.Hide();

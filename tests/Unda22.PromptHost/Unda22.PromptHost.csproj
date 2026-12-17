@@ -18,6 +18,7 @@
    </PropertyGroup>
 
    <ItemGroup>
+      <PackageReference Include="KofTwentyTwo.AppKit.WinUI" />
       <PackageReference Include="Microsoft.WindowsAppSDK" />
       <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
       <ProjectReference Include="../../src/Unda22.Core/Unda22.Core.csproj" />
@@ -30,6 +31,7 @@
       <Compile Include="../../src/Unda22/ISwapChainPanelNative.cs" Link="ISwapChainPanelNative.cs" />
       <Compile Include="../../src/Unda22/UpdatePrompt.cs" Link="UpdatePrompt.cs" />
       <Page Include="../../src/Unda22/MainWindow.xaml" Link="MainWindow.xaml" />
+      <Compile Include="../../src/Unda22/MainWindow.Settings.cs" Link="MainWindow.Settings.cs" />
       <Compile Include="../../src/Unda22/MainWindow.Layout.cs" Link="MainWindow.Layout.cs" />
       <Compile Include="../../src/Unda22/VisualPicker.cs" Link="VisualPicker.cs" />
       <Compile Include="../../src/Unda22/PlayerSceneNames.cs" Link="PlayerSceneNames.cs" />

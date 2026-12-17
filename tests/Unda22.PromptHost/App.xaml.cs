@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -28,7 +29,7 @@ public sealed partial class PromptApp : Application
 
    protected override void OnLaunched(LaunchActivatedEventArgs args)
    {
-      if(_scenario is "layout" or "resize" or "composition" or "overlay" or "audio")
+      if(_scenario is "layout" or "resize" or "composition" or "overlay" or "audio" or "help")
       {
          _window = new MainWindow();
          _window.AppWindow.Move(new Windows.Graphics.PointInt32(-12000, -12000));
@@ -52,7 +53,7 @@ public sealed partial class PromptApp : Application
       if(_scenario is "enable" or "disable" or "cancelOptions")
       {
          ContentDialog dialog = UpdatePrompt.Options(root, _scenario is "disable");
-         ContentDialogResult choice = await dialog.ShowAsync();
+         ContentDialogResult? choice = await DialogGuard.ShowAsync(dialog);
          bool expected = choice == (_scenario is "cancelOptions" ? ContentDialogResult.None : ContentDialogResult.Primary);
          Environment.ExitCode = expected ? 0 : 1;
          _window!.Close();

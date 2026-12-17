@@ -104,6 +104,20 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Require one dialog at a time, even if Windows returns from a link while checking for updates.</summary>
+   [Fact]
+   [Trait("Category", "Prompt")]
+   public void KeepsHelpAndUpdatesSeparate()
+   {
+      const string Repository = "https://git.kof22.com/KofTwentyTwo/Unda22";
+      const string Support = Repository + "/src/branch/main/docs/Windows-player.md";
+      string[] expected = [Support, Repository + "/issues", Repository + "/issues/new", "saved", "guide", Support, Repository + "/issues",
+         Repository + "/issues/new", "update owns dialog", Support, "released"];
+      Assert.Equal(expected, Measure(560, 100, "help"));
+   }
+
+
+
    /// <summary>Start paused, then remove each real native component in an isolated copy and compare the bound controls.</summary>
    [Fact]
    [Trait("Category", "Prompt")]

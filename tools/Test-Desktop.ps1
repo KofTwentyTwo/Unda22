@@ -103,7 +103,7 @@ try
    {
       $env:UNDA22_CAPTURE_DIR = (Resolve-Path $run).Path
       dotnet test tests/Unda22.UiTests -c Release --no-build --filter 'Category=Prompt|Category=Composition' --logger 'trx;LogFileName=offscreen.trx' --results-directory $run
-      Assert-UndaTestRun -Path "$run/offscreen.trx" -Minimum 24 -Layout -Composition -UpdateDialogs
+      Assert-UndaTestRun -Path "$run/offscreen.trx" -Minimum 25 -Layout -Composition -UpdateDialogs
    }
    if($Desktop)
    {
@@ -115,7 +115,7 @@ try
       if(!$Player) { $Player = 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.exe' }
       $env:K22_UITEST_EXE = (Get-Item -LiteralPath $Player).FullName
       $filter = $Hardware ? 'Category!=Portable' : 'Category!=Portable&Category!=Composition'
-      $minimum = $Hardware ? 28 : 26
+      $minimum = $Hardware ? 29 : 27
       dotnet test tests/Unda22.UiTests -c Release --no-build --filter $filter --logger 'trx;LogFileName=desktop.trx' --results-directory $run
       Assert-UndaTestRun -Path "$run/desktop.trx" -Minimum $minimum -Composition:$Hardware -Player $env:K22_UITEST_EXE -Layout -UpdateDialogs -Live:$Hardware -Pointer:$Pointer
    }

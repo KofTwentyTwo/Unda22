@@ -306,6 +306,11 @@ function Assert-UndaTestRun
       }
       if($index -ne $lines.Count) { throw "Unexpected composition results in $Path." }
    }
+   if($UpdateDialogs -or $OverlayReceipt)
+   {
+      $help = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LayoutTests.KeepsHelpAndUpdatesSeparate' and @outcome='Passed']"
+      if($report.SelectNodes($help).Count -ne 1) { throw "Missing or duplicate help and update dialog test in $Path." }
+   }
    if($UpdateDialogs)
    {
       $cases = $report.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Passed']")
@@ -393,6 +398,11 @@ function Assert-UndaTestRun
          if($restart.Count -ne 1 -or $restart[0] -cne 'Restart - compact bounds and volume restored, ready without playback')
          {
             throw "Missing or incorrect player restart evidence in $Path."
+         }
+         $log = @($lines -cmatch '^Activity log\b')
+         if($log.Count -ne 1 -or $log[0] -cne 'Activity log - two requests, one live window, released on Quit')
+         {
+            throw "Missing or incorrect activity log evidence in $Path."
          }
          $order = 'Transport Mute Volume Stay Move Visuals Settings Quit'
          $layouts = foreach($entry in [regex]::Matches($output.InnerText, "(?m)^Keyboard ([a-z]+) - $order\r?$"))

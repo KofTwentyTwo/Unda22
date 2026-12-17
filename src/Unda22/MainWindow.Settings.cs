@@ -22,22 +22,8 @@ public sealed partial class MainWindow
    private const string MixHelp = "Source is the native 32-bit float stereo render. 96 kHz uses more CPU than 48 kHz. Windows mixes apps at the rate set for this output. If the rates differ, Windows resamples the music. A higher mix rate adds no detail to the source.";
    private readonly MenuFlyoutItem _automaticItem = new() { Text = "Automatic update checks…", Visibility = Visibility.Collapsed };
    private readonly MenuFlyoutItem _updatesItem = new() { Text = "Check for updates…", Visibility = Visibility.Collapsed };
-
-
-
-   /// <summary>Give hover, narration and the keyboard guide the same descriptions.</summary>
-   private void SetUpShell()
-   {
-      ExplainPlayer();
-      SettingsButton.Flyout = SettingsMenu();
-      PlayerRoot.ActualThemeChanged += OnThemeChanged;
-      ApplyPlayerTheme();
-      Task<AudioDiscovery> discovery = AudioDiscovery.ScanAsync(Activity);
-      if(_settings.ShowSplashScreen)
-      {
-         ShowOverlay(about: false, discovery);
-      }
-   }
+   private ContentDialog? _helpDialog;
+   private int _helpVersion;
 
 
 
@@ -64,10 +50,11 @@ public sealed partial class MainWindow
 
 
 
-   private MenuFlyout SettingsMenu()
+   private MenuFlyout SettingsMenu(Uri repository, Func<Uri, Task<bool>> openLink, Func<Task> showLog, Func<Task> showAbout)
    {
       var menu = new MenuFlyout();
       var theme = new MenuFlyoutSubItem { Text = "Theme" };
+      AutomationProperties.SetAutomationId(theme, "PlayerTheme");
       foreach(AppTheme choice in Enum.GetValues<AppTheme>())
       {
          var option = new RadioMenuFlyoutItem { Text = choice.ToString(), GroupName = "PlayerTheme", IsChecked = _settings.ThemeKind == choice };
@@ -89,26 +76,20 @@ public sealed partial class MainWindow
       }));
       menu.Items.Add(Preference("Show splash at startup", "ShowSplash", _settings.ShowSplashScreen, enabled => _settings.ShowSplashScreen = enabled));
       AutomationProperties.SetAutomationId(_updatesItem, "CheckUpdates");
-      _updatesItem.Click += OnUpdates;
       menu.Items.Add(_updatesItem);
       AutomationProperties.SetAutomationId(_automaticItem, "AutomaticUpdates");
-      _automaticItem.Click += OnAutomaticUpdates;
       menu.Items.Add(_automaticItem);
       menu.Items.Add(new MenuFlyoutSeparator());
       Add("Listening guide", "Guide", ShowGuideAsync);
-      Add("Activity log", "ActivityLog", ShowLog);
+      Add("Activity log", "ActivityLog", showLog);
       Add("Support", "Support", () => OpenHelpAsync("/src/branch/main/docs/Windows-player.md"));
       Add("Issues", "Issues", () => OpenHelpAsync("/issues"));
       Add("Report an issue", "ReportIssue", () => OpenHelpAsync("/issues/new"));
       menu.Items.Add(new MenuFlyoutSeparator());
-      Add("About Unda22", "About", ShowAboutAsync);
+      Add("About Unda22", "About", showAbout);
       return menu;
 
-      static Task ShowLog()
-      {
-         LogWindow.ShowSingle(((App)Application.Current).Activity, Program.Product);
-         return Task.CompletedTask;
-      }
+      Task OpenHelpAsync(string suffix) => OpenLinkAsync(new Uri(repository.AbsoluteUri + suffix), openLink);
 
       void Add(string label, string id, Func<Task> handler)
       {
@@ -176,7 +157,10 @@ public sealed partial class MainWindow
    private void SavePreferences()
    {
       _settings.Volume = Model.Volume;
-      _store.Save(_settings);
+      if(!_store.Save(_settings))
+      {
+         Activity.Warning("Settings · Could not save preferences. Changes apply to this session only.");
+      }
    }
 
 
@@ -191,54 +175,85 @@ public sealed partial class MainWindow
 
    private void OnThemeChanged(FrameworkElement sender, object args)
    {
-      AppWindow.TitleBar.ButtonForegroundColor = _overlay is null && sender.ActualTheme == ElementTheme.Light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
+      bool light = Viewport.Visibility == Visibility.Visible && sender.ActualTheme == ElementTheme.Light;
+      AppWindow.TitleBar.ButtonForegroundColor = light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
    }
 
 
 
-   private async Task OpenHelpAsync(string suffix)
+   /// <summary>Retire active help and any delayed browser fallback before hiding or closing the window.</summary>
+   private void DismissHelp()
    {
-      var uri = new Uri(Program.Product.RepositoryUrl!.AbsoluteUri + suffix);
+      ++_helpVersion;
+      _helpDialog?.Hide();
+   }
+
+
+
+   private async Task OpenLinkAsync(Uri uri, Func<Uri, Task<bool>> launch)
+   {
+      int version = ++_helpVersion;
       try
       {
-         if(await Windows.System.Launcher.LaunchUriAsync(uri))
+         if(await launch(uri))
          {
             return;
          }
       }
-      catch(System.Runtime.InteropServices.COMException)
+      catch(Exception error) when(error is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or InvalidOperationException)
       {
-         // A system without a default browser can still copy the link.
+         // Windows could not start the browser. Offer the address for copying.
       }
-      if(!_closed)
+      if(version == _helpVersion)
       {
-         await DialogGuard.ShowAsync(new ContentDialog
-         {
-            XamlRoot = PlayerRoot.XamlRoot,
-            Title = "Open this link in a browser",
-            CloseButtonText = "Done",
-            Content = new TextBlock { Text = uri.AbsoluteUri, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
-         });
+         Activity.Warning("Support · Windows could not open the requested page.");
+         await ShowHelpAsync("Open this link in a browser",
+            new TextBlock { Text = uri.AbsoluteUri, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
       }
    }
 
 
 
-   private Task<ContentDialogResult?> ShowGuideAsync()
+   private async Task ShowHelpAsync(string title, FrameworkElement content)
+   {
+      if(_helpDialog is not null || DialogGuard.IsDialogOpen)
+      {
+         return;
+      }
+      int version = ++_helpVersion;
+      _helpDialog = new ContentDialog
+      {
+         XamlRoot = PlayerRoot.XamlRoot,
+         RequestedTheme = PlayerRoot.ActualTheme,
+         Title = title,
+         CloseButtonText = "Done",
+         Content = content,
+      };
+      try
+      {
+         await DialogGuard.ShowAsync(_helpDialog);
+      }
+      catch(System.Runtime.InteropServices.COMException) when(version != _helpVersion)
+      {
+         // The XAML root was retired during dismissal.
+      }
+      finally
+      {
+         _helpDialog = null;
+      }
+   }
+
+
+
+   private Task ShowGuideAsync()
    {
       var body = new StackPanel { Spacing = 14 };
       foreach(string text in new[] { BlueHourHelp, FlowHelp, PulseHelp, KeyHelp, MixHelp,
-         "Open Visuals to change scenes while you listen. Show in moves the scene between the player and full screen. Choose Off for audio only. Move the pointer in full screen to reveal Visuals and Exit.",
+         "Open Visuals to change scenes while you listen. Use “Show in” to choose the player or a full-screen display. Choose Off for audio only. In full screen, move the pointer or press a key to reveal the controls.",
          "Choose 48 or 96 kHz in Settings. Use Ctrl+Q to quit and reopen for a new set at that rate. Closing the window keeps playing in the tray." })
       {
          body.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
       }
-      return DialogGuard.ShowAsync(new ContentDialog
-      {
-         XamlRoot = PlayerRoot.XamlRoot,
-         Title = "Listening guide",
-         CloseButtonText = "Done",
-         Content = new ScrollViewer { Content = body, MaxHeight = 420 },
-      });
+      return ShowHelpAsync("Listening guide", new ScrollViewer { Content = body, MaxHeight = 420 });
    }
 }

@@ -189,17 +189,17 @@ try
       $fixture = Join-Path $buildDirectory 'bin/Unda22.PromptHost/release_win-x64'
       $env:UNDA22_PROMPT_HOST = (Get-Item -LiteralPath "$fixture/Unda22.PromptHost.exe").FullName
       $env:UNDA22_CAPTURE_DIR = (New-Item -ItemType Directory -Path "$run/captures").FullName
-      foreach($file in 'Unda22.Core.dll', 'Unda22.Graphics.dll', 'unda22_player.dll', 'unda22_engine.dll')
+      foreach($file in 'Unda22.Core.dll', 'Unda22.Graphics.dll', 'KofTwentyTwo.AppKit.WinUI.dll', 'unda22_player.dll', 'unda22_engine.dll')
       {
          Copy-Item -LiteralPath "$extracted/current/$file" -Destination "$fixture/$file" -Force
       }
       $env:UNDA22_LIVE_TEST = '0'
       dotnet test tests/Unda22.UiTests -c Release -p:Platform=x64 --no-restore --artifacts-path $buildDirectory `
-         "-p:Version=$version" --filter 'FullyQualifiedName~ShowsBrandedOverlays|FullyQualifiedName~ShowsAudioRecovery' `
+         "-p:Version=$version" --filter 'FullyQualifiedName~ShowsBrandedOverlays|FullyQualifiedName~ShowsAudioRecovery|FullyQualifiedName~KeepsHelpAndUpdatesSeparate' `
          --logger 'trx;LogFileName=identity.trx' --results-directory $run
       $revision = (git rev-parse HEAD).Substring(0, 9)
       $date = $publishDate.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
-      Assert-UndaTestRun -Path "$run/identity.trx" -Minimum 2 -OverlayReceipt "Version $version  `u{00b7}  Build $revision | Published $date"
+      Assert-UndaTestRun -Path "$run/identity.trx" -Minimum 3 -OverlayReceipt "Version $version  `u{00b7}  Build $revision | Published $date"
    }
    if($Desktop)
    {

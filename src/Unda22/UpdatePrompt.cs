@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -60,7 +61,7 @@ internal sealed class UpdatePrompt : IDisposable
       Busy("Checking for updates…");
       var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       _dialog.Opened += (_, _) => opened.TrySetResult();
-      Task<ContentDialogResult> visible = _dialog.ShowAsync().AsTask();
+      Task<ContentDialogResult?> visible = DialogGuard.ShowAsync(_dialog);
       if(await Task.WhenAny(visible, opened.Task) == visible)
       {
          await visible;
