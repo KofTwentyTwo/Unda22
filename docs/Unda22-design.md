@@ -2,7 +2,7 @@
 
 Progressive house for deep work · KofTwentyTwo · Product design notes · 16 December 2026
 
-**[Start with the release roadmap](Unda22-roadmap.md).** It defines what ships. These notes preserve the full design conversation across releases. **1.0** is one excellent endless Blue Hour performance, one optional shader scene and a small Windows player. Everything else can wait.
+**[Start with the release roadmap](Unda22-roadmap.md).** It defines what ships. These notes preserve the full design conversation across releases. **1.0** is one excellent endless Blue Hour performance, a Windows player and three optional shader visuals. Everything else can wait.
 
 Start a session and return to the editor. A quiet four-on-the-floor pulse carries a few notes. Ten minutes later those notes have become a melody you recognize, and the bass is still exactly where you left it. Open the second screen and the same passage is unfolding in light. Close it and the performance continues.
 
@@ -117,13 +117,12 @@ This follows [interactive scoring techniques](https://www.audiokinetic.com/downl
 
 ## Hi-fi from source to output
 
-The current [Blue Hour sketch](aphelion-player-prototype.html) synthesizes stereo audio at 44.1 kHz in 32-bit floating-point buffers. The live player skips MP3 encoding. Browser, operating system and device may still convert the signal.
+The [Blue Hour sketch](aphelion-player-prototype.html) synthesizes stereo audio at 44.1 kHz in 32-bit floating-point buffers. The live player skips MP3 encoding. Browser, operating system and device may still convert the signal.
 
 | Use | Target format | Reason |
 | --- | --- | --- |
-| Standard | 16-bit, 44.1 kHz | Lower-cost playback option |
-| Hi-Fi, default | 24-bit, 48 kHz output where supported | Mix in 32-bit floating point and use 64-bit where precision warrants it. |
-| Reference | 24-bit, 96 kHz native processing and output where supported | Benchmark actual quality and cost on supported devices. |
+| Reference, Windows default | 96 kHz, 32-bit float stereo | Native synthesis with shared Windows output at the device mix rate. |
+| Hi-Fi | 48 kHz, 32-bit float stereo | Lower CPU cost on the same output path. |
 | Lossless save | Native-rate 24-bit FLAC, WAV for editing | [FLAC](https://xiph.org/flac/) reproduces the encoded samples exactly. File bitrate varies with the music. |
 | Compact export | 320 kbps MP3 or 256 kbps AAC | Easy sharing when size matters. |
 | Studio export | 32-bit floating-point WAV | Preserve the mix for further processing. |
@@ -153,7 +152,7 @@ The first art direction is [Blue Hour — three shader keyframes](Unda22-shader-
 
 Favor long camera moves and local highlights. Avoid flashes, rapid cuts and camera shake. Offer reduced motion. Use 15–60 seconds for material changes, 1–5 minutes for camera moves, 5–15 minutes for environmental development and 15–45 minutes for scene changes as starting points. Themes can bring back recognizable visual elements.
 
-Develop three collections first. The studies are Silk, Blue Hour and Vault 22. The wider roadmap includes Singularity, Aether, Prism, Abyss, Infinity, Flux and Monolith. Build internal shader editing, hot reload, performance measurement and musical preview tools. Store scene versions, seeds, camera and environment state for replay and eventual offline video export.
+The Windows player pairs Blue Hour with Hi-Fi Spectrum and Stereo VU. Cinema adds Silk, Vault 22 and a slowly orbiting eclipse. Hi-Fi Instruments adds an X–Y oscilloscope, a 30-second 3D spectrum waterfall and an analog receiver with twin needles and a tempo scale. The wider roadmap includes Singularity, Aether, Prism, Abyss, Infinity, Flux and Monolith. Build internal shader editing, hot reload, performance measurement and musical preview tools. Store scene versions, seeds, camera and environment state for replay and eventual offline video export.
 
 Plan for independent controls and full-screen output, native ultrawide and portrait framing, optional panoramas and HDR on supported displays. Prioritize standalone visuals. Evaluate wallpaper integration separately, including occlusion, battery use and suspension.
 
@@ -202,7 +201,7 @@ On the reference workstation, target under 2% total CPU for background playback,
 
 **1.x** ships the algorithmic composer, musical memory, deterministic candidate evaluation and signal processing. No model is needed for endless generation, mixing, mastering or visuals. Given the same musical decisions, the synthesizer and its timing behave the same way with learning enabled or disabled.
 
-**2.0** adds optional plain-language direction using the [selected bundled model and runtime](Unda22-roadmap.md#the-local-ai-decision). The user can type a request or continue using Studio. Show the proposed settings, keep them editable and preserve the previous state for undo. No prompts or listening data leave the device. A late response cannot change a bar already in playback.
+**2.0** adds optional plain-language direction using the [selected bundled model and runtime](Unda22-roadmap.md#the-local-ai-decision). The user can type a request or continue using Studio. Optional DJ wording uses only verified musical facts and falls back to the authored Now and Next lines. Show the proposed settings, keep them editable and preserve the previous state for undo. No prompts or listening data leave the device. A late response cannot change a bar already in playback.
 
 Load Qwen on the first request through the llama.cpp C API. Validate the installed weights before use. If loading or inference returns an error, discard the suggestion and keep playback and manual Studio controls available. Cancel outstanding work and release model resources on Quit. A fatal native crash can terminate the player because it shares the same process. Treat such a crash as a release blocker.
 

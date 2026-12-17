@@ -10,4 +10,4 @@ Follow the [KofTwentyTwo security program](https://git.kof22.com/KofTwentyTwo/st
 
 ## Supported versions
 
-Unda22 is private and pre-release. Security fixes target current `main`. There is no released version or long-term support line. Document support windows before the first release.
+Unda22 is public and in development. Security fixes target current `main`. There is no released version or long-term support line. Document support windows before the first release.
