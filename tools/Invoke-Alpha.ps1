@@ -8,7 +8,7 @@ Run the headless Windows acceptance suite with the manual alpha job's pinned too
 .DESCRIPTION
 Uses a private temporary directory. Does not install tools on the host, sign,
 publish or dispatch a workflow. The host provides PowerShell, Git, Visual Studio,
-the Windows SDK and the .NET SDK specified by global.json.
+and the Windows SDK. The build uses the private .NET SDK specified by global.json.
 .EXAMPLE
 pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Alpha.ps1
 #>
@@ -43,6 +43,7 @@ function Expand-AlphaTool
 }
 
 $previousPath = $env:PATH
+$previousDotnet = $env:DOTNET_ROOT
 $previousModules = $env:PSModulePath
 $previousCI = $env:CI
 $tools = [IO.Directory]::CreateTempSubdirectory('unda22-build-').FullName
@@ -63,13 +64,19 @@ try
       -Uri 'https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/1.25.0' `
       -Sha256 '14E634C828EB98EFB9F40B2918BA90F139ED5ECCDF663A2A747736D996995D60'
 
+   Expand-AlphaTool -Name dotnet -Destination "$tools/dotnet" `
+      -Uri 'https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-win-x64.zip' `
+      -Sha256 'F398979A9CAC2DBA760771C4E01F16E431DCD6BCFB2213E3E8F5B3D354095CC0'
+
+   $env:DOTNET_ROOT = "$tools/dotnet"
    $env:CI = 'true'
-   $env:PATH = "$tools\$cmake\bin;$tools\$media\bin;$previousPath"
+   $env:PATH = "$tools\$cmake\bin;$tools\$media\bin;$env:DOTNET_ROOT;$previousPath"
    $env:PSModulePath = "$tools\modules;$PSHOME\Modules"
    pwsh -NoProfile -NonInteractive -File "$PSScriptRoot/Test-Windows.ps1"
 }
 finally
 {
+   $env:DOTNET_ROOT = $previousDotnet
    $env:CI = $previousCI
    $env:PSModulePath = $previousModules
    $env:PATH = $previousPath
