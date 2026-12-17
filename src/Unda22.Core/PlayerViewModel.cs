@@ -14,6 +14,21 @@ namespace Unda22.Core;
 /// <summary>Keep playback state, recovery messages and gain independent of any window lifetime.</summary>
 public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 {
+   /// <summary>Size the transport for both playback states.</summary>
+   public const string PauseText = "Pause";
+
+
+
+   /// <summary>The longer response when a release is pending.</summary>
+   public const string KeepHoldingText = "Keep holding";
+
+
+
+   /// <summary>The pending state can wrap on compact displays.</summary>
+   public const string MoveQueuedText = "Move queued";
+
+
+
    private readonly Lock _transport = new();
    private readonly PlaybackActivity? _activity;
    private bool _mediaArmed;
@@ -117,7 +132,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
    /// <summary>Solo label for all surfaces and accessible transport names.</summary>
-   public string ActionText => IsPlaying ? "Pause" : "Play";
+   public string ActionText => IsPlaying ? PauseText : "Play";
 
 
 
@@ -270,10 +285,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       HoldLabel = Snapshot.Pending switch
       {
          PhraseRequest.Hold when Snapshot.Held == 0 => "Cancel hold",
-         PhraseRequest.Flow when Snapshot.Held != 0 => "Keep holding",
+         PhraseRequest.Flow when Snapshot.Held != 0 => KeepHoldingText,
          _ => Snapshot.Held != 0 ? "Release" : "Stay here",
       };
-      MoveLabel = Snapshot.Pending == PhraseRequest.Move ? "Move queued" : "Move on";
+      MoveLabel = Snapshot.Pending == PhraseRequest.Move ? MoveQueuedText : "Move on";
       if(previous != Snapshot.Pending)
       {
          StayCommand.NotifyCanExecuteChanged();

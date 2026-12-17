@@ -18,14 +18,17 @@ using Windows.Graphics.Imaging;
 namespace Unda22;
 
 /// <summary>Measure the linked player markup in an isolated WinUI process, without an audio session or system changes.</summary>
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : Window, IDisposable
 {
+   private readonly LayoutSample _sample = new();
    private readonly string[] _args = Environment.GetCommandLineArgs();
 
 
 
    public MainWindow()
    {
+      Model = new PlayerViewModel(() => _sample, 100);
+      Model.Play();
       InitializeComponent();
       Bindings.Update();
       ObserveLayout();
@@ -37,11 +40,17 @@ public sealed partial class MainWindow : Window
 
 
 
+   /// <summary>Release the sample endpoint through its owning view model.</summary>
+   public void Dispose() => Model.Dispose();
+
+
+
    private bool ShowNotes { get; set; } = true;
 
 
 
-   public LayoutSample Model { get; } = new();
+   /// <summary>Use the player’s real bindings, direction labels and note notifications.</summary>
+   public PlayerViewModel Model { get; }
 
 
 
@@ -94,6 +103,7 @@ public sealed partial class MainWindow : Window
          }
          await CheckVolumeAsync(bitmap);
          await CheckArtworkAsync(bitmap, scale);
+         await CheckNotesAsync(bitmap);
          File.WriteAllLines(report, elements);
       }
       catch(Exception error)
@@ -103,6 +113,7 @@ public sealed partial class MainWindow : Window
       }
       finally
       {
+         Dispose();
          Close();
       }
    }
@@ -337,7 +348,7 @@ public sealed partial class MainWindow : Window
    /// <summary>Use content coordinates so vertically scrolled controls must also fit and remain separate.</summary>
    private IEnumerable<string> CheckLayout()
    {
-      if(!Descendants(Surface).OfType<TextBlock>().Any(text => string.Equals(text.Text, Model.MoveLabel, StringComparison.Ordinal) &&
+      if(!Descendants(Surface).OfType<TextBlock>().Any(text => text.Opacity > 0 && string.Equals(text.Text, Model.MoveLabel, StringComparison.Ordinal) &&
          text.FontSize >= int.Parse(_args[2], System.Globalization.CultureInfo.InvariantCulture) * 0.13))
       {
          throw new InvalidOperationException("Expected a scaled action label.");

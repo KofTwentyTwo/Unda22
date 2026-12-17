@@ -69,6 +69,28 @@ public sealed class ListeningNotesTests
 
 
 
+   /// <summary>After the shared opening, the two native sessions crest at different times despite identical clocks.</summary>
+   [Theory]
+   [InlineData(48000u)]
+   [InlineData(96000u)]
+   public void UsesSubmittedMusicAcrossLaterArcs(uint sourceRate)
+   {
+      var atTurn = new PlaybackInfo { SourceRate = sourceRate, State = PlaybackState.Playing, Position = 1328UL * sourceRate + sourceRate / 40 };
+      var first = ListeningNotes.From(atTurn with { MusicalEvent = 0x82494023 });
+      var second = ListeningNotes.From(atTurn with { MusicalEvent = 0xd4453d23 });
+      Assert.Equal("A steady, rolling groove", first.Now);
+      Assert.Equal("Near the crest of the build", second.Now);
+      Assert.Equal("8 bars to the next phrase", first.Next);
+      Assert.Equal(first.Next, second.Next);
+      PlaybackInfo later = atTurn with { Position = atTurn.Position + 128UL * sourceRate, MusicalEvent = 0xd14c4226 };
+      var crest = ListeningNotes.From(later);
+      Assert.Equal(second.Now, crest.Now);
+      Assert.Equal(first.Now, ListeningNotes.From(later with { MusicalEvent = 0x6d453d23 }).Now);
+      Assert.Equal(crest, ListeningNotes.From(later with { State = PlaybackState.Paused }));
+   }
+
+
+
    /// <summary>Map the optional spectrum to the exact six registers following the eclipse parameters.</summary>
    [Fact]
    public void MeterDoesNotOverwriteSceneRegisters()

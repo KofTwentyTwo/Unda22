@@ -8,6 +8,16 @@ namespace Unda22.Core;
 /// <summary>Describe the submitted phrase, even after a hold has changed its place in the score.</summary>
 public readonly record struct ListeningNotes(string Now, string Next)
 {
+   /// <summary>The widest ordinary phrase also sets the space reserved for the current cue.</summary>
+   public const string Melody = "The melody comes forward";
+
+
+
+   /// <summary>Allow the held response to wrap before the listener asks for a hold.</summary>
+   public const string Variations = "Small variations until you release";
+
+
+
    private static readonly string[] s_boundaries =
    [
       "8 bars to the next phrase", "7 bars to the next phrase", "6 bars to the next phrase", "5 bars to the next phrase",
@@ -24,7 +34,7 @@ public readonly record struct ListeningNotes(string Now, string Next)
          0 => "The opening pulse",
          < 80 => "Space between the notes",
          < 133 => "A steady, rolling groove",
-         < 205 => "The melody comes forward",
+         < 205 => Melody,
          _ => "Near the crest of the build",
       };
       string next = info.Pending switch
@@ -32,7 +42,7 @@ public readonly record struct ListeningNotes(string Now, string Next)
          PhraseRequest.Hold => "Hold this phrase at the turn",
          PhraseRequest.Flow => "Return to the longer flow",
          PhraseRequest.Move => "A new eight-bar answer",
-         _ when info.Held != 0 => "Small variations until you release",
+         _ when info.Held != 0 => Variations,
          _ => s_boundaries[info.Position / (info.SourceRate == 96000 ? 192000u : 96000u) % 8],
       };
       return new ListeningNotes(now, next);

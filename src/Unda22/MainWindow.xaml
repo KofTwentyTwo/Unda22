@@ -2,7 +2,8 @@
 <Window
    x:Class="Unda22.MainWindow"
    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+   xmlns:core="using:Unda22.Core">
    <Grid x:Name="PlayerRoot" RowDefinitions="48,*">
       <Grid.Resources>
          <ResourceDictionary>
@@ -68,6 +69,12 @@
                   <SolidColorBrush x:Key="PlayText" Color="{ThemeResource SystemColorHighlightTextColor}" />
                </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+            <!-- Size changing labels with WinUI's own text metrics, outside the control and content automation views. -->
+            <Style x:Key="MeasureLabel" TargetType="TextBlock">
+               <Setter Property="Opacity" Value="0" />
+               <Setter Property="IsHitTestVisible" Value="False" />
+               <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+            </Style>
          </ResourceDictionary>
       </Grid.Resources>
       <Grid.Style>
@@ -109,12 +116,17 @@
                </Grid>
                <Grid x:Name="NotesPanel" Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto"
                      ColumnSpacing="12" RowSpacing="4" Margin="0,16,0,0">
+                  <!-- Measure the longer cues in the same cells, at the listener's text scale. -->
+                  <TextBlock Grid.Column="1" Text="{x:Bind core:ListeningNotes.Melody}" FontSize="14" TextWrapping="Wrap"
+                             Style="{StaticResource MeasureLabel}" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind core:ListeningNotes.Variations}" FontSize="14" TextWrapping="Wrap"
+                             Style="{StaticResource MeasureLabel}" />
                   <TextBlock Text="NOW" FontSize="11" CharacterSpacing="130" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{ThemeResource Emphasis}" />
                   <TextBlock Grid.Column="1" Text="{x:Bind Model.Notes.Now, Mode=OneWay}" AutomationProperties.AutomationId="Now"
-                             FontSize="14" TextWrapping="Wrap" Foreground="{ThemeResource Metadata}" />
+                             FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{ThemeResource Metadata}" />
                   <TextBlock Grid.Row="1" Text="NEXT" FontSize="11" CharacterSpacing="130" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{ThemeResource Emphasis}" />
                   <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind Model.Notes.Next, Mode=OneWay}" AutomationProperties.AutomationId="Next"
-                             FontSize="14" TextWrapping="Wrap" Foreground="{ThemeResource Metadata}" />
+                             FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{ThemeResource Metadata}" />
                </Grid>
                <Grid x:Name="Controls" ColumnDefinitions="0,*" Grid.Row="2" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
                   <Grid x:Name="Actions" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="10">
@@ -122,13 +134,19 @@
                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Stay"
                              AutomationProperties.Name="{x:Bind Model.HoldLabel, Mode=OneWay}"
                              ToolTipService.ToolTip="Keep the current groove at the next phrase">
-                        <TextBlock Text="{x:Bind Model.HoldLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
+                        <Grid>
+                           <TextBlock Text="{x:Bind core:PlayerViewModel.KeepHoldingText}" TextWrapping="Wrap" Style="{StaticResource MeasureLabel}" />
+                           <TextBlock Text="{x:Bind Model.HoldLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
                      </Button>
                      <Button x:Name="MoveButton" Grid.Column="1" Command="{x:Bind Model.MoveCommand}" MinWidth="0" CornerRadius="16" Padding="6,5"
                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Move"
                              AutomationProperties.Name="{x:Bind Model.MoveLabel, Mode=OneWay}"
                              ToolTipService.ToolTip="Change direction at the next phrase">
-                        <TextBlock Text="{x:Bind Model.MoveLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
+                        <Grid>
+                           <TextBlock Text="{x:Bind core:PlayerViewModel.MoveQueuedText}" TextWrapping="Wrap" Style="{StaticResource MeasureLabel}" />
+                           <TextBlock Text="{x:Bind Model.MoveLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
                      </Button>
                   </Grid>
                   <Grid x:Name="Options" Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,8,0,0">
@@ -181,7 +199,10 @@
                         </Button.Resources>
                         <StackPanel Orientation="Horizontal" Spacing="10">
                            <FontIcon Glyph="{x:Bind Model.ActionGlyph, Mode=OneWay}" FontSize="16" />
-                           <TextBlock Text="{x:Bind Model.ActionText, Mode=OneWay}" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" />
+                           <Grid VerticalAlignment="Center">
+                              <TextBlock Text="{x:Bind core:PlayerViewModel.PauseText}" FontSize="16" FontWeight="SemiBold" Style="{StaticResource MeasureLabel}" />
+                              <TextBlock Text="{x:Bind Model.ActionText, Mode=OneWay}" TextAlignment="Center" FontSize="16" FontWeight="SemiBold" />
+                           </Grid>
                         </StackPanel>
                      </Button>
                      <Grid x:Name="Gain" Grid.Column="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -195,7 +216,7 @@
                                 SmallChange="1" LargeChange="5" StepFrequency="1" VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="Volume" AutomationProperties.Name="Volume" ToolTipService.ToolTip="Volume" />
                         <Grid x:Name="Readout" Grid.Column="2" MinWidth="36" VerticalAlignment="Center">
-                           <TextBlock Text="100%" FontSize="13" Opacity="0" AutomationProperties.AccessibilityView="Raw" />
+                           <TextBlock Text="100%" FontSize="13" Style="{StaticResource MeasureLabel}" />
                            <TextBlock Text="{x:Bind Model.VolumeLabel, Mode=OneWay}" Foreground="{ThemeResource VolumeText}" FontSize="13"
                                       TextAlignment="Right" AutomationProperties.AutomationId="VolumeReadout" />
                         </Grid>
