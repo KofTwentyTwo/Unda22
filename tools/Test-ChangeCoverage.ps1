@@ -41,7 +41,7 @@ function Invoke-UndaMeasuredSuite
       --filter $Filter --logger "trx;LogFileName=$Name.trx" --results-directory $run
    $desktop = $Name -eq 'desktop'
    $player = if($desktop) { $env:K22_UITEST_EXE }
-   Assert-UndaTestRun -Path "$run/$Name.trx" -Minimum $Minimum -Player $player -Layout:$desktop -UpdateDialogs:$desktop -Live:$desktop
+   Assert-UndaTestRun -Path "$run/$Name.trx" -Minimum $Minimum -Player $player -Layout:$desktop -Composition:$desktop -UpdateDialogs:$desktop -Live:$desktop
 }
 
 
@@ -98,7 +98,7 @@ try
    $env:UNDA22_PROMPT_HOST = (Get-Item 'tests/Unda22.PromptHost/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.PromptHost.exe').FullName
    $env:UNDA22_POINTER_TEST = '0'
    $env:UNDA22_LIVE_TEST = '1'
-   Invoke-UndaMeasuredSuite -Name desktop -Project UiTests -Filter 'Category!=Portable' -Minimum 25
+   Invoke-UndaMeasuredSuite -Name desktop -Project UiTests -Filter 'Category!=Portable' -Minimum 26
 
    Assert-UndaRevision -Tree $tree
    $result = Measure-UndaChangeCoverage -Root $root -Diff $diff -Reports "$run/native.xml", "$run/core.xml", "$run/graphics.xml", "$run/desktop.xml"

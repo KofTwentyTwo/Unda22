@@ -20,7 +20,7 @@ public sealed partial class LayoutSample : CommunityToolkit.Mvvm.ComponentModel.
    public string MuteLabel { get; } = "Mute";
    public string VolumeGlyph { get; } = "\uE995";
    public string VolumeLabel => FormattableString.Invariant($"{Volume:0}%");
-   public string Quality { get; } = "Source 48 kHz float  ·  Windows\u00A0mix 44.1\u00A0kHz";
+   public string Quality { get; } = "Source 96 kHz float  ·  Windows\u00A0mix 44.1\u00A0kHz";
    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(VolumeLabel))]
    public partial double Volume { get; set; } = 100;

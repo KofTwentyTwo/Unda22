@@ -8,7 +8,8 @@ Build and test the local Windows player against the locked .NET dependencies.
 .DESCRIPTION
 Build the native Release targets first. Run the Core suite and reject uncovered
 handwritten lines or missing results. Use -Desktop on an interactive workstation
-to launch the application with isolated settings. Use -Format for a full audit.
+to launch the application with isolated settings. Use -Offscreen for the private
+WinUI and GPU fixtures without audio. Use -Format for a full audit.
 .EXAMPLE
 ./tools/Test-Desktop.ps1 -Format -Desktop
 #>
@@ -16,6 +17,7 @@ to launch the application with isolated settings. Use -Format for a full audit.
 param(
    [switch]$Pointer,
    [switch]$Desktop,
+   [switch]$Offscreen,
    [switch]$Hardware,
    [switch]$Format,
    [string]$Player
@@ -30,6 +32,7 @@ $originalPlayer = $env:K22_UITEST_EXE
 $originalConfiguration = $env:Configuration
 $originalCapture = $env:UNDA22_CAPTURE_DIR
 $originalSeconds = $env:UNDA22_WORKDAY_SECONDS
+if($Offscreen -and ($Desktop -or $Hardware)) { throw 'Use -Offscreen alone for the private UI fixtures.' }
 if($Player -and !$Desktop) { throw 'A staged player requires -Desktop.' }
 if($Pointer -and !($Desktop -and $Hardware)) { throw 'Pointer tests require -Desktop and -Hardware.' }
 $originalPointer = $env:UNDA22_POINTER_TEST
@@ -90,18 +93,29 @@ try
       }
       $env:Platform = $originalPlatform
    }
+   if($Desktop -or $Offscreen)
+   {
+      $env:UNDA22_PROMPT_HOST = (Get-Item 'tests/Unda22.PromptHost/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.PromptHost.exe').FullName
+   }
+   if($Offscreen)
+   {
+      $env:UNDA22_CAPTURE_DIR = (Resolve-Path $run).Path
+      dotnet test tests/Unda22.UiTests -c Release --no-build --filter 'Category=Prompt|Category=Composition' --logger 'trx;LogFileName=offscreen.trx' --results-directory $run
+      Assert-UndaTestRun -Path "$run/offscreen.trx" -Minimum 22 -Layout -Composition -UpdateDialogs
+   }
    if($Desktop)
    {
       if(Get-Process -Name Unda22 -ErrorAction SilentlyContinue)
       {
          throw 'An existing player would intercept the test launch.'
       }
-      $env:UNDA22_PROMPT_HOST = (Get-Item 'tests/Unda22.PromptHost/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.PromptHost.exe').FullName
       $env:UNDA22_POINTER_TEST = $Pointer ? '1' : '0'
       if(!$Player) { $Player = 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.exe' }
       $env:K22_UITEST_EXE = (Get-Item -LiteralPath $Player).FullName
-      dotnet test tests/Unda22.UiTests -c Release --no-build --filter 'Category!=Portable' --logger 'trx;LogFileName=desktop.trx' --results-directory $run
-      Assert-UndaTestRun -Path "$run/desktop.trx" -Minimum 25 -Player $env:K22_UITEST_EXE -Layout -UpdateDialogs -Live:$Hardware -Pointer:$Pointer
+      $filter = $Hardware ? 'Category!=Portable' : 'Category!=Portable&Category!=Composition'
+      $minimum = $Hardware ? 26 : 25
+      dotnet test tests/Unda22.UiTests -c Release --no-build --filter $filter --logger 'trx;LogFileName=desktop.trx' --results-directory $run
+      Assert-UndaTestRun -Path "$run/desktop.trx" -Minimum $minimum -Composition:$Hardware -Player $env:K22_UITEST_EXE -Layout -UpdateDialogs -Live:$Hardware -Pointer:$Pointer
    }
 }
 finally

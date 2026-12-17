@@ -246,6 +246,7 @@ function Assert-UndaTestRun
       [string]$Player,
       [switch]$UpdateDialogs,
       [switch]$Layout,
+      [switch]$Composition,
       [string]$StagingReceipt,
       [switch]$Portable
    )
@@ -274,6 +275,29 @@ function Assert-UndaTestRun
             throw "Missing or duplicate player layout $sample in $Path."
          }
       }
+   }
+   if($Composition)
+   {
+      $case = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LayoutTests.FitsComposedVisuals' and @outcome='Passed']"
+      $receipts = $report.SelectNodes("$case/*[local-name()='Output']/*[local-name()='StdOut']")
+      if($report.SelectNodes($case).Count -ne 1 -or $receipts.Count -ne 1)
+      {
+         throw "Missing or duplicate composition test in $Path."
+      }
+      $lines = $receipts[0].InnerText.Trim() -split '\r?\n'
+      $index = 0
+      foreach($place in 'player', 'portrait', 'compact', 'wide', 'surface', 'vertical')
+      {
+         foreach($style in 'spectrum', 'vu', 'eclipse')
+         {
+            if($index -ge $lines.Count -or $lines[$index] -cnotmatch "^$place-$style ([1-9]\d*x[1-9]\d* ){2}[1-9]\d*(\.\d+)?$")
+            {
+               throw "Missing composition results for $place-$style in $Path."
+            }
+            ++$index
+         }
+      }
+      if($index -ne $lines.Count) { throw "Unexpected composition results in $Path." }
    }
    if($UpdateDialogs)
    {

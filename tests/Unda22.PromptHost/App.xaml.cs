@@ -28,7 +28,7 @@ public sealed partial class PromptApp : Application
 
    protected override void OnLaunched(LaunchActivatedEventArgs args)
    {
-      if(_scenario is "layout" or "resize")
+      if(_scenario is "layout" or "resize" or "composition")
       {
          _window = new MainWindow();
          _window.AppWindow.Move(new Windows.Graphics.PointInt32(-12000, -12000));

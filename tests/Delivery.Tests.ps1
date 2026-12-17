@@ -132,6 +132,24 @@ Describe 'Test evidence' {
       }
    }
 
+   It 'requires the real composition result and a complete size and scene matrix' {
+      $report = Join-Path $TestDrive 'composition.trx'
+      $lines = foreach($place in 'player', 'portrait', 'compact', 'wide', 'surface', 'vertical')
+      {
+         foreach($style in 'spectrum', 'vu', 'eclipse') { "$place-$style 1142x1242 810x543 1.25" }
+      }
+      $case = "<UnitTestResult testName='Unda22.UiTests.LayoutTests.FitsComposedVisuals' outcome='Passed'><Output><StdOut>$($lines -join [Environment]::NewLine)</StdOut></Output></UnitTestResult>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='1' executed='1' passed='1'/></ResultSummary><Results>$case</Results></TestRun>"
+      Set-Content -LiteralPath $report -Value $xml
+      { Assert-UndaTestRun $report 1 -Composition } | Should -Not -Throw
+      foreach($bad in $xml.Replace('FitsComposedVisuals', 'Unrelated'), $xml.Replace($case, $case * 2),
+         $xml.Replace('portrait-vu', 'player-vu'), $xml.Replace('810x543', '0x0'), $xml.Replace($lines[-1], ''))
+      {
+         Set-Content -LiteralPath $report -Value $bad
+         { Assert-UndaTestRun $report 1 -Composition } | Should -Throw '*composition*'
+      }
+   }
+
    It 'requires each player text measurement once, including compact at double text size' {
       $report = Join-Path $TestDrive 'layouts.trx'
       $cases = foreach($sample in '320, percent: 100', '320, percent: 200', '340, percent: 125', '440, percent: 200', '460, percent: 150', '640, percent: 200', '1440, percent: 100', '2048, percent: 125')

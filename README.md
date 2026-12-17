@@ -45,11 +45,11 @@ To reproduce the manual alpha job locally, run `pwsh -NoProfile -NonInteractive 
 
 For the [Windows acceptance suite](docs/Windows-verification.md), run `./tools/Test-Windows.ps1`. Add `-Desktop -Hardware -Package -Candidate` on an interactive workstation to exercise the physical adapter, muted playback, full master and packaged player. Keep eight-hour and 24-hour tests on a dedicated host.
 
-For the quick local pass, omit both switches. The default builds the self-contained application and verifies the handwritten Core coverage gate. The desktop option needs an interactive session with no existing player. It exercises the real WinUI controls in isolated profiles. Keep the entire Release directory together, including both native libraries.
+For a local check while the player is running, use `./tools/Test-Desktop.ps1 -Offscreen -Format`. It runs the private WinUI fixtures in a signed-in Windows session with a hardware GPU. It captures only the fixture's window. For the quick local pass, omit all switches. The default builds the self-contained application and verifies the handwritten Core coverage gate. The desktop option needs an interactive session with no existing player. It exercises the real WinUI controls in isolated profiles. Keep the entire Release directory together, including both native libraries.
 
 The player opens paused. Use Tab to reach Play, Mute and Volume. Space activates a focused button. The arrow keys adjust a focused slider. The Windows mix appears after activation. Check your destination before pressing Play after a device change. No account, music service or model is required.
 
-Stay here settles into the current groove at a phrase boundary. Move on asks for a related answer. Choose a display under Visuals for the procedural Blue Hour eclipse. Press Escape to return. Closing the player hides it in the notification area. Reopen from the tray or by launching the player again. Use Quit or Ctrl+Q to end playback.
+Stay here settles into the current groove at a phrase boundary. Move on asks for a related answer. Use Visuals to switch between Blue Hour, Hi-Fi Spectrum and Stereo VU. Show in places the visual inside the player or on a full screen. Press Escape to return. Closing the player hides it in the notification area. Reopen from the tray or by launching the player again. Use Quit or Ctrl+Q to end playback.
 
 ## How to use the harness
 

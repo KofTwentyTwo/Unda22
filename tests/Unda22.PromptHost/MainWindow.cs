@@ -54,6 +54,11 @@ public sealed partial class MainWindow : Window
       {
          var bitmap = new RenderTargetBitmap();
          await bitmap.RenderAsync(PlayerRoot);
+         if(_args[^1] is "composition")
+         {
+            await CheckCompositionAsync(report);
+            return;
+         }
          if(_args[^1] is "resize")
          {
             await CheckPickerAsync(bitmap);

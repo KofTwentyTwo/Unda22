@@ -5,13 +5,14 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using Xunit.Abstractions;
 
 
 namespace Unda22.UiTests;
 
 /// <summary>Exercise the linked player layout in the private WinUI host without changing global text or display settings.</summary>
 [Collection("Player desktop")]
-public sealed class LayoutTests
+public sealed class LayoutTests(ITestOutputHelper output)
 {
    [Theory]
    [Trait("Category", "Prompt")]
@@ -37,7 +38,34 @@ public sealed class LayoutTests
 
 
 
+   /// <summary>Require every scene in the final composed window after changing placement, size and style.</summary>
+   [Fact]
+   [Trait("Category", "Composition")]
+   public void FitsComposedVisuals()
+   {
+      string[] results = Measure(913, 100, "composition");
+      string[] placements = ["player", "portrait", "compact", "wide", "surface", "vertical"];
+      string[] styles = ["spectrum", "vu", "eclipse"];
+      string[] expected = [.. placements.SelectMany(place => styles.Select(style => $"{place}-{style}"))];
+      Assert.Equal(expected, results.Select(line => line.Split(' ')[0]), StringComparer.Ordinal);
+      foreach(string line in results)
+      {
+         output.WriteLine(line);
+      }
+   }
+
+
+
    private static void Run(int width, int percent, string scenario)
+   {
+      string[] expected = ["Mode", "Move", "Mute", "Performance", "Quality", "Quit", "Settings", "Status", "Stay",
+         "Transport", "Visuals", "Volume", "VolumeReadout"];
+      Assert.Equal(expected, Measure(width, percent, scenario));
+   }
+
+
+
+   private static string[] Measure(int width, int percent, string scenario)
    {
       string exe = Environment.GetEnvironmentVariable("UNDA22_PROMPT_HOST") ?? throw new InvalidOperationException("No layout host.");
       string path = Path.GetTempFileName();
@@ -55,9 +83,7 @@ public sealed class LayoutTests
             Assert.Fail("Layout measurement timed out.");
          }
          Assert.True(process.ExitCode == 0, File.ReadAllText(path));
-         string[] expected = ["Mode", "Move", "Mute", "Performance", "Quality", "Quit", "Settings", "Status", "Stay",
-            "Transport", "Visuals", "Volume", "VolumeReadout"];
-         Assert.Equal(expected, File.ReadAllLines(path));
+         return File.ReadAllLines(path);
       }
       finally
       {

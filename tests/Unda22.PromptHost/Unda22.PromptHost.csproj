@@ -10,7 +10,9 @@
       <PlatformTarget>x64</PlatformTarget>
       <RuntimeIdentifier>win-x64</RuntimeIdentifier>
       <SelfContained>true</SelfContained>
+      <ApplicationManifest>../../src/Unda22/app.manifest</ApplicationManifest>
       <UseWinUI>true</UseWinUI>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
       <WindowsPackageType>None</WindowsPackageType>
       <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
    </PropertyGroup>
@@ -19,6 +21,9 @@
       <PackageReference Include="Microsoft.WindowsAppSDK" />
       <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
       <ProjectReference Include="../../src/Unda22.Core/Unda22.Core.csproj" />
+      <ProjectReference Include="../../src/Unda22.Graphics/Unda22.Graphics.csproj" />
+      <Compile Include="../../src/Unda22/PanelRenderer.cs" Link="PanelRenderer.cs" />
+      <Compile Include="../../src/Unda22/ISwapChainPanelNative.cs" Link="ISwapChainPanelNative.cs" />
       <Compile Include="../../src/Unda22/UpdatePrompt.cs" Link="UpdatePrompt.cs" />
       <Page Include="../../src/Unda22/MainWindow.xaml" Link="MainWindow.xaml" />
       <Compile Include="../../src/Unda22/MainWindow.Layout.cs" Link="MainWindow.Layout.cs" />

@@ -9,17 +9,14 @@ using Microsoft.UI.Xaml.Controls;
 using Unda22.Graphics;
 using Windows.Graphics;
 using Windows.UI.ViewManagement;
-using WinRT;
 
 
 namespace Unda22;
 
-/// <summary>One cancellable GPU worker for either a player panel or a full-screen window.</summary>
+/// <summary>Publish the chosen scene and track visibility independently of the graphics worker.</summary>
 internal sealed class PresentationSurface : IDisposable
 {
-   private readonly Microsoft.UI.Dispatching.DispatcherQueue _queue;
-   private readonly SwapChainPanel _panel;
-   private readonly Action _failure;
+   private readonly PanelRenderer _renderer;
    private readonly SceneFeed _feed = new();
    private readonly bool _reduced = !new UISettings().AnimationsEnabled;
    private readonly nint _window;
@@ -29,20 +26,15 @@ internal sealed class PresentationSurface : IDisposable
    private SpectrumMeter? _meter;
    private ulong? _meterPosition;
    private SpectrumLevels _levels;
-   private CancellationTokenSource? _source;
    private long _nextVisibilityCheck;
-   private RectInt32 _bounds;
-   private SizeInt32 _pending;
-   private long _resizeAfter;
 
 
 
    internal PresentationSurface(Window owner, SwapChainPanel panel, Action failure, PlayerViewModel player, PlayerScene choice)
    {
-      _queue = owner.DispatcherQueue;
       _window = WinRT.Interop.WindowNative.GetWindowHandle(owner);
-      _panel = panel;
-      _failure = failure;
+      _renderer = new PanelRenderer(panel, _feed, _reduced, bounds => SceneVisibility.Covered(_window, bounds),
+         failure, ((App)Application.Current).Activity);
       _player = player;
       Select(choice);
    }
@@ -67,13 +59,13 @@ internal sealed class PresentationSurface : IDisposable
 
 
    internal (string State, int Width, int Height, int Rate) Presentation =>
-      (PresentationState(), _bounds.Width, _bounds.Height, _feed.TargetRate);
+      (PresentationState(), _renderer.Bounds.Width, _renderer.Bounds.Height, _feed.TargetRate);
 
 
 
    private string PresentationState()
    {
-      if(_source is null || SceneVisibility.Hidden(_window))
+      if(!_renderer.Active || SceneVisibility.Hidden(_window))
       {
          return "hidden";
       }
@@ -84,10 +76,10 @@ internal sealed class PresentationSurface : IDisposable
 
    internal void Publish(PlaybackInfo info)
    {
-      if(_source is not null && Environment.TickCount64 >= _nextVisibilityCheck)
+      if(_renderer.Active && Environment.TickCount64 >= _nextVisibilityCheck)
       {
          _nextVisibilityCheck = Environment.TickCount64 + 250;
-         _feed.Covered = SceneVisibility.Covered(_window, _bounds);
+         _feed.Covered = SceneVisibility.Covered(_window, _renderer.Bounds);
       }
       if(_meterPosition != info.Position && !_feed.Covered)
       {
@@ -107,121 +99,13 @@ internal sealed class PresentationSurface : IDisposable
 
 
 
-   /// <summary>Fit the last frame immediately, then allocate native-resolution buffers once resizing settles.</summary>
-   internal void Start(PointInt32 origin)
-   {
-      double w = _panel.ActualWidth;
-      double h = _panel.ActualHeight;
-      int width = (int)Math.Round(w * _panel.CompositionScaleX);
-      int height = (int)Math.Round(h * _panel.CompositionScaleY);
-      if(width < 1 || height < 1 || !_panel.IsLoaded)
-      {
-         Stop();
-         return;
-      }
-      _feed.FitPanel(w, h);
-      var bounds = new RectInt32(origin.X, origin.Y, width, height);
-      if(_source is not null && (_bounds.Width != width || _bounds.Height != height))
-      {
-         if(_pending.Width != width || _pending.Height != height)
-         {
-            _pending = new SizeInt32(width, height);
-            _resizeAfter = Environment.TickCount64 + 125;
-         }
-         if(Environment.TickCount64 < _resizeAfter)
-         {
-            return;
-         }
-         Stop();
-      }
-      _pending = default;
-      _bounds = bounds;
-      if(_source is null)
-      {
-         _feed.Covered = SceneVisibility.Covered(_window, bounds);
-         _source = new CancellationTokenSource();
-         _ = RenderAsync(_source, bounds);
-      }
-   }
+   internal void Start(PointInt32 origin) => _renderer.Start(origin);
 
 
 
-   /// <summary>Run creation, draw and disposal on a worker. Keep errors local to this view.</summary>
-   private async Task RenderAsync(CancellationTokenSource source, RectInt32 bounds)
-   {
-      CancellationToken token = source.Token;
-      try
-      {
-         await Task.Run(() => BlueHour.Run(_feed, bounds.Width, bounds.Height, _reduced, surface => Bind(surface, token), token), token).ConfigureAwait(true);
-      }
-      catch(OperationCanceledException) when(token.IsCancellationRequested)
-      {
-         // A hide or explicit exit retired the worker.
-      }
-      catch(Exception error)
-      {
-         if(!token.IsCancellationRequested)
-         {
-            ((App)Application.Current).Activity.Error("Could not present the Blue Hour scene.", error);
-            _failure();
-         }
-      }
-      finally
-      {
-         source.Dispose();
-      }
-   }
+   internal void Stop() => _renderer.Stop();
 
 
 
-   /// <summary>Hold the worker's COM reference until XAML owns its own reference or cancels.</summary>
-   private void Bind(nint surface, CancellationToken token)
-   {
-      var attached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      if(!_queue.TryEnqueue(() =>
-      {
-         if(token.IsCancellationRequested)
-         {
-            attached.TrySetCanceled(token);
-            return;
-         }
-         try
-         {
-            _panel.As<ISwapChainPanelNative>().SetSwapChain(surface);
-            attached.SetResult();
-         }
-         catch(Exception error)
-         {
-            attached.TrySetException(error);
-         }
-      }))
-      {
-         throw new InvalidOperationException("The graphics window is no longer available.");
-      }
-      attached.Task.Wait(token);
-   }
-
-
-
-   /// <summary>Cancel future frames and release the presentation surface before closing.</summary>
-   internal void Stop()
-   {
-      if(_source is not null)
-      {
-         _source.Cancel();
-         _source = null;
-         try
-         {
-            _panel.As<ISwapChainPanelNative>().SetSwapChain(0);
-         }
-         catch(Exception error) when(error is System.Runtime.InteropServices.COMException or InvalidCastException)
-         {
-            ((App)Application.Current).Activity.Error("The presentation surface was already unavailable during exit.", error);
-         }
-      }
-   }
-
-
-
-   public void Dispose() => Stop();
+   public void Dispose() => _renderer.Dispose();
 }
