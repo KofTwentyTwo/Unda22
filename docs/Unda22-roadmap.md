@@ -2,7 +2,9 @@
 
 [Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Issue index](Issue-index.md) · [Milestones](https://git.kof22.com/KofTwentyTwo/Unda22/milestones) · [Windows delivery plan](Windows-delivery.md)
 
-**Windows 1.0 is feature-frozen.** Press Play and hear original progressive house for an entire coding session. Watch the music-driven eclipse or turn visuals off. Close the window and keep listening.
+**Endless music for your flow state.** Start a steady pulse, let a melody take shape and stay with the work in front of you. The music keeps going when you close the player window.
+
+**Windows 1.0 is feature-frozen.** Guide this session with Stay here and Move on, or let Blue Hour unfold on its own. We want Unda22 to learn which musical choices keep you in flow over time. [Version 2.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) is where we plan to add that learning, with your permission and on your PC.
 
 The remaining work is listening review, usability, testing, fixes and signed release verification. Follow the [release review and feature stories](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) for the evidence behind each decision. The [design notes](Unda22-design.md) preserve the longer-term ideas. After each release, use it for real work and decide whether the next improvement is worth building.
 

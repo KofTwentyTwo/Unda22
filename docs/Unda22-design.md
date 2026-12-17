@@ -1,12 +1,14 @@
 # Unda22
 
-Progressive house for deep work · KofTwentyTwo · Product design notes · 16 December 2026
+Endless music for your flow state · KofTwentyTwo · Product design notes · 17 December 2026
 
 **[Start with the release roadmap](Unda22-roadmap.md).** It defines what ships. These notes preserve the full design conversation across releases. **1.0** is one excellent endless Blue Hour performance, a Windows player and three optional shader visuals. Everything else can wait.
 
 Start a session and return to the editor. A quiet four-on-the-floor pulse carries a few notes. Ten minutes later those notes have become a melody you recognize, and the bass is still exactly where you left it. Open the second screen and the same passage is unfolding in light. Close it and the performance continues.
 
-**Phase 1 is Windows only.** Unda22 is a continuous, original, high-fidelity instrumental performance for coding, with enough musical depth for dedicated listening. The reference is the patience and melodic development of deadmau5’s *Strobe*. The listener prefers long builds and a steady pulse. Every visual scene is optional and generated entirely by shaders.
+**Design for staying in flow.** The listener should be able to settle into a rhythm and lose track of time without choosing the next track. Give the music room to move. Let the listener linger in a groove or steer the next turn without breaking the pulse. Over time, with permission, Unda22 should learn from those choices on the listener’s PC. That last step belongs to [2.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60).
+
+**Phase 1 is Windows only.** Blue Hour, the first sound of Unda22, draws on the long melodic builds and steady pulse of progressive house. The reference is the patience and melodic development of deadmau5’s *Strobe*. Every visual scene is optional and generated entirely by shaders.
 
 **Future targets** are macOS, Linux, iOS and Android. Their order, timing and feature sets remain open. Phase 1 includes no builds, installers, UI projects, CI jobs or release requirements for those platforms.
 
