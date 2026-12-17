@@ -1,11 +1,17 @@
 name: Windows alpha test
 on:
   workflow_dispatch:
+    inputs:
+      policy_only:
+        description: Run only the read-only release policy check
+        required: false
+        default: 'false'
+        type: boolean
 permissions:
   contents: read
 jobs:
   windows:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event.inputs.policy_only != 'true'
     uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/windows.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
     with:
       commands: |
@@ -27,4 +33,16 @@ jobs:
           Import-Module ./tools/GiteaRelease.psm1
           $token = ConvertTo-SecureString $env:UNDA_TOKEN -AsPlainText -Force
           $env:UNDA_TOKEN = $null
+          $repo = 'https://git.kof22.com/api/v1/repos/KofTwentyTwo/Unda22'
+          foreach($route in 'branches/main', 'tag_protections', "actions/runs/$env:GITHUB_RUN_ID", "commits/$env:GITHUB_SHA/status")
+          {
+            $result = Invoke-WebRequest -Uri "$repo/$route" -Authentication Bearer -Token $token -SkipHttpErrorCheck
+            Write-Output "$route returned $($result.StatusCode)"
+            if($route -eq 'branches/main' -and $result.StatusCode -eq 200)
+            {
+              $branch = $result.Content | ConvertFrom-Json
+              $branch | Select-Object protected, effective_branch_protection_name, user_can_push, enable_status_check
+              Write-Output "Verified $($branch.commit.verification.verified), revision $($branch.commit.id), expected $env:GITHUB_SHA"
+            }
+          }
           Get-UndaReleasePolicy -Token $token -Revision $env:GITHUB_SHA
