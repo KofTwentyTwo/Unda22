@@ -103,7 +103,7 @@ try
    {
       $env:UNDA22_CAPTURE_DIR = (Resolve-Path $run).Path
       dotnet test tests/Unda22.UiTests -c Release --no-build --filter 'Category=Prompt|Category=Composition' --logger 'trx;LogFileName=offscreen.trx' --results-directory $run
-      Assert-UndaTestRun -Path "$run/offscreen.trx" -Minimum 25 -Layout -Composition -UpdateDialogs
+      Assert-UndaTestRun -Path "$run/offscreen.trx" -Minimum 26 -Layout -Composition -UpdateDialogs
    }
    if($Desktop)
    {

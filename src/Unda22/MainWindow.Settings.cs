@@ -122,8 +122,8 @@ public sealed partial class MainWindow
          };
          option.Click += (_, _) =>
          {
+            _confirmRate |= _settings.ReferenceRate != reference;
             _settings.ReferenceRate = reference;
-            Activity.Info($"Settings · Next session will use {(reference ? 96 : 48)} kHz.");
             SavePreferences();
          };
          rate.Items.Add(option);
@@ -156,13 +156,48 @@ public sealed partial class MainWindow
 
 
 
-   private void SavePreferences()
+   private bool _confirmRate;
+   private bool _saveFailed;
+
+
+
+   /// <summary>Keep update consent on the same save path as gain, theme and launch preferences.</summary>
+   private UpdatePreferences CreateUpdatePreferences() => new(_settings, () => SavePreferences(startupCheck: true));
+
+
+
+   /// <summary>Confirm changes after the file replacement succeeds, including recovery on tray close or Quit.</summary>
+   private bool SavePreferences(bool startupCheck = false)
    {
       _settings.Volume = Model.Volume;
       if(!_store.Save(_settings))
       {
-         Activity.Warning("Settings · Could not save preferences. Changes apply to this session only.");
+         if(startupCheck)
+         {
+            Activity.Warning(_settings.CheckForUpdatesOnStartup
+               ? "Updates · Could not enable startup checks. Checks are off for this session."
+               : "Updates · Could not save the opt-out. Checks are off for this session only.");
+         }
+         else if(!_saveFailed)
+         {
+            Activity.Warning("Settings · Could not save preferences. Check free space and write access to the settings folder.");
+         }
+         _saveFailed = true;
+         return false;
       }
+
+      if(_confirmRate)
+      {
+         Activity.Info(_settings.ReferenceRate
+            ? "Settings · Next session will use 96 kHz."
+            : "Settings · Next session will use 48 kHz.");
+      }
+      else if(_saveFailed)
+      {
+         Activity.Info("Settings · Preferences saved after an earlier failure.");
+      }
+      _saveFailed = _confirmRate = false;
+      return true;
    }
 
 

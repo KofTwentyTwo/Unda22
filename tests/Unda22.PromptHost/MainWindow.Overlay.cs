@@ -238,6 +238,7 @@ public sealed partial class MainWindow
    private sealed class DeviceLog : IActivityLog
    {
       internal System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = new();
+      internal System.Collections.Concurrent.ConcurrentQueue<string> Warnings { get; } = new();
       public string LogDirectory => "";
       public string CurrentLogFilePath => "";
 
@@ -247,7 +248,11 @@ public sealed partial class MainWindow
 
 
 
-      public void Warning(string message) => Lines.Enqueue(message);
+      public void Warning(string message)
+      {
+         Warnings.Enqueue(message);
+         Lines.Enqueue(message);
+      }
 
 
 

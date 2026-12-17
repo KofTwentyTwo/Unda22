@@ -199,7 +199,7 @@ try
          --logger 'trx;LogFileName=identity.trx' --results-directory $run
       $revision = (git rev-parse HEAD).Substring(0, 9)
       $date = $publishDate.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
-      Assert-UndaTestRun -Path "$run/identity.trx" -Minimum 12 -Layout -OverlayReceipt "Version $version  `u{00b7}  Build $revision | Published $date"
+      Assert-UndaTestRun -Path "$run/identity.trx" -Minimum 13 -Layout -OverlayReceipt "Version $version  `u{00b7}  Build $revision | Published $date"
    }
    if($Desktop)
    {

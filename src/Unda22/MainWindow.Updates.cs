@@ -42,7 +42,7 @@ public sealed partial class MainWindow
          if(!_closed && _updates is not null)
          {
             Activity.Info("Updates · Installed application verified. Update controls enabled.");
-            _updatePreferences = new UpdatePreferences(_settings, () => _store.Save(_settings));
+            _updatePreferences = CreateUpdatePreferences();
             _updatesItem.Visibility = _automaticItem.Visibility = Visibility.Visible;
             _tray?.EnableUpdates(CheckUpdatesAsync);
             await CheckQuietlyAsync(_updatePreferences);
@@ -167,8 +167,11 @@ public sealed partial class MainWindow
          _startupCheck?.Cancel();
          ShowUpdateNotice(null);
          bool saved = _updatePreferences.SetEnabled(!_settings.CheckForUpdatesOnStartup);
-         Activity.Info(saved ? "Updates · Saved preferences." : "Updates · Could not save preferences.");
-         if(!saved)
+         if(saved)
+         {
+            Activity.Info(_settings.CheckForUpdatesOnStartup ? "Updates · Startup checks enabled." : "Updates · Startup checks disabled.");
+         }
+         else
          {
             await DialogGuard.ShowAsync(new ContentDialog
             {

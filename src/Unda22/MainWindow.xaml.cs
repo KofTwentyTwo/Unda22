@@ -309,10 +309,9 @@ public sealed partial class MainWindow : Window, IDisposable
          _updateOptions?.Hide();
          _scene?.Close();
          _embedded?.Stop();
-         _settings.Volume = Model.Volume;
-         _store.Save(_settings);
          sender.Hide();
-         Activity.Info("Window · Saved preferences and minimized to the tray.");
+         Activity.Info("Window · Minimized to the tray.");
+         SavePreferences();
       }
    }
 
@@ -366,9 +365,8 @@ public sealed partial class MainWindow : Window, IDisposable
       AppWindow.Changed -= OnWindowChanged;
       _timer.Stop();
       _timer.Tick -= OnTick;
-      _settings.Volume = Model.Volume;
       Model.Dispose();
       Activity.Info("Shutdown · Audio, visuals and tray released.");
-      _store.Save(_settings);
+      SavePreferences();
    }
 }

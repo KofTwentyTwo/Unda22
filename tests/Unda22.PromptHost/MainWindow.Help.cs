@@ -83,6 +83,95 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Use a file that permits reading but rejects atomic replacement.</summary>
+   private async Task CheckSaveRecoveryAsync(string report)
+   {
+      MenuFlyout menu = SettingsMenu(OverlayBuild.Product.RepositoryUrl!, _ => Task.FromResult(true),
+         () => Task.CompletedTask, () => Task.CompletedTask);
+      SettingsButton.Flyout = menu;
+      await TogglePreferencesAsync(menu);
+      byte[] original = File.ReadAllBytes(_store.Path);
+      Activity.Lines.Clear();
+      Activity.Warnings.Clear();
+      Model.Volume = 37;
+      using(File.Open(_store.Path, FileMode.Open, FileAccess.Read, FileShare.Read))
+      {
+         await SelectAsync(menu, "96 kHz · Reference");
+         SavePreferences();
+         if(!_settings.ReferenceRate || !original.SequenceEqual(File.ReadAllBytes(_store.Path)) ||
+            Activity.Warnings.Count != 1 || Activity.Lines.Count != 1)
+         {
+            throw new InvalidOperationException("A rejected write must warn once and keep the previous file.");
+         }
+      }
+      SavePreferences();
+      SavePreferences();
+      PlayerSettings saved = _store.Load();
+      if(!saved.ReferenceRate || saved.Volume != 37 || saved.ShowNotes || saved.ShowSplashScreen || Activity.Lines.Count != 2 ||
+         !Activity.Lines.Last().Contains("Next session will use 96 kHz", StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("Expected a single rate confirmation after recovery.");
+      }
+
+      UpdatePreferences updates = CreateUpdatePreferences();
+      foreach(bool previous in new[] { false, true })
+      {
+         if(!updates.SetEnabled(previous))
+         {
+            throw new InvalidOperationException("Could not save the initial startup preference.");
+         }
+         using(File.Open(_store.Path, FileMode.Open, FileAccess.Read, FileShare.Read))
+         {
+            Activity.Warnings.Clear();
+            if(updates.SetEnabled(!previous) || _settings.CheckForUpdatesOnStartup || _store.Load().CheckForUpdatesOnStartup != previous ||
+               !Activity.Warnings.Single().Contains("Checks are off for this session", StringComparison.Ordinal))
+            {
+               throw new InvalidOperationException("Failed changes must leave startup checks off and warn the listener.");
+            }
+         }
+      }
+      SavePreferences();
+      if(_store.Load().CheckForUpdatesOnStartup)
+      {
+         throw new InvalidOperationException("Recovery did not persist the opt-out.");
+      }
+      File.WriteAllLines(report, ["rate recovered", "consent recovered"]);
+   }
+
+
+
+   /// <summary>Invoke the real menu action and wait until its settings handler has run.</summary>
+   private static async Task SelectAsync(MenuFlyout menu, string label)
+   {
+      RadioMenuFlyoutItem choice = menu.Items.OfType<MenuFlyoutSubItem>().SelectMany(group => group.Items)
+         .OfType<RadioMenuFlyoutItem>().Single(option => string.Equals(option.Text, label, StringComparison.Ordinal));
+      var peer = new MenuFlyoutItemAutomationPeer(choice);
+      await ClickAsync(choice, ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke);
+   }
+
+
+
+   /// <summary>Wait for the dispatched click to finish on the UI thread.</summary>
+   private static async Task ClickAsync(MenuFlyoutItem item, Action invoke)
+   {
+      var clicked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      item.Click += OnClick;
+      try
+      {
+         invoke();
+         await clicked.Task.WaitAsync(TimeSpan.FromSeconds(3));
+      }
+      finally
+      {
+         item.Click -= OnClick;
+      }
+
+      void OnClick(object sender, RoutedEventArgs args) => clicked.TrySetResult();
+   }
+
+
+
+   /// <summary>Confirm the real toggles, theme and source rate reach the isolated file.</summary>
    private async Task TogglePreferencesAsync(MenuFlyout menu)
    {
       foreach(string id in new[] { "ShowNotes", "ShowSplash" })
@@ -95,14 +184,8 @@ public sealed partial class MainWindow
             throw new InvalidOperationException($"{id} did not toggle.");
          }
       }
-      foreach(string label in new[] { "Light", "48 kHz · Hi-Fi" })
-      {
-         RadioMenuFlyoutItem choice = menu.Items.OfType<MenuFlyoutSubItem>().SelectMany(group => group.Items)
-            .OfType<RadioMenuFlyoutItem>().Single(option => string.Equals(option.Text, label, StringComparison.Ordinal));
-         var peer = new MenuFlyoutItemAutomationPeer(choice);
-         ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
-         await Task.Delay(100);
-      }
+      await SelectAsync(menu, "Light");
+      await SelectAsync(menu, "48 kHz · Hi-Fi");
       PlayerSettings saved = _store.Load();
       if(saved.ShowNotes || saved.ShowSplashScreen || NotesPanel.Visibility != Visibility.Collapsed ||
          saved.ReferenceRate || saved.ThemeKind != AppTheme.Light || PlayerRoot.ActualTheme != ElementTheme.Light)
@@ -113,8 +196,7 @@ public sealed partial class MainWindow
       static async Task ToggleAsync(ToggleMenuFlyoutItem item)
       {
          var peer = new ToggleMenuFlyoutItemAutomationPeer(item);
-         ((IToggleProvider)peer.GetPattern(PatternInterface.Toggle)).Toggle();
-         await Task.Delay(100);
+         await ClickAsync(item, ((IToggleProvider)peer.GetPattern(PatternInterface.Toggle)).Toggle);
       }
    }
 

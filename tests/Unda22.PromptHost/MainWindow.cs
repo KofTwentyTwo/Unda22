@@ -131,6 +131,9 @@ public sealed partial class MainWindow : Window, IDisposable
          case "composition":
             await CheckCompositionAsync(report);
             break;
+         case "preferences":
+            await CheckSaveRecoveryAsync(report);
+            break;
          case "help":
             await CheckHelpAsync(report);
             break;

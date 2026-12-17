@@ -118,6 +118,16 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Verify launch preferences and startup consent survive rejected writes and recover.</summary>
+   [Fact]
+   [Trait("Category", "Prompt")]
+   public void RecoversPreferencesAfterLock()
+   {
+      Assert.Equal(["rate recovered", "consent recovered"], Measure(560, 100, "preferences"));
+   }
+
+
+
    /// <summary>Start paused, then remove each real native component in an isolated copy and compare the bound controls.</summary>
    [Fact]
    [Trait("Category", "Prompt")]

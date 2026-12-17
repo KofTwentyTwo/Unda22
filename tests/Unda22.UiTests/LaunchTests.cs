@@ -679,7 +679,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
             System.Drawing.Rectangle expected = window.BoundingRectangle;
             if(missing is null)
             {
-               await Reopen(process, start, window, null);
+               await CheckLockedSaveAsync(file, () => Reopen(process, start, window, null));
                Assert.Equal("Move queued", Find(window, "Move").Name);
             }
             if(missing is "unda22_player.dll")
@@ -692,7 +692,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
             }
             Assert.True(process.WaitForExit(8000));
             Assert.Equal(0, process.ExitCode);
-            CheckExit(lifecycle, file, start, expected);
+            await CheckExitAsync(lifecycle, file, start, expected);
          }
          finally
          {
@@ -720,8 +720,39 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Keep the previous settings intact and count warnings without exporting device names.</summary>
+   private static async Task CheckLockedSaveAsync(string file, Func<Task> close)
+   {
+      string profile = Path.GetDirectoryName(file)!;
+      using FileStream locked = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+      byte[] previous = File.ReadAllBytes(file);
+      int before = Warnings();
+      await close();
+      Assert.Equal(previous, File.ReadAllBytes(file));
+      Assert.Equal(before + 1, Warnings());
+
+      int Warnings()
+      {
+         int count = 0;
+         foreach(string path in Directory.EnumerateFiles(profile, "unda22-*.log", SearchOption.AllDirectories))
+         {
+            using var log = new StreamReader(File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            while(log.ReadLine() is { } line)
+            {
+               if(line.Contains("[WARN] Settings · Could not save preferences.", StringComparison.Ordinal))
+               {
+                  count++;
+               }
+            }
+         }
+         return count;
+      }
+   }
+
+
+
    /// <summary>Start a fresh session with the same profile. A tray reactivation alone cannot exercise saved placement.</summary>
-   private void CheckRestart(ProcessStartInfo start, System.Drawing.Rectangle expected, JsonElement saved)
+   private async Task CheckRestartAsync(ProcessStartInfo start, System.Drawing.Rectangle expected, JsonElement saved, string file)
    {
       using var automation = new UIA3Automation();
       using Process process = Process.Start(start) ?? throw new InvalidOperationException("Player restart failed.");
@@ -742,9 +773,12 @@ public sealed class LaunchTests(ITestOutputHelper output)
          Assert.InRange(Math.Abs(width - 340 * dpi / 96.0), 0, 1);
          Assert.InRange(Math.Abs(height - 360 * dpi / 96.0), 0, 1);
          CheckLogLifetime(app, automation, window);
-         Find(window, "Quit").AsButton().Invoke();
-         Assert.True(process.WaitForExit(8000));
-         Assert.Equal(0, process.ExitCode);
+         await CheckLockedSaveAsync(file, async () =>
+         {
+            Find(window, "Quit").AsButton().Invoke();
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
+            Assert.Equal(0, process.ExitCode);
+         });
          output.WriteLine("Restart - compact bounds and volume restored, ready without playback");
          output.WriteLine("Activity log - two requests, one live window, released on Quit");
       }
@@ -803,7 +837,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
    /// <summary>Check the normal exit path after all native handles have been released.</summary>
-   private void CheckExit(WindowsLifecycle? lifecycle, string file, ProcessStartInfo start, System.Drawing.Rectangle expected)
+   private async Task CheckExitAsync(WindowsLifecycle? lifecycle, string file, ProcessStartInfo start, System.Drawing.Rectangle expected)
    {
       if(lifecycle is null)
       {
@@ -813,7 +847,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       output.WriteLine("Tray registration - present, removed, restored, released on Quit");
       using var document = JsonDocument.Parse(File.ReadAllText(file));
       Assert.Equal(35, document.RootElement.GetProperty("Volume").GetDouble());
-      CheckRestart(start, expected, document.RootElement.GetProperty("Bounds"));
+      await CheckRestartAsync(start, expected, document.RootElement.GetProperty("Bounds"), file);
    }
 
 
