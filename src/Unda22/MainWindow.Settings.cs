@@ -28,12 +28,15 @@ public sealed partial class MainWindow
    private void SetUpShell()
    {
       ExplainPlayer();
-      NotesPanel.Visibility = _settings.ShowNotes ? Visibility.Visible : Visibility.Collapsed;
       SettingsButton.Flyout = SettingsMenu();
       PlayerRoot.ActualThemeChanged += OnThemeChanged;
       ApplyPlayerTheme();
       SplashOverlay.ShowOver(PlayerRoot, Program.Product, _settings);
    }
+
+
+
+   private bool ShowNotes => _settings.ShowNotes;
 
 
 
@@ -76,7 +79,7 @@ public sealed partial class MainWindow
       menu.Items.Add(Preference("DJ notes", "ShowNotes", _settings.ShowNotes, enabled =>
       {
          _settings.ShowNotes = enabled;
-         NotesPanel.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+         ArrangePlayer(PlayerRoot.ActualWidth, PlayerRoot.ActualHeight);
       }));
       menu.Items.Add(Preference("Show splash at startup", "ShowSplash", _settings.ShowSplashScreen, enabled => _settings.ShowSplashScreen = enabled));
       AutomationProperties.SetAutomationId(_updatesItem, "CheckUpdates");
@@ -210,7 +213,7 @@ public sealed partial class MainWindow
    {
       var body = new StackPanel { Spacing = 14 };
       foreach(string text in new[] { BlueHourHelp, FlowHelp, PulseHelp, KeyHelp, MixHelp,
-         "Visuals offers Blue Hour, Hi-Fi Spectrum and Stereo VU in the player or full screen. The bars show frequencies. The needles show left and right levels before volume control. Press Escape to exit full screen.",
+         "Open Visuals to change scenes while you listen. Show in moves the scene between the player and full screen. Choose Off for audio only. Move the pointer in full screen to reveal Visuals and Exit.",
          "Choose 48 or 96 kHz in Settings. Use Ctrl+Q to quit and reopen for a new set at that rate. Closing the window keeps playing in the tray." })
       {
          body.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });

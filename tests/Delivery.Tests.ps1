@@ -138,13 +138,16 @@ Describe 'Test evidence' {
       {
          '<UnitTestResult testName="Unda22.UiTests.LayoutTests.FitsPlayerText(width: ' + $sample + ')" outcome="Passed"/>'
       }
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='8' executed='8' passed='8'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
+      $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.ResizePlayerContinuously" outcome="Passed"/>'
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='9' executed='9' passed='9'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
-      { Assert-UndaTestRun $report 8 -Layout } | Should -Not -Throw
+      { Assert-UndaTestRun $report 9 -Layout } | Should -Not -Throw
+      Set-Content -LiteralPath $report -Value $xml.Replace('ResizePlayerContinuously', 'Unrelated')
+      { Assert-UndaTestRun $report 9 -Layout } | Should -Throw '*layout sweep*'
       foreach($change in '640, percent: 200', '320, percent: 100', '320, percent: 20')
       {
          Set-Content -LiteralPath $report -Value $xml.Replace('320, percent: 200', $change)
-         { Assert-UndaTestRun $report 8 -Layout } | Should -Throw '*player layout*'
+         { Assert-UndaTestRun $report 9 -Layout } | Should -Throw '*player layout*'
       }
    }
 
@@ -257,7 +260,7 @@ Describe 'Test evidence' {
       }
       $lines = $rows -join "`r`n"
       $lines += "`r`nIdle controls - hidden, keyboard focus, hidden"
-      $lines += "`r`nHide visuals - player dismissed the scene during playback"
+      $lines += "`r`nVisuals off - player dismissed the scene during playback"
       $lines += "`r`nExit full screen - scene button returned to audio"
       $lines += "`r`nEscape - returned to audio from idle with original player bounds"
       $lines += "`r`nLive region - output check and Play after suspend"
@@ -291,7 +294,7 @@ Describe 'Test evidence' {
       Set-Content -LiteralPath $report -Value "$head$lines$foot"
       { Assert-UndaTestRun $report 2 -Pointer } | Should -Throw '*live playback*'
       { Assert-UndaTestRun $report 2 -Live -Pointer } | Should -Throw '*playback control*'
-      $pointer = $lines.Replace('Hide visuals -', "Pointer - revealed Exit on the test display`r`nHide visuals -")
+      $pointer = $lines.Replace('Visuals off -', "Pointer - revealed Exit on the test display`r`nVisuals off -")
       Set-Content -LiteralPath $report -Value "$head$pointer$foot"
       { Assert-UndaTestRun $report 2 -Live -Pointer } | Should -Not -Throw
       { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*playback control*'
@@ -319,7 +322,7 @@ Describe 'Test evidence' {
          $lines.Replace('Media keys -', 'Other -'),
          $lines.Replace('Idle controls -', 'Other -'),
          $lines.Replace('keyboard focus', 'unknown'),
-         $lines.Replace('Hide visuals -', 'Other -'),
+         $lines.Replace('Visuals off -', 'Other -'),
          $lines.Replace('Exit full screen -', 'Other -'),
          $lines.Replace('Escape -', 'Other -'),
          $lines.Replace('Escape -', "Exit full screen - scene button returned to audio`r`nEscape -")

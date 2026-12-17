@@ -15,10 +15,30 @@ public sealed class SceneFeed
 {
    private sealed record Sample(PlaybackInfo Info, long Time, SpectrumLevels? Bands, Vector2? Needles);
 
+   internal sealed record PanelSize(float Width, float Height);
+
+   private PanelSize? _panel;
    private Sample? _current;
    private long _draws;
    private bool _covered;
    private int _targetRate;
+
+
+
+   /// <summary>Keep XAML's effective size separate from the physical buffer, including during a live resize.</summary>
+   public void FitPanel(double width, double height)
+   {
+      ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+      ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+      if(Panel is not { } current || current.Width != (float)width || current.Height != (float)height)
+      {
+         Volatile.Write(ref _panel, new PanelSize((float)width, (float)height));
+      }
+   }
+
+
+
+   internal PanelSize? Panel => Volatile.Read(ref _panel);
 
 
 

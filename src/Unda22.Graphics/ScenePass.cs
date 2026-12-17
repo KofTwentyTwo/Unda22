@@ -14,6 +14,8 @@ internal sealed class ScenePass(SceneFeed feed, int width, int height, bool redu
 {
    private readonly SceneMotion _motion = new();
    private ulong? _last;
+   private int _style;
+   private SceneFeed.PanelSize? _panel;
 
 
 
@@ -30,7 +32,9 @@ internal sealed class ScenePass(SceneFeed feed, int width, int height, bool redu
          return false;
       }
       PlaybackInfo info = feed.Latest(out SpectrumLevels? bands, out Vector2? needles);
-      if(_last is { } previous && info.Position <= previous)
+      int style = bands.HasValue ? 1 : needles.HasValue ? 2 : 0;
+      SceneFeed.PanelSize? panel = feed.Panel;
+      if(_last is { } previous && info.Position <= previous && style == _style && panel == _panel)
       {
          return false;
       }
@@ -46,6 +50,8 @@ internal sealed class ScenePass(SceneFeed feed, int width, int height, bool redu
       submit(frame);
       feed.RecordDraw();
       _last = info.Position;
+      _style = style;
+      _panel = panel;
       LateRenders = info.LateRenders;
       return true;
    }

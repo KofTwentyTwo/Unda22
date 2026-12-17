@@ -262,6 +262,10 @@ function Assert-UndaTestRun
    if($Layout)
    {
       $cases = $report.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Passed']")
+      if(@($cases.Where({ $_.testName -ceq 'Unda22.UiTests.LayoutTests.ResizePlayerContinuously' })).Count -ne 1)
+      {
+         throw "Missing or duplicate player layout sweep in $Path."
+      }
       foreach($sample in '320, percent: 100', '320, percent: 200', '340, percent: 125', '440, percent: 200', '460, percent: 150', '640, percent: 200', '1440, percent: 100', '2048, percent: 125')
       {
          $name = "Unda22.UiTests.LayoutTests.FitsPlayerText(width: $sample)"
@@ -374,7 +378,7 @@ function Assert-UndaTestRun
       $expected = @(
          'Idle controls - hidden, keyboard focus, hidden'
          if($Pointer) { 'Pointer - revealed Exit on the test display' }
-         'Hide visuals - player dismissed the scene during playback'
+         'Visuals off - player dismissed the scene during playback'
          'Exit full screen - scene button returned to audio'
          'Escape - returned to audio from idle with original player bounds'
          'Live region - output check and Play after suspend'
@@ -382,7 +386,7 @@ function Assert-UndaTestRun
          'Live region - pause and output check'
          'Media keys - restored after Play, released after waking from pause'
       )
-      $actual = $output.InnerText -split '\r?\n' -cmatch '^(?:Idle controls|Pointer|Hide visuals|Exit full screen|Escape|Live region|Media keys) -'
+      $actual = $output.InnerText -split '\r?\n' -cmatch '^(?:Idle controls|Pointer|Visuals off|Exit full screen|Escape|Live region|Media keys) -'
       if(($actual -join "`n") -cne ($expected -join "`n"))
       {
          throw "Missing or out-of-order playback control results in $Path."

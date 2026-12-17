@@ -22,6 +22,9 @@
       <Compile Include="../../src/Unda22/UpdatePrompt.cs" Link="UpdatePrompt.cs" />
       <Page Include="../../src/Unda22/MainWindow.xaml" Link="MainWindow.xaml" />
       <Compile Include="../../src/Unda22/MainWindow.Layout.cs" Link="MainWindow.Layout.cs" />
+      <Compile Include="../../src/Unda22/VisualPicker.cs" Link="VisualPicker.cs" />
+      <Compile Include="../../src/Unda22/PlayerScene.cs" Link="PlayerScene.cs" />
+      <Compile Include="../../src/Unda22/PlayerSceneNames.cs" Link="PlayerSceneNames.cs" />
       <Using Include="Unda22.Core" />
    </ItemGroup>
 

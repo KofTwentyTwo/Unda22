@@ -16,7 +16,7 @@ public sealed partial class MainWindow
    {
       PlayerRoot.SizeChanged += OnPlayerSizeChanged;
       Deck.SizeChanged += FitVolume;
-      NotesPanel.SizeChanged += OnNotesSizeChanged;
+      Details.SizeChanged += OnDetailsSizeChanged;
       Transport.SizeChanged += FitVolume;
       Readout.SizeChanged += FitVolume;
    }
@@ -35,35 +35,86 @@ public sealed partial class MainWindow
    private void ArrangePlayer(double width, double height)
    {
       bool artwork = Artwork.Visibility == Visibility.Visible;
-      bool compact = width < 460 || height < 420;
-      bool wide = width >= 920;
-      bool split = wide && !artwork;
-      int inset = compact ? 16 : 36;
-      Viewport.Width = Math.Min(width, wide ? (artwork ? 1600 : 1160) : 720);
-      Surface.Margin = new Thickness(inset, compact ? 2 : 16, inset, compact ? 12 : 28);
-      double available = Viewport.Width - 2 * inset;
-      double left = wide ? Math.Floor(available * (artwork ? 0.55 : 0.42)) : 0;
+      bool beside = artwork && (width >= 920 || (width >= 760 && height < 600));
+      bool split = !artwork && width >= 920;
+      bool stacked = artwork && !beside;
+      bool compact = height < (stacked ? 740 : 610) || width < 460;
+      bool tight = height < (stacked ? 560 : 442);
+      int inset = width < 460 ? 14 : compact ? 20 : 36;
+      PlayerRoot.RowDefinitions[0].Height = new GridLength(tight ? 32 : 48);
+      Viewport.Width = Math.Min(width, beside ? 1600 : split ? 1160 : 720);
+      Surface.Margin = new Thickness(inset, tight ? 2 : compact ? 6 : 16, inset, tight ? 4 : compact ? 14 : 28);
+      double available = Math.Max(0, Viewport.Width - 2 * inset);
+      Surface.ColumnSpacing = beside ? (width < 1024 ? 20 : 44) : 0;
+      double left = beside ? Math.Max(0, Math.Floor((available - Surface.ColumnSpacing) * 0.56)) : 0;
       Surface.ColumnDefinitions[0].Width = new GridLength(left);
-      Surface.ColumnSpacing = wide ? 44 : 0;
-      Grid.SetColumnSpan(Artwork, wide ? 1 : 2);
-      Grid.SetRowSpan(Artwork, wide ? 4 : 1);
-      Artwork.Height = wide ? Math.Clamp(left * 0.88, 320, Math.Max(320, height - 120)) : Math.Clamp(available * 0.5, 132, 280);
-      Artwork.Margin = new Thickness(0, 0, 0, wide ? 0 : 16);
-      Grid.SetColumn(Identity, wide && artwork ? 1 : 0);
-      Grid.SetColumnSpan(Identity, wide ? 1 : 2);
-      Grid.SetColumn(Controls, wide ? 1 : 0);
-      Grid.SetColumnSpan(Controls, wide ? 1 : 2);
-      Grid.SetColumn(NotesPanel, wide && artwork ? 1 : 0);
-      Grid.SetColumnSpan(NotesPanel, wide ? 1 : 2);
-      Grid.SetRow(Controls, split ? 1 : 3);
+      Grid.SetColumnSpan(Artwork, beside ? 1 : 2);
+      Grid.SetColumn(Details, beside ? 1 : 0);
+      Grid.SetColumnSpan(Details, beside ? 1 : 2);
+      Grid.SetRow(Details, beside ? 0 : 1);
+      Artwork.Margin = new Thickness(0, 0, 0, beside ? 0 : tight ? 6 : 16);
+
+      Details.ColumnSpacing = split ? 36 : 0;
+      double titleWidth = split ? Math.Floor(available * 0.42) : 0;
+      Details.ColumnDefinitions[0].Width = new GridLength(titleWidth);
+      Grid.SetColumnSpan(Identity, split ? 1 : 2);
+      Grid.SetColumnSpan(NotesPanel, split ? 1 : 2);
+      Grid.SetColumnSpan(Controls, split ? 1 : 2);
+      Grid.SetColumn(Controls, split ? 1 : 0);
+      Grid.SetRow(Controls, split ? 0 : 2);
       Grid.SetRowSpan(Controls, split ? 2 : 1);
-      PlaceNotes(height);
-      Controls.Margin = new Thickness(0, split ? 0 : compact ? 10 : 24, 0, 0);
-      Heading.FontSize = split ? Math.Clamp(width / 18, 50, 76) : compact ? 34 : 51;
+      double column = available - left - Surface.ColumnSpacing;
+      ArrangeIdentity(split ? titleWidth : column, compact, tight, split);
+      NotesPanel.Visibility = !ShowNotes || height < (stacked ? (width < 490 ? 432 : 400) : 382) ? Visibility.Collapsed : Visibility.Visible;
+      NotesPanel.Margin = new Thickness(0, tight ? 4 : compact ? 8 : 16, 0, 0);
+      ArrangeControls(column - titleWidth - Details.ColumnSpacing, compact, tight, split);
+      FitArtwork(height);
+   }
+
+
+
+   /// <summary>On short windows put the set name and playback information alongside one another.</summary>
+   private void ArrangeIdentity(double width, bool compact, bool tight, bool split)
+   {
+      bool across = tight && Readout.ActualWidth <= 45;
+      Identity.ColumnDefinitions[0].Width = new GridLength(across ? Math.Floor(width * 0.46) : 0);
+      Identity.RowSpacing = tight ? 1 : compact ? 3 : 5;
+      Grid.SetColumnSpan(Flow, across ? 1 : 2);
+      Grid.SetColumnSpan(Heading, across ? 1 : 2);
+      Grid.SetColumn(MetadataRow, across ? 1 : 0);
+      Grid.SetColumnSpan(MetadataRow, across ? 1 : 2);
+      Grid.SetRow(MetadataRow, across ? 0 : 2);
+      Grid.SetColumn(Feedback, across ? 1 : 0);
+      Grid.SetColumnSpan(Feedback, across ? 1 : 2);
+      Grid.SetRow(Feedback, across ? 1 : 3);
+      MetadataRow.Spacing = across ? 6 : 14;
+      MetadataRow.Margin = new Thickness(0, tight ? 0 : 3, 0, 0);
+      Heading.FontSize = across ? Math.Clamp(width / 13, 22, PlayerRoot.ActualHeight < 380 ? 22 : 32) : split ? Math.Clamp(width / 7, 46, 68) : compact ? 34 : 51;
       Feedback.Margin = new Thickness(0, compact ? 2 : 13, 0, 0);
-      Divider.Margin = compact ? new Thickness(0, 10, 0, 10) : new Thickness(0, 22, 0, 20);
-      FormatLine.Margin = compact ? new Thickness(0, 1, 0, -7) : new Thickness(0, 13, 0, -7);
-      Eye.Visibility = Gear.Visibility = width < 390 ? Visibility.Collapsed : Visibility.Visible;
+   }
+
+
+
+   /// <summary>Use one row of actions when short windows have space for all four labels.</summary>
+   private void ArrangeControls(double width, bool compact, bool tight, bool split)
+   {
+      bool single = compact && width >= 448 && Readout.ActualWidth <= 45;
+      Controls.ColumnSpacing = single ? 8 : 0;
+      Controls.ColumnDefinitions[0].Width = new GridLength(single ? Math.Floor((width - 8) / 2) : 0);
+      Grid.SetColumnSpan(Actions, single ? 1 : 2);
+      Grid.SetColumn(Options, single ? 1 : 0);
+      Grid.SetRow(Options, single ? 0 : 1);
+      Grid.SetColumnSpan(Options, single ? 1 : 2);
+      Actions.ColumnSpacing = Options.ColumnSpacing = compact ? 6 : 10;
+      Options.Margin = new Thickness(0, single ? 0 : tight ? 4 : 8, 0, 0);
+      Controls.Margin = new Thickness(0, split ? 0 : tight ? 6 : compact ? 10 : 24, 0, 0);
+      Divider.Visibility = tight && PlayerRoot.ActualHeight < 380 ? Visibility.Collapsed : Visibility.Visible;
+      OutputGlyph.Visibility = width < 360 ? Visibility.Collapsed : Visibility.Visible;
+      FormatLine.ColumnSpacing = width < 360 ? 2 : 9;
+      Divider.Margin = tight ? new Thickness(0, 5, 0, 5) : compact ? new Thickness(0, 10, 0, 10) : new Thickness(0, 22, 0, 20);
+      FormatLine.Margin = new Thickness(0, compact ? 1 : 13, 0, 0);
+      Eye.Visibility = Gear.Visibility = width < (single ? 530 : 390) ? Visibility.Collapsed : Visibility.Visible;
+      Disclosure.Visibility = Readout.ActualWidth > 45 && width < 420 ? Visibility.Collapsed : Visibility.Visible;
       Deck.ColumnSpacing = Gain.ColumnSpacing = compact ? 4 : 10;
       Transport.MinWidth = compact ? 105 : 128;
       Transport.MinHeight = compact ? 44 : 52;
@@ -71,19 +122,22 @@ public sealed partial class MainWindow
 
 
 
-   private void OnNotesSizeChanged(object sender, SizeChangedEventArgs args) => PlaceNotes(PlayerRoot.ActualHeight);
+   private void OnDetailsSizeChanged(object sender, SizeChangedEventArgs args) => FitArtwork(PlayerRoot.ActualHeight);
 
 
 
-   /// <summary>Keep the deck in view at short heights and move wrapped notes before it at large text sizes.</summary>
-   private void PlaceNotes(double height)
+   /// <summary>Use the measured controls as the height budget. Keep artwork separate from their auto-sized rows.</summary>
+   private void FitArtwork(double height)
    {
-      bool tail = height < 400 && PlayerRoot.ActualWidth < 920 && NotesPanel.ActualHeight <= 68;
-      Grid.SetRow(NotesPanel, tail ? 3 : 2);
-      if(Grid.GetRow(Controls) != 1)
+      if(Artwork.Visibility != Visibility.Visible)
       {
-         Grid.SetRow(Controls, tail ? 2 : 3);
+         return;
       }
+      bool beside = Grid.GetColumn(Details) == 1;
+      double remaining = height - PlayerRoot.RowDefinitions[0].Height.Value - Surface.Margin.Top - Surface.Margin.Bottom;
+      double width = beside ? Surface.ColumnDefinitions[0].Width.Value : Viewport.Width - Surface.Margin.Left - Surface.Margin.Right;
+      double capacity = remaining - (beside ? 0 : Details.ActualHeight + Artwork.Margin.Bottom);
+      Artwork.Height = Math.Max(90, Math.Floor(Math.Min(width * (beside ? 0.82 : 0.62), capacity - 3)));
    }
 
 
@@ -91,6 +145,10 @@ public sealed partial class MainWindow
    /// <summary>Keep a usable slider when enlarged labels compete for the same row.</summary>
    private void FitVolume(object sender, SizeChangedEventArgs args)
    {
+      if(ReferenceEquals(sender, Readout) && (args.PreviousSize.Width > 45) != (args.NewSize.Width > 45))
+      {
+         ArrangePlayer(PlayerRoot.ActualWidth, PlayerRoot.ActualHeight);
+      }
       const int MuteWidth = 40;
       const int MinimumSliderWidth = 76;
       double required = Transport.ActualWidth + MuteWidth + Readout.ActualWidth + 3 * Deck.ColumnSpacing + MinimumSliderWidth;

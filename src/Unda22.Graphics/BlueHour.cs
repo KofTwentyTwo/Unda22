@@ -4,6 +4,7 @@
  */
 
 using System.Diagnostics;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Unda22.Core;
 using Vortice.Direct3D;
@@ -76,14 +77,19 @@ public static class BlueHour
 
 
    /// <summary>Own the swap chain and device on a background worker. Binding belongs to the XAML thread.</summary>
-   public static void Run(SceneFeed feed, int width, int height, bool reduced, Action<nint> bind, CancellationToken cancellationToken)
+   public static void Run(SceneFeed feed, int width, int height, bool reduced, Action<nint> bind, CancellationToken cancellationToken) =>
+      Run(feed, width, height, reduced, bind, DriverType.Hardware, cancellationToken);
+
+
+
+   internal static void Run(SceneFeed feed, int width, int height, bool reduced, Action<nint> bind, DriverType driver, CancellationToken cancellationToken)
    {
       ArgumentNullException.ThrowIfNull(feed);
       ArgumentNullException.ThrowIfNull(bind);
       ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
       ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
       cancellationToken.ThrowIfCancellationRequested();
-      using ID3D11Device device = OpenDevice(DriverType.Hardware);
+      using ID3D11Device device = OpenDevice(driver);
       using ID3D11DeviceContext context = device.ImmediateContext;
       using IDXGIDevice dxgi = device.QueryInterface<IDXGIDevice>();
       using IDXGIAdapter adapter = dxgi.GetAdapter();
@@ -101,13 +107,30 @@ public static class BlueHour
          AlphaMode = AlphaMode.Ignore,
       };
       using IDXGISwapChain1 chain = factory.CreateSwapChainForComposition(device, description);
+      using IDXGISwapChain2 composition = chain.QueryInterface<IDXGISwapChain2>();
+      SceneFeed.PanelSize? applied = null;
+      Fit();
       using ID3D11Texture2D image = chain.GetBuffer<ID3D11Texture2D>(0);
       WithSurface(device, context, image, draw =>
       {
          cancellationToken.ThrowIfCancellationRequested();
          bind(chain.NativePointer);
-         Present(feed, chain, draw, reduced, cancellationToken);
+         Present(feed, chain, frame =>
+         {
+            Fit();
+            draw(frame);
+         }, reduced, cancellationToken);
       });
+
+      // DXGI otherwise treats each physical pixel as a XAML unit, applying display scaling twice.
+      void Fit()
+      {
+         if(feed.Panel is { } panel && panel != applied)
+         {
+            composition.MatrixTransform = Matrix3x2.CreateScale(panel.Width / width, panel.Height / height);
+            applied = panel;
+         }
+      }
    }
 
 

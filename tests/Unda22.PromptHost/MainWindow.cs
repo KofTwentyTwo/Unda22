@@ -3,8 +3,11 @@
  * SPDX-License-Identifier: MIT
  */
 
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -34,6 +37,10 @@ public sealed partial class MainWindow : Window
 
 
 
+   private bool ShowNotes { get; set; } = true;
+
+
+
    public LayoutSample Model { get; } = new();
 
 
@@ -47,6 +54,13 @@ public sealed partial class MainWindow : Window
       {
          var bitmap = new RenderTargetBitmap();
          await bitmap.RenderAsync(PlayerRoot);
+         if(_args[^1] is "resize")
+         {
+            await CheckPickerAsync(bitmap);
+            await ResizeAsync(bitmap);
+            File.WriteAllLines(report, CheckLayout());
+            return;
+         }
          double scale = int.Parse(_args[2], System.Globalization.CultureInfo.InvariantCulture) / 100.0;
          foreach(TextBlock text in Descendants(Surface).OfType<TextBlock>())
          {
@@ -90,11 +104,132 @@ public sealed partial class MainWindow : Window
 
 
 
+   /// <summary>Use the real chooser and automation peer without switching a physical display.</summary>
+   private async Task CheckPickerAsync(RenderTargetBitmap bitmap)
+   {
+      DisplayArea[] displays = VisualPicker.ConnectedDisplays();
+      PlayerScene? style = null;
+      DisplayArea? area = null;
+      int changes = 0;
+      await Choose("VisualBlueHour", 1, PlayerScene.BlueHour, 1);
+      await Choose("VisualSpectrum", null, PlayerScene.Spectrum, 1);
+      await Choose(null, 0, PlayerScene.Spectrum, 0);
+      await Choose("VisualStereoVu", null, PlayerScene.StereoVu, 0);
+      await Choose("VisualOff", null, null, 0);
+
+      async Task Choose(string? id, int? select, PlayerScene? expected, int destination)
+      {
+         int before = changes;
+         StackPanel list = VisualPicker.Options(style, area, displays, (scene, display) => (style, area, changes) = (scene, display, changes + 1));
+         var presenter = new Border
+         {
+            Background = PlayerRoot.Background,
+            Child = list,
+            Padding = new Thickness(12),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+         };
+         Grid.SetRow(presenter, 1);
+         PlayerRoot.Children.Add(presenter);
+         await bitmap.RenderAsync(presenter);
+         await CaptureAsync(bitmap, $"chooser-{before}");
+         ComboBox location = list.Children.OfType<ComboBox>().Single();
+         Button[] options = [.. list.Children.OfType<Button>()];
+         Button active = options.Single(button => AutomationProperties.GetItemStatus(button) is "Selected");
+         if(options.Length != 4 || location.Items.Count != displays.Length + 1 || location.SelectedIndex != (area is null ? 0 : 1) ||
+            !string.Equals(AutomationProperties.GetName(active), style?.Label() ?? "Off", StringComparison.Ordinal))
+         {
+            throw new InvalidOperationException("The two independent selections do not match the active presentation.");
+         }
+         if(select is { } index)
+         {
+            location.SelectedIndex = index;
+         }
+         if(id is not null)
+         {
+            Button button = options.Single(option => string.Equals(AutomationProperties.GetAutomationId(option), id, StringComparison.Ordinal));
+            var peer = new ButtonAutomationPeer(button);
+            ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+            await bitmap.RenderAsync(list);
+         }
+         if(changes != before + 1 || style != expected || area?.DisplayId.Value != (destination == 0 ? null : displays[0].DisplayId.Value))
+         {
+            throw new InvalidOperationException($"Unexpected picker transition to {style} after {id}.");
+         }
+         PlayerRoot.Children.Remove(presenter);
+      }
+   }
+
+
+
+   /// <summary>Exercise both directions through layout changes and prove the whole deck is in the viewport.</summary>
+   private async Task ResizeAsync(RenderTargetBitmap bitmap)
+   {
+      (int Width, int Height)[] examples = [(784, 878), (2220, 690), (913, 992), (560, 470), (320, 340),
+         (340, 360), (342, 1320), (540, 452), (920, 360), (1280, 720), (1920, 1080), (1080, 1920),
+         (2560, 1080), (3440, 1440), (3840, 2160), (2160, 3840), (480, 480), (900, 900)];
+      int[] widths = [320, 340, 359, 360, 365, 380, 389, 390, 440, 459, 460, 487, 488, 489, 490, 540, 560, 640, 720, 759, 760, 800, 919, 920, 921, 1024, 1600, 2400];
+      int[] heights = [340, 360, 379, 380, 382, 399, 400, 419, 420, 432, 441, 442, 450, 470, 520, 559, 560, 599, 600, 610, 640, 720, 740, 900, 1440];
+      IEnumerable<(int Width, int Height)> sizes = from h in heights from w in widths select (Width: w, Height: h);
+      var failures = new List<string>();
+      foreach(bool embedded in new[] { true, false })
+      {
+         PlayerRoot.RequestedTheme = embedded ? ElementTheme.Light : ElementTheme.Dark;
+         Artwork.Child = embedded ? new SwapChainPanel { IsHitTestVisible = false } : null;
+         Artwork.Visibility = embedded ? Visibility.Visible : Visibility.Collapsed;
+         ArrangePlayer(PlayerRoot.Width, PlayerRoot.Height);
+         foreach((int w, int h) in examples.Concat(embedded ? sizes : sizes.Reverse()))
+         {
+            PlayerRoot.Width = w;
+            PlayerRoot.Height = h;
+            PlayerRoot.UpdateLayout();
+            if(examples.Contains((w, h)))
+            {
+               await bitmap.RenderAsync(PlayerRoot);
+               await CaptureAsync(bitmap, $"{w}x{h}-{embedded}");
+            }
+            CheckLayout();
+            if(Artwork.Child is SwapChainPanel panel &&
+               (Math.Abs(panel.ActualWidth - Artwork.ActualWidth) > 1 || Math.Abs(panel.ActualHeight - Artwork.ActualHeight) > 1 ||
+               panel.CompositionScaleX <= 0 || panel.CompositionScaleY <= 0))
+            {
+               throw new InvalidOperationException($"At {w}x{h}, the composition panel did not follow the artwork.");
+            }
+            foreach(FrameworkElement item in new FrameworkElement[] { Artwork, Identity, NotesPanel, Controls, QuitButton })
+            {
+               if(item.Visibility != Visibility.Visible)
+               {
+                  continue;
+               }
+               Rect bounds = item.TransformToVisual(PlayerRoot).TransformBounds(new Rect(0, 0, item.ActualWidth, item.ActualHeight));
+               if(bounds.Left < -1 || bounds.Right > w + 1 || bounds.Top < DragRegion.ActualHeight - 1 || bounds.Bottom > h + 1 ||
+                  (item == Artwork && (bounds.Width < 220 || bounds.Height < 90)) || Viewport.ScrollableHeight > 1)
+               {
+                  failures.Add($"At {w}x{h} embedded {embedded}, {item.Name} {bounds}, scroll {Viewport.ScrollableHeight}.");
+                  break;
+               }
+            }
+         }
+      }
+      ShowNotes = false;
+      ArrangePlayer(PlayerRoot.Width, PlayerRoot.Height);
+      PlayerRoot.UpdateLayout();
+      if(NotesPanel.Visibility != Visibility.Collapsed)
+      {
+         throw new InvalidOperationException("Resize restored disabled notes.");
+      }
+      if(failures.Count != 0)
+      {
+         throw new InvalidOperationException(string.Join(Environment.NewLine, failures));
+      }
+   }
+
+
+
    /// <summary>Exercise the actual embedded panel layout without starting a device or a second player.</summary>
    private async Task CheckArtworkAsync(RenderTargetBitmap bitmap, double scale)
    {
       Artwork.Visibility = Visibility.Visible;
-      VisualsLabel.Text = "Hide visuals";
       ArrangePlayer(PlayerRoot.Width, PlayerRoot.Height);
       Heading.FontSize *= scale;
       Viewport.ChangeView(null, 0, null, disableAnimation: true);
@@ -104,7 +239,7 @@ public sealed partial class MainWindow : Window
       CheckLayout();
       Rect panel = Artwork.TransformToVisual(Surface).TransformBounds(new Rect(0, 0, Artwork.ActualWidth, Artwork.ActualHeight));
       Rect deck = Deck.TransformToVisual(Surface).TransformBounds(new Rect(0, 0, Deck.ActualWidth, Deck.ActualHeight));
-      if(panel.Width < 220 || panel.Height < 128 || (PlayerRoot.Width >= 920 ? panel.Right > deck.Left : panel.Bottom > deck.Top))
+      if(panel.Width < 220 || panel.Height < 90 || (Grid.GetColumn(Details) == 1 ? panel.Right > deck.Left : panel.Bottom > deck.Top))
       {
          throw new InvalidOperationException($"Visual {panel} does not fit beside the controls {deck}.");
       }

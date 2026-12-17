@@ -9,7 +9,6 @@ using KofTwentyTwo.AppKit.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Win32;
@@ -58,7 +57,8 @@ public sealed partial class MainWindow : Window, IDisposable
       AppWindow.Changed += OnWindowChanged;
       QuitButton.Click += OnQuit;
       SetUpShell();
-      PopulateDisplays();
+      VisualsButton.Flyout = CreatePicker();
+      VisualsButton.IsEnabled = Model.ToggleCommand.CanExecute(null);
       if(Model.ToggleCommand.CanExecute(null))
       {
          _tray = new PlayerTray(Model, ShowPlayer, Quit);
@@ -179,106 +179,6 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
 
-   /// <summary>Some WinRT vector views expose indexed access without a working enumerable projection.</summary>
-   private static DisplayArea[] ConnectedDisplays()
-   {
-      try
-      {
-         IReadOnlyList<DisplayArea> current = DisplayArea.FindAll();
-         var copy = new DisplayArea[current.Count];
-         for(int i = 0; i < copy.Length; ++i)
-         {
-            copy[i] = current[i];
-         }
-         return copy;
-      }
-      catch(Exception error) when(error is COMException or InvalidCastException)
-      {
-         return [DisplayArea.Primary];
-      }
-   }
-
-
-
-   /// <summary>List only the currently connected displays and keep selection entirely optional.</summary>
-   private void PopulateDisplays()
-   {
-      var menu = new MenuFlyout();
-      AddScenes("In player", "InPlayer", null);
-      DisplayArea[] displays = ConnectedDisplays();
-      for(int i = 0; i < displays.Length; ++i)
-      {
-         DisplayArea area = displays[i];
-         int index = i + 1;
-         RectInt32 bounds = area.OuterBounds;
-         string label = FormattableString.Invariant($"Full screen · Display {index}  ·  {bounds.Width} × {bounds.Height}");
-         menu.Items.Add(new MenuFlyoutSeparator());
-         AddScenes(area.IsPrimary ? label + "  ·  Primary" : label, "Display" + index.ToString(System.Globalization.CultureInfo.InvariantCulture), area);
-      }
-      VisualsButton.Flyout = menu;
-      VisualsButton.IsEnabled = Model.ToggleCommand.CanExecute(null);
-
-      void AddScenes(string location, string id, DisplayArea? display)
-      {
-         foreach(PlayerScene scene in Enum.GetValues<PlayerScene>())
-         {
-            (string prefix, string glyph) = scene switch
-            {
-               PlayerScene.Spectrum => ("Spectrum", "\uE9D9"),
-               PlayerScene.StereoVu => ("StereoVu", "\uEC4A"),
-               _ => ("", "\uE8B9"),
-            };
-            var item = new MenuFlyoutItem
-            {
-               Text = scene.Label() + "  ·  " + location,
-               Icon = new FontIcon { Glyph = glyph },
-            };
-            AutomationProperties.SetAutomationId(item, prefix + id);
-            item.Click += (_, _) => OpenScene(display, scene);
-            menu.Items.Add(item);
-         }
-      }
-   }
-
-
-
-   /// <summary>The selected monitor gets its own window. The music window never changes size.</summary>
-   private void OpenScene(DisplayArea? area, PlayerScene choice)
-   {
-      if(_scene is not null || _embedded is not null)
-      {
-         return;
-      }
-      try
-      {
-         SceneNotice.Visibility = Visibility.Collapsed;
-         if(area is null)
-         {
-            StartEmbedded(choice);
-         }
-         else
-         {
-            StartScene(area, choice);
-         }
-      }
-      catch(Exception error) when(error is FileNotFoundException or FileLoadException or BadImageFormatException or TypeLoadException or DllNotFoundException)
-      {
-         ((App)Application.Current).Activity.Error("Could not load the Blue Hour renderer.", error);
-         _scene?.Close();
-         StopEmbedded();
-         ReportSceneFailure("Visuals unavailable. Reinstall Unda22 to restore them.");
-      }
-      catch(Exception error) when(error is COMException or ArgumentException or InvalidOperationException)
-      {
-         ((App)Application.Current).Activity.Error("The selected screen is no longer available.", error);
-         _scene?.Close();
-         StopEmbedded();
-         ReportSceneFailure("Display unavailable. Select a display to retry.");
-      }
-   }
-
-
-
    /// <summary>Keep display failures visible without replacing the audio status or stealing focus.</summary>
    private void ReportSceneFailure(string message)
    {
@@ -316,24 +216,13 @@ public sealed partial class MainWindow : Window, IDisposable
    /// <summary>Show the overlay only after constructing the optional surface.</summary>
    private void StartScene(DisplayArea area, PlayerScene choice)
    {
-      var scene = new EclipseWindow(area, Model, choice);
+      var scene = new EclipseWindow(area, Model, choice, CreatePicker());
       _scene = scene;
       // The tracing path must not load optional graphics code before a scene exists.
       _presentations ??= static () => Graphics.BlueHour.Presentations;
       scene.Closed += OnSceneClosed;
       scene.Publish(Model.Snapshot);
-      ActivateVisuals();
       scene.Activate();
-      scene.Start();
-   }
-
-
-
-   /// <summary>The player button is a second exit path for a remote display.</summary>
-   private void OnStopVisuals(object sender, RoutedEventArgs args)
-   {
-      _scene?.Close();
-      StopEmbedded();
    }
 
 
@@ -341,6 +230,10 @@ public sealed partial class MainWindow : Window, IDisposable
    /// <summary>Return to low-frequency transport updates without changing foreground focus.</summary>
    private void OnSceneClosed(object sender, WindowEventArgs args)
    {
+      if(!ReferenceEquals(sender, _scene))
+      {
+         return;
+      }
       bool failed = _scene?.Failed == true;
       _scene = null;
       if(!_closed)
@@ -382,10 +275,7 @@ public sealed partial class MainWindow : Window, IDisposable
          if(!_closed)
          {
             _scene?.Close();
-            if(_embedded is null)
-            {
-               PopulateDisplays();
-            }
+            VisualsButton.Flyout?.Hide();
          }
          if(!_closed && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
          {
@@ -448,7 +338,7 @@ public sealed partial class MainWindow : Window, IDisposable
       Feedback.UnregisterPropertyChangedCallback(TextBlock.TextProperty, _feedbackObserver);
       PlayerRoot.SizeChanged -= OnPlayerSizeChanged;
       Deck.SizeChanged -= FitVolume;
-      NotesPanel.SizeChanged -= OnNotesSizeChanged;
+      Details.SizeChanged -= OnDetailsSizeChanged;
       Transport.SizeChanged -= FitVolume;
       Readout.SizeChanged -= FitVolume;
       SystemEvents.PowerModeChanged -= OnPowerChanged;

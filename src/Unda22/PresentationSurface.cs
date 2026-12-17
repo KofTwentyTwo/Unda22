@@ -24,14 +24,16 @@ internal sealed class PresentationSurface : IDisposable
    private readonly bool _reduced = !new UISettings().AnimationsEnabled;
    private readonly nint _window;
    private readonly PlayerViewModel _player;
-   private readonly StereoVu? _vu;
+   private StereoVu? _vu;
    private Vector2 _needles;
-   private readonly SpectrumMeter? _meter;
+   private SpectrumMeter? _meter;
    private ulong? _meterPosition;
    private SpectrumLevels _levels;
    private CancellationTokenSource? _source;
    private long _nextVisibilityCheck;
    private RectInt32 _bounds;
+   private SizeInt32 _pending;
+   private long _resizeAfter;
 
 
 
@@ -42,14 +44,20 @@ internal sealed class PresentationSurface : IDisposable
       _panel = panel;
       _failure = failure;
       _player = player;
-      if(choice == PlayerScene.Spectrum)
-      {
-         _meter = new SpectrumMeter(player.Snapshot.SourceRate, _reduced);
-      }
-      else if(choice == PlayerScene.StereoVu)
-      {
-         _vu = new StereoVu(player.Snapshot.SourceRate, _reduced);
-      }
+      Select(choice);
+   }
+
+
+
+   /// <summary>Keep the same panel, worker and music clock across style changes.</summary>
+   internal void Select(PlayerScene choice)
+   {
+      _meterPosition = null;
+      _levels = default;
+      _needles = default;
+      _meter = choice == PlayerScene.Spectrum ? new SpectrumMeter(_player.Snapshot.SourceRate, _reduced) : null;
+      _vu = choice == PlayerScene.StereoVu ? new StereoVu(_player.Snapshot.SourceRate, _reduced) : null;
+      Publish(_player.Snapshot);
    }
 
 
@@ -99,13 +107,34 @@ internal sealed class PresentationSurface : IDisposable
 
 
 
-   /// <summary>Keep a moving window on its existing device. Only a size change needs new buffers.</summary>
-   internal void Start(RectInt32 bounds)
+   /// <summary>Fit the last frame immediately, then allocate native-resolution buffers once resizing settles.</summary>
+   internal void Start(PointInt32 origin)
    {
-      if(_source is not null && (_bounds.Width != bounds.Width || _bounds.Height != bounds.Height))
+      double w = _panel.ActualWidth;
+      double h = _panel.ActualHeight;
+      int width = (int)Math.Round(w * _panel.CompositionScaleX);
+      int height = (int)Math.Round(h * _panel.CompositionScaleY);
+      if(width < 1 || height < 1 || !_panel.IsLoaded)
       {
          Stop();
+         return;
       }
+      _feed.FitPanel(w, h);
+      var bounds = new RectInt32(origin.X, origin.Y, width, height);
+      if(_source is not null && (_bounds.Width != width || _bounds.Height != height))
+      {
+         if(_pending.Width != width || _pending.Height != height)
+         {
+            _pending = new SizeInt32(width, height);
+            _resizeAfter = Environment.TickCount64 + 125;
+         }
+         if(Environment.TickCount64 < _resizeAfter)
+         {
+            return;
+         }
+         Stop();
+      }
+      _pending = default;
       _bounds = bounds;
       if(_source is null)
       {

@@ -21,18 +21,19 @@ internal sealed class EclipseWindow : Window, IDisposable
    private readonly SwapChainPanel _panel = new();
    private readonly Button _exit = new();
    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _idle;
-   private readonly DisplayArea _area;
+   private readonly StackPanel _overlay = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+   private readonly Flyout _picker;
    private readonly PresentationSurface _surface;
-   private readonly string _name;
+   private string _name;
    private bool _disposed;
    private bool _announced;
 
 
 
    /// <summary>Position before entering full screen. Only the control overlay uses XAML.</summary>
-   internal EclipseWindow(DisplayArea area, PlayerViewModel player, PlayerScene choice)
+   internal EclipseWindow(DisplayArea area, PlayerViewModel player, PlayerScene choice, Flyout picker)
    {
-      _area = area;
+      _picker = picker;
       _surface = new PresentationSurface(this, _panel, () =>
       {
          Failed = true;
@@ -48,16 +49,23 @@ internal sealed class EclipseWindow : Window, IDisposable
       AutomationProperties.SetName(root, _name + ". Press Escape to exit full screen.");
       root.Children.Add(_panel);
       _exit.Content = "Exit full screen   Esc";
-      _exit.HorizontalAlignment = HorizontalAlignment.Right;
-      _exit.VerticalAlignment = VerticalAlignment.Top;
-      _exit.Margin = new Thickness(24);
+      _overlay.HorizontalAlignment = HorizontalAlignment.Right;
+      _overlay.VerticalAlignment = VerticalAlignment.Top;
+      _overlay.Margin = new Thickness(24);
+      var visuals = new Button { Content = "Visuals  ⌄", Flyout = picker };
+      AutomationProperties.SetAutomationId(visuals, "FullScreenVisuals");
+      AutomationProperties.SetName(visuals, "Visuals");
+      _overlay.Children.Add(visuals);
       AutomationProperties.SetAutomationId(_exit, "ExitVisuals");
-      root.Children.Add(_exit);
+      _overlay.Children.Add(_exit);
+      root.Children.Add(_overlay);
       Content = root;
       _idle = _queue.CreateTimer();
       _idle.Interval = TimeSpan.FromSeconds(3);
       _idle.IsRepeating = false;
       _idle.Tick += HideControls;
+      picker.Opened += (_, _) => _idle.Stop();
+      picker.Closed += (_, _) => Reveal();
       root.PointerMoved += RevealOnMotion;
       root.KeyDown += OnKey;
       _exit.Click += OnExit;
@@ -87,48 +95,50 @@ internal sealed class EclipseWindow : Window, IDisposable
 
 
 
+   /// <summary>Keep the window and display in place while switching the shader.</summary>
+   internal void Select(PlayerScene choice)
+   {
+      _surface.Select(choice);
+      _name = choice.Label();
+      Title = _name + " · Unda22";
+      AutomationProperties.SetName(Content, _name + ". Press Escape to exit full screen.");
+      AutomationProperties.SetHelpText(_exit, "Rendering " + _name);
+   }
+
+
+
    /// <summary>Only a value copy crosses from the player to the renderer.</summary>
    internal void Publish(PlaybackInfo info)
    {
+      if(_disposed || !AppWindow.IsVisible)
+      {
+         return;
+      }
       _surface.Publish(info);
+      _surface.Start(AppWindow.Position);
       if(Draws > 0 && !_announced)
       {
          _announced = true;
          ((App)Application.Current).Activity.Info("The first " + _name + " frame was presented.");
          AutomationProperties.SetHelpText(_exit, "Rendering " + _name);
-         _idle.Start();
+         Reveal();
       }
    }
 
 
 
-   /// <summary>Start one worker on activation and retire it whenever the window is hidden.</summary>
+   /// <summary>Retire the worker as soon as the window hides. The next visible update measures the new panel.</summary>
    private void OnVisibility(object sender, WindowVisibilityChangedEventArgs args)
    {
       if(!args.Visible)
       {
          _surface.Stop();
       }
-      else
-      {
-         Start();
-      }
    }
 
 
 
-   /// <summary>Initial activation can precede the first visibility event on Windows.</summary>
-   internal void Start()
-   {
-      if(!_disposed)
-      {
-         _surface.Start(_area.OuterBounds);
-      }
-   }
-
-
-
-   /// <summary>Pointer activity reveals the single non-musical control.</summary>
+   /// <summary>Pointer activity reveals the presentation controls.</summary>
    private void RevealOnMotion(object sender, PointerRoutedEventArgs args) => Reveal();
 
 
@@ -140,7 +150,7 @@ internal sealed class EclipseWindow : Window, IDisposable
       {
          return;
       }
-      bool hidden = _exit.Visibility == Visibility.Collapsed;
+      bool hidden = _overlay.Visibility == Visibility.Collapsed;
       Reveal();
       if(hidden)
       {
@@ -154,7 +164,11 @@ internal sealed class EclipseWindow : Window, IDisposable
    /// <summary>Renew the idle timeout without queuing animations.</summary>
    private void Reveal()
    {
-      _exit.Visibility = Visibility.Visible;
+      if(_disposed || _picker.IsOpen)
+      {
+         return;
+      }
+      _overlay.Visibility = Visibility.Visible;
       _idle.Stop();
       _idle.Start();
    }
@@ -162,7 +176,7 @@ internal sealed class EclipseWindow : Window, IDisposable
 
 
    /// <summary>Retire the input target as well as its image. Escape stays on the scene root.</summary>
-   private void HideControls(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args) => _exit.Visibility = Visibility.Collapsed;
+   private void HideControls(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args) => _overlay.Visibility = Visibility.Collapsed;
 
 
 
@@ -170,6 +184,11 @@ internal sealed class EclipseWindow : Window, IDisposable
    private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
    {
       args.Handled = true;
+      if(_picker.IsOpen)
+      {
+         _picker.Hide();
+         return;
+      }
       Close();
    }
 
@@ -193,6 +212,7 @@ internal sealed class EclipseWindow : Window, IDisposable
          return;
       }
       _disposed = true;
+      _picker.Hide();
       _idle.Stop();
       _idle.Tick -= HideControls;
       VisibilityChanged -= OnVisibility;

@@ -25,16 +25,30 @@ public sealed class LayoutTests
    [InlineData(2048, 125)]
    public void FitsPlayerText(int width, int percent)
    {
+      Run(width, percent, "layout");
+   }
+
+
+
+   /// <summary>Resize one live visual tree through tall, narrow, short, wide and full display bounds.</summary>
+   [Fact]
+   [Trait("Category", "Prompt")]
+   public void ResizePlayerContinuously() => Run(560, 100, "resize");
+
+
+
+   private static void Run(int width, int percent, string scenario)
+   {
       string exe = Environment.GetEnvironmentVariable("UNDA22_PROMPT_HOST") ?? throw new InvalidOperationException("No layout host.");
       string path = Path.GetTempFileName();
       var start = new ProcessStartInfo(exe)
       {
-         ArgumentList = { width.ToString(CultureInfo.InvariantCulture), percent.ToString(CultureInfo.InvariantCulture), path, "layout" },
+         ArgumentList = { width.ToString(CultureInfo.InvariantCulture), percent.ToString(CultureInfo.InvariantCulture), path, scenario },
       };
       try
       {
          using Process process = Process.Start(start) ?? throw new InvalidOperationException("No layout process.");
-         if(!process.WaitForExit(15000))
+         if(!process.WaitForExit(45000))
          {
             process.Kill();
             process.WaitForExit(5000);

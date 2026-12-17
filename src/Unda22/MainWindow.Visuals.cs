@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: MIT
  */
 
+using System.Runtime.InteropServices;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -15,8 +17,6 @@ namespace Unda22;
 public sealed partial class MainWindow
 {
    private PresentationSurface? _embedded;
-   private SizeInt32 _pendingSize;
-   private long _resizeAfter;
 
 
 
@@ -29,9 +29,7 @@ public sealed partial class MainWindow
       Artwork.Child = panel;
       Artwork.Visibility = Visibility.Visible;
       ArrangePlayer(PlayerRoot.ActualWidth, PlayerRoot.ActualHeight);
-      _pendingSize = default;
       Viewport.ChangeView(null, 0, null, disableAnimation: true);
-      ActivateVisuals();
    }
 
 
@@ -53,22 +51,8 @@ public sealed partial class MainWindow
       }
       surface.Publish(info);
       double scale = Artwork.XamlRoot.RasterizationScale;
-      int width = (int)Math.Round(Artwork.ActualWidth * scale);
-      int height = (int)Math.Round(Artwork.ActualHeight * scale);
-      if(width < 1 || height < 1)
-      {
-         return;
-      }
-      if(_pendingSize.Width != width || _pendingSize.Height != height)
-      {
-         _pendingSize = new SizeInt32(width, height);
-         _resizeAfter = Environment.TickCount64 + 125;
-      }
-      if(Environment.TickCount64 >= _resizeAfter)
-      {
-         PointInt32 window = AppWindow.Position;
-         surface.Start(new RectInt32(window.X + (int)Math.Round(origin.X * scale), window.Y + (int)Math.Round(origin.Y * scale), width, height));
-      }
+      PointInt32 window = AppWindow.Position;
+      surface.Start(new PointInt32(window.X + (int)Math.Round(origin.X * scale), window.Y + (int)Math.Round(origin.Y * scale)));
    }
 
 
@@ -103,25 +87,102 @@ public sealed partial class MainWindow
 
 
 
-   private void ActivateVisuals()
+   private PlayerScene? _activeVisual;
+   private DisplayArea? _display;
+
+
+
+   private Flyout CreatePicker() => VisualPicker.Create(() => (_activeVisual, _display), ChangeVisual);
+
+
+
+   /// <summary>Switch style in place. Only changing destination retires the existing presentation.</summary>
+   private void ChangeVisual(PlayerScene? choice, DisplayArea? area)
    {
-      VisualsButton.Flyout = null;
-      VisualsButton.Click += OnStopVisuals;
-      VisualsLabel.Text = "Hide visuals";
-      AutomationProperties.SetName(VisualsButton, "Hide visuals");
-      Explain(VisualsButton, "Hide the scene and keep the music playing.");
-      _timer.Interval = TimeSpan.FromMilliseconds(25);
+      if(_closed)
+      {
+         return;
+      }
+      try
+      {
+         SceneNotice.Visibility = Visibility.Collapsed;
+         if(choice is not { } style)
+         {
+            StopVisuals();
+            return;
+         }
+         if(area is not null)
+         {
+            ulong id = area.DisplayId.Value;
+            area = VisualPicker.ConnectedDisplays().FirstOrDefault(display => display.DisplayId.Value == id)
+               ?? throw new InvalidOperationException("Display disconnected.");
+         }
+         if(_activeVisual is not null && _display?.DisplayId.Value == area?.DisplayId.Value)
+         {
+            if(choice == _activeVisual)
+            {
+               return;
+            }
+            _embedded?.Select(style);
+            _scene?.Select(style);
+         }
+         else
+         {
+            StopVisuals();
+            if(area is null)
+            {
+               StartEmbedded(style);
+            }
+            else
+            {
+               StartScene(area, style);
+            }
+         }
+         _display = area;
+         _activeVisual = choice;
+         _timer.Interval = TimeSpan.FromMilliseconds(25);
+         string status = style.Label() + (area is null ? " · In player" : " · Full screen");
+         AutomationProperties.SetItemStatus(VisualsButton, status);
+         Eye.Glyph = "\uE73E";
+         Explain(VisualsButton, status + ". Change the visual, move it or turn it off.");
+      }
+      catch(Exception error) when(error is FileNotFoundException or FileLoadException or BadImageFormatException or TypeLoadException or DllNotFoundException)
+      {
+         ((App)Application.Current).Activity.Error("Could not load the visual renderer.", error);
+         StopVisuals();
+         ReportSceneFailure("Visuals unavailable. Reinstall Unda22 to restore them.");
+      }
+      catch(Exception error) when(error is COMException or ArgumentException or InvalidOperationException)
+      {
+         ((App)Application.Current).Activity.Error("The selected screen is no longer available.", error);
+         StopVisuals();
+         ReportSceneFailure("Display unavailable. Select a display to retry.");
+      }
+   }
+
+
+
+   private void StopVisuals()
+   {
+      if(_scene is { } previous)
+      {
+         _scene = null;
+         previous.Closed -= OnSceneClosed;
+         previous.Close();
+         ResetVisuals();
+      }
+      StopEmbedded();
    }
 
 
 
    private void ResetVisuals()
    {
+      _activeVisual = null;
+      _display = null;
       _timer.Interval = TimeSpan.FromMilliseconds(200);
-      VisualsButton.Click -= OnStopVisuals;
-      VisualsLabel.Text = "Visuals";
-      AutomationProperties.SetName(VisualsButton, "Visuals");
-      Explain(VisualsButton, "Show the live scene in the player or on a display.");
-      PopulateDisplays();
+      Eye.Glyph = "\uE7B3";
+      AutomationProperties.SetItemStatus(VisualsButton, string.Empty);
+      Explain(VisualsButton, "Choose a visual and where to show it.");
    }
 }

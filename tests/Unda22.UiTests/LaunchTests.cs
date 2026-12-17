@@ -40,6 +40,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
          Assert.True(volume.Properties.IsKeyboardFocusable.Value);
          Assert.Equal(0, volume.Value);
          CheckKeyboard(window, volume, "normal");
+         CheckSettings(window);
          bool live = string.Equals(Environment.GetEnvironmentVariable("UNDA22_LIVE_TEST"), "1", StringComparison.Ordinal);
          if(live)
          {
@@ -67,6 +68,27 @@ public sealed class LaunchTests(ITestOutputHelper output)
          mute.Invoke();
          Assert.True(Retry.WhileFalse(() => volume.Value == 35 && string.Equals(mute.Name, "Mute", StringComparison.Ordinal), TimeSpan.FromSeconds(2)).Success);
       });
+   }
+
+
+
+   /// <summary>Verify help and preferences from the player without following external links.</summary>
+   private static void CheckSettings(Window window)
+   {
+      using var automation = new UIA3Automation();
+      using var process = Application.Attach(window.Properties.ProcessId.Value);
+      Button settings = Find(window, "Settings").AsButton();
+      settings.Invoke();
+      foreach(string id in new[] { "SourceRate", "ShowSplash", "Guide", "ActivityLog", "Support", "Issues", "ReportIssue", "About" })
+      {
+         Assert.True(FindInPlayer(process, automation, id).IsEnabled);
+      }
+      FindInPlayer(process, automation, "ShowNotes").Patterns.Toggle.Pattern.Toggle();
+      Assert.True(Retry.WhileFalse(() => window.FindFirstDescendant(cf => cf.ByAutomationId("Now")) is null or { IsOffscreen: true },
+         TimeSpan.FromSeconds(3)).Success);
+      settings.Invoke();
+      FindInPlayer(process, automation, "ShowNotes").Patterns.Toggle.Pattern.Toggle();
+      Assert.False(Find(window, "Now").IsOffscreen);
    }
 
 
@@ -124,10 +146,10 @@ public sealed class LaunchTests(ITestOutputHelper output)
       CheckIdleControls(surface, signals);
       await probe.HideAndRestore(surface.Properties.NativeWindowHandle.Value);
       await probe.CoverAndRestore(window, surface);
-      visuals.Invoke();
-      Assert.True(Retry.WhileFalse(() => string.Equals(visuals.Name, "Visuals", StringComparison.Ordinal), TimeSpan.FromSeconds(3)).Success);
+      Choose(process, automation, visuals, "Off");
+      ExpectVisual(visuals, null);
       await probe.VerifyAudioOnly();
-      output.WriteLine("Hide visuals - player dismissed the scene during playback");
+      output.WriteLine("Visuals off - player dismissed the scene during playback");
       await CheckEmbeddedScenes(window, process, automation, visuals, probe);
       await Reopen(running, start, window, probe);
 
@@ -159,19 +181,43 @@ public sealed class LaunchTests(ITestOutputHelper output)
    {
       Assert.Contains("continuous", Find(window, "Performance").Properties.HelpText.ValueOrDefault, StringComparison.Ordinal);
       Assert.Contains("Windows", Find(window, "Quality").Properties.HelpText.ValueOrDefault, StringComparison.Ordinal);
-      foreach(string id in new[] { "InPlayer", "SpectrumInPlayer", "StereoVuInPlayer" })
+      System.Drawing.Rectangle original = window.BoundingRectangle;
+      foreach((string id, string label) in new[] { ("BlueHour", "Blue Hour"), ("Spectrum", "Hi-Fi Spectrum"), ("StereoVu", "Stereo VU") })
       {
-         visuals.Invoke();
-         FindInPlayer(process, automation, id).Patterns.Invoke.Pattern.Invoke();
-         Assert.True(Retry.WhileFalse(() => visuals.Name is "Hide visuals", TimeSpan.FromSeconds(3)).Success);
+         Choose(process, automation, visuals, id);
+         ExpectVisual(visuals, label + " · In player");
+         Assert.Equal(original, window.BoundingRectangle);
          await probe.VerifyReopenedDisplay();
          Assert.Equal("Pause", Find(window, "Transport").Name);
          Assert.DoesNotContain(process.GetAllTopLevelWindows(automation),
             candidate => candidate.FindFirstDescendant(cf => cf.ByAutomationId("ExitVisuals")) is not null);
-         visuals.Invoke();
-         Assert.True(Retry.WhileFalse(() => visuals.Name is "Visuals", TimeSpan.FromSeconds(3)).Success);
+         Choose(process, automation, visuals, "Off");
+         ExpectVisual(visuals, null);
          await probe.VerifyAudioOnly();
       }
+   }
+
+
+
+   private static void Choose(Application process, UIA3Automation automation, Button button, string id, bool fullScreen = false)
+   {
+      button.Invoke();
+      if(fullScreen)
+      {
+         ComboBox destination = FindInPlayer(process, automation, "VisualDestination").AsComboBox();
+         destination.Expand();
+         destination.Select(1);
+      }
+      FindInPlayer(process, automation, "Visual" + id).Patterns.Invoke.Pattern.Invoke();
+   }
+
+
+
+   private static void ExpectVisual(Button button, string? status)
+   {
+      Assert.True(Retry.WhileFalse(() => button.Name is "Visuals" &&
+         string.Equals(button.Properties.ItemStatus.ValueOrDefault ?? string.Empty, status ?? string.Empty, StringComparison.Ordinal),
+         TimeSpan.FromSeconds(4)).Success, "Unexpected visual selection " + button.Properties.ItemStatus.ValueOrDefault);
    }
 
 
@@ -184,7 +230,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       Window restored = OpenDisplay(process, automation, visuals);
       await probe.VerifyReopenedDisplay();
       signals.DisplayChanged(restored.BoundingRectangle.Width, restored.BoundingRectangle.Height);
-      Assert.True(Retry.WhileFalse(() => visuals.Name is "Visuals", TimeSpan.FromSeconds(4)).Success);
+      ExpectVisual(visuals, null);
       await probe.VerifyAudioOnly();
       Assert.Equal(bounds, window.BoundingRectangle);
 
@@ -192,8 +238,13 @@ public sealed class LaunchTests(ITestOutputHelper output)
       await probe.VerifyReopenedDisplay();
       WaitForIdle(overlay);
       signals.Press(overlay.Properties.NativeWindowHandle.Value, Windows.System.VirtualKey.F1);
+      Button switcher = Find(overlay, "FullScreenVisuals").AsButton();
+      Choose(process, automation, switcher, "Spectrum");
+      ExpectVisual(visuals, "Hi-Fi Spectrum · Full screen");
+      Choose(process, automation, switcher, "StereoVu");
+      ExpectVisual(visuals, "Stereo VU · Full screen");
       Find(overlay, "ExitVisuals").Patterns.Invoke.Pattern.Invoke();
-      Assert.True(Retry.WhileFalse(() => visuals.Name is "Visuals", TimeSpan.FromSeconds(4)).Success);
+      ExpectVisual(visuals, null);
       await probe.VerifyAudioOnly();
       Assert.Equal(bounds, window.BoundingRectangle);
       output.WriteLine("Exit full screen - scene button returned to audio");
@@ -202,7 +253,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       await probe.VerifyReopenedDisplay();
       WaitForIdle(reopened);
       signals.Press(reopened.Properties.NativeWindowHandle.Value, Windows.System.VirtualKey.Escape);
-      Assert.True(Retry.WhileFalse(() => visuals.Name is "Visuals", TimeSpan.FromSeconds(4)).Success);
+      ExpectVisual(visuals, null);
       await probe.VerifyAudioOnly();
       Assert.Equal(bounds, window.BoundingRectangle);
       output.WriteLine("Escape - returned to audio from idle with original player bounds");
@@ -247,11 +298,10 @@ public sealed class LaunchTests(ITestOutputHelper output)
    /// <summary>Open a fresh surface each time and require a shader frame before issuing system events.</summary>
    private static Window OpenDisplay(Application process, UIA3Automation automation, Button visuals)
    {
-      visuals.Invoke();
-      FindInPlayer(process, automation, "Display1").Patterns.Invoke.Pattern.Invoke();
+      Choose(process, automation, visuals, "BlueHour", fullScreen: true);
       AutomationElement exit = FindInPlayer(process, automation, "ExitVisuals");
       Assert.Equal("Esc", exit.Properties.AcceleratorKey.ValueOrDefault);
-      Assert.True(Retry.WhileFalse(() => visuals.Name is "Hide visuals", TimeSpan.FromSeconds(2)).Success);
+      ExpectVisual(visuals, "Blue Hour · Full screen");
       Assert.True(Retry.WhileFalse(() => exit.Properties.HelpText.ValueOrDefault is "Rendering Blue Hour",
          TimeSpan.FromSeconds(12)).Success, "No shader frame reached the composition surface");
       return process.GetAllTopLevelWindows(automation).Single(candidate => candidate.FindFirstDescendant(cf => cf.ByAutomationId("ExitVisuals")) is not null);
@@ -505,8 +555,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
          {
             using var announcements = new LiveRegionProbe(window);
             Button visuals = Find(window, "Visuals").AsButton();
-            visuals.Invoke();
-            FindInPlayer(process, automation, "Display1").Patterns.Invoke.Pattern.Invoke();
+            Choose(process, automation, visuals, "BlueHour", fullScreen: true);
             AutomationElement notice = Find(window, "SceneNotice");
             Assert.True(Retry.WhileFalse(() => !notice.IsOffscreen && notice.Name.Contains("Visuals unavailable", StringComparison.Ordinal),
                TimeSpan.FromSeconds(5)).Success, "No visible explanation for the missing renderer.");

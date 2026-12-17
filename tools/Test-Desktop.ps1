@@ -59,13 +59,13 @@ try
       throw 'Core must cover every handwritten line.'
    }
    dotnet test tests/Unda22.Graphics.Tests -c Release --no-build --filter 'Category!=Hardware' --logger 'trx;LogFileName=warp.trx' --results-directory $run
-   Assert-UndaTestRun -Path "$run/warp.trx" -Minimum 25
+   Assert-UndaTestRun -Path "$run/warp.trx" -Minimum 38
    if($Hardware)
    {
       $env:UNDA22_CAPTURE_DIR = (Resolve-Path $run).Path
       $env:UNDA22_WORKDAY_SECONDS = '60'
       dotnet test tests/Unda22.Graphics.Tests -c Release --no-build --filter 'Category=Hardware' --logger 'trx;LogFileName=gpu.trx' --results-directory $run
-      Assert-UndaTestRun -Path "$run/gpu.trx" -Minimum 7
+      Assert-UndaTestRun -Path "$run/gpu.trx" -Minimum 11
       & "$PSScriptRoot/Test-Workday.ps1" -Report "$run/gpu.trx" -Seconds 60 -Binaries 'tests/Unda22.Graphics.Tests/bin/Release/net10.0-windows'
       $env:UNDA22_LIVE_TEST = '1'
    }
@@ -101,7 +101,7 @@ try
       if(!$Player) { $Player = 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.exe' }
       $env:K22_UITEST_EXE = (Get-Item -LiteralPath $Player).FullName
       dotnet test tests/Unda22.UiTests -c Release --no-build --filter 'Category!=Portable' --logger 'trx;LogFileName=desktop.trx' --results-directory $run
-      Assert-UndaTestRun -Path "$run/desktop.trx" -Minimum 21 -Player $env:K22_UITEST_EXE -Layout -UpdateDialogs -Live:$Hardware -Pointer:$Pointer
+      Assert-UndaTestRun -Path "$run/desktop.trx" -Minimum 22 -Player $env:K22_UITEST_EXE -Layout -UpdateDialogs -Live:$Hardware -Pointer:$Pointer
    }
 }
 finally
