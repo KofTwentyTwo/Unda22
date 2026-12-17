@@ -1,0 +1,101 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+#ifndef UNDA22_PLAYER_H
+#define UNDA22_PLAYER_H
+
+#include <unda22/engine.h>
+
+#ifdef UNDA22_BUILD_PLAYER
+#   define UNDA22_PLAYER_API __declspec(dllexport)
+#else
+#   define UNDA22_PLAYER_API __declspec(dllimport)
+#endif
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+#define UNDA22_PLAYER_ABI 1u
+#define UNDA22_PAUSED 0u
+#define UNDA22_PLAYING 1u
+#define UNDA22_DEVICE_LOST 2u
+#define UNDA22_PLAYER_UNAVAILABLE INT32_C(5)
+
+
+
+/*******************************************************************************
+ ** One owner per player. Serialize control calls, including disposal.
+ ******************************************************************************/
+typedef struct unda22_player unda22_player;
+
+
+
+/*******************************************************************************
+ ** Source and device mix fields are separate. Zero mix fields mean unknown.
+ ** Position counts consumed source frames, not frames rendered in advance.
+ ******************************************************************************/
+typedef struct unda22_playback_info
+{
+   uint64_t position;
+   uint64_t underruns;
+   uint64_t late_renders;
+   uint32_t buffered_frames;
+   uint32_t state;
+   uint32_t source_rate;
+   uint32_t mix_rate;
+   uint32_t mix_channels;
+   uint32_t mix_bits;
+   int32_t device_error;
+   uint32_t active;
+} unda22_playback_info;
+
+
+
+/*******************************************************************************
+ ** Create a paused player. No sound is submitted until explicit play.
+ ******************************************************************************/
+UNDA22_PLAYER_API unda22_status unda22_player_create(uint32_t version, unda22_player** destination, uint64_t seed);
+
+
+
+/*******************************************************************************
+ ** Request play or pause. Only an explicit play may recover a lost route.
+ ******************************************************************************/
+UNDA22_PLAYER_API unda22_status unda22_player_play(unda22_player* player, uint32_t play);
+
+
+
+/*******************************************************************************
+ ** Set finite linear gain in [0,1] on the consumer. Zero still advances time.
+ ******************************************************************************/
+UNDA22_PLAYER_API unda22_status unda22_player_volume(unda22_player* player, float gain);
+
+
+
+/*******************************************************************************
+ ** Invalidate an endpoint on suspend. Require explicit resume afterwards.
+ ******************************************************************************/
+UNDA22_PLAYER_API unda22_status unda22_player_interrupt(unda22_player* player);
+
+
+
+/*******************************************************************************
+ ** Read a lock-free observational snapshot. No pointer is retained.
+ ******************************************************************************/
+UNDA22_PLAYER_API unda22_status unda22_player_query(const unda22_player* player, unda22_playback_info* output);
+
+
+
+/*******************************************************************************
+ ** Stop both workers before releasing any borrowed buffer or handle.
+ ******************************************************************************/
+UNDA22_PLAYER_API unda22_status unda22_player_destroy(unda22_player** owner);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

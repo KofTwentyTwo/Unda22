@@ -28,7 +28,7 @@ Use the Visual Studio Code Coverage Console on Windows with the configured build
 ```powershell
 cmake --build --preset windows-x64 --config Debug
 $coverage = "$env:ProgramFiles\Microsoft Visual Studio\18\Community\Common7\IDE\Extensions\Microsoft\CodeCoverage.Console\Microsoft.CodeCoverage.Console.exe"
-& $coverage collect -f cobertura -o out/windows-x64/coverage.xml ctest --preset windows-x64 -C Debug -R '^(cli|engine)'
+& $coverage collect -f cobertura -o out/windows-x64/coverage.xml ctest --preset windows-x64 -C Debug -R '^(cli|engine|playback)'
 ```
 
 Check the source lines in the report for the engine and CLI separately. Merge hit counts for identical file and line pairs across modules. Inline code can appear in both the DLL and the fixture executable. A tool or system header in the report does not establish coverage of application code.

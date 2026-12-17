@@ -1,0 +1,525 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+#include "route.hpp"
+
+#include <audioclient.h>
+#include <avrt.h>
+#include <mmdeviceapi.h>
+#include <windows.h>
+#include <wrl/client.h>
+#include <wrl/implements.h>
+
+#include <chrono>
+#include <cmath>
+#include <memory>
+#include <new>
+#include <thread>
+
+namespace
+{
+using Microsoft::WRL::ComPtr;
+using unda::Event;
+using unda::Route;
+
+
+
+/*******************************************************************************
+ ** COM resources never leave the endpoint thread. Disable notifications
+ ** before releasing the observer. Each activation uses a new audio client.
+ ******************************************************************************/
+struct Endpoint
+{
+   ComPtr<IMMDeviceEnumerator> devices;
+   ComPtr<Route> route;
+   ComPtr<IAudioClient> client;
+   ComPtr<IAudioRenderClient> render;
+   Event ready;
+   WAVEFORMATEX* mix = nullptr;
+   UINT32 size = 0;
+   bool registered = false;
+
+
+
+   /*******************************************************************************
+    ** A failed setup can leave a partially initialized endpoint.
+    ******************************************************************************/
+   ~Endpoint()
+   {
+      if(registered)
+      {
+         devices->UnregisterEndpointNotificationCallback(route.Get());
+      }
+      if(client)
+      {
+         client->Stop();
+         render.Reset();
+         client.Reset();
+      }
+      CoTaskMemFree(mix);
+   }
+
+
+
+   /*******************************************************************************
+    ** Check the default again after subscribing to close the enumeration race.
+    ******************************************************************************/
+   HRESULT subscribe() noexcept
+   {
+      const HRESULT status = devices->RegisterEndpointNotificationCallback(route.Get());
+      if(FAILED(status))
+      {
+         return status;
+      }
+      registered = true;
+      ComPtr<IMMDevice> current;
+      LPWSTR id = nullptr;
+      HRESULT hr = devices->GetDefaultAudioEndpoint(eRender, eMultimedia, current.GetAddressOf());
+      if(SUCCEEDED(hr))
+      {
+         hr = current->GetId(&id);
+      }
+      if(SUCCEEDED(hr) && wcscmp(id, route->id) != 0)
+      {
+         hr = AUDCLNT_E_DEVICE_INVALIDATED;
+      }
+      CoTaskMemFree(id);
+      return hr;
+   }
+
+
+
+   /*******************************************************************************
+    ** Ask the Windows audio engine for stereo float with its shared-mode
+    ** rate converter. The reported mix format remains independent of the source.
+    ******************************************************************************/
+   HRESULT open() noexcept
+   {
+      route = Microsoft::WRL::Make<Route>();
+      if(!ready.handle || !route || !route->changed.handle)
+      {
+         return E_OUTOFMEMORY;
+      }
+      HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(devices.GetAddressOf()));
+      ComPtr<IMMDevice> device;
+      if(SUCCEEDED(hr))
+      {
+         hr = devices->GetDefaultAudioEndpoint(eRender, eMultimedia, device.GetAddressOf());
+      }
+      if(SUCCEEDED(hr))
+      {
+         hr = device->GetId(&route->id);
+      }
+      if(SUCCEEDED(hr))
+      {
+         hr = subscribe();
+      }
+      if(SUCCEEDED(hr))
+      {
+         hr = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(client.GetAddressOf()));
+      }
+      if(SUCCEEDED(hr))
+      {
+         hr = client->GetMixFormat(&mix);
+      }
+      if(SUCCEEDED(hr))
+      {
+         const DWORD flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY | AUDCLNT_STREAMFLAGS_NOPERSIST;
+         const WAVEFORMATEX format{WAVE_FORMAT_IEEE_FLOAT, 2, UNDA22_SAMPLE_RATE, UNDA22_SAMPLE_RATE * 8, 8, 32, 0};
+         hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 300000, 0, &format, nullptr);
+      }
+      if(SUCCEEDED(hr))
+      {
+         hr = client->GetBufferSize(&size);
+      }
+      if(SUCCEEDED(hr))
+      {
+         hr = client->SetEventHandle(ready.handle);
+      }
+      if(SUCCEEDED(hr))
+      {
+         hr = client->GetService(IID_PPV_ARGS(render.GetAddressOf()));
+      }
+      return hr;
+   }
+
+
+
+   /*******************************************************************************
+    ** Reserve a packet, then advance the audible clock only on release.
+    ******************************************************************************/
+   HRESULT submit(unda::Playback& queue) noexcept
+   {
+      UINT32 padding = 0;
+      HRESULT hr = client->GetCurrentPadding(&padding);
+      if(FAILED(hr) || padding >= size)
+      {
+         return hr;
+      }
+      const auto frames = size - padding;
+      BYTE* data = nullptr;
+      hr = render->GetBuffer(frames, &data);
+      if(FAILED(hr))
+      {
+         return hr;
+      }
+      const auto packet = queue.prepare({reinterpret_cast<float*>(data), static_cast<size_t>(frames) * 2});
+      hr = render->ReleaseBuffer(frames, 0);
+      if(SUCCEEDED(hr))
+      {
+         queue.commit(packet);
+      }
+      return hr;
+   }
+};
+
+
+
+/*******************************************************************************
+ ** MMCSS registration is best effort. Do not change system-wide priorities.
+ ******************************************************************************/
+struct Priority
+{
+   DWORD task = 0;
+   HANDLE handle = AvSetMmThreadCharacteristicsW(L"Audio", &task);
+
+
+
+   /*******************************************************************************
+    ** Restore the endpoint thread before leaving the streaming loop.
+    ******************************************************************************/
+   ~Priority()
+   {
+      if(handle)
+      {
+         AvRevertMmThreadCharacteristics(handle);
+      }
+   }
+};
+}
+
+
+
+/*******************************************************************************
+ ** The producer alone renders the engine. The device thread alone touches
+ ** WASAPI. The UI can only post commands and read observational counters.
+ ******************************************************************************/
+struct unda22_player
+{
+   unda::Playback queue;
+   unda22_engine* engine = nullptr;
+   Event wake;
+   Event refill;
+   std::atomic<bool> closing{false};
+   std::atomic<bool> active{false};
+   std::atomic<uint32_t> generation{0};
+   std::atomic<HRESULT> error{S_OK};
+   std::atomic<uint64_t> late{0};
+   std::atomic<uint32_t> rate{0};
+   std::atomic<uint32_t> channels{0};
+   std::atomic<uint32_t> bits{0};
+   std::thread producer;
+   std::thread consumer;
+
+
+
+   /*******************************************************************************
+    ** Join while the borrowed handles and the ring are still valid.
+    ******************************************************************************/
+   ~unda22_player()
+   {
+      closing = true;
+      if(wake.handle)
+      {
+         SetEvent(wake.handle);
+      }
+      if(refill.handle)
+      {
+         SetEvent(refill.handle);
+      }
+      if(consumer.joinable())
+      {
+         consumer.join();
+      }
+      if(producer.joinable())
+      {
+         producer.join();
+      }
+      unda22_destroy(&engine);
+   }
+
+
+
+   /*******************************************************************************
+    ** Bound work to a two-second target. The producer never touches a device.
+    ******************************************************************************/
+   void produce() noexcept
+   {
+      using Clock = std::chrono::steady_clock;
+      std::array<float, 2048> samples{};
+      while(!closing.load())
+      {
+         if(queue.state() != UNDA22_PLAYING)
+         {
+            WaitForSingleObject(refill.handle, INFINITE);
+            continue;
+         }
+         if(queue.available() >= 96000)
+         {
+            WaitForSingleObject(refill.handle, 15);
+            continue;
+         }
+         const auto start = Clock::now();
+         if(unda22_render(engine, samples.data(), samples.size(), 1024) != UNDA22_OK || !queue.push(samples))
+         {
+            error = E_FAIL;
+            queue.lost();
+            SetEvent(wake.handle);
+         }
+         if(Clock::now() - start > std::chrono::microseconds(21333))
+         {
+            ++late;
+         }
+      }
+   }
+
+
+
+   /*******************************************************************************
+    ** Start with silence in the endpoint, leaving the first musical packet
+    ** untouched if activation fails. A route change always wins over a ready event.
+    ******************************************************************************/
+   HRESULT stream(Endpoint& audio, uint32_t attempt) noexcept
+   {
+      BYTE* data = nullptr;
+      HRESULT hr = audio.render->GetBuffer(audio.size, &data);
+      if(SUCCEEDED(hr))
+      {
+         hr = audio.render->ReleaseBuffer(audio.size, AUDCLNT_BUFFERFLAGS_SILENT);
+      }
+      if(SUCCEEDED(hr))
+      {
+         hr = audio.client->Start();
+      }
+      if(FAILED(hr))
+      {
+         return hr;
+      }
+      rate = audio.mix->nSamplesPerSec;
+      channels = audio.mix->nChannels;
+      bits = audio.mix->wBitsPerSample;
+      error = S_OK;
+      active = true;
+      const Priority priority;
+      const HANDLE events[]{audio.route->changed.handle, wake.handle, audio.ready.handle};
+      while(!closing.load() && generation.load() == attempt && queue.state() != UNDA22_DEVICE_LOST)
+      {
+         const auto event = WaitForMultipleObjects(3, events, FALSE, 1500);
+         if(event == WAIT_OBJECT_0 + 1)
+         {
+            continue;
+         }
+         if(event != WAIT_OBJECT_0 + 2)
+         {
+            return AUDCLNT_E_DEVICE_INVALIDATED;
+         }
+         if(queue.state() == UNDA22_PAUSED && queue.quiet())
+         {
+            // Let the short ramp already submitted to Windows reach the device.
+            UINT32 pending = 0;
+            hr = audio.client->GetCurrentPadding(&pending);
+            if(FAILED(hr) || !pending)
+            {
+               return hr;
+            }
+            continue;
+         }
+         hr = audio.submit(queue);
+         if(FAILED(hr))
+         {
+            return hr;
+         }
+      }
+      return S_OK;
+   }
+
+
+
+   /*******************************************************************************
+    ** Start every retry with a fresh endpoint. While disconnected wait for an
+    ** intentional play command. Do not retry against an unconfirmed destination.
+    ******************************************************************************/
+   void consume() noexcept
+   {
+      const auto init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+      while(!closing.load())
+      {
+         if(queue.state() != UNDA22_PLAYING)
+         {
+            WaitForSingleObject(wake.handle, INFINITE);
+            continue;
+         }
+         if(queue.available() < 8192)
+         {
+            WaitForSingleObject(wake.handle, 2);
+            continue;
+         }
+         const auto attempt = generation.load();
+         Endpoint audio;
+         auto hr = FAILED(init) ? init : audio.open();
+         if(SUCCEEDED(hr))
+         {
+            hr = stream(audio, attempt);
+         }
+         unda::finish_attempt(queue, error, hr);
+         active = false;
+      }
+      if(SUCCEEDED(init))
+      {
+         CoUninitialize();
+      }
+   }
+};
+
+
+
+extern "C"
+{
+/*******************************************************************************
+ ** Validate the ABI and transfer ownership only after both workers start.
+ ******************************************************************************/
+unda22_status unda22_player_create(uint32_t version, unda22_player** destination, uint64_t seed)
+{
+   if(!destination || *destination)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   if(version != UNDA22_PLAYER_ABI)
+   {
+      return UNDA22_INCOMPATIBLE_ABI;
+   }
+   try
+   {
+      auto player = std::make_unique<unda22_player>();
+      if(!player->wake.handle || !player->refill.handle)
+      {
+         return UNDA22_PLAYER_UNAVAILABLE;
+      }
+      const auto result = unda22_create(UNDA22_ABI_VERSION, &player->engine);
+      if(result != UNDA22_OK)
+      {
+         return result;
+      }
+      if(unda22_start(player->engine, seed) != UNDA22_OK)
+      {
+         return UNDA22_PLAYER_UNAVAILABLE;
+      }
+      player->producer = std::thread(&unda22_player::produce, player.get());
+      player->consumer = std::thread(&unda22_player::consume, player.get());
+      *destination = player.release();
+      return UNDA22_OK;
+   }
+   catch(const std::bad_alloc&)
+   {
+      return UNDA22_OUT_OF_MEMORY;
+   }
+   catch(...)
+   {
+      return UNDA22_PLAYER_UNAVAILABLE;
+   }
+}
+
+
+
+/*******************************************************************************
+ ** A transition from device loss to play is explicit and wakes the consumer.
+ ******************************************************************************/
+unda22_status unda22_player_play(unda22_player* player, uint32_t play)
+{
+   if(!player || play > 1)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   if(play)
+   {
+      player->error = S_OK;
+      player->queue.play();
+      SetEvent(player->refill.handle);
+   }
+   else
+   {
+      player->queue.pause();
+   }
+   SetEvent(player->wake.handle);
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
+ ** Reject nonfinite and out-of-range values before updating the ramp.
+ ******************************************************************************/
+unda22_status unda22_player_volume(unda22_player* player, float gain)
+{
+   if(!player || !std::isfinite(gain) || gain < 0 || gain > 1)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   player->queue.volume(gain);
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
+ ** Invalidate pending work even when resume follows immediately.
+ ******************************************************************************/
+unda22_status unda22_player_interrupt(unda22_player* player)
+{
+   if(!player)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   player->queue.lost();
+   ++player->generation;
+   SetEvent(player->wake.handle);
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
+ ** Publish source format and the active Windows mix separately.
+ ******************************************************************************/
+unda22_status unda22_player_query(const unda22_player* player, unda22_playback_info* output)
+{
+   if(!player || !output)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   const bool active = player->active.load();
+   const auto& queue = player->queue;
+   *output = {queue.position(), queue.underruns(), player->late.load(), queue.available(), queue.state(), UNDA22_SAMPLE_RATE,
+              active ? player->rate.load() : 0u, active ? player->channels.load() : 0u, active ? player->bits.load() : 0u,
+              player->error.load(), active ? 1u : 0u};
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
+ ** Dispose both workers and all device state in the allocating module.
+ ******************************************************************************/
+unda22_status unda22_player_destroy(unda22_player** owner)
+{
+   if(!owner)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   delete *owner;
+   *owner = nullptr;
+   return UNDA22_OK;
+}
+}

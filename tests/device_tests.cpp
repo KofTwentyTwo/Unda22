@@ -1,0 +1,212 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+#include "route.hpp"
+
+#include <audioclient.h>
+#include <cstring>
+#include <memory>
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string_view>
+#include <thread>
+
+namespace
+{
+/*******************************************************************************
+ ** Keep checks active in Release configurations.
+ ******************************************************************************/
+void check(bool condition, const char* message)
+{
+   if(!condition)
+   {
+      std::fprintf(stderr, "%s\n", message);
+      std::exit(EXIT_FAILURE);
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Query the externally observable state of the Windows host.
+ ******************************************************************************/
+unda22_playback_info snapshot(const unda22_player* player)
+{
+   unda22_playback_info result{};
+   check(unda22_player_query(player, &result) == UNDA22_OK, "Snapshot");
+   return result;
+}
+
+
+
+/*******************************************************************************
+ ** Wait a bounded time for play, pause or an actionable endpoint error.
+ ******************************************************************************/
+unda22_playback_info settle(unda22_player* player, bool running)
+{
+   for(int i = 0; i < 500; ++i)
+   {
+      const auto info = snapshot(player);
+      if((running && info.active && info.position > 0) || (!running && !info.active) || info.device_error)
+      {
+         return info;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+   }
+   return snapshot(player);
+}
+
+
+
+/*******************************************************************************
+ ** Never play audible audio in an automated test. The optional endpoint run
+ ** submits digital silence, while advancing the real synthesis and packet path.
+ ******************************************************************************/
+void endpoint(unda22_player* player)
+{
+   check(unda22_player_volume(player, 0) == UNDA22_OK, "Mute before play");
+   using Clock = std::chrono::steady_clock;
+   const auto requested = Clock::now();
+   check(unda22_player_play(player, 1) == UNDA22_OK, "Play");
+   const auto start = settle(player, true);
+   const auto startup = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - requested).count();
+   std::printf("mix %u Hz %u channels %u bits hr 0x%08x\n", start.mix_rate, start.mix_channels, start.mix_bits, static_cast<unsigned>(start.device_error));
+   check(start.active && start.mix_rate && start.mix_channels && start.mix_bits, "No endpoint");
+   std::this_thread::sleep_for(std::chrono::seconds(2));
+   const auto pause = Clock::now();
+   check(unda22_player_play(player, 0) == UNDA22_OK, "Pause");
+   const auto paused = settle(player, false);
+   const auto drain = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - pause).count();
+   std::printf("first submitted packet %lld ms, muted pause to idle %lld ms\n", startup, drain);
+   check(!paused.active && paused.state == UNDA22_PAUSED && paused.position > start.position + 72000, "Pause did not settle");
+   std::this_thread::sleep_for(std::chrono::milliseconds(80));
+   check(snapshot(player).position == paused.position, "Advanced during pause");
+   check(unda22_player_play(player, 1) == UNDA22_OK, "Restart");
+   check(settle(player, true).active, "Failed restart");
+   check(unda22_player_interrupt(player) == UNDA22_OK, "Suspend");
+   const auto lost = settle(player, false);
+   check(lost.state == UNDA22_DEVICE_LOST && !lost.active, "Unsafe automatic resume");
+   std::this_thread::sleep_for(std::chrono::milliseconds(120));
+   check(snapshot(player).position == lost.position, "Leaked to new route");
+   check(unda22_player_play(player, 1) == UNDA22_OK && settle(player, true).active, "Recovery");
+   std::this_thread::sleep_for(std::chrono::seconds(1));
+   const auto final = snapshot(player);
+   std::printf("frames %llu buffered %u underruns %llu late renders %llu\n", final.position, final.buffered_frames, final.underruns, final.late_renders);
+   check(final.position > lost.position && final.underruns == 0 && final.buffered_frames > 0, "Transport stalled");
+   check(final.active && final.source_rate == 48000 && final.device_error == 0, "Recovery format");
+   FILETIME created{}, exited{}, kernel{}, user{};
+   check(GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user) != 0, "Process CPU counters");
+   const auto ticks = [](FILETIME time)
+   { return (static_cast<uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime; };
+   const double seconds = std::chrono::duration<double>(Clock::now() - requested).count();
+   const double cpu = static_cast<double>(ticks(kernel) + ticks(user)) / (100000.0 * seconds * GetActiveProcessorCount(ALL_PROCESSOR_GROUPS));
+   std::printf("elapsed %.2f s, process CPU %.3f%% of machine\n", seconds, cpu);
+   char rate[16]{};
+   size_t needed = 0;
+   check(getenv_s(&needed, rate, sizeof(rate), "UNDA22_TEST_MIX_RATE") == 0, "Invalid expected mix");
+   if(needed)
+   {
+      char actual[16]{};
+      std::snprintf(actual, sizeof(actual), "%u", start.mix_rate);
+      check(std::string_view(rate) == actual && start.mix_rate == final.mix_rate, "Wrong endpoint for the requested test rate");
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Simulate a private route changing to speakers, a missing default, and
+ ** repeated removals. No OS default or physical device is changed.
+ ******************************************************************************/
+void routes()
+{
+   auto route = Microsoft::WRL::Make<unda::Route>();
+   check(route && route->changed.handle, "Route event");
+   constexpr wchar_t headphones[] = L"headphones";
+   route->id = static_cast<LPWSTR>(CoTaskMemAlloc(sizeof(headphones)));
+   check(route->id != nullptr, "Allocate fake endpoint ID");
+   std::memcpy(route->id, headphones, sizeof(headphones));
+   const auto changed = [&route]
+   { return WaitForSingleObject(route->changed.handle, 0) == WAIT_OBJECT_0; };
+   route->OnDeviceAdded(L"speakers");
+   route->OnDefaultDeviceChanged(eCapture, eMultimedia, nullptr);
+   route->OnDefaultDeviceChanged(eRender, eCommunications, L"speakers");
+   route->OnDefaultDeviceChanged(eRender, eMultimedia, headphones);
+   route->OnDeviceRemoved(L"speakers");
+   route->OnDeviceStateChanged(headphones, DEVICE_STATE_ACTIVE);
+   route->OnPropertyValueChanged(headphones, {});
+   check(!changed(), "Unrelated device interrupted playback");
+   route->OnDefaultDeviceChanged(eRender, eMultimedia, L"speakers");
+   check(changed(), "Fell back to speakers");
+   route->OnDefaultDeviceChanged(eRender, eMultimedia, nullptr);
+   check(changed(), "Missing default");
+   route->OnDeviceRemoved(headphones);
+   check(changed(), "Ignored removal");
+   route->OnDeviceStateChanged(headphones, DEVICE_STATE_DISABLED);
+   check(changed(), "Ignored disabled route");
+
+   auto queue = std::make_unique<unda::Playback>();
+   std::atomic<HRESULT> error{S_OK};
+   std::array<float, 512> frames{};
+   frames.fill(1);
+   check(queue->push(frames), "Buffer");
+   queue->volume(0.35f);
+   for(const HRESULT hr : {E_ACCESSDENIED, HRESULT_FROM_WIN32(ERROR_NOT_FOUND), AUDCLNT_E_DEVICE_INVALIDATED})
+   {
+      queue->play();
+      unda::finish_attempt(*queue, error, hr);
+      queue->pause();
+      check(error == hr && queue->state() == UNDA22_DEVICE_LOST, "Lost device error");
+      queue->commit(queue->prepare(frames));
+      check(queue->position() == 0 && frames.back() == 0, "Speaker fallback");
+   }
+   queue->play();
+   queue->commit(queue->prepare(frames));
+   check(queue->position() == 256 && frames.back() == 0.35f, "Retry changed the gain or transport");
+}
+}
+
+
+
+/*******************************************************************************
+ ** Default checks never open the device. Opt in to the physical endpoint run.
+ ******************************************************************************/
+int main(int argc, char** argv)
+try
+{
+   routes();
+   unda22_player* player = nullptr;
+   check(unda22_player_create(0, &player, 22) == UNDA22_INCOMPATIBLE_ABI, "Incompatible ABI");
+   check(unda22_player_create(UNDA22_PLAYER_ABI, nullptr, 22) == UNDA22_INVALID_ARGUMENT, "Missing destination");
+   check(unda22_player_destroy(nullptr) == UNDA22_INVALID_ARGUMENT, "Null owner");
+   check(unda22_player_query(nullptr, nullptr) == UNDA22_INVALID_ARGUMENT, "Null snapshot");
+   check(unda22_player_interrupt(nullptr) == UNDA22_INVALID_ARGUMENT, "Invalid suspend");
+   check(unda22_player_play(nullptr, 1) == UNDA22_INVALID_ARGUMENT, "Invalid player");
+   check(unda22_player_volume(nullptr, 1) == UNDA22_INVALID_ARGUMENT, "Invalid volume target");
+   check(unda22_player_create(UNDA22_PLAYER_ABI, &player, 22) == UNDA22_OK, "Create");
+   check(unda22_player_create(UNDA22_PLAYER_ABI, &player, 22) == UNDA22_INVALID_ARGUMENT, "Occupied slot");
+   check(unda22_player_query(player, nullptr) == UNDA22_INVALID_ARGUMENT, "Missing storage");
+   check(unda22_player_volume(player, NAN) == UNDA22_INVALID_ARGUMENT, "Non-finite gain");
+   check(unda22_player_volume(player, 1.1f) == UNDA22_INVALID_ARGUMENT, "Excess gain");
+   check(unda22_player_volume(player, -0.1f) == UNDA22_INVALID_ARGUMENT, "Negative gain");
+   check(unda22_player_play(player, 2) == UNDA22_INVALID_ARGUMENT, "Invalid boolean");
+   check(snapshot(player).state == UNDA22_PAUSED && snapshot(player).source_rate == 48000, "Unexpected startup");
+   check(unda22_player_interrupt(player) == UNDA22_OK && snapshot(player).state == UNDA22_DEVICE_LOST, "Require deliberate play");
+   if(argc == 2 && std::string_view(argv[1]) == "--muted-endpoint")
+   {
+      endpoint(player);
+   }
+   check(unda22_player_destroy(&player) == UNDA22_OK && !player, "Destroy");
+   check(unda22_player_destroy(&player) == UNDA22_OK, "Idempotent destruction");
+   std::puts("Windows player passed");
+}
+catch(const std::exception& error)
+{
+   std::fprintf(stderr, "%s\n", error.what());
+   return EXIT_FAILURE;
+}

@@ -8,7 +8,7 @@
 
 ## Install the build tools
 
-The native engine now renders a full Blue Hour performance without an audio endpoint. The desktop player and installer are still planned.
+The native engine renders Blue Hour offline and the Windows adapter plays the same performance through shared WASAPI. The desktop shell and installer are still in development.
 
 - Use Windows 11 x64 and Visual Studio 2026 or Build Tools with the MSVC v145 x64 toolset **14.52.37025**, Windows SDK **10.0.26100.0** and the bundled LLVM x64 tools (clang-format and clang-tidy, tested with **22.1.3**).
 - Install [Kitware CMake 4.2.3 for Windows x64](https://github.com/Kitware/CMake/releases/download/v4.2.3/cmake-4.2.3-windows-x86_64.zip). Verify the ZIP with `Get-FileHash -Algorithm SHA256` against the [upstream manifest](https://github.com/Kitware/CMake/releases/download/v4.2.3/cmake-4.2.3-SHA-256.txt). The expected digest is `eb4ebf5155dbb05436d675706b2a08189430df58904257ae5e91bcba4c86933c`. Extract it and put its `bin` directory on your session PATH.
@@ -39,6 +39,17 @@ The fast set exercises the DLL and CLI. The full workflow also checks formatting
 ```
 
 Keep `unda22_engine.dll` beside the executable. A successful check returns zero and a JSON object with `"passed":true`. The probe renders 257 stereo frames into memory, resets the engine and compares the second render. It produces no audible sound and opens no audio endpoint, window, network connection or model. See the [native interface decision](docs/adr/0001-native-engine.md) for the contract.
+
+## Test Windows playback
+
+The regular preset exercises simulated headphone removal, a missing device, repeated failures, explicit retry, volume ramps, empty queues, wraparound and source identity. It opens no audio device. The [Windows adapter](docs/adr/0002-windows-audio.md) has a separate hardware suite. It submits silent packets through the current multimedia endpoint at zero gain. It leaves system volume and routing unchanged.
+
+```powershell
+ctest --preset windows-x64 -R '^playback\.'
+ctest --preset windows-audio --output-junit endpoint.xml
+```
+
+The opt-in run reports the negotiated Windows mix, time to first submission, pause drain, process CPU, fill level, underruns and late renders. It fails on missing audio, a stalled transport, underruns or unsafe recovery. Set the environment variable `UNDA22_TEST_MIX_RATE` to `44100` or `48000` to require that mix on a lab machine. A device mismatch fails the test. Leave it unset to accept any negotiated rate.
 
 ## Render a listening study
 

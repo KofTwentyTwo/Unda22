@@ -45,8 +45,30 @@
          "name": "windows-x64",
          "configurePreset": "windows-x64",
          "configuration": "Release",
+         "filter": {
+            "exclude": {
+               "label": "^hardware$"
+            }
+         },
          "output": {
             "outputOnFailure": true
+         },
+         "execution": {
+            "noTestsAction": "error"
+         }
+      },
+      {
+         "name": "windows-audio",
+         "displayName": "Muted physical endpoint and recovery",
+         "configurePreset": "windows-x64",
+         "configuration": "Release",
+         "filter": {
+            "include": {
+               "label": "^hardware$"
+            }
+         },
+         "output": {
+            "verbosity": "verbose"
          },
          "execution": {
             "noTestsAction": "error"
