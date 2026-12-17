@@ -33,7 +33,7 @@ public sealed partial class MainWindow
 
 
    /// <summary>Keep the existing window, title bar, audio session and AppKit profile.</summary>
-   private void ShowOverlay(bool about)
+   private void ShowOverlay(bool about, Task<AudioDiscovery>? discovery = null)
    {
       if(_closed || _overlay is not null)
       {
@@ -41,7 +41,10 @@ public sealed partial class MainWindow
       }
       Activity.Info(about ? "About · Opening the credits." : "Startup · Showing the Blue Hour splash.");
       var view = new BlueHourOverlay(Program.Product, about ? 0 : _settings.SplashMilliseconds,
-         () => Model.Snapshot, OverlayVisible, Activity);
+         () => Model.Snapshot, OverlayVisible, Activity)
+      {
+         Discovery = discovery,
+      };
       _overlay = view;
       if(about)
       {

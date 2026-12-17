@@ -30,6 +30,11 @@ public sealed class PlayerSettings : ShellSettings
 
 
 
+   /// <summary>Restore the style inside the player. An explicit null keeps visuals off.</summary>
+   public PlayerScene? Visual { get; set; } = PlayerScene.BlueHour;
+
+
+
    /// <summary>Keep a first launch quiet.</summary>
    public double Volume { get; set; } = 20;
 
@@ -44,6 +49,10 @@ public sealed class PlayerSettings : ShellSettings
    public override void Sanitize()
    {
       base.Sanitize();
+      if(Visual is { } style && !Enum.IsDefined(style))
+      {
+         Visual = PlayerScene.BlueHour;
+      }
       if(!double.IsFinite(Volume) || Volume is < 0 or > 100)
       {
          Volume = 20;

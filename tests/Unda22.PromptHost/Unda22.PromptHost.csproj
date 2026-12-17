@@ -24,6 +24,7 @@
       <ProjectReference Include="../../src/Unda22.Graphics/Unda22.Graphics.csproj" />
       <Page Include="../../src/Unda22/BlueHourOverlay.xaml" Link="BlueHourOverlay.xaml" />
       <Compile Include="../../src/Unda22/BlueHourOverlay*.cs" Link="%(Filename)%(Extension)" />
+      <Compile Include="../../src/Unda22/AudioDiscovery.cs" Link="AudioDiscovery.cs" />
       <Compile Include="../../src/Unda22/OverlayScene.cs" Link="OverlayScene.cs" />
       <Compile Include="../../src/Unda22/PanelRenderer.cs" Link="PanelRenderer.cs" />
       <Compile Include="../../src/Unda22/ISwapChainPanelNative.cs" Link="ISwapChainPanelNative.cs" />
@@ -31,7 +32,6 @@
       <Page Include="../../src/Unda22/MainWindow.xaml" Link="MainWindow.xaml" />
       <Compile Include="../../src/Unda22/MainWindow.Layout.cs" Link="MainWindow.Layout.cs" />
       <Compile Include="../../src/Unda22/VisualPicker.cs" Link="VisualPicker.cs" />
-      <Compile Include="../../src/Unda22/PlayerScene.cs" Link="PlayerScene.cs" />
       <Compile Include="../../src/Unda22/PlayerSceneNames.cs" Link="PlayerSceneNames.cs" />
       <Using Include="Unda22.Core" />
       <AssemblyMetadata Include="UndaPublishDate" Value="2026-12-17" />

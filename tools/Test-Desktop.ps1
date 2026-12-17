@@ -48,7 +48,7 @@ try
    dotnet restore Unda22.slnx --locked-mode -p:Platform=x64
    dotnet build Unda22.slnx --no-restore -c Release -p:Platform=x64
    dotnet test tests/Unda22.Core.Tests -c Release --no-build --settings coverage.runsettings --collect 'XPlat Code Coverage' --logger 'trx;LogFileName=core.trx' --results-directory $run
-   Assert-UndaTestRun -Path "$run/core.trx" -Minimum 143
+   Assert-UndaTestRun -Path "$run/core.trx" -Minimum 147
    $files = @(Get-ChildItem -LiteralPath $run -Recurse -Filter 'coverage.cobertura.xml')
    # TRX copies the collector attachment into its own result tree. Accept identical bytes only.
    $digests = @($files | Get-FileHash -Algorithm SHA256 | Select-Object -ExpandProperty Hash -Unique)

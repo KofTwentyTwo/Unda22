@@ -32,9 +32,10 @@ public sealed partial class MainWindow
       SettingsButton.Flyout = SettingsMenu();
       PlayerRoot.ActualThemeChanged += OnThemeChanged;
       ApplyPlayerTheme();
+      Task<AudioDiscovery> discovery = AudioDiscovery.ScanAsync(Activity);
       if(_settings.ShowSplashScreen)
       {
-         ShowOverlay(about: false);
+         ShowOverlay(about: false, discovery);
       }
    }
 

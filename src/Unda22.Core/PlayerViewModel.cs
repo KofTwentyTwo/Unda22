@@ -26,6 +26,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
    public PlayerViewModel(ulong seed, double volume, uint sourceRate = 48000, IActivityLog? log = null)
       : this(() => NativePlayer.OpenAtRate(seed, sourceRate), volume, log)
    {
+      _activity?.DescribeSession(seed);
    }
 
 

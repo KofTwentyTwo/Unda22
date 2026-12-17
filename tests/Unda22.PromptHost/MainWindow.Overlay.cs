@@ -35,9 +35,9 @@ public sealed partial class MainWindow
          using var view = new BlueHourOverlay(Distribution.Identity("1.0.0-dev"), about ? 0 : 12000,
             () => info, () => true, NullActivityLog.Instance)
          {
-            Enumerate = (kind, _) => Task.FromResult(kind == DeviceClass.AudioRender
+            Discovery = AudioDiscovery.ScanAsync(NullActivityLog.Instance, (kind, _) => Task.FromResult(kind == DeviceClass.AudioRender
                ? new[] { "Studio headphones  ·  Default", "USB audio interface", "Display audio" }
-               : new[] { "Desktop microphone" }),
+               : new[] { "Desktop microphone" })),
          };
          bool closed = false;
          view.Dismissed += (_, _) => closed = true;
@@ -76,16 +76,48 @@ public sealed partial class MainWindow
 
 
 
+   private sealed class DeviceLog : IActivityLog
+   {
+      internal System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = new();
+      public string LogDirectory => "";
+      public string CurrentLogFilePath => "";
+
+
+
+      public void Info(string message) => Lines.Enqueue(message);
+
+
+
+      public void Warning(string message) => Lines.Enqueue(message);
+
+
+
+      public void Error(string message, Exception? exception = null) => Lines.Enqueue(message);
+   }
+
+
+
    private static async Task CheckDeviceNamesAsync()
    {
-      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
-      foreach(DeviceClass kind in new[] { DeviceClass.AudioRender, DeviceClass.AudioCapture })
+      var log = new DeviceLog();
+      AudioDiscovery scan = await AudioDiscovery.ScanAsync(log);
+      if(scan.Outputs is null || scan.Inputs is null || scan.Outputs.Concat(scan.Inputs).Any(string.IsNullOrWhiteSpace))
       {
-         string[] names = await BlueHourOverlay.ReadDevicesAsync(kind, timeout.Token);
-         if(names.Any(string.IsNullOrWhiteSpace))
-         {
-            throw new InvalidOperationException("Unexpected empty endpoint label.");
-         }
+         throw new InvalidOperationException("Unexpected endpoint discovery result.");
+      }
+      if(log.Lines.Count(line => line.StartsWith("Startup · Output ", StringComparison.Ordinal)) != scan.Outputs.Length ||
+         log.Lines.Count(line => line.StartsWith("Startup · Input ", StringComparison.Ordinal)) != scan.Inputs.Length ||
+         !log.Lines.Last().Contains(scan.Summary, StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("Missing device details in the local activity log.");
+      }
+      byte[] pcm = Convert.FromHexString("FEFF02000077010000B80B000800200016001800030000000100000000001000800000AA00389B71");
+      if(AudioDiscovery.DescribeFormat(pcm) is not "Configured 96000 Hz, 2 ch, 32-bit PCM (24 valid)" ||
+         AudioDiscovery.DescribeFormat(pcm.AsSpan(0, 22)) is not "Configured format unavailable" ||
+         AudioDiscovery.DescribeFormat([]) is not "Configured format unavailable" ||
+         AudioDiscovery.SafeName("USB\r\nMic\u2028Test") is not "USB  Mic Test" || AudioDiscovery.SafeName("  ") is not "Unnamed device")
+      {
+         throw new InvalidOperationException("Invalid endpoint format or unsafe device label.");
       }
    }
 
@@ -95,7 +127,7 @@ public sealed partial class MainWindow
    {
       using var view = new BlueHourOverlay(Distribution.Identity("1.0.0-dev"), 2000, () => default, () => true, NullActivityLog.Instance)
       {
-         Enumerate = (_, _) => Task.FromResult(Array.Empty<string>()),
+         Discovery = Task.FromResult(new AudioDiscovery([], [])),
       };
       Grid.SetRowSpan(view, 2);
       PlayerRoot.Children.Add(view);
@@ -115,8 +147,8 @@ public sealed partial class MainWindow
       var pending = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
       using var view = new BlueHourOverlay(Distribution.Identity("1.0.0-dev"), 1000, () => default, () => true, NullActivityLog.Instance)
       {
-         Enumerate = (kind, _) => skip ? pending.Task :
-            kind == DeviceClass.AudioRender ? Task.FromResult(Array.Empty<string>()) : throw new UnauthorizedAccessException(),
+         Discovery = AudioDiscovery.ScanAsync(NullActivityLog.Instance, (kind, _) => skip ? pending.Task :
+            kind == DeviceClass.AudioRender ? Task.FromResult(Array.Empty<string>()) : throw new UnauthorizedAccessException()),
       };
       int closed = 0;
       view.Dismissed += (_, _) => ++closed;

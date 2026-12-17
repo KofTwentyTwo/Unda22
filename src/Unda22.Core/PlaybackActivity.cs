@@ -17,6 +17,38 @@ internal sealed class PlaybackActivity(IActivityLog log)
    private double _reported;
    private long _settles;
    private bool _recovering;
+   private int _stream;
+   private long _nextBuffer;
+
+
+
+   /// <summary>Identify this local performance independently of the output stream.</summary>
+   internal void DescribeSession(ulong seed) =>
+      log.Info($"Music · Blue Hour · Flow · 120 BPM · F♯ minor · 4/4 · 8 bars per phrase · local synthesis · seed {seed}.");
+
+
+
+   private void ObserveStream(PlaybackInfo previous, PlaybackInfo info, long now)
+   {
+      bool opened = previous.Active == 0 && info.Active != 0;
+      if(opened)
+      {
+         ++_stream;
+         log.Info($"Stream {_stream} · Opened shared WASAPI output, event driven, 30 ms requested. Source {info.SourceRate} Hz, stereo 32-bit float.");
+      }
+      bool closed = previous.Active != 0 && info.Active == 0;
+      if(closed)
+      {
+         log.Info($"Stream {_stream} · Output closed at frame {info.Position}. Transport {info.State}.");
+      }
+      if(opened || closed || (info.Active != 0 && now >= _nextBuffer) || previous.Underruns < info.Underruns)
+      {
+         _nextBuffer = now + 30000;
+         double buffered = info.BufferedFrames * 1000.0 / info.SourceRate;
+         log.Info($"Buffer · Stream {_stream} · {info.BufferedFrames} source frames ({buffered:0.##} ms) queued, 2000 ms target. " +
+            $"Position {info.Position / (double)info.SourceRate:0.00} s · {info.LateRenders} late renders · {info.Underruns} underruns.");
+      }
+   }
 
 
 
@@ -52,6 +84,7 @@ internal sealed class PlaybackActivity(IActivityLog log)
       {
          log.Warning($"Audio · {info.LateRenders} late renders and {info.Underruns} underruns so far at frame {info.Position}.");
       }
+      ObserveStream(previous, info, now);
       ObserveScore(previous, info);
       if(volume != _gain)
       {
@@ -76,7 +109,8 @@ internal sealed class PlaybackActivity(IActivityLog log)
       ulong length = info.SourceRate == 96000 ? 1536000u : 768000u;
       if(info.Held != previous.Held || info.Position / length != previous.Position / length || (previous.Position == 0 && info.Position > 0))
       {
-         log.Info($"Score · Phrase {1 + info.Position / length}. {ListeningNotes.From(info).Now}.");
+         var notes = ListeningNotes.From(info);
+         log.Info($"Score · Phrase {1 + info.Position / length} · {notes.Now}. Next · {notes.Next}.");
       }
    }
 

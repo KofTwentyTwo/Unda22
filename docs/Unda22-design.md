@@ -137,7 +137,7 @@ The mastering engine anticipates transitions and controls spectral balance, kick
 
 ## Visuals on demand
 
-**Off, Ambient, Flow, Cinematic and Immersive** are independent of the music mode, with optional automatic synchronization. Audio only is the default. A scene on a chosen monitor joins the current passage. Controls disappear when idle. Stop rendering hidden surfaces. Give the listener independent controls to hold the visual environment and lock the camera.
+**Off, Ambient, Flow, Cinematic and Immersive** are independent of the music mode, with optional automatic synchronization. On first launch the in-player Blue Hour eclipse is selected. Remember Off or a selected style across launches. A scene on a chosen monitor joins the current passage. Controls disappear when idle. Stop rendering hidden surfaces. Give the listener independent controls to hold the visual environment and lock the camera.
 
 **All scene imagery is procedural GPU shader output.** Generate geometry, light, water, atmosphere, particles and motion in shaders. No source photos, prerecorded video, imported texture art or CPU-drawn backgrounds. Normal accessible player controls live outside the scene.
 

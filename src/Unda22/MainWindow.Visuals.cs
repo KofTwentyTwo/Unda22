@@ -20,7 +20,7 @@ public sealed partial class MainWindow
 
 
 
-   /// <summary>Attach a real swap chain only after the listener chooses this surface.</summary>
+   /// <summary>Prepare the panel now. Wait for the splash to finish before starting its swap chain.</summary>
    private void StartEmbedded(PlayerScene choice)
    {
       var panel = new SwapChainPanel { IsHitTestVisible = false };
@@ -92,7 +92,15 @@ public sealed partial class MainWindow
 
 
 
-   private Flyout CreatePicker() => VisualPicker.Create(() => (_activeVisual, _display), ChangeVisual);
+   private Flyout CreatePicker() => VisualPicker.Create(() => (_activeVisual, _display), (style, display) =>
+   {
+      ChangeVisual(style, display);
+      if(!_closed && _activeVisual == style && _settings.Visual != style)
+      {
+         _settings.Visual = style;
+         SavePreferences();
+      }
+   });
 
 
 

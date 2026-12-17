@@ -81,6 +81,10 @@ public sealed partial class MainWindow : Window, IDisposable
       _timer.Interval = TimeSpan.FromMilliseconds(200);
       _timer.Tick += OnTick;
       _timer.Start();
+      if(VisualsButton.IsEnabled && _settings.Visual is { } style)
+      {
+         ChangeVisual(style, null);
+      }
       DiscoverUpdates();
    }
 

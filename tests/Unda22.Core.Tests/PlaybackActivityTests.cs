@@ -33,6 +33,67 @@ public sealed class PlaybackActivityTests
 
 
    [Fact]
+   public void FirstLaunchShowsBlueHourAndRestoresOnlyTheVisualStyle()
+   {
+      System.Text.Json.Serialization.Metadata.JsonTypeInfo<PlayerSettings> settings = PlayerJsonContext.Default.PlayerSettings;
+      Assert.Equal(PlayerScene.BlueHour, new PlayerSettings().Visual);
+      Assert.Equal(PlayerScene.BlueHour, System.Text.Json.JsonSerializer.Deserialize("{}", settings)!.Visual);
+      foreach(PlayerScene? style in new PlayerScene?[] { null, PlayerScene.BlueHour, PlayerScene.Spectrum, PlayerScene.StereoVu })
+      {
+         var original = new PlayerSettings { Visual = style, ShowSplashScreen = false };
+         string json = System.Text.Json.JsonSerializer.Serialize(original, settings);
+         PlayerSettings restored = System.Text.Json.JsonSerializer.Deserialize(json, settings)!;
+         restored.Sanitize();
+         Assert.Equal(style, restored.Visual);
+         Assert.False(restored.ShowSplashScreen);
+      }
+      var invalid = new PlayerSettings { Visual = (PlayerScene)20 };
+      invalid.Sanitize();
+      Assert.Equal(PlayerScene.BlueHour, invalid.Visual);
+   }
+
+
+
+   [Fact]
+   public void OpeningTheRealPlayerDescribesItsSessionInSilence()
+   {
+      var log = new Journal();
+      using var model = new PlayerViewModel(98765, 20, 96000, log);
+      Assert.Equal(0u, model.Snapshot.Active);
+      Assert.Contains(log.Entries, line => line.Contains("seed 98765", StringComparison.Ordinal));
+      Assert.DoesNotContain(log.Entries, line => line.Contains("Opened shared", StringComparison.Ordinal));
+   }
+
+
+
+   [Theory]
+   [InlineData(48000u)]
+   [InlineData(96000u)]
+   public void ReportsStreamLifetimeAndRealQueueTime(uint rate)
+   {
+      var log = new Journal();
+      var activity = new PlaybackActivity(log);
+      activity.DescribeSession(123456UL);
+      var playing = new PlaybackInfo { SourceRate = rate, MixRate = 96000, MixChannels = 2, MixBits = 32, State = PlaybackState.Playing, Active = 1, Position = rate, BufferedFrames = rate / 2 };
+      activity.Observe(playing, 20, 100);
+      int start = log.Entries.Count;
+      activity.Observe(playing with { BufferedFrames = rate }, 20, 500);
+      Assert.Equal(start, log.Entries.Count);
+      activity.Observe(playing with { BufferedFrames = rate * 2, Position = rate * 31 }, 20, 30100);
+      activity.Observe(playing with { Active = 0, State = PlaybackState.Paused }, 20, 30200);
+      activity.Observe(playing, 20, 30300);
+      activity.Observe(playing with { Active = 0, State = PlaybackState.Lost }, 20, 30400);
+      string report = string.Join(Environment.NewLine, log.Entries);
+      foreach(string text in new[] { "Blue Hour", "Flow", "120 BPM", "F♯ minor", "123456", "Stream 1", "Stream 2",
+         "500 ms", "2000 ms", "30 ms requested", "closed", "Phrase 2", "Next", "underruns" })
+      {
+         Assert.Contains(text, report, StringComparison.Ordinal);
+      }
+   }
+
+
+
+   [Fact]
    public void ReportsChangesWithoutWritingEveryRefresh()
    {
       var log = new Journal();

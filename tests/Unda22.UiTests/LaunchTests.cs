@@ -26,8 +26,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
    {
       await RunPlayer(missing: null, async (start, window) =>
       {
-         Assert.Equal("Blue Hour", Find(window, "Performance").Name);
-         Assert.Equal("FLOW", Find(window, "Mode").Name);
+         CheckInitialVisual(window);
          Assert.Contains("96 kHz", Find(window, "Quality").Name, StringComparison.Ordinal);
          Assert.Equal("Ready", Find(window, "Status").Name);
          Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("CheckUpdates")));
@@ -183,6 +182,20 @@ public sealed class LaunchTests(ITestOutputHelper output)
       announcements.Expect(status);
       output.WriteLine("Live region - pause and output check");
       output.WriteLine("Media keys - restored after Play, released after waking from pause");
+   }
+
+
+
+   private static void CheckInitialVisual(Window window)
+   {
+      Assert.Equal("Blue Hour", Find(window, "Performance").Name);
+      Assert.Equal("FLOW", Find(window, "Mode").Name);
+      Button visual = Find(window, "Visuals").AsButton();
+      ExpectVisual(visual, "Blue Hour · In player");
+      using var automation = new UIA3Automation();
+      using var process = Application.Attach(window.Properties.ProcessId.Value);
+      Choose(process, automation, visual, "Off");
+      ExpectVisual(visual, null);
    }
 
 

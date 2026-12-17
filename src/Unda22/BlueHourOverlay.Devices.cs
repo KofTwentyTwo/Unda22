@@ -7,25 +7,13 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Windows.Devices.Enumeration;
 
 
 namespace Unda22;
 
 public sealed partial class BlueHourOverlay
 {
-   internal Func<DeviceClass, CancellationToken, Task<string[]>> Enumerate { get; init; } = ReadDevicesAsync;
-
-
-
-   /// <summary>Read endpoint metadata only. Never open a stream or persist endpoint names.</summary>
-   internal static async Task<string[]> ReadDevicesAsync(DeviceClass kind, CancellationToken token)
-   {
-      DeviceInformationCollection devices = await DeviceInformation.FindAllAsync(kind).AsTask(token);
-      return [.. devices.Where(device => device.IsEnabled).OrderByDescending(device => device.IsDefault)
-         .ThenBy(device => device.Name, StringComparer.CurrentCultureIgnoreCase)
-         .Select(device => device.Name + (device.IsDefault ? "  ·  Default" : ""))];
-   }
+   internal Task<AudioDiscovery>? Discovery { get; init; }
 
 
 
@@ -49,21 +37,14 @@ public sealed partial class BlueHourOverlay
          {
             Modules.Text = EngineName() + "  ·  Loading visuals…";
          }
-         _log.Info("Startup · Discovering audio outputs and inputs.");
-         using var scan = CancellationTokenSource.CreateLinkedTokenSource(token);
-         scan.CancelAfter(Math.Min(1500, _duration / 2));
-         Task<string[]?> outputs = FindAsync(DeviceClass.AudioRender, scan.Token);
-         Task<string[]?> inputs = FindAsync(DeviceClass.AudioCapture, scan.Token);
+         Task<AudioDiscovery> scan = Discovery ?? AudioDiscovery.ScanAsync(_log);
          await Task.Delay(Math.Min(350, _duration / 5), token);
          Stage.Text = "FINDING AUDIO DEVICES";
-         string[]? render = await outputs;
+         AudioDiscovery devices = await scan.WaitAsync(token);
          token.ThrowIfCancellationRequested();
-         AppendDevices("OUT", render);
-         string[]? capture = await inputs;
-         token.ThrowIfCancellationRequested();
-         AppendDevices("IN", capture);
-         Stage.Text = $"{Describe(render, "OUTPUT")}   ·   {Describe(capture, "INPUT")}";
-         _log.Info($"Startup · {Stage.Text}.");
+         AppendDevices("OUT", devices.Outputs);
+         AppendDevices("IN", devices.Inputs);
+         Stage.Text = devices.Summary;
          await ScrollDevicesAsync(token);
          await elapsed;
       }
@@ -80,29 +61,6 @@ public sealed partial class BlueHourOverlay
          Dispose();
       }
    }
-
-
-
-   private async Task<string[]?> FindAsync(DeviceClass kind, CancellationToken token)
-   {
-      try
-      {
-         return await Enumerate(kind, token).WaitAsync(token);
-      }
-      catch(Exception)
-      {
-         if(!_closed)
-         {
-            _log.Warning($"Startup · {kind} discovery failed or timed out.");
-         }
-         return null;
-      }
-   }
-
-
-
-   private static string Describe(string[]? devices, string label) =>
-      devices is null ? label + " SCAN UNAVAILABLE" : $"{devices.Length} {label}{(devices.Length == 1 ? "" : "S")}";
 
 
 
