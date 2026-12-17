@@ -13,7 +13,7 @@ and the Windows SDK. The build uses the private .NET SDK specified by global.jso
 pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Alpha.ps1
 #>
 [CmdletBinding()]
-param()
+param([scriptblock]$Action, [switch]$SdkOnly)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -51,19 +51,21 @@ try
 {
    $cmake = 'cmake-4.2.3-windows-x86_64'
    $media = 'ffmpeg-9.1-essentials_build'
-   Expand-AlphaTool -Name $cmake -Destination $tools `
-      -Uri "https://github.com/Kitware/CMake/releases/download/v4.2.3/$cmake.zip" `
-      -Sha256 'EB4EBF5155DBB05436D675706B2A08189430DF58904257AE5E91BCBA4C86933C'
-   Expand-AlphaTool -Name $media -Destination $tools `
-      -Uri "https://github.com/GyanD/codexffmpeg/releases/download/9.1/$media.zip" `
-      -Sha256 'B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD'
-   Expand-AlphaTool -Name Pester -Destination "$tools/modules/Pester/5.7.1" `
-      -Uri 'https://www.powershellgallery.com/api/v2/package/Pester/5.7.1' `
-      -Sha256 '4A27904C6814A5FBE4758F8E49861F6A1994AEE77B71165A5C43C0371BA6C580'
-   Expand-AlphaTool -Name PSScriptAnalyzer -Destination "$tools/modules/PSScriptAnalyzer/1.25.0" `
-      -Uri 'https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/1.25.0' `
-      -Sha256 '14E634C828EB98EFB9F40B2918BA90F139ED5ECCDF663A2A747736D996995D60'
-
+   if(!$SdkOnly)
+   {
+      Expand-AlphaTool -Name $cmake -Destination $tools `
+         -Uri "https://github.com/Kitware/CMake/releases/download/v4.2.3/$cmake.zip" `
+         -Sha256 'EB4EBF5155DBB05436D675706B2A08189430DF58904257AE5E91BCBA4C86933C'
+      Expand-AlphaTool -Name $media -Destination $tools `
+         -Uri "https://github.com/GyanD/codexffmpeg/releases/download/9.1/$media.zip" `
+         -Sha256 'B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD'
+      Expand-AlphaTool -Name Pester -Destination "$tools/modules/Pester/5.7.1" `
+         -Uri 'https://www.powershellgallery.com/api/v2/package/Pester/5.7.1' `
+         -Sha256 '4A27904C6814A5FBE4758F8E49861F6A1994AEE77B71165A5C43C0371BA6C580'
+      Expand-AlphaTool -Name PSScriptAnalyzer -Destination "$tools/modules/PSScriptAnalyzer/1.25.0" `
+         -Uri 'https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/1.25.0' `
+         -Sha256 '14E634C828EB98EFB9F40B2918BA90F139ED5ECCDF663A2A747736D996995D60'
+   }
    Expand-AlphaTool -Name dotnet -Destination "$tools/dotnet" `
       -Uri 'https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-win-x64.zip' `
       -Sha256 'F398979A9CAC2DBA760771C4E01F16E431DCD6BCFB2213E3E8F5B3D354095CC0'
@@ -72,7 +74,8 @@ try
    $env:CI = 'true'
    $env:PATH = "$tools\$cmake\bin;$tools\$media\bin;$env:DOTNET_ROOT;$previousPath"
    $env:PSModulePath = "$tools\modules;$PSHOME\Modules"
-   pwsh -NoProfile -NonInteractive -File "$PSScriptRoot/Test-Windows.ps1"
+   if($Action) { & $Action }
+   else { pwsh -NoProfile -NonInteractive -File "$PSScriptRoot/Test-Windows.ps1" }
 }
 finally
 {

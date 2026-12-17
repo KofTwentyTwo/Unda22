@@ -1,0 +1,17 @@
+# Copyright (c) 2026 James Maes (KofTwentyTwo)
+# SPDX-License-Identifier: MIT
+name: Release Windows
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/release-windows.yaml@8d04c686234ea7181b64c147df37f8ab84e76136
+    secrets:
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}

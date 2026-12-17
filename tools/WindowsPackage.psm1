@@ -30,6 +30,14 @@ function Get-UndaMsiVersion
    }
    if($Release.Channel -ceq 'stable') { return "$core.0" }
 
+   if($Release.Channel -ceq 'nightly')
+   {
+      $date = [datetime]::ParseExact($suffix.Substring(8), 'yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
+      $day = ($date - [datetime]::new(2000, 1, 1)).Days
+      if($day -lt 0 -or $day -gt 65535) { throw 'Invalid nightly MSI version.' }
+      return "$($numeric.Major).$($numeric.Minor).$day.0"
+   }
+
    if($numeric.Build -gt 64 -or $suffix -cnotmatch '\A(alpha|beta|rc)\.(?:(0)\.)?([1-9][0-9]{0,2})\z')
    {
       throw 'Unsupported dev MSI version. Use patch 0 through 64 and alpha, beta or rc with .0.N or .N.'

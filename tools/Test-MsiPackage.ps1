@@ -116,7 +116,11 @@ function Assert-InstallerIdentity
       RustAppVersion        = $Product.Version
       ProductLanguage       = '1033'
       # Velopack 1.2.161 uses UUIDv5 in the OID namespace with "<packId>:UpgradeCode".
-      UpgradeCode           = $Product.Channel -ceq 'dev' ? '{24519B28-6524-5C31-91FC-013B7AA1F053}' : '{B490E715-B121-5179-8062-79E9A0A725AC}'
+      UpgradeCode           = @{
+         dev     = '{24519B28-6524-5C31-91FC-013B7AA1F053}'
+         stable  = '{B490E715-B121-5179-8062-79E9A0A725AC}'
+         nightly = '{9A34BF27-5A13-5609-8083-D5C1D845A590}'
+      }[$Product.Channel]
    }
    foreach($key in $identity.Keys)
    {

@@ -22,6 +22,8 @@ public sealed partial class MainWindow
    private UpdatePreferences? _updatePreferences;
    private ContentDialog? _updateOptions;
    private CancellationTokenSource? _startupCheck;
+   private TaskCompletionSource<bool>? _installOnQuit;
+   private Task _automaticCheck = Task.CompletedTask;
 
 
 
@@ -47,7 +49,8 @@ public sealed partial class MainWindow
             _updatePreferences = CreateUpdatePreferences();
             _updatesItem.Visibility = _automaticItem.Visibility = Visibility.Visible;
             _tray?.EnableUpdates(CheckUpdatesAsync);
-            await CheckQuietlyAsync(_updatePreferences);
+            _automaticCheck = CheckQuietlyAsync(_updatePreferences);
+            await _automaticCheck;
          }
       }
       catch(Exception)
@@ -58,7 +61,7 @@ public sealed partial class MainWindow
 
 
 
-   /// <summary>Advertise a newer version without activating the player or opening a dialog.</summary>
+   /// <summary>Hold the verified download until an intentional Quit. A tray dismissal leaves playback alone.</summary>
    private async Task CheckQuietlyAsync(UpdatePreferences access)
    {
       using var cancellation = new CancellationTokenSource();
@@ -67,14 +70,28 @@ public sealed partial class MainWindow
       {
          using var feed = new UpdateFeed();
          Activity.Info(_settings.CheckForUpdatesOnStartup ? "Updates · Evaluating startup check." : "Updates · Automatic checks disabled.");
-         string? version = await access.CheckAtStartupAsync(_updates, feed, Activity, cancellation.Token);
-         if(!_closed && !cancellation.IsCancellationRequested && version is not null)
+         Task<bool> WaitForQuit(string version)
          {
+            cancellation.Token.ThrowIfCancellationRequested();
+            _installOnQuit = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Activity.Info($"Updates · {version} verified. Waiting for Quit.");
             ShowUpdateNotice(version);
+            return _installOnQuit.Task.WaitAsync(cancellation.Token);
          }
+         await access.CheckAtStartupAsync(_updates, feed, Activity, cancellation.Token, WaitForQuit,
+            asset => LaunchUpdate(asset, restart: false));
+      }
+      catch(OperationCanceledException) when(cancellation.IsCancellationRequested)
+      {
+         Activity.Info("Updates · Automatic installation canceled.");
+      }
+      catch(Exception)
+      {
+         Activity.Warning("Updates · Automatic update unavailable. The installed version is unchanged.");
       }
       finally
       {
+         _installOnQuit = null;
          _startupCheck = null;
       }
    }
@@ -83,11 +100,11 @@ public sealed partial class MainWindow
 
    private void ShowUpdateNotice(string? version)
    {
-      _updatesItem.Text = version is null ? "Check for updates…" : $"Review update to {version}…";
+      _updatesItem.Text = version is null ? "Check for updates…" : $"Install {version} now…";
       Gear.Glyph = version is null ? "\uE713" : "\uE896";
       AutomationProperties.SetName(SettingsButton, version is null ? "Settings" : "Settings, update available");
       Explain(SettingsButton, version is null ? "Personalize the player, read the listening guide or get help." :
-         $"Unda22 {version} is available. Review the update in Settings.");
+         $"Unda22 {version} is available. It will install when you quit.");
    }
 
 
@@ -120,7 +137,7 @@ public sealed partial class MainWindow
          using var feed = new UpdateFeed();
          async Task<UpdateResult> RunAsync(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken ct)
          {
-            var service = new UpdateSession(_updates, feed, Activity, confirm, LaunchUpdate);
+            var service = new UpdateSession(_updates, feed, Activity, confirm, asset => LaunchUpdate(asset, restart: true));
             if((await service.CheckAsync(ct)).IsUpdateAvailable)
             {
                await service.DownloadAndApplyAsync(new Progress<int>(prompt.ReportDownload), ct);
@@ -194,11 +211,11 @@ public sealed partial class MainWindow
 
 
    /// <summary>Velopack waits for our normal settings save and audio shutdown before it replaces the player.</summary>
-   private static void LaunchUpdate(VelopackAsset asset)
+   private static void LaunchUpdate(VelopackAsset asset, bool restart)
    {
       IVelopackLocator locator = VelopackLocator.Current;
       var source = new SimpleFileSource(new DirectoryInfo(locator.PackagesDir!));
       var manager = new UpdateManager(source, locator: locator);
-      manager.WaitExitThenApplyUpdates(asset, silent: false, restart: true);
+      manager.WaitExitThenApplyUpdates(asset, silent: !restart, restart: restart);
    }
 }

@@ -11,13 +11,17 @@ using Velopack;
 
 namespace Unda22.Core;
 
-/// <summary>One public AppKit check. Only foreground sessions have the callbacks needed to apply an offer.</summary>
+/// <summary>One public AppKit check. The caller controls the verified handoff.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class UpdateSession(InstalledUpdates? installed, UpdateFeed feed, IActivityLog log,
    Func<UpdateOffer, UpdateStep, Task<bool>>? confirm = null, Action<VelopackAsset>? launch = null) : IUpdateService
 {
    private const string Unavailable = "Unda22 couldn’t verify the update.";
    private UpdateOffer? _offer;
+
+
+
+   internal UpdateOffer? Offer => _offer;
 
 
 

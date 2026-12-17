@@ -14,7 +14,7 @@ param(
    [Parameter(Mandatory)] [string]$PortableArchive,
    [Parameter(Mandatory)] [string]$FullPackage,
    [Parameter(Mandatory)] [string]$Version,
-   [ValidateSet('Unda22', 'Unda22.dev')] [string]$PackageId = 'Unda22'
+   [ValidateSet('Unda22', 'Unda22.dev', 'Unda22.nightly')] [string]$PackageId = 'Unda22'
 )
 
 Set-StrictMode -Version Latest
@@ -50,7 +50,7 @@ foreach($file in $files | Where-Object Extension -In '.exe', '.dll')
 $expectedProduct = @{
    id      = $PackageId
    version = $Version
-   channel = $PackageId -ceq 'Unda22.dev' ? 'dev' : 'stable'
+   channel = $PackageId -ceq 'Unda22' ? 'stable' : $PackageId.Substring(7)
    rid     = 'win-x64'
    mainExe = 'Unda22.exe'
 }
@@ -94,7 +94,7 @@ foreach($specification in @(@{ path = $PortableArchive; prefix = 'current/' }, @
    $archive = [IO.Compression.ZipFile]::OpenRead((Get-Item -LiteralPath $specification.path).FullName)
    try
    {
-      $title = $PackageId -ceq 'Unda22.dev' ? 'Unda22 Dev' : 'Unda22'
+      $title = $PackageId -ceq 'Unda22.nightly' ? 'Unda22 Nightly' : ($PackageId -ceq 'Unda22.dev' ? 'Unda22 Dev' : 'Unda22')
       $extras = if($specification.prefix -ceq 'current/')
       {
          @('.portable', "$title.exe", 'Update.exe', 'current/sq.version')

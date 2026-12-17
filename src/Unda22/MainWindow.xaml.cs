@@ -334,10 +334,26 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
    /// <summary>Distinguish an intentional exit from ordinary window dismissal.</summary>
-   private void Quit()
+   private void Quit() => _ = QuitAsync();
+
+
+
+   private async Task QuitAsync()
    {
+      if(_quitting)
+      {
+         return;
+      }
       _quitting = true;
-      Close();
+      if(_startupCheck is { IsCancellationRequested: false } pending && _installOnQuit?.TrySetResult(true) == true)
+      {
+         pending.CancelAfter(TimeSpan.FromSeconds(6));
+         await _automaticCheck;
+      }
+      if(!_closed)
+      {
+         Close();
+      }
    }
 
 
