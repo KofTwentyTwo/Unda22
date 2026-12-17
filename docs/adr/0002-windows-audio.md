@@ -20,6 +20,6 @@ The selected device ID stays private to the adapter. Player ABI 4 separates a de
 
 ## Verification
 
-Run the [headless and hardware suites](../../README.md#test-windows-playback). Simulated callbacks exercise default changes and device removal without changing system settings. A physical test measures time from a command to an observed packet or idle state, including polling at 10 ms intervals. These measurements exclude acoustic latency. Short process CPU and buffer measurements help diagnose regressions. They cannot establish workday stability.
+Run the [headless and hardware suites](../../BUILDING.md#test-windows-playback). Simulated callbacks exercise default changes and device removal without changing system settings. A physical test measures time from a command to an observed packet or idle state, including polling at 10 ms intervals. These measurements exclude acoustic latency. Short process CPU and buffer measurements help diagnose regressions. They cannot establish workday stability.
 
 For each real device record Windows build, mix rate, output type and power mode. Verify wired, USB and Bluetooth removal, a call, changing the output format, sleep and wake. For each interruption record whether audio stopped, whether the route changed silently, the submitted frame count before and after, and whether intentional Play retained the volume and groove. Include separate runs at 44.1 and 48 kHz while compiling. Keep untested combinations open in the project.
