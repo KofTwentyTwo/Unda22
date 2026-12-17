@@ -6,8 +6,8 @@
 #ifndef UNDA22_PERFORMANCE_HPP
 #define UNDA22_PERFORMANCE_HPP
 
-#include "arrangement.hpp"
 #include "ensemble.hpp"
+#include "groove.hpp"
 
 namespace unda
 {
@@ -15,6 +15,7 @@ namespace unda
  ** One session owns all musical state, voices, timing, echoes and room.
  ** Event offsets divide requests into spans without per-sample clock work.
  ******************************************************************************/
+template <int Scale>
 class Performance
 {
  public:
@@ -23,6 +24,18 @@ class Performance
     ******************************************************************************/
    explicit Performance(uint64_t seed) noexcept : clock_(seed), plan_(seed)
    {
+   }
+
+
+
+   /*******************************************************************************
+    ** The first unrendered bar downbeat at 120 BPM is the boundary.
+    ******************************************************************************/
+   uint64_t direct(uint32_t action) noexcept
+   {
+      constexpr uint64_t duration = 2ULL * UNDA22_SAMPLE_RATE * Scale;
+      plan_.request(action);
+      return std::max(uint64_t{1}, (clock_.position() + duration - 1) / duration) * duration;
    }
 
 
@@ -43,11 +56,33 @@ class Performance
       mix(output, frames - rendered);
    }
 
+
+
+   /*******************************************************************************
+    ** Pack only the last started pulse into four bytes. The music is unchanged.
+    ** From low to high the fields are bass root, pluck, lead and quantized energy.
+    ******************************************************************************/
+   uint32_t event() const noexcept
+   {
+      return event_;
+   }
+
+
+
+   /*******************************************************************************
+    ** Describe the phrase being rendered, independent of audio packet size.
+    ******************************************************************************/
+   uint64_t cue() const noexcept
+   {
+      return plan_.cue();
+   }
+
  private:
-   Transport clock_;
-   Arrangement plan_;
+   uint32_t event_ = 0;
+   Transport<Scale> clock_;
+   PhraseControl plan_;
    Bar bar_;
-   Ensemble ensemble_;
+   Ensemble<Scale> ensemble_;
 
 
 
@@ -63,12 +98,13 @@ class Performance
          bar_ = plan_.next();
       }
       ensemble_.start(pulse, bar_);
+      event_ = static_cast<uint32_t>(bar_.chord.bass) | (static_cast<uint32_t>(bar_.pluck[step]) << 8) | (static_cast<uint32_t>(bar_.lead[step]) << 16) | (static_cast<uint32_t>(std::clamp(bar_.energy, 0.0f, 1.0f) * 255.0f) << 24);
    }
 
 
 
    /*******************************************************************************
-    ** Both hosts receive exactly the same 48 kHz stereo master.
+    ** Both hosts receive the stereo master at the requested synthesis rate.
     ******************************************************************************/
    void mix(float*& output, uint32_t frames) noexcept
    {

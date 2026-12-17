@@ -30,6 +30,134 @@ void check(bool passed, const char* expression, int line)
 
 
 /*******************************************************************************
+ ** Compare the two actual clocks at every sixteenth, including a queued hold.
+ ** A second high-rate pass uses uneven packets to check reset and determinism.
+ ******************************************************************************/
+void reference_rate()
+{
+   unda22_engine* normal = nullptr;
+   unda22_engine* high = nullptr;
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &normal) == UNDA22_OK);
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &high) == UNDA22_OK);
+   CHECK(unda22_start_rate(nullptr, 22, {96000}) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_start_rate(high, 22, {44100}) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_cue(nullptr) == 0);
+   CHECK(unda22_cue(normal) == 0);
+   CHECK(unda22_start(normal, 22) == UNDA22_OK);
+   CHECK(unda22_start_rate(high, 22, {96000}) == UNDA22_OK);
+   std::array<float, 12000> low{};
+   std::array<float, 24000> full{};
+   std::array<float, 24000> start{};
+   double energy = 0;
+   double standard = 0;
+   double difference = 0;
+   for(int tick = 0; tick < 132; ++tick)
+   {
+      CHECK(unda22_render(normal, low.data(), low.size(), 6000) == UNDA22_OK);
+      CHECK(unda22_render(high, full.data(), full.size(), 12000) == UNDA22_OK);
+      CHECK(unda22_event(normal) == unda22_event(high));
+      CHECK(unda22_cue(normal) == unda22_cue(high));
+      CHECK(unda22_cue(normal) == (tick < 16 ? 0x20195a5720175a23ULL : 0));
+      if(tick == 0)
+      {
+         start = full;
+         uint64_t a = 0;
+         uint64_t b = 0;
+         CHECK(unda22_direct(normal, UNDA22_HOLD, &a) == UNDA22_OK);
+         CHECK(unda22_direct(high, UNDA22_HOLD, &b) == UNDA22_OK);
+         CHECK(a == 96000 && b == 192000);
+      }
+      for(size_t i = 0; i < full.size(); ++i)
+      {
+         const double sample = full[i];
+         CHECK(std::isfinite(sample) && std::abs(sample) < 0.90);
+         CHECK(i < 2 || std::abs(sample - full[i - 2]) < 0.35);
+         energy += sample * sample;
+         if(i % 4 < 2)
+         {
+            const double other = low[i / 4 * 2 + i % 2];
+            standard += other * other;
+            difference += (other - sample) * (other - sample);
+         }
+      }
+   }
+   CHECK(standard > 1 && energy / standard > 1.6 && energy / standard < 2.4);
+   CHECK(difference > 0.00001 && difference < 0.18 * standard);
+   CHECK(unda22_reset(high) == UNDA22_OK);
+   CHECK(unda22_render(high, full.data(), full.size(), 511) == UNDA22_OK);
+   CHECK(unda22_render(high, full.data() + 1022, full.size() - 1022, 11489) == UNDA22_OK);
+   CHECK(full == start);
+   CHECK(unda22_cue(high) == 0x20195a5720175a23ULL);
+   CHECK(unda22_destroy(&normal) == UNDA22_OK);
+   CHECK(unda22_destroy(&high) == UNDA22_OK);
+}
+
+
+
+/*******************************************************************************
+ ** Compare actual stereo samples from the same take. Commands midway through
+ ** a bar must preserve its tail, then diverge audibly within the next beat.
+ ******************************************************************************/
+void audible_directions(uint32_t rate, uint64_t seed)
+{
+   std::array<unda22_engine*, 3> takes{};
+   constexpr std::array actions{UNDA22_CONTINUE, UNDA22_HOLD, UNDA22_MOVE};
+   std::array<std::array<float, 2048>, 3> samples{};
+   std::array<double, 3> power{};
+   std::array<double, 3> difference{};
+   std::array<std::array<float, 2>, 3> previous{};
+   const uint32_t boundary = 2 * rate;
+   for(auto& engine : takes)
+   {
+      CHECK(unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK);
+      CHECK(unda22_start_rate(engine, seed, {rate}) == UNDA22_OK);
+   }
+   for(uint32_t frame = 0; frame < boundary + rate / 2;)
+   {
+      const auto end = frame < rate ? rate : (frame < boundary ? boundary : boundary + rate / 2);
+      const auto count = std::min(1024u, end - frame);
+      for(size_t i = 0; i < takes.size(); ++i)
+      {
+         if(frame == rate && i)
+         {
+            uint64_t scheduled = 0;
+            CHECK(unda22_direct(takes[i], actions[i], &scheduled) == UNDA22_OK && scheduled == boundary);
+         }
+         CHECK(unda22_render(takes[i], samples[i].data(), samples[i].size(), count) == UNDA22_OK);
+      }
+      for(size_t sample = 0; sample < 2ULL * count; ++sample)
+      {
+         for(size_t i = 0; i < takes.size(); ++i)
+         {
+            const double value = samples[i][sample];
+            auto& last = previous[i][sample % 2];
+            CHECK(std::isfinite(value) && std::abs(value) < 0.9 && std::abs(value - last) < 0.35);
+            last = static_cast<float>(value);
+            const double delta = value - samples[(i + 1) % takes.size()][sample];
+            if(frame < boundary)
+            {
+               CHECK(delta == 0);
+            }
+            else
+            {
+               power[i] += value * value;
+               difference[i] += delta * delta;
+            }
+         }
+      }
+      frame += count;
+   }
+   for(size_t i = 0; i < takes.size(); ++i)
+   {
+      CHECK(power[i] > 0.5 * power[0] && power[i] < 2 * power[0]);
+      CHECK(difference[i] > 0.01 * power[0]);
+      CHECK(unda22_destroy(&takes[i]) == UNDA22_OK);
+   }
+}
+
+
+
+/*******************************************************************************
  ** An invalid call must preserve every caller buffer and the live handle.
  ******************************************************************************/
 void lifetime_and_errors()
@@ -127,8 +255,17 @@ void play_music()
    static std::array<float, frames * 2ULL> split;
    unda22_engine* engine = nullptr;
    CHECK(unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK);
+   CHECK(unda22_event(nullptr) == 0 && unda22_event(engine) == 0);
+   uint64_t boundary = 0;
+   CHECK(unda22_direct(nullptr, UNDA22_HOLD, &boundary) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_direct(engine, UNDA22_HOLD, &boundary) == UNDA22_INVALID_ARGUMENT);
    CHECK(unda22_start(engine, 22) == UNDA22_OK);
+   CHECK(unda22_direct(engine, 97, &boundary) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_direct(engine, UNDA22_HOLD, nullptr) == UNDA22_INVALID_ARGUMENT);
+   CHECK(unda22_direct(engine, UNDA22_HOLD, &boundary) == UNDA22_OK && boundary == 96000);
+   CHECK(unda22_direct(engine, UNDA22_FLOW, &boundary) == UNDA22_OK && boundary == 96000);
    CHECK(unda22_render(engine, full.data(), full.size(), frames) == UNDA22_OK);
+   CHECK(unda22_event(engine) != 0);
    CHECK(unda22_reset(engine) == UNDA22_OK);
    for(uint32_t offset = 0; offset < frames;)
    {
@@ -137,6 +274,7 @@ void play_music()
       offset += count;
    }
    CHECK(full == split);
+   CHECK(unda22_direct(engine, UNDA22_MOVE, &boundary) == UNDA22_OK && boundary == 864000);
    float peak = 0;
    for(auto sample : full)
    {
@@ -184,6 +322,9 @@ void play_music()
  ******************************************************************************/
 int main()
 {
+   audible_directions(48000, 22);
+   audible_directions(96000, 712);
+   reference_rate();
    lifetime_and_errors();
    continuous_and_independent();
    play_music();

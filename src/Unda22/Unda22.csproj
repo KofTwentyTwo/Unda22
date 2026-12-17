@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <!-- The WinUI 3 shell: views, dialogs, and startup plumbing only; everything testable
+        lives in Unda22.Core. Unpackaged and self-contained: the shape Velopack ships. -->
+   <PropertyGroup>
+      <OutputType>WinExe</OutputType>
+      <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+      <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+      <RootNamespace>Unda22</RootNamespace>
+      <ApplicationManifest>app.manifest</ApplicationManifest>
+      <ApplicationIcon>Assets\Brand\app.ico</ApplicationIcon>
+      <Platforms>x64</Platforms>
+      <PlatformTarget>x64</PlatformTarget>
+      <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+      <SelfContained>true</SelfContained>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+      <UseWinUI>true</UseWinUI>
+      <WindowsPackageType>None</WindowsPackageType>
+      <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+      <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <Content Include="Assets\Brand\app-icon.svg" CopyToOutputDirectory="PreserveNewest" />
+      <Content Include="Assets\Brand\app.ico" CopyToOutputDirectory="PreserveNewest" />
+      <Manifest Include="$(ApplicationManifest)" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <PackageReference Include="KofTwentyTwo.AppKit.Updates" />
+      <PackageReference Include="KofTwentyTwo.AppKit.WinUI" />
+      <PackageReference Include="H.NotifyIcon.WinUI" />
+      <PackageReference Include="Microsoft.Win32.SystemEvents" />
+      <PackageReference Include="Microsoft.WindowsAppSDK" />
+      <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\Unda22.Core\Unda22.Core.csproj" />
+      <ProjectReference Include="..\Unda22.Graphics\Unda22.Graphics.csproj" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <Using Include="Unda22.Core" />
+      <AssemblyMetadata Include="UndaPublishDate" Value="$(UndaPublishDate)" Condition="'$(UndaPublishDate)' != ''" />
+   </ItemGroup>
+
+   <!-- Unpackaged WinUI publishes omit the app PRI/XBF items (WindowsAppSDK#6720).
+        Add build-produced resources before the SDK computes/copies publish files. -->
+   <Target Name="IncludeUnpackagedXamlResourcesInPublish" BeforeTargets="ComputeResolvedFilesToPublishList"
+           Condition="'$(WindowsPackageType)' == 'None'">
+      <Error Condition="!Exists('$(TargetDir)$(TargetName).pri')" Text="The app PRI resource index is missing from the build output." />
+      <ItemGroup>
+         <ResolvedFileToPublish Include="$(TargetDir)$(TargetName).pri">
+            <RelativePath>$(TargetName).pri</RelativePath>
+            <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+         </ResolvedFileToPublish>
+         <_AppXamlPublishFiles Include="$(TargetDir)**\*.xbf" />
+         <ResolvedFileToPublish Include="@(_AppXamlPublishFiles)">
+            <RelativePath>%(_AppXamlPublishFiles.RecursiveDir)%(_AppXamlPublishFiles.Filename)%(_AppXamlPublishFiles.Extension)</RelativePath>
+            <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+         </ResolvedFileToPublish>
+      </ItemGroup>
+   </Target>
+
+   <ItemGroup>
+      <Content Include="$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_engine.dll;$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_player.dll"
+               Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+   </ItemGroup>
+
+</Project>

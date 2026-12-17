@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+      <TargetFramework>net10.0-windows</TargetFramework>
+      <!-- The opening-score test uses source-generated LibraryImport declarations. -->
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+   </PropertyGroup>
+   <ItemGroup>
+      <Using Include="Xunit" />
+      <Compile Include="../LibraryEvidence.cs" Link="LibraryEvidence.cs" />
+      <PackageReference Include="Vortice.D3DCompiler" />
+      <PackageReference Include="Microsoft.NET.Test.Sdk" />
+      <PackageReference Include="xunit" />
+      <PackageReference Include="xunit.runner.visualstudio" />
+      <ProjectReference Include="../../src/Unda22.Graphics/Unda22.Graphics.csproj" />
+      <Content Include="$(MSBuildThisFileDirectory)../../out/windows-x64/Release/unda22_engine.dll;$(MSBuildThisFileDirectory)../../out/windows-x64/Release/unda22_player.dll"
+               Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+   </ItemGroup>
+</Project>

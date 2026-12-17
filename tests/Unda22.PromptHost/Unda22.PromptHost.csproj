@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <!-- A private UI automation target. The shipping player has no simulated installation or trust override. -->
+   <PropertyGroup>
+      <OutputType>WinExe</OutputType>
+      <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+      <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+      <RootNamespace>Unda22</RootNamespace>
+      <Platforms>x64</Platforms>
+      <PlatformTarget>x64</PlatformTarget>
+      <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+      <SelfContained>true</SelfContained>
+      <ApplicationManifest>../../src/Unda22/app.manifest</ApplicationManifest>
+      <UseWinUI>true</UseWinUI>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+      <WindowsPackageType>None</WindowsPackageType>
+      <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <PackageReference Include="KofTwentyTwo.AppKit.WinUI" />
+      <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" PrivateAssets="all" />
+      <PackageReference Include="Microsoft.WindowsAppSDK" />
+      <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+      <ProjectReference Include="../../src/Unda22.Core/Unda22.Core.csproj" />
+      <ProjectReference Include="../../src/Unda22.Graphics/Unda22.Graphics.csproj" />
+      <Page Include="../../src/Unda22/BlueHourOverlay.xaml" Link="BlueHourOverlay.xaml" />
+      <Compile Include="../../src/Unda22/BlueHourOverlay*.cs" Link="%(Filename)%(Extension)" />
+      <Compile Include="../../src/Unda22/AudioDiscovery.cs" Link="AudioDiscovery.cs" />
+      <Compile Include="../../src/Unda22/OverlayScene.cs" Link="OverlayScene.cs" />
+      <Compile Include="../../src/Unda22/PanelRenderer.cs" Link="PanelRenderer.cs" />
+      <Compile Include="../../src/Unda22/ISwapChainPanelNative.cs" Link="ISwapChainPanelNative.cs" />
+      <Compile Include="../../src/Unda22/UpdatePrompt.cs" Link="UpdatePrompt.cs" />
+      <Page Include="../../src/Unda22/MiniPlayer.xaml" Link="MiniPlayer.xaml" />
+      <Compile Include="../../src/Unda22/MiniPlayer.xaml.cs" Link="MiniPlayer.xaml.cs" />
+      <Compile Include="../../src/Unda22/PlayerActivation.cs" Link="PlayerActivation.cs" />
+      <Page Include="../../src/Unda22/TransportTheme.xaml" Link="TransportTheme.xaml" />
+      <Page Include="../../src/Unda22/PlayerTheme.xaml" Link="PlayerTheme.xaml" />
+      <Page Include="../../src/Unda22/MainWindow.xaml" Link="MainWindow.xaml" />
+      <Compile Include="../../src/Unda22/MainWindow.Settings.cs" Link="MainWindow.Settings.cs" />
+      <Compile Include="../../src/Unda22/MainWindow.Layout.cs" Link="MainWindow.Layout.cs" />
+      <Compile Include="../../src/Unda22/VisualPicker.cs" Link="VisualPicker.cs" />
+      <Compile Include="../../src/Unda22/PlayerSceneNames.cs" Link="PlayerSceneNames.cs" />
+      <Content Include="$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_engine.dll;$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_player.dll"
+               Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+      <Using Include="Unda22.Core" />
+      <Compile Include="../../src/Unda22/PlayerBuild.cs" Link="PlayerBuild.cs" />
+   </ItemGroup>
+
+</Project>

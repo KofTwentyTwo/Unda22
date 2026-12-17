@@ -1,0 +1,566 @@
+# Copyright (c) 2026 James Maes (KofTwentyTwo)
+# SPDX-License-Identifier: MIT
+#Requires -Version 7.4
+
+BeforeAll {
+   Import-Module (Join-Path $PSScriptRoot '../tools/Delivery.psm1') -Force
+
+   <#
+   .SYNOPSIS
+   Create the two renderer failure cases with optional hardware observations.
+   #>
+   function Get-GraphicsFixture
+   {
+      [CmdletBinding()]
+      param([switch]$Live)
+
+      $rows = foreach($name in 'Unda22.Graphics.dll', 'Vortice.Direct3D11.dll')
+      {
+         $id = 'Unda22.UiTests.LaunchTests.MissingGraphicsKeepsPlayerUsable(missing: "' + $name + '")'
+         $info = @(
+            if($Live)
+            {
+               'Surface off 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 115200 frames, 0 underruns, 0 late renders'
+               'Surface off 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 115200 frames, 0 underruns, 0 late renders'
+               'Audio across failure 4.250 s, 408000 frames, 0 presents, 0 underruns, 0 late renders'
+            }
+            'Live region - visuals unavailable'
+            "Graphics recovery - $name"
+         ) -join "`n"
+         "<UnitTestResult testName='$id' outcome='Passed'><Output><StdOut>$info</StdOut></Output></UnitTestResult>"
+      }
+      $rows -join ''
+   }
+}
+
+Describe 'Two-rate endpoint comparison' {
+   BeforeEach {
+      $script:MixReport = Join-Path $TestDrive 'mix.xml'
+      $cases = foreach($rate in 48000, 44100)
+      {
+         "<testcase name='mix.$rate' status='run'><system-out>mix $rate Hz, 96000 frames, 198 packets, 2.000 s, first refill 1.100 ms, reported latency 0.00 ms, process CPU 0.010%, queue underruns 0</system-out></testcase>"
+      }
+      $script:MixXml = "<testsuite tests='2' failures='0' skipped='0'>$($cases -join '')</testsuite>"
+   }
+
+   It 'accepts both verified rates in either order' {
+      Set-Content -LiteralPath $MixReport -Value $MixXml
+      { Assert-UndaMix -Report $MixReport } | Should -Not -Throw
+   }
+
+   It 'rejects <Case> in a two-rate result' -ForEach @(
+      @{ Case = 'a missing case'; Old = "name='mix.44100'"; New = "name='other'" }
+      @{ Case = 'a duplicated case'; Old = 'mix.48000'; New = 'mix.44100' }
+      @{ Case = 'a skipped test'; Old = "status='run'"; New = "status='notrun'" }
+      @{ Case = 'a hidden failure'; Old = '</testcase>'; New = '<failure/></testcase>' }
+      @{ Case = 'a disabled result'; Old = "tests='2'"; New = "tests='2' disabled='1'" }
+      @{ Case = 'a summary error'; Old = "failures='0'"; New = "failures='1'" }
+      @{ Case = 'a different endpoint rate'; Old = '44100 Hz'; New = '48000 Hz' }
+      @{ Case = 'a short render'; Old = '96000 frames'; New = '95999 frames' }
+      @{ Case = 'a missing timing'; Old = '2.000 s, '; New = '' }
+      @{ Case = 'an empty stream'; Old = '198 packets'; New = '0 packets' }
+      @{ Case = 'an underrun'; Old = 'underruns 0'; New = 'underruns 1' }
+      @{ Case = 'a missing measurement'; Old = 'system-out'; New = 'system-err' }
+   ) {
+      Set-Content -LiteralPath $MixReport -Value $MixXml.Replace($Old, $New)
+      { Assert-UndaMix -Report $MixReport } | Should -Throw '*mix result*'
+   }
+}
+
+Describe 'Native coverage' {
+   BeforeEach {
+      $script:CoveragePath = Join-Path $TestDrive 'coverage.xml'
+      $script:Fixture = @'
+<coverage><packages><package><classes>
+<class filename="R:\src\engine\engine.cpp"><lines><line number="5" hits="1" /></lines></class>
+<class filename="R:\src\cli\main.c"><lines><line number="39" hits="0" /><line number="125" hits="2" /></lines></class>
+<class filename="R:/src/cli/main.c"><lines><line number="39" hits="3" /></lines></class>
+<class filename="R:\tests\cli_faults.c"><lines><line number="5" hits="0" /></lines></class>
+</classes></package></packages></coverage>
+'@
+   }
+
+   It 'merges the same source line across the production and test executables' {
+      Set-Content -LiteralPath $CoveragePath -Value $Fixture
+      Assert-UndaNativeCoverage $CoveragePath | Should -Be @('engine coverage 1/1', 'cli coverage 2/2')
+   }
+
+   It 'rejects a report with <Problem>' -ForEach @(
+      @{ Problem = 'an uncovered CLI line'; Find = 'hits="3"'; Replacement = 'hits="0"' }
+      @{ Problem = 'an uncovered engine line'; Find = 'hits="1"'; Replacement = 'hits="0"' }
+      @{ Problem = 'a missing entry point'; Find = 'main.c'; Replacement = 'other.c' }
+      @{ Problem = 'a missing engine implementation'; Find = 'engine.cpp'; Replacement = 'other.hpp' }
+   ) {
+      Set-Content -LiteralPath $CoveragePath -Value $Fixture.Replace($Find, $Replacement)
+      { Assert-UndaNativeCoverage $CoveragePath } | Should -Throw '*Missing or insufficient*'
+   }
+}
+
+Describe 'Version tags' {
+   It 'keeps <Tag> on <Channel> with <Id>' -ForEach @(
+      @{ Tag = 'v1.0.0'; Channel = 'stable'; Id = 'Unda22' }
+      @{ Tag = 'v1.0.0-alpha.0.1'; Channel = 'dev'; Id = 'Unda22.dev' }
+      @{ Tag = 'v2.1.3-rc.1'; Channel = 'dev'; Id = 'Unda22.dev' }
+   ) {
+      $version = Get-UndaRelease -Tag $Tag
+      $version.Version | Should -BeExactly $Tag.Substring(1)
+      $version.Channel | Should -BeExactly $Channel
+      $version.Id | Should -BeExactly $Id
+   }
+
+   It 'rejects <_>' -ForEach @('V1.0.0', 'refs/heads/main', 'v1.2', 'v01.2.3', 'v1.2.3-01',
+      'v1.0.0+other', 'v1.0.0.0', 'v1.0.0-rc..5', 'v1.0.0-', 'v1.2.3-beta.02', 'v1.0.0 ', "v1.0.0`n") {
+      $tag = $_
+      { Get-UndaRelease -Tag $tag } | Should -Throw '*tag*'
+   }
+}
+
+Describe 'Test evidence' {
+   It 'requires all consent and cancellation paths exactly once even when the total looks right' {
+      $report = Join-Path $TestDrive 'prompts.trx'
+      $cases = foreach($scenario in 'cancel', 'failure', 'unavailable', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
+      {
+         '<UnitTestResult testName="Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: &quot;' + $scenario + '&quot;)" outcome="Passed"/>'
+      }
+      $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.KeepsHelpAndUpdatesSeparate" outcome="Passed"/>'
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='14' executed='14' passed='14'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
+      Set-Content -LiteralPath $report -Value $xml
+      { Assert-UndaTestRun $report 14 -UpdateDialogs } | Should -Not -Throw
+      Set-Content -LiteralPath $report -Value $xml.Replace('KeepsHelpAndUpdatesSeparate', 'Unrelated')
+      { Assert-UndaTestRun $report 14 -UpdateDialogs } | Should -Throw '*help and update dialog*'
+      foreach($missing in 'unavailable', 'interrupt', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
+      {
+         Set-Content -LiteralPath $report -Value $xml.Replace($missing, 'unrelated')
+         { Assert-UndaTestRun $report 14 -UpdateDialogs } | Should -Throw '*update dialog case*'
+      }
+   }
+
+   It 'requires the real composition result and a complete size and scene matrix' {
+      $report = Join-Path $TestDrive 'composition.trx'
+      $lines = foreach($place in 'player', 'portrait', 'compact', 'wide', 'surface', 'vertical')
+      {
+         foreach($style in 'spectrum', 'vu', 'eclipse') { "$place-$style 1142x1242 810x543 1.25" }
+      }
+      $case = "<UnitTestResult testName='Unda22.UiTests.LayoutTests.FitsComposedVisuals' outcome='Passed'><Output><StdOut>$($lines -join [Environment]::NewLine)</StdOut></Output></UnitTestResult>"
+      $overlay = "<UnitTestResult testName='Unda22.UiTests.LayoutTests.ShowsBrandedOverlays' outcome='Passed'/>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='2' executed='2' passed='2'/></ResultSummary><Results>$case$overlay</Results></TestRun>"
+      Set-Content -LiteralPath $report -Value $xml
+      { Assert-UndaTestRun $report 2 -Composition } | Should -Not -Throw
+      foreach($bad in $xml.Replace('ShowsBrandedOverlays', 'Other'), $xml.Replace('FitsComposedVisuals', 'Unrelated'), $xml.Replace($case, $case * 2),
+         $xml.Replace('portrait-vu', 'player-vu'), $xml.Replace('810x543', '0x0'), $xml.Replace($lines[-1], ''))
+      {
+         Set-Content -LiteralPath $report -Value $bad
+         { Assert-UndaTestRun $report 1 -Composition } | Should -Throw '*composition*'
+      }
+   }
+
+   It 'requires each player text measurement once, including compact at double text size' {
+      $report = Join-Path $TestDrive 'layouts.trx'
+      $cases = foreach($sample in '320, percent: 100', '320, percent: 200', '340, percent: 125', '440, percent: 200', '460, percent: 150', '640, percent: 200', '1440, percent: 100', '2048, percent: 125')
+      {
+         '<UnitTestResult testName="Unda22.UiTests.LayoutTests.FitsPlayerText(width: ' + $sample + ')" outcome="Passed"/>'
+      }
+      $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.ResizePlayerContinuously" outcome="Passed"/>'
+      $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.ShowsAudioRecovery" outcome="Passed"/>'
+      $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.RecoversPreferencesAfterLock" outcome="Passed"/>'
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='11' executed='11' passed='11'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
+      Set-Content -LiteralPath $report -Value $xml
+      { Assert-UndaTestRun $report 11 -Layout } | Should -Not -Throw
+      Set-Content -LiteralPath $report -Value $xml.Replace('ResizePlayerContinuously', 'Unrelated')
+      { Assert-UndaTestRun $report 11 -Layout } | Should -Throw '*layout sweep*'
+      Set-Content -LiteralPath $report -Value $xml.Replace('ShowsAudioRecovery', 'Unrelated')
+      { Assert-UndaTestRun $report 11 -Layout } | Should -Throw '*audio recovery*'
+      Set-Content -LiteralPath $report -Value $xml.Replace('RecoversPreferencesAfterLock', 'Unrelated')
+      { Assert-UndaTestRun $report 11 -Layout } | Should -Throw '*preferences recovery*'
+      foreach($change in '640, percent: 200', '320, percent: 100', '320, percent: 20')
+      {
+         Set-Content -LiteralPath $report -Value $xml.Replace('320, percent: 200', $change)
+         { Assert-UndaTestRun $report 11 -Layout } | Should -Throw '*player layout*'
+      }
+   }
+
+   It 'requires both the installer and the retried handoff to match the exact same package' {
+      $report = Join-Path $TestDrive 'update.trx'
+      $digests = "1.0.0-alpha.1 $('A' * 64) $('B' * 64)"
+      $expected = "Staged $digests"
+      $first = "<UnitTestResult testName='Unda22.Core.Tests.UpdateFeedTests.StagesDevelopmentSetup' outcome='Passed'><Output><StdOut>$expected</StdOut></Output></UnitTestResult>"
+      $second = "<UnitTestResult testName='Unda22.Core.Tests.InstalledUpdatesTests.RetriesFailedHandoffWithFreshConsent' outcome='Passed'><Output><StdOut>Retried $digests</StdOut></Output></UnitTestResult>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='2' executed='2' passed='2'/></ResultSummary><Results>$first$second</Results></TestRun>"
+      Set-Content -LiteralPath $report -Value $xml
+      { Assert-UndaTestRun $report 2 -StagingReceipt $expected } | Should -Not -Throw
+      $changes = @(
+         $xml.Replace('StagesDevelopmentSetup', 'AnotherTest')
+         $xml.Replace($second, $first)
+         $xml.Replace('Retried 1.0.0-alpha.1', 'Retried 1.0.0-alpha.2')
+         $xml.Replace($second, $second.Replace('A' * 64, 'C' * 64))
+         $xml.Replace($second, $second.Replace('B' * 64, 'D' * 64))
+      )
+      foreach($change in $changes)
+      {
+         Set-Content -LiteralPath $report -Value $change
+         { Assert-UndaTestRun $report 2 -StagingReceipt $expected } | Should -Throw '*staging receipt*'
+      }
+   }
+
+   It 'requires matching splash and About labels from the packaged player and both audio states' {
+      $report = Join-Path $TestDrive 'identity.trx'
+      $label = "Version 1.0.0-alpha.0.8  `u{00b7}  Build 123456789 | Published 2026-12-01"
+      $xml = @"
+<TestRun><ResultSummary outcome='Completed'><Counters total='3' executed='3' passed='3'/></ResultSummary><Results>
+<UnitTestResult testName='Unda22.UiTests.LayoutTests.KeepsHelpAndUpdatesSeparate' outcome='Passed'/>
+<UnitTestResult testName='Unda22.UiTests.LayoutTests.ShowsAudioRecovery' outcome='Passed'/>
+<UnitTestResult testName='Unda22.UiTests.LayoutTests.ShowsBrandedOverlays' outcome='Passed'>
+<Output><StdOut>Splash | $label
+ABOUT UNDA22  `u{00b7}  DEV | $label</StdOut></Output></UnitTestResult></Results></TestRun>
+"@
+      Set-Content -LiteralPath $report -Value $xml
+      { Assert-UndaTestRun $report 3 -OverlayReceipt $label } | Should -Not -Throw
+      Set-Content -LiteralPath $report -Value $xml.Replace('KeepsHelpAndUpdatesSeparate', 'AnotherTest')
+      { Assert-UndaTestRun $report 3 -OverlayReceipt $label } | Should -Throw '*help and update dialog*'
+      foreach($bad in $xml.Replace('DEV', 'STABLE'), $xml.Replace('Splash | Version 1', 'Splash | Version 2'),
+         $xml.Replace('123456789', '123456788'), $xml.Replace('2026-12-01', '2026-12-02'), $xml.Replace('ShowsAudioRecovery', 'AnotherTest'))
+      {
+         Set-Content -LiteralPath $report -Value $bad
+         { Assert-UndaTestRun $report 3 -OverlayReceipt $label } | Should -Throw '*packaged identity*'
+      }
+   }
+
+   It 'requires both the actual root launcher and repair case in portable results' {
+      $report = Join-Path $TestDrive 'portable.trx'
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='3' executed='3' passed='3'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.StartsThroughPortableLauncher' outcome='Passed'/><UnitTestResult testName='Unda22.UiTests.LaunchTests.IncompleteInstallGivesRecoveryAdvice' outcome='Passed'/></Results></TestRun>"
+      Set-Content -LiteralPath $report -Value $xml.Replace('StartsThroughPortableLauncher', 'AnotherTest')
+      { Assert-UndaTestRun $report 3 -Portable } | Should -Throw '*launcher*'
+      Set-Content -LiteralPath $report -Value $xml.Replace('IncompleteInstallGivesRecoveryAdvice', 'AnotherTest')
+      { Assert-UndaTestRun $report 3 -Portable } | Should -Throw '*recovery*'
+      Set-Content -LiteralPath $report -Value $xml
+      { Assert-UndaTestRun $report 3 -Portable } | Should -Not -Throw
+   }
+
+   It 'requires a complete shell registration receipt for the actual player' {
+      $report = Join-Path $TestDrive 'tray.trx'
+      $player = Join-Path $TestDrive 'Unda22.exe'
+      $files = 'Unda22.exe', 'Unda22.dll', 'Unda22.Core.dll', 'Unda22.Graphics.dll', 'unda22_player.dll', 'unda22_engine.dll'
+      $hashes = foreach($file in $files)
+      {
+         $path = Join-Path $TestDrive $file
+         Set-Content -LiteralPath $path -Value $file
+         "Player $file $((Get-FileHash -LiteralPath $path).Hash)"
+      }
+      $order = 'Transport Mute Volume Stay Move Visuals Settings Quit'
+      $receipt = "Keyboard normal - $order`r`nKeyboard compact - $order`r`nTray registration - present, removed, restored, released on Quit"
+      $activation = 'Tray activation - single opens mini, double restores foreground, one transport'
+      $size = 'Compact save - 425x450 pixels at 120 DPI'
+      $restart = 'Restart - compact bounds and volume restored, ready without playback'
+      $log = 'Activity log - two requests, one live window, released on Quit'
+      $receipt += "`r`n$activation`r`n$size`r`n$restart`r`n$log"
+      $receipt += "`r`n" + ($hashes -join "`r`n")
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='1' executed='1' passed='1'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$(Get-GraphicsFixture)</Results></TestRun>"
+      Set-Content -LiteralPath $report -Value $xml
+      { Assert-UndaTestRun $report 1 -Player $player } | Should -Not -Throw
+      foreach($file in $files)
+      {
+         $path = Join-Path $TestDrive $file
+         Set-Content -LiteralPath $path -Value 'rebuilt'
+         { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*player binary*'
+         Set-Content -LiteralPath $path -Value $file
+      }
+      foreach($replacement in '', ($hashes[1] + "`n" + $hashes[1]), $hashes[0])
+      {
+         Set-Content -LiteralPath $report -Value $xml.Replace($hashes[1], $replacement)
+         { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*player binary*'
+      }
+      foreach($line in $activation, $restart, $log)
+      {
+         $label = ($line -split ' - ')[0]
+         foreach($replacement in '', "$line`n$line", "$label - incomplete")
+         {
+            Set-Content -LiteralPath $report -Value $xml.Replace($line, $replacement)
+            { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw "*$label*"
+         }
+      }
+      foreach($replacement in '', "$size`n$size", 'Compact save - 531x563 pixels at 120 DPI', 'Compact save - 425x487 pixels at 120 DPI',
+         'Compact save - 425x450 pixels at 96 DPI', 'Compact save - 0x0 pixels at 0 DPI')
+      {
+         Set-Content -LiteralPath $report -Value $xml.Replace($size, $replacement)
+         { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*compact*'
+      }
+      Set-Content -LiteralPath $report -Value $xml.Replace('Keyboard compact', 'Keyboard normal')
+      { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*keyboard*'
+      Set-Content -LiteralPath $report -Value $xml.Replace('Mute Volume', 'Volume Mute')
+      { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*keyboard*'
+      Set-Content -LiteralPath $report -Value $xml.Replace('restored, ', '')
+      { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*tray*'
+      Set-Content -LiteralPath $report -Value $xml.Replace('OpensOneQuietPlayer', 'AnotherTest')
+      { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*tray*'
+   }
+
+   It 'requires an explicit live desktop for the <Script> pointer test' -ForEach @(
+      @{ Script = 'Test-Windows'; Options = @{} }
+      @{ Script = 'Test-Desktop'; Options = @{ Hardware = $true } }
+      @{ Script = 'Test-Package'; Options = @{ Desktop = $true; SigningModule = 'missing-module.psm1' } }
+   ) {
+      { & "$PSScriptRoot/../tools/$Script.ps1" -Pointer @Options } | Should -Throw '*require -Desktop and -Hardware*'
+   }
+
+   It 'requires live phase results when the hardware and desktop suites run together' {
+      $report = Join-Path $TestDrive 'desktop.trx'
+      $head = "<TestRun><ResultSummary outcome='Completed'><Counters total='2' executed='2' passed='2'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>"
+      $foot = "</StdOut></Output></UnitTestResult>$(Get-GraphicsFixture -Live)</Results></TestRun>"
+      $phases = 'visible', 'hidden', 'visible', 'covered', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'tray', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'paused', 'off', 'visible', 'paused', 'off'
+      $rows = foreach($phase in $phases)
+      {
+         switch($phase)
+         {
+            'visible' { 'Surface visible 5120x2160, 3.500 s, 210 presents, 60.00 FPS, target 60, 336000 frames, 0 underruns, 0 late renders' }
+            'paused' { 'Surface paused 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 0 frames, 0 underruns, 0 late renders' }
+            { $_ -in 'hidden', 'covered' } { "Surface $phase 5120x2160, 1.200 s, 0 presents, 0.00 FPS, target 60, 115200 frames, 0 underruns, 0 late renders" }
+            default { "Surface $phase 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 115200 frames, 0 underruns, 0 late renders" }
+         }
+      }
+      $lines = $rows -join "`r`n"
+      $lines += "`r`nIdle controls - hidden, keyboard focus, hidden"
+      $lines += "`r`nVisuals off - player dismissed the scene during playback"
+      $lines += "`r`nExit full screen - scene button returned to audio"
+      $lines += "`r`nEscape - returned to audio from idle with original player bounds"
+      $lines += "`r`nLive region - output check and Play after suspend"
+      $lines += "`r`nLive region - output check and Play after automatic wake"
+      $lines += "`r`nLive region - pause and output check"
+      $lines += "`r`nMedia keys - restored after Play, released after waking from pause"
+      $lines += "`r`nRecovery after suspend paused at 1200, resumed through 78000`r`n"
+      $lines += "Recovery after automatic wake paused at 79000, resumed through 152000`r`n"
+      Set-Content -LiteralPath $report -Value "$head$foot"
+      { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*phase*'
+      Set-Content -LiteralPath $report -Value "$head$lines$foot"
+      { Assert-UndaTestRun $report 2 -Live } | Should -Not -Throw
+      $badGraphics = @(
+         $foot.Replace('Unda22.Graphics.dll', 'Vortice.Direct3D11.dll'),
+         $foot.Replace('Graphics recovery - Vortice.Direct3D11.dll', 'wrong assembly'),
+         $foot.Replace('Live region - visuals unavailable', 'Missing live event'),
+         $foot.Replace('Live region - visuals unavailable', "Live region - visuals unavailable`nLive region - visuals unavailable"),
+         $foot.Replace('Audio across failure', 'missing interval'),
+         $foot.Replace('408000 frames', '1000 frames'),
+         $foot.Replace('0 presents, 0 underruns', '1 presents, 0 underruns'),
+         $foot.Replace('0 underruns, 0 late renders', '1 underruns, 0 late renders'),
+         $foot.Replace('Surface off', 'Surface tray'),
+         $foot.Replace((Get-GraphicsFixture -Live), (Get-GraphicsFixture))
+      )
+      foreach($invalidResult in $badGraphics)
+      {
+         $invalidResult | Should -Not -BeExactly $foot
+         Set-Content -LiteralPath $report -Value "$head$lines$invalidResult"
+         { Assert-UndaTestRun $report 2 -Live } | Should -Throw
+      }
+      Set-Content -LiteralPath $report -Value "$head$lines$foot"
+      { Assert-UndaTestRun $report 2 -Pointer } | Should -Throw '*live playback*'
+      { Assert-UndaTestRun $report 2 -Live -Pointer } | Should -Throw '*playback control*'
+      $pointer = $lines.Replace('Visuals off -', "Pointer - revealed Exit on the test display`r`nVisuals off -")
+      Set-Content -LiteralPath $report -Value "$head$pointer$foot"
+      { Assert-UndaTestRun $report 2 -Live -Pointer } | Should -Not -Throw
+      { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*playback control*'
+      $invalid = @(
+         $lines.Replace('visible 5120x2160, 3.500 s', 'visible 5120x2160, 0.500 s'),
+         $lines.Replace('visible 5120x2160', 'visible 0x0'),
+         $lines.Replace('210 presents, 60.00', '210 presents, 61.00'),
+         $lines.Replace('210 presents, 60.00', '105 presents, 30.00'),
+         $lines.Replace('target 60', 'target 59'),
+         $lines.Replace('tray 0x0, 1.200 s, 0 presents, 0.00', 'tray 0x0, 1.200 s, 12 presents, 10.00'),
+         $lines.Replace('115200 frames', '0 frames'),
+         $lines.Replace('115200 frames', '57600 frames'),
+         $lines.Replace('target 0, 0 frames', 'target 0, 1 frames'),
+         $lines.Replace('0 underruns', '1 underruns'),
+         $lines.Replace('0 late renders', ''),
+         $lines.Replace('Recovery after automatic wake', 'Recovery after suspend'),
+         $lines.Replace('Recovery after suspend', 'Recovery after automatic wake'),
+         $lines.Replace('Recovery after automatic wake', 'Missing recovery'),
+         ($lines + "Recovery after automatic wake paused at 153000, resumed through 192000`r`n"),
+         $lines.Replace('paused at 79000', 'paused at 77000'),
+         $lines.Replace('resumed through 152000', 'resumed through 79000'),
+         $lines.Replace('Live region - pause', 'Missing - pause'),
+         $lines.Replace('Live region - output check and Play after suspend', 'Live region - output check and Play after automatic wake'),
+         $lines.Replace('Live region - output check and Play after automatic wake', 'Wrong event'),
+         $lines.Replace('Media keys -', 'Other -'),
+         $lines.Replace('Idle controls -', 'Other -'),
+         $lines.Replace('keyboard focus', 'unknown'),
+         $lines.Replace('Visuals off -', 'Other -'),
+         $lines.Replace('Exit full screen -', 'Other -'),
+         $lines.Replace('Escape -', 'Other -'),
+         $lines.Replace('Escape -', "Exit full screen - scene button returned to audio`r`nEscape -")
+      )
+      foreach($bad in $invalid)
+      {
+         $bad | Should -Not -BeExactly $lines
+         Set-Content -LiteralPath $report -Value "$head$bad$foot"
+         { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*playback*'
+      }
+      $fallback = $lines.Replace('210 presents, 60.00 FPS, target 60', '42 presents, 12.00 FPS, target 12')
+      Set-Content -LiteralPath $report -Value "$head$fallback$foot"
+      { Assert-UndaTestRun $report 2 -Live } | Should -Not -Throw
+      Set-Content -LiteralPath $report -Value "$head$($lines.Replace('paused at 1200', 'paused at 78000'))$foot"
+      { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*recovery*'
+      Set-Content -LiteralPath $report -Value "$head$($lines.Replace('Surface paused', 'Surface off'))$foot"
+      { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*phase*'
+      Set-Content -LiteralPath $report -Value "$head$($lines.Replace('tray', 'off'))$foot"
+      { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*phase*'
+   }
+
+   It 'guards against a suite reporting <Passed> of <Total> with a floor of <Minimum>' -ForEach @(
+      @{ Total = 0; Passed = 0; Minimum = 1; Valid = $false }
+      @{ Total = 1; Passed = 1; Minimum = 2; Valid = $false }
+      @{ Total = 3; Passed = 2; Minimum = 2; Valid = $false }
+      @{ Total = 3; Passed = 3; Minimum = 2; Valid = $true }
+   ) {
+      $report = Join-Path $TestDrive 'result.trx'
+      "<TestRun><ResultSummary outcome='Completed'><Counters total='$Total' executed='$Passed' passed='$Passed'/></ResultSummary></TestRun>" |
+         Set-Content -LiteralPath $report
+      if($Valid)
+      {
+         { Assert-UndaTestRun $report $Minimum } | Should -Not -Throw
+      }
+      else
+      {
+         { Assert-UndaTestRun $report $Minimum } | Should -Throw '*incomplete*'
+      }
+   }
+
+   It 'rejects a stale development project version in the runtime manifest' {
+      $file = Join-Path $TestDrive 'Unda22.deps.json'
+      '{"libraries":{"Unda22/1.0.0-alpha.1":{},"Unda22.Core/1.0.0-dev":{},"Unda22.Graphics/1.0.0-alpha.1":{}}}' |
+         Set-Content -LiteralPath $file
+      { Assert-UndaVersion $TestDrive '1.0.0-alpha.1' } | Should -Throw '*Stale project version*Unda22.Core*'
+   }
+
+   It 'checks the complete binary revision even for matching version numbers' {
+      $file = Join-Path $TestDrive 'Unda22.deps.json'
+      '{"libraries":{"Unda22/1.0.0":{},"Unda22.Core/1.0.0":{},"Unda22.Graphics/1.0.0":{}}}' |
+         Set-Content -LiteralPath $file
+      Mock Get-Item -ModuleName Delivery {
+         $sha = $LiteralPath.EndsWith('Unda22.Graphics.dll', [StringComparison]::Ordinal) ? ('a' * 40) : ('b' * 40)
+         @{ VersionInfo = @{ ProductVersion = "1.0.0+$sha" } }
+      }
+      { Assert-UndaVersion $TestDrive '1.0.0' -Revision ('b' * 40) } | Should -Throw '*revision*Unda22.Graphics.dll*'
+   }
+
+   It 'checks <Case> compiler records when verifying managed release binaries' -ForEach @(
+      @{ Case = 'mapped'; Core = @('/_/build/obj/Unda22.Core/release/Unda22.Core.pdb'); Valid = $true }
+      @{ Case = 'local'; Core = @('C:\temp\run.build\obj\Unda22.Core\release\Unda22.Core.pdb'); Valid = $false }
+      @{ Case = 'other project'; Core = @('/_/build/obj/Unda22.Graphics/release/Unda22.Graphics.pdb'); Valid = $false }
+      @{ Case = 'absent'; Core = @(); Valid = $false }
+      @{ Case = 'extra'; Core = @('/_/build/obj/Unda22.Core/release/Unda22.Core.pdb', 'local.pdb'); Valid = $false }
+   ) {
+      '{"libraries":{"Unda22/1.0.0":{},"Unda22.Core/1.0.0":{},"Unda22.Graphics/1.0.0":{}}}' |
+         Set-Content -LiteralPath "$TestDrive/Unda22.deps.json"
+      Mock Get-Item -ModuleName Delivery { @{ VersionInfo = @{ ProductVersion = '1.0.0' } } }
+      Mock Get-UndaPlayerStamp -ModuleName Delivery { @{ Identity = '1.0.0'; PublishDate = '2024-02-29' } }
+      Mock Get-UndaSymbolPath -ModuleName Delivery {
+         switch([IO.Path]::GetFileName($Path))
+         {
+            'Unda22.dll' { '/_/build/obj/Unda22/release_win-x64/Unda22.pdb' }
+            'Unda22.Core.dll' { $Core }
+            'Unda22.Graphics.dll' { '/_/build/obj/Unda22.Graphics/release/Unda22.Graphics.pdb' }
+         }
+      }
+      if($Valid)
+      {
+         { Assert-UndaVersion $TestDrive '1.0.0' } | Should -Not -Throw
+      }
+      else
+      {
+         { Assert-UndaVersion $TestDrive '1.0.0' } | Should -Throw '*symbol path*Unda22.Core.dll*'
+      }
+   }
+
+   It 'checks the displayed package identity with <Case>' -ForEach @(
+      @{ Case = 'leap day'; Dates = @('2024-02-29'); Failure = '' }
+      @{ Case = 'no stamp'; Dates = @(); Failure = '*publish date*' }
+      @{ Case = 'two stamps'; Dates = @('2024-02-29', '2024-03-01'); Failure = '*publish date*' }
+      @{ Case = 'impossible day'; Dates = @('2026-02-29'); Failure = '*publish date*' }
+      @{ Case = 'localized date'; Dates = @('2/29/2024'); Failure = '*publish date*' }
+      @{ Case = 'wrong day'; Dates = @('2024-03-01'); Failure = '*differs from*publish date*' }
+      @{ Case = 'different build'; Dates = @('2024-02-29'); Failure = '*informational version*' }
+   ) {
+      $revision = 'a' * 40
+      $version = $Case -ceq 'different build' ? "1.0.0+$('b' * 40)" : "1.0.0+$revision"
+      $fields = foreach($day in $Dates) { '[assembly: AssemblyMetadata("UndaPublishDate", "' + $day + '")]' }
+      $app = (New-Item -ItemType Directory -Path "$TestDrive/$([guid]::NewGuid().ToString('N'))").FullName
+      Add-Type -OutputAssembly "$app/Unda22.dll" -TypeDefinition @"
+using System.Reflection;
+[assembly: AssemblyInformationalVersion("$version")]
+[assembly: AssemblyMetadata("RepositoryUrl", "UndaPublishDate")]
+$fields
+"@
+      '{"libraries":{"Unda22/1.0.0":{},"Unda22.Core/1.0.0":{},"Unda22.Graphics/1.0.0":{}}}' |
+         Set-Content -LiteralPath "$app/Unda22.deps.json"
+      Mock Get-Item -ModuleName Delivery { @{ VersionInfo = @{ ProductVersion = "1.0.0+$('a' * 40)" } } }
+      Mock Get-UndaSymbolPath -ModuleName Delivery {
+         $name = [IO.Path]::GetFileNameWithoutExtension($Path)
+         $target = $name -ceq 'Unda22' ? 'release_win-x64' : 'release'
+         "/_/build/obj/$name/$target/$name.pdb"
+      }
+      $verify = { Assert-UndaVersion $app '1.0.0' -Revision $revision -PublishDate '2024-02-29' -PassThru }
+      if($Failure) { $verify | Should -Throw $Failure }
+      else { (& $verify).PublishDate | Should -BeExactly '2024-02-29' }
+   }
+
+   It 'refuses to package an unsigned stable build' {
+      { & "$PSScriptRoot/../tools/Test-Package.ps1" -Tag v1.0.0 } | Should -Throw '*requires a prerelease*'
+   }
+
+   It 'rejects a modified signing verifier before building' {
+      $verifier = Join-Path $TestDrive 'invalid.psm1'
+      Set-Content -LiteralPath $verifier -Value 'throw "Module was invoked"'
+      { & "$PSScriptRoot/../tools/Test-Package.ps1" -SigningModule $verifier } | Should -Throw '*Unexpected signing verifier*'
+   }
+}
+
+Describe 'Feed and package inventory' {
+   BeforeEach {
+      $script:Root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+      $null = New-Item -Path $script:Root -ItemType Directory
+      $script:Version = Get-UndaRelease 'v1.0.0-rc.1'
+      $file = 'Unda22.dev-1.0.0-rc.1-dev-full.nupkg'
+      foreach($name in $file, 'Unda22.dev-dev-Setup.exe', 'Unda22.dev-dev-Portable.zip', 'Unda22.dev-dev.msi', 'RELEASES-dev', 'assets.dev.json')
+      {
+         Set-Content -LiteralPath (Join-Path $script:Root $name) -Value 'fixture'
+      }
+      $script:Package = Join-Path $script:Root $file
+      $script:Feed = Join-Path $script:Root 'releases.dev.json'
+      $asset = @{
+         PackageId = 'Unda22.dev'
+         FileName  = $file
+         Size      = (Get-Item -LiteralPath $script:Package).Length
+         Version   = '1.0.0-rc.1'
+         Type      = 'Full'
+         SHA256    = (Get-FileHash -LiteralPath $script:Package).Hash
+      }
+      @{ Assets = @($asset) } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $script:Feed
+   }
+
+   It 'selects only the four transport assets from an exact build' {
+      (Get-UndaPayload -Release $script:Version -Directory $script:Root).Count | Should -Be 5
+   }
+
+   It 'rejects a missing Windows Installer package' {
+      Remove-Item -LiteralPath "$script:Root/Unda22.dev-dev.msi"
+      { Get-UndaPayload $script:Version $script:Root } | Should -Throw '*inventory*'
+   }
+
+   It 'rejects a stale or unverified delta' {
+      Set-Content -LiteralPath "$script:Root/old-delta.nupkg" -Value 'unexpected'
+      { Get-UndaPayload $script:Version $script:Root } | Should -Throw '*inventory*'
+   }
+
+   It 'rejects an omitted installer' {
+      Remove-Item -LiteralPath "$script:Root/Unda22.dev-dev-Setup.exe"
+      { Get-UndaPayload $script:Version $script:Root } | Should -Throw '*inventory*'
+   }
+
+   It 'compares the full SHA256 even for a same-length mutation' {
+      Set-Content -LiteralPath $script:Package -Value 'changed'
+      { Get-UndaPayload $script:Version $script:Root } | Should -Throw '*feed*'
+   }
+
+   It 'rejects a wrong channel or version in a correctly named feed' {
+      (Get-Content -LiteralPath $script:Feed -Raw).Replace('1.0.0-rc.1', '1.0.0') | Set-Content -LiteralPath $script:Feed
+      { Get-UndaPayload $script:Version $script:Root } | Should -Throw '*feed*'
+   }
+}

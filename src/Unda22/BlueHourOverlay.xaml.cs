@@ -1,0 +1,271 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using KofTwentyTwo.AppKit;
+using KofTwentyTwo.AppKit.Logging;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.System;
+
+
+namespace Unda22;
+
+/// <summary>Share an in-window, shader-backed identity across startup and About.</summary>
+public sealed partial class BlueHourOverlay : UserControl, IDisposable
+{
+   private readonly CancellationTokenSource _lifetime = new();
+   private readonly Func<PlaybackInfo> _snapshot;
+   private readonly Func<bool> _visible;
+   private readonly IActivityLog _log;
+   private readonly int _duration;
+   private OverlayScene? _animation;
+   private bool _closed;
+
+
+
+   /// <summary>Use one host for the startup and About views, with the player owning browser and dialog lifetime.</summary>
+   internal BlueHourOverlay(PlayerBuild build, int duration, Func<PlaybackInfo> snapshot, Func<bool> visible,
+      IActivityLog log, Func<Uri, Task> openLink)
+   {
+      InitializeComponent();
+      _snapshot = snapshot;
+      _visible = visible;
+      _log = log;
+      _duration = duration;
+      AppInfo app = build.Product;
+      Build.Text = build.Label;
+      AutomationProperties.SetAutomationId(this, duration == 0 ? "AboutOverlay" : "StartupSplash");
+      AutomationProperties.SetName(this, duration == 0 ? "About " + app.DisplayName : "Starting " + app.DisplayName);
+      if(duration == 0)
+      {
+         ShowCredits(app, openLink);
+      }
+      DismissButton.Click += (_, _) => Dispose();
+      var escape = new KeyboardAccelerator { Key = VirtualKey.Escape };
+      escape.Invoked += (_, args) =>
+      {
+         args.Handled = true;
+         Dispose();
+      };
+      KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+      KeyboardAccelerators.Add(escape);
+      Wordmark.SizeChanged += FitDismissal;
+      ConsoleArea.SizeChanged += ShadeText;
+      Footer.SizeChanged += ShadeText;
+      SizeChanged += Resize;
+      Loaded += Start;
+      Unloaded += OnUnloaded;
+   }
+
+
+
+   internal event EventHandler? Dismissed;
+
+
+
+   /// <summary>Let Windows wrap the byline as text while each name remains an independent keyboard target.</summary>
+   private void ShowCreator(AppInfo app, Func<Uri, Task> openLink)
+   {
+      Uri site = app.Website!;
+      Creator.Inlines.Add(new Run { Text = "Created by " });
+      AddName(app.Author, "AboutAuthor", new Uri(site, "about"));
+      Creator.Inlines.Add(new Run { Text = "  ·  " });
+      AddName("KofTwentyTwo", "AboutBrand", site);
+      Creator.Visibility = Visibility.Visible;
+
+      // Keep navigation in the player so Windows launch failures offer the address for copying.
+      void AddName(string name, string id, Uri address)
+      {
+         var link = new Hyperlink { Foreground = (Brush)Sky.Resources["Gold"], IsTabStop = true };
+         link.Inlines.Add(new Run { Text = name });
+         AutomationProperties.SetAutomationId(link, id);
+         AutomationProperties.SetName(link, name);
+         AutomationProperties.SetHelpText(link, address.AbsoluteUri);
+         link.Click += async (_, _) => await openLink(address);
+         Creator.Inlines.Add(link);
+      }
+   }
+
+
+
+   /// <summary>Keep the project and license actions separate from the creator’s personal links.</summary>
+   private void ShowCredits(AppInfo app, Func<Uri, Task> openLink)
+   {
+      Stage.Text = app.Id is "unda22-dev" ? "ABOUT UNDA22  ·  DEV" : "ABOUT UNDA22  ·  STABLE";
+      Modules.Text = app.Tagline;
+      ShowCreator(app, openLink);
+      Progress.Visibility = Visibility.Collapsed;
+      DismissLabel.Text = "Close";
+      AutomationProperties.SetName(DismissButton, "Close About. Escape");
+      AutomationProperties.SetAutomationId(DismissButton, "CloseAbout");
+      AutomationProperties.SetAutomationId(Details, "AboutCredits");
+      Details.VerticalScrollMode = ScrollMode.Disabled;
+      Details.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+      Rows.Children.Add(Caption(app.Description));
+      var links = new Grid { ColumnSpacing = 16 };
+      links.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+      links.ColumnDefinitions.Add(new ColumnDefinition());
+      var gold = (Brush)Sky.Resources["Gold"];
+      links.Children.Add(new HyperlinkButton { Content = "Project  ↗", NavigateUri = app.RepositoryUrl, Padding = default, Foreground = gold });
+      var credits = new StackPanel { Spacing = 8, RequestedTheme = ElementTheme.Dark, MaxWidth = 260 };
+      credits.Children.Add(Caption(app.Copyright + "  ·  " + app.License));
+      credits.Children.Add(Caption("Open source components"));
+      foreach(Attribution credit in app.Attributions)
+      {
+         credits.Children.Add(Caption(credit.Name + "  ·  " + credit.License));
+      }
+      var licenses = new Button
+      {
+         Content = new TextBlock { Text = "Credits and licenses", TextWrapping = TextWrapping.Wrap },
+         Style = DismissButton.Style,
+         Foreground = gold,
+         Padding = default,
+         Flyout = new Flyout { Content = new ScrollViewer { Content = credits, MaxHeight = 225, RequestedTheme = ElementTheme.Dark } },
+      };
+      AutomationProperties.SetAutomationId(licenses, "Credits");
+      Grid.SetColumn(licenses, 1);
+      links.Children.Add(licenses);
+      Rows.Children.Add(links);
+   }
+
+
+
+   private TextBlock Caption(string text) => new()
+   {
+      Text = text,
+      Foreground = (Brush)Sky.Resources["Mist"],
+      FontSize = 14,
+      TextWrapping = TextWrapping.Wrap,
+   };
+
+
+
+   private void Resize(object sender, SizeChangedEventArgs args)
+   {
+      double w = args.NewSize.Width;
+      double h = args.NewSize.Height;
+      bool compact = h < 405 || w < 450;
+      int inset = compact ? 16 : w < 650 || h < 560 ? 24 : 40;
+      Wordmark.FontSize = compact ? 22 : h < 560 ? 28 : 38;
+      Mark.Width = Mark.Height = Wordmark.FontSize * 1.2;
+      Brand.Margin = new Thickness(inset, compact ? 10 : inset * 0.75, 0, 0);
+      ConsoleArea.Margin = new Thickness(inset, 0, inset, 0);
+      Footer.Margin = new Thickness(inset, 0, inset, compact ? 6 : inset * 0.55);
+      FitDismissal(sender, args);
+      Stage.CharacterSpacing = compact ? 65 : 175;
+      Scene.Height = h * (compact ? 0.78 : h < 560 ? 0.81 : 0.89);
+      Details.Height = _duration == 0 ? double.NaN : compact ? 44 : h < 570 ? 88 : 110;
+      Details.MaxHeight = _duration == 0 ? double.PositiveInfinity : 132;
+      Modules.FontSize = compact ? 13 : 16;
+      Creator.FontSize = compact ? 12 : 14;
+      Rows.Spacing = _duration == 0 ? compact ? 1 : 6 : 3;
+      ShadeText(sender, args);
+      Details.Margin = new Thickness(0, compact ? 4 : 10, 0, 4);
+   }
+
+
+
+   /// <summary>Make room for the published date at large text sizes without shrinking the action target.</summary>
+   private void FitDismissal(object sender, SizeChangedEventArgs args)
+   {
+      bool compact = ActualWidth < 450 || ActualHeight < 405;
+      bool iconOnly = ActualWidth < 450 && Wordmark.ActualHeight > 40;
+      DismissButton.Padding = compact ? new Thickness(5) : new Thickness(12, 5, 12, 5);
+      DismissLabel.Visibility = iconOnly ? Visibility.Collapsed : Visibility.Visible;
+      Arrow.Visibility = !compact || iconOnly ? Visibility.Visible : Visibility.Collapsed;
+      Arrow.Glyph = iconOnly && _duration == 0 ? "\uE711" : "\uE72A";
+      ToolTipService.SetToolTip(DismissButton, iconOnly ? AutomationProperties.GetName(DismissButton) : null);
+   }
+
+
+
+   /// <summary>Keep enlarged text legible even when it rises above the lake into the bright corona.</summary>
+   private void ShadeText(object sender, SizeChangedEventArgs args)
+   {
+      double start = 1 - (ConsoleArea.ActualHeight + Footer.ActualHeight + Footer.Margin.Bottom) / Math.Max(1, ActualHeight);
+      ReadingShade.Offset = Math.Clamp(start, 0.08, 0.72);
+      ClearSky.Offset = Math.Max(0, ReadingShade.Offset - 0.24);
+   }
+
+
+
+   private void Start(object sender, RoutedEventArgs args)
+   {
+      Loaded -= Start;
+      if(_closed)
+      {
+         return;
+      }
+      try
+      {
+         _animation = new OverlayScene(Scene, _snapshot, _visible, () => GraphicsReady(true), () => GraphicsReady(false), _log);
+      }
+      catch(Exception error) when(error is FileNotFoundException or FileLoadException or BadImageFormatException or TypeLoadException or DllNotFoundException)
+      {
+         GraphicsReady(false);
+      }
+      if(_duration > 0)
+      {
+         _ = DiscoverAsync(_lifetime.Token);
+      }
+   }
+
+
+
+   private void GraphicsReady(bool success)
+   {
+      if(_closed)
+      {
+         return;
+      }
+      if(success)
+      {
+         _log.Info("Visuals · Blue Hour eclipse presented in " + (_duration == 0 ? "About." : "the splash."));
+      }
+      else
+      {
+         _animation?.Dispose();
+         _animation = null;
+         Scene.Visibility = Visibility.Collapsed;
+         _log.Warning("Visuals · Eclipse unavailable. Using the in-window fallback.");
+      }
+      if(_duration > 0)
+      {
+         Modules.Text = EngineName() + (success ? "  ·  Blue Hour visuals" : "  ·  Visuals unavailable");
+         Progress.Value += 1;
+      }
+   }
+
+
+
+   private void OnUnloaded(object sender, RoutedEventArgs args) => Dispose();
+
+
+
+   public void Dispose()
+   {
+      if(_closed)
+      {
+         return;
+      }
+      _closed = true;
+      _lifetime.Cancel();
+      _lifetime.Dispose();
+      _animation?.Dispose();
+      _animation = null;
+      Wordmark.SizeChanged -= FitDismissal;
+      ConsoleArea.SizeChanged -= ShadeText;
+      Footer.SizeChanged -= ShadeText;
+      SizeChanged -= Resize;
+      Loaded -= Start;
+      Unloaded -= OnUnloaded;
+      Dismissed?.Invoke(this, EventArgs.Empty);
+      Dismissed = null;
+   }
+}

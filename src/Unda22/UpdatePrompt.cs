@@ -1,0 +1,225 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using KofTwentyTwo.AppKit.Logging;
+using KofTwentyTwo.AppKit.WinUI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+
+namespace Unda22;
+
+/// <summary>One dialog per foreground check. Cancel or closing the player retires any pending request.</summary>
+internal sealed class UpdatePrompt : IDisposable
+{
+   internal delegate Task<UpdateResult> Check(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken cancellationToken);
+
+
+
+   private readonly CancellationTokenSource _lifetime = new();
+   /// <summary>Report exceptional dialog failures without logging untrusted content.</summary>
+   private readonly IActivityLog _log;
+   private readonly ContentDialog _dialog;
+   private TaskCompletionSource<bool>? _answer;
+   private bool _downloading;
+
+
+
+   /// <summary>Share the player log so even a failed dialog callback leaves a safe diagnostic.</summary>
+   internal UpdatePrompt(XamlRoot root, IActivityLog log)
+   {
+      _log = log;
+      _dialog = new ContentDialog
+      {
+         XamlRoot = root,
+         Title = "Check for updates",
+         CloseButtonText = "Cancel",
+         DefaultButton = ContentDialogButton.Close,
+         RequestedTheme = root.Content is FrameworkElement content ? content.ActualTheme : ElementTheme.Default,
+      };
+      _dialog.PrimaryButtonClick += OnConfirm;
+      _dialog.Closing += OnClosing;
+   }
+
+
+
+   internal static ContentDialog Options(FrameworkElement root, bool enabled) => new()
+   {
+      XamlRoot = root.XamlRoot,
+      RequestedTheme = root.ActualTheme,
+      Title = "Automatic update checks",
+      Content = (enabled ? "On. " : "Off. ") +
+         "Check git.kof22.com for updates when Unda22 starts. No account is needed. " +
+         "You decide when to download and restart. Listening works offline.",
+      PrimaryButtonText = enabled ? "Turn off" : "Turn on",
+      CloseButtonText = "Cancel",
+      DefaultButton = ContentDialogButton.Close,
+   };
+
+
+
+   /// <summary>Check the public release listing. Download and restart each require a separate decision.</summary>
+   internal async Task<bool> ShowAsync(Check run)
+   {
+      Busy("Checking for updates…");
+      var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      _dialog.Opened += (_, _) => opened.TrySetResult();
+      Task<ContentDialogResult?> visible = DialogGuard.ShowAsync(_dialog);
+      if(await Task.WhenAny(visible, opened.Task) == visible)
+      {
+         await visible;
+         return false;
+      }
+      if(_lifetime.IsCancellationRequested)
+      {
+         _dialog.Hide();
+         await visible;
+         return false;
+      }
+      bool restart = false;
+      try
+      {
+         UpdateResult result = await run(ConfirmAsync, _lifetime.Token);
+         restart = result == UpdateResult.Restarting;
+         ShowOutcome(result);
+      }
+      catch(OperationCanceledException) when(_lifetime.IsCancellationRequested)
+      {
+         // A listener cancellation never stops the audio session.
+      }
+      catch(Exception)
+      {
+         _log.Error("Updates · Manual check ended unexpectedly. Try again or use a signed offline installer.");
+         ShowOutcome(UpdateResult.Unavailable);
+      }
+
+      if(restart && !_lifetime.IsCancellationRequested)
+      {
+         _dialog.Hide();
+      }
+      await visible;
+      return restart;
+   }
+
+
+
+   /// <summary>Keep a verified package launch failure distinct from a failed download or trust check.</summary>
+   private void ShowOutcome(UpdateResult result)
+   {
+      if(result == UpdateResult.Current)
+      {
+         Finish("You’re up to date", "There’s no newer release for this channel.");
+      }
+      else if(result == UpdateResult.Unavailable)
+      {
+         Finish("Update unavailable", "Unda22 couldn’t verify the update. Check your connection or use a signed offline installer. You can keep listening.");
+      }
+      else if(result == UpdateResult.LaunchFailed)
+      {
+         Finish("Updater couldn’t start", "Your session is still open. Choose Check for updates to try again, or use the signed offline installer.");
+      }
+   }
+
+
+
+   private async Task<bool> ConfirmAsync(UpdateOffer offer, UpdateStep step)
+   {
+      _downloading = false;
+      bool download = step == UpdateStep.Download;
+      _dialog.Title = $"Unda22 {offer.Version}";
+      _dialog.CloseButtonText = "Later";
+      string message = download
+         ? $"Download and verify the {offer.SetupSize / 1048576.0:F1} MiB installer? Music keeps playing until you choose to restart."
+         : "Windows verified the publisher and Unda22 checked the package. Restarting ends this session and saves your player settings.";
+      bool accepted = await AskAsync(message, download ? "Download" : "Restart and install");
+      if(accepted)
+      {
+         _downloading = download;
+         Busy(download ? "Downloading and verifying the update…" : "Checking the release before restart…");
+      }
+      return accepted;
+   }
+
+
+
+   /// <summary>Ignore queued progress after cancellation or the next consent prompt.</summary>
+   internal void ReportDownload(int percent)
+   {
+      if(_downloading && !_lifetime.IsCancellationRequested)
+      {
+         _dialog.Content = percent < 100 ? $"Downloading update… {percent}%" : "Verifying the publisher and package…";
+      }
+   }
+
+
+
+   private Task<bool> AskAsync(object content, string action)
+   {
+      _lifetime.Token.ThrowIfCancellationRequested();
+      _dialog.Content = content;
+      _dialog.PrimaryButtonText = action;
+      _dialog.IsPrimaryButtonEnabled = true;
+      _answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+      return _answer.Task;
+   }
+
+
+
+   private void OnConfirm(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+   {
+      args.Cancel = true;
+      sender.IsPrimaryButtonEnabled = false;
+      _answer?.TrySetResult(true);
+      _answer = null;
+   }
+
+
+
+   private void Busy(string message)
+   {
+      _dialog.PrimaryButtonText = "";
+      _dialog.Content = message;
+      _dialog.CloseButtonText = "Cancel";
+   }
+
+
+
+   private void Finish(string title, string message)
+   {
+      _downloading = false;
+      if(!_lifetime.IsCancellationRequested)
+      {
+         _dialog.Title = title;
+         _dialog.PrimaryButtonText = "";
+         _dialog.Content = message;
+         _dialog.CloseButtonText = "Done";
+      }
+   }
+
+
+
+   private void OnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
+   {
+      _lifetime.Cancel();
+      _answer?.TrySetResult(false);
+   }
+
+
+
+   internal void Cancel()
+   {
+      _lifetime.Cancel();
+      _dialog.Hide();
+   }
+
+
+
+   public void Dispose()
+   {
+      _dialog.PrimaryButtonClick -= OnConfirm;
+      _dialog.Closing -= OnClosing;
+      _lifetime.Dispose();
+   }
+}

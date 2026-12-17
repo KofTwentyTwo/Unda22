@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "directions.hpp"
 #include "playback.hpp"
 
 #include <algorithm>
@@ -10,7 +11,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <memory>
+#include <string_view>
 
 namespace
 {
@@ -24,6 +28,27 @@ void check(bool condition, const char* detail)
       std::fprintf(stderr, "%s\n", detail);
       std::exit(EXIT_FAILURE);
    }
+}
+
+
+
+/*******************************************************************************
+ ** The optional meter sees only the requested stereo history before playback gain.
+ ******************************************************************************/
+void metering()
+{
+   auto history = std::make_unique<unda::MeterHistory>();
+   const std::array samples{0.125f, -0.125f, 0.25f, 0.75f};
+   std::array<float, 6> result{};
+   history->publish(0, samples);
+   check(history->read(1, result), "One submitted frame");
+   check(result == std::array{0.0f, 0.0f, 0.0f, 0.0f, 0.125f, -0.125f}, "Leaked future music");
+   history->publish(unda::Playback::capacity, samples);
+   check(!history->read(2, result), "Stale meter frame");
+   const uint64_t wrap = (uint64_t{1} << 32) - 1;
+   history->publish(wrap, samples);
+   std::array<float, 4> wrapped{};
+   check(history->read(wrap + 2, wrapped) && wrapped == samples, "Wrapped stereo history");
 }
 
 
@@ -144,8 +169,84 @@ void aligned()
       const auto start = offset ? 0u : 480u;
       check(std::ranges::equal(std::span{output}.subspan(start), std::span{*reference}.subspan(offset + start, output.size() - start)), "Sample mismatch");
    }
+   unda::EventHistory history;
+   for(uint64_t i = 0; i < 80; ++i)
+   {
+      history.publish(i * 6000 + 1, static_cast<uint32_t>(i + 1));
+   }
+   check(history.at(0) == 0 && history.at(1) == 0, "Stale visual event");
+   check(history.at(76ULL * 6000) == 76 && history.at(76ULL * 6000 + 1) == 77, "Lookahead reached the screen");
+   check(!unda::Directions::can_render(95520, 191488, 1024, 48000), "Crossed the next unscheduled bar");
+   check(unda::Directions::can_render(96512, 191488, 1024, 48000), "A complete bar fits");
+   check(!unda::Directions::can_render(191040, 382976, 2048, 96000), "Crossed the reference-rate bar");
+   unda::Directions controls;
+   controls.post(UNDA22_HOLD);
+   check(!controls.advance(0, nullptr, 0), "Ignored invalid control path");
+   check(controls.advance(0, live, 48128), "Hold request");
+   for(unsigned i = 47; i < 94; ++i)
+   {
+      check(unda22_render(live, block.data(), block.size(), 1024) == UNDA22_OK, "Render to first transition");
+   }
+   check(controls.advance(96000, live, 96256) && !controls.held, "Advanced before submission");
+   controls.post(UNDA22_MOVE);
+   controls.post(UNDA22_MOVE);
+   check(controls.advance(96000, live, 96256) && !controls.held, "Changed committed buffer");
+   check(controls.advance(96001, live, 96256) && controls.held && controls.pending == UNDA22_MOVE, "Late move lost");
+   for(unsigned i = 94; i < 188; ++i)
+   {
+      check(unda22_render(live, block.data(), block.size(), 1024) == UNDA22_OK, "Render into reply");
+   }
+   controls.acknowledge(192001);
+   check(!controls.held && !controls.pending, "Paused fade did not acknowledge Move");
+   check(controls.in_answer(192001, 48000) && controls.in_answer(959999, 48000) && !controls.in_answer(960000, 48000), "Answer duration");
+   check(controls.origin == 192000 && controls.answering, "Missing submitted answer");
+   controls.post(UNDA22_FLOW);
+   check(controls.advance(192001, live, 192512), "Cancel unused hold");
+   check(controls.advance(288001, live, 288768) && controls.origin == 192000 && controls.answering, "Cancellation reset the answer");
    unda22_destroy(&live);
    unda22_destroy(&offline);
+}
+
+
+
+/*******************************************************************************
+ ** Keep two complete minutes for a listening check. The first phrase plays
+ ** normally. Five held phrases lead to one answer at 1:36 and flow at 1:52.
+ ******************************************************************************/
+void hold_take()
+{
+   check(!std::filesystem::exists("hold.f32"), "Hold take already exists");
+   std::ofstream stream("hold.f32", std::ios::binary);
+   check(stream.good(), "Use an empty folder for the listening take");
+   unda22_engine* engine = nullptr;
+   check(unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK && unda22_start(engine, 22) == UNDA22_OK, "Start hold take");
+   std::array<float, 12000> block{};
+   std::array<float, 2> previous{};
+   uint64_t boundary = 0;
+   for(uint64_t i = 0; i < 960; ++i)
+   {
+      if(i == 127 || i == 767)
+      {
+         const bool holding = i == 127;
+         check(unda22_direct(engine, holding ? UNDA22_HOLD : UNDA22_MOVE, &boundary) == UNDA22_OK, "Command rejected");
+         check(boundary == (holding ? 768000u : 4608000u), "Wrong downbeat");
+      }
+      check(unda22_render(engine, block.data(), block.size(), 6000) == UNDA22_OK, "Hold render");
+      float peak = 0;
+      for(size_t sample = 0; sample < block.size(); ++sample)
+      {
+         auto& last = previous[sample % 2];
+         const float value = block[sample];
+         check(std::isfinite(value) && std::abs(value - last) < 0.35f, "Discontinuous reply");
+         peak = std::max(peak, std::abs(value));
+         last = value;
+      }
+      check(peak > 0.0001f && peak < 0.9f, "Unexpected mute or clipping");
+      stream.write(reinterpret_cast<const char*>(block.data()), sizeof(block));
+   }
+   stream.close();
+   check(stream.good(), "Incomplete hold take");
+   unda22_destroy(&engine);
 }
 }
 
@@ -154,9 +255,13 @@ void aligned()
 /*******************************************************************************
  ** Exercise the packet path without opening or changing any Windows device.
  ******************************************************************************/
-int main()
+int main(int argc, char** argv)
 try
 {
+   if(argc == 2 && std::string_view(argv[1]) == "--capture")
+   {
+      hold_take();
+   }
    auto starved = std::make_unique<unda::Playback>();
    std::array<float, 32> tail{};
    tail.fill(1);
@@ -166,6 +271,7 @@ try
    starved->pause();
    starved->commit(starved->prepare(tail));
    check(starved->quiet() && tail.front() == 0 && starved->position() == 16, "Pause hung on empty ring");
+   metering();
    aligned();
    packets();
    wraps();

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <PropertyGroup>
+      <TargetFramework>net10.0</TargetFramework>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <PackageReference Include="coverlet.collector" />
+      <PackageReference Include="Microsoft.NET.Test.Sdk" />
+      <PackageReference Include="xunit" />
+      <PackageReference Include="xunit.runner.visualstudio" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <Using Include="Xunit" />
+      <Compile Include="../LibraryEvidence.cs" Link="LibraryEvidence.cs" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\..\src\Unda22.Core\Unda22.Core.csproj" />
+   </ItemGroup>
+
+
+   <ItemGroup>
+      <Content Include="$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_engine.dll;$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_player.dll"
+               Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+   </ItemGroup>
+
+</Project>

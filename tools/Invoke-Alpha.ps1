@@ -1,0 +1,83 @@
+# Copyright (c) 2026 James Maes (KofTwentyTwo)
+# SPDX-License-Identifier: MIT
+#Requires -Version 7.4
+
+<#
+.SYNOPSIS
+Run the headless Windows acceptance suite with the manual alpha job's pinned tools.
+.DESCRIPTION
+Uses a private temporary directory. Does not install tools on the host, sign,
+publish or dispatch a workflow. The host provides PowerShell, Git, Visual Studio,
+the Windows SDK and the .NET SDK specified by global.json.
+.EXAMPLE
+pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Alpha.ps1
+#>
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+
+<#
+.SYNOPSIS
+Verify the entire upstream package before extracting any executable content.
+#>
+function Expand-AlphaTool
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Name,
+      [Parameter(Mandatory)] [uri]$Uri,
+      [Parameter(Mandatory)] [ValidatePattern('^[A-F0-9]{64}$')] [string]$Sha256,
+      [Parameter(Mandatory)] [string]$Destination
+   )
+
+   $archive = Join-Path $tools "$Name.zip"
+   Invoke-WebRequest -Uri $Uri -OutFile $archive -ConnectionTimeoutSeconds 30 -OperationTimeoutSeconds 300 -ProgressAction SilentlyContinue
+   if((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -cne $Sha256)
+   {
+      throw "$Name checksum mismatch."
+   }
+   [IO.Compression.ZipFile]::ExtractToDirectory($archive, $Destination)
+}
+
+$previousPath = $env:PATH
+$previousModules = $env:PSModulePath
+$previousCI = $env:CI
+$tools = [IO.Directory]::CreateTempSubdirectory('unda22-build-').FullName
+try
+{
+   $cmake = 'cmake-4.2.3-windows-x86_64'
+   $media = 'ffmpeg-9.1-essentials_build'
+   Expand-AlphaTool -Name $cmake -Destination $tools `
+      -Uri "https://github.com/Kitware/CMake/releases/download/v4.2.3/$cmake.zip" `
+      -Sha256 'EB4EBF5155DBB05436D675706B2A08189430DF58904257AE5E91BCBA4C86933C'
+   Expand-AlphaTool -Name $media -Destination $tools `
+      -Uri "https://github.com/GyanD/codexffmpeg/releases/download/9.1/$media.zip" `
+      -Sha256 'B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD'
+   Expand-AlphaTool -Name Pester -Destination "$tools/modules/Pester/5.7.1" `
+      -Uri 'https://www.powershellgallery.com/api/v2/package/Pester/5.7.1' `
+      -Sha256 '4A27904C6814A5FBE4758F8E49861F6A1994AEE77B71165A5C43C0371BA6C580'
+   Expand-AlphaTool -Name PSScriptAnalyzer -Destination "$tools/modules/PSScriptAnalyzer/1.25.0" `
+      -Uri 'https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/1.25.0' `
+      -Sha256 '14E634C828EB98EFB9F40B2918BA90F139ED5ECCDF663A2A747736D996995D60'
+
+   $env:CI = 'true'
+   $env:PATH = "$tools\$cmake\bin;$tools\$media\bin;$previousPath"
+   $env:PSModulePath = "$tools\modules;$PSHOME\Modules"
+   pwsh -NoProfile -NonInteractive -File "$PSScriptRoot/Test-Windows.ps1"
+}
+finally
+{
+   $env:CI = $previousCI
+   $env:PSModulePath = $previousModules
+   $env:PATH = $previousPath
+   $target = (Resolve-Path -LiteralPath $tools).Path
+   $tempRoot = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath())
+   if($target -eq $tools -and (Split-Path -Parent $target) -eq $tempRoot -and
+      (Split-Path -Leaf $target) -like 'unda22-build-*' -and !(Get-Item -LiteralPath $target -Force).LinkType)
+   {
+      Remove-Item -LiteralPath $target -Force -Recurse
+   }
+}

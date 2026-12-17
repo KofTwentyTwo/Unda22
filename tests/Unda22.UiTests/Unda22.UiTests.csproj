@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <!-- Out-of-process UI tests: FlaUI drives the built app over UI Automation, so this
+        project references only Unda22.Core (for the app's identity), never the WinUI
+        project. Build the solution first (dotnet build Unda22.slnx -p:Platform=x64), or
+        point K22_UITEST_EXE at the exe to test. -->
+   <PropertyGroup>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+      <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <PackageReference Include="FlaUI.UIA3" />
+      <PackageReference Include="Microsoft.NET.Test.Sdk" />
+      <PackageReference Include="xunit" />
+      <PackageReference Include="xunit.runner.visualstudio" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <Using Include="Xunit" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\..\src\Unda22.Core\Unda22.Core.csproj" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <Using Include="Unda22.Core" />
+   </ItemGroup>
+
+</Project>

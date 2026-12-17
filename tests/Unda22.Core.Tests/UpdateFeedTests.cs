@@ -1,0 +1,412 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using System.Net;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using Xunit.Abstractions;
+
+
+namespace Unda22.Core.Tests;
+
+/// <summary>Private reads must reject altered, partial or cross-channel releases before starting an installer.</summary>
+public sealed class UpdateFeedTests(ITestOutputHelper output)
+{
+   private static UpdateChannel Stable => UpdateChannel.Installed("Unda22", "stable", "1.0.0", portable: false, trusted: true)!;
+
+
+
+   /// <summary>Never trust ordering or attachment URLs supplied by the server.</summary>
+   [Fact]
+   public async Task SelectsHighestAcrossPages()
+   {
+      using var server = new TestRelease();
+      server.Before(Entry(12, "v1.0.1"), Entry(13, "v2.0.0", draft: true), Entry(14, "v1.2.0-beta.1", prerelease: true));
+      using var feed = new UpdateFeed(server);
+      UpdateOffer? offer = await feed.FindAsync(Stable, CancellationToken.None);
+      Assert.NotNull(offer);
+      Assert.Equal("1.1.0", offer.Version);
+      Assert.Equal(111, offer.Id);
+      Assert.Equal(3, server.Requests);
+   }
+
+
+
+   /// <summary>Older versions, drafts and other channels never cause attachment reads.</summary>
+   [Theory]
+   [InlineData("v0.9.0", false, false)]
+   [InlineData("v1.0.0", false, false)]
+   [InlineData("v1.2.0", true, false)]
+   [InlineData("v1.2.0-beta.2", false, true)]
+   public async Task StaysCurrent(string tag, bool draft, bool prerelease)
+   {
+      using var server = new TestRelease();
+      server.Release["tag_name"] = tag;
+      server.Release["draft"] = draft;
+      server.Release["prerelease"] = prerelease;
+      using var feed = new UpdateFeed(server);
+      Assert.Null(await feed.FindAsync(Stable, CancellationToken.None));
+      Assert.Equal(1, server.Requests);
+   }
+
+
+
+   /// <summary>Cancellation before discovery never contacts the public listing.</summary>
+   [Fact]
+   public async Task CancelledDiscoveryMakesNoRequest()
+   {
+      using var server = new TestRelease();
+      using var feed = new UpdateFeed(server);
+      await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.FindAsync(Stable, new CancellationToken(canceled: true)));
+      Assert.Equal(0, server.Requests);
+   }
+
+
+
+   /// <summary>Do not follow a redirect, fall back to another origin or accept partial content.</summary>
+   [Theory]
+   [InlineData(HttpStatusCode.Redirect)]
+   [InlineData(HttpStatusCode.Unauthorized)]
+   [InlineData(HttpStatusCode.PartialContent)]
+   public async Task RejectsOtherResponses(HttpStatusCode status)
+   {
+      using var server = new TestRelease { Status = status };
+      using var feed = new UpdateFeed(server);
+      await Assert.ThrowsAsync<HttpRequestException>(() => feed.FindAsync(Stable, CancellationToken.None));
+      Assert.Equal(1, server.Requests);
+   }
+
+
+
+   /// <summary>Even a correctly hashed partial release is ineligible for installation.</summary>
+   [Theory]
+   [InlineData("setup.cdx.json")]
+   [InlineData("portable.cdx.json")]
+   [InlineData("full.cdx.json")]
+   [InlineData("msi.cdx.json")]
+   [InlineData("msi.cdx.sigstore.json")]
+   [InlineData("msi")]
+   [InlineData("setup.cdx.sigstore.json")]
+   [InlineData("portable.cdx.sigstore.json")]
+   [InlineData("full.cdx.sigstore.json")]
+   [InlineData("provenance.sigstore.json")]
+   public async Task RequiresEveryInventoryAndAttestation(string suffix)
+   {
+      using var server = new TestRelease();
+      string name = suffix is "msi" ? "Unda22-stable.msi" : $"Unda22-1.1.0-{suffix}";
+      server.Assets.Remove(server.Assets.Single(asset => string.Equals(asset!["name"]!.GetValue<string>(), name, StringComparison.Ordinal)));
+      server.Seal();
+      using var feed = new UpdateFeed(server);
+      await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
+      Assert.Equal(1, server.Requests);
+   }
+
+
+
+   /// <summary>Verify exact names, unique identifiers, pinned digest and inventory before offering.</summary>
+   [Theory]
+   [InlineData("missing")]
+   [InlineData("renamed")]
+   [InlineData("duplicate")]
+   [InlineData("empty")]
+   [InlineData("oversized")]
+   [InlineData("revision")]
+   [InlineData("body")]
+   [InlineData("manifest")]
+   [InlineData("extra")]
+   [InlineData("sameVersion")]
+   [InlineData("duplicatePage")]
+   public async Task RejectsBadMetadata(string change)
+   {
+      using var server = new TestRelease();
+      JsonArray assets = server.Assets;
+      switch(change)
+      {
+         case "missing":
+            assets.RemoveAt(1);
+            break;
+         case "renamed":
+            assets[1]!["name"] = "../Setup.exe";
+            break;
+         case "duplicate":
+            assets[1]!["uuid"] = assets[0]!["uuid"]!.DeepClone();
+            break;
+         case "empty":
+            assets[0]!["size"] = 0;
+            break;
+         case "oversized":
+            assets.Last()!["size"] = 50000;
+            break;
+         case "revision":
+            server.Release["target_commitish"] = "main";
+            break;
+         case "body":
+            server.Release["body"] = "No digest";
+            break;
+         case "manifest":
+            server.Replace("SHA256SUMS", "changed");
+            break;
+         case "extra":
+            server.Seal("bad\n");
+            break;
+         case "sameVersion":
+            server.Before(Entry(12, "v1.1.0"));
+            break;
+         case "duplicatePage":
+            server.Before(Entry(111, "v1.0.0"));
+            break;
+      }
+
+      using var feed = new UpdateFeed(server);
+      await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
+   }
+
+
+
+   /// <summary>Recheck publication before staging in a private, delete-on-close file outside Velopack.</summary>
+   [Fact]
+   public async Task VerifiedSetupIsTemporary()
+   {
+      using var server = new TestRelease();
+      using var feed = new UpdateFeed(server);
+      UpdateOffer? offer = await feed.FindAsync(Stable, CancellationToken.None);
+      Assert.NotNull(offer);
+      string path;
+      await using(FileStream file = await feed.StageAsync(Stable, offer, CancellationToken.None))
+      {
+         path = file.Name;
+         Assert.EndsWith(".part", path, StringComparison.Ordinal);
+         Assert.Equal(0, file.Position);
+         Assert.Equal(offer.SetupSize, file.Length);
+         using var reader = new StreamReader(file, leaveOpen: true);
+         Assert.Equal(TestRelease.Setup, await reader.ReadToEndAsync());
+      }
+
+      Assert.False(File.Exists(path));
+      Assert.Equal(5, server.Requests);
+   }
+
+
+
+   /// <summary>Detect interrupted, short, extra and same-size corrupt content before an installer can run.</summary>
+   [Theory]
+   [InlineData("short")]
+   [InlineData("extra")]
+   [InlineData("changed")]
+   [InlineData("withdrawn")]
+   [InlineData("republished")]
+   [InlineData("retargeted")]
+   [InlineData("uuid")]
+   [InlineData("resized")]
+   [InlineData("interrupt")]
+   [InlineData("cancel")]
+   public async Task RejectsBadSetup(string reason)
+   {
+      using var server = new TestRelease();
+      using var feed = new UpdateFeed(server);
+      UpdateOffer? offer = await feed.FindAsync(Stable, CancellationToken.None);
+      Assert.NotNull(offer);
+      switch(reason)
+      {
+         case "short":
+            server.Replace(TestRelease.Setup, TestRelease.Setup[1..]);
+            break;
+         case "extra":
+            server.Replace(TestRelease.Setup, TestRelease.Setup + "more");
+            break;
+         case "changed":
+            server.Replace(TestRelease.Setup, "X" + TestRelease.Setup[1..]);
+            break;
+         case "republished":
+            server.Replace("Unda22-1.1.0.md", "different notes");
+            server.Seal();
+            break;
+         case "uuid":
+            server.Assets[2]!["uuid"] = Guid.NewGuid();
+            break;
+         case "resized":
+            server.Assets[1]!["size"] = 54321;
+            break;
+         case "retargeted":
+            server.Release["target_commitish"] = new string('d', 40);
+            server.Release["body"] = server.Release["body"]!.GetValue<string>().Replace(new string('c', 40), new string('d', 40), StringComparison.Ordinal);
+            break;
+         case "withdrawn":
+            server.Release["draft"] = true;
+            break;
+         case "interrupt":
+            server.Interrupt = true;
+            await Assert.ThrowsAsync<IOException>(() => feed.StageAsync(Stable, offer, CancellationToken.None));
+            return;
+         case "cancel":
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.StageAsync(Stable, offer, new CancellationToken(canceled: true)));
+            return;
+      }
+
+      await Assert.ThrowsAsync<InvalidDataException>(() => feed.StageAsync(Stable, offer, CancellationToken.None));
+   }
+
+
+
+   /// <summary>Reject truncated pages and an inventory with a valid digest but a missing file.</summary>
+   [Theory]
+   [InlineData("truncated")]
+   [InlineData("count")]
+   [InlineData("missingHash")]
+   public async Task RequiresCompleteInventory(string reason)
+   {
+      using var server = new TestRelease();
+      switch(reason)
+      {
+         case "truncated":
+            server.Total = 0;
+            break;
+         case "count":
+            server.Total = -1;
+            break;
+         case "missingHash":
+            server.Seal(skip: 1);
+            break;
+      }
+
+      using var feed = new UpdateFeed(server);
+      await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
+   }
+
+
+
+   /// <summary>Constructing a real client cannot trigger a background check.</summary>
+   [Fact]
+   public async Task ProductionClientRejectsMissingChannel()
+   {
+      using var client = new UpdateFeed();
+      await Assert.ThrowsAsync<ArgumentNullException>(() => client.FindAsync(null!, CancellationToken.None));
+   }
+
+
+
+   /// <summary>Exercise the same feed contract against a real package when the delivery harness provides one.</summary>
+   [Fact]
+   public async Task StagesDevelopmentSetup()
+   {
+      string? run = Environment.GetEnvironmentVariable("UNDA22_TEST_PACKAGE");
+      var installed = UpdateChannel.Installed("Unda22.dev", "dev", "0.0.0-0", portable: false, trusted: true);
+      Assert.NotNull(installed);
+      using var server = new TestRelease();
+      server.DevelopmentPackage(run);
+      using var feed = new UpdateFeed(server);
+      UpdateOffer? offer = await feed.FindAsync(installed, CancellationToken.None);
+      Assert.NotNull(offer);
+      await using FileStream file = await feed.StageAsync(installed, offer, CancellationToken.None);
+      string digest = Convert.ToHexString(await SHA256.HashDataAsync(file));
+      Assert.Equal(offer.SetupHash, digest);
+      Assert.Equal(offer.SetupSize, file.Length);
+      if(!string.IsNullOrWhiteSpace(run))
+      {
+         using var package = new MemoryStream();
+         await UpdateBundle.ExtractAsync(file, package, installed, offer, CancellationToken.None);
+         Assert.Equal(offer.PackageHash, Convert.ToHexString(await SHA256.HashDataAsync(package)));
+         if(OperatingSystem.IsWindows())
+         {
+            WindowsPublisherTests.AssertUnsigned(file);
+         }
+         output.WriteLine($"Staged {offer.Version} {digest} {offer.PackageHash}");
+      }
+   }
+
+
+
+   /// <summary>Fail after an actual write. Verify removal and a new attempt using the identical approved offer.</summary>
+   [Theory]
+   [InlineData(true)]
+   [InlineData(false)]
+   public async Task PartialDownloadIsRemovedAndRetryable(bool cancel)
+   {
+      using var server = new TestRelease();
+      server.Replace(TestRelease.Setup, new string('x', 131072));
+      server.Assets[0]!["size"] = 131072;
+      server.Seal();
+      DirectoryInfo staging = Directory.CreateTempSubdirectory("Unda22-retry-");
+      try
+      {
+         using var interrupted = new CancellationTokenSource();
+         using var feed = new UpdateFeed(server, staging.FullName);
+         UpdateOffer? offer = await feed.FindAsync(Stable, interrupted.Token);
+         Assert.NotNull(offer);
+         bool started = false;
+         server.AfterFirstWrite = () =>
+         {
+            FileInfo file = Assert.Single(staging.GetFiles("*.part"));
+            using var probe = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            Assert.Equal(65536, probe.Length);
+            started = true;
+            if(cancel)
+            {
+               interrupted.Cancel();
+               interrupted.Token.ThrowIfCancellationRequested();
+            }
+
+            throw new IOException("Interrupted response body.");
+         };
+
+         if(cancel)
+         {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.StageAsync(Stable, offer, interrupted.Token));
+         }
+         else
+         {
+            await Assert.ThrowsAsync<IOException>(() => feed.StageAsync(Stable, offer, interrupted.Token));
+         }
+
+         Assert.True(started);
+         Assert.Empty(staging.EnumerateFileSystemInfos());
+         server.AfterFirstWrite = null;
+         await using(FileStream complete = await feed.StageAsync(Stable, offer, CancellationToken.None))
+         {
+            Assert.Equal(131072, complete.Length);
+         }
+
+         Assert.Empty(staging.EnumerateFileSystemInfos());
+      }
+      finally
+      {
+         staging.Delete(recursive: true);
+      }
+   }
+
+
+
+   /// <summary>Mutate every allowed attachment name. Generated paths must never cause a download.</summary>
+   [Fact]
+   public async Task RejectsMutatedReleaseNames()
+   {
+      var generator = new Random(22);
+      string[] insertions = ["../", "\\", "/", "\n", "%2F", " ", "\0", ":", ".", "é"];
+      for(int i = 0; i < 90; ++i)
+      {
+         using var server = new TestRelease();
+         JsonNode asset = server.Assets[i % 9]!;
+         string name = asset["name"]!.GetValue<string>();
+         asset["name"] = name.Insert(generator.Next(name.Length + 1), insertions[i / 9]);
+         using var feed = new UpdateFeed(server);
+         await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
+         Assert.Equal(1, server.Requests);
+      }
+   }
+
+
+
+   private static JsonObject Entry(long id, string tag, bool draft = false, bool prerelease = false)
+   {
+      return new JsonObject
+      {
+         ["id"] = id,
+         ["tag_name"] = tag,
+         ["draft"] = draft,
+         ["prerelease"] = prerelease,
+         ["published_at"] = "2026-12-16T00:00:00Z",
+      };
+   }
+}

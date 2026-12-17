@@ -5,11 +5,13 @@
 
 #include "arrangement.hpp"
 #include "ensemble.hpp"
+#include "groove.hpp"
 #include "master.hpp"
 #include "rhythm.hpp"
 #include "score.hpp"
 #include "voices.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -17,7 +19,9 @@
 #include <exception>
 #include <fstream>
 #include <memory>
+#include <span>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -30,6 +34,63 @@ void require(bool passed, const char* reason)
    {
       std::fprintf(stderr, "%s\n", reason);
       std::exit(EXIT_FAILURE);
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Compare a half-hour of forecasts to the actual notes that follow. Do this
+ ** again after departing from the written score, including the return to it.
+ ******************************************************************************/
+void listening_cues()
+{
+   unda::PhraseControl music(22);
+   for(int pass = 0; pass < 3; ++pass)
+   {
+      if(pass)
+      {
+         music.request(UNDA22_HOLD);
+         static_cast<void>(music.next());
+         require(music.cue() == 0, "A hold kept the old forecast");
+         music.request(pass == 1 ? UNDA22_FLOW : UNDA22_MOVE);
+      }
+      uint32_t expected = 0;
+      for(int section = 0; section < 225; ++section)
+      {
+         std::array<unda::Bar, 4> bars;
+         bars.front() = music.next();
+         const auto cue = music.cue();
+         const auto word = static_cast<uint32_t>(cue);
+         require(section == 0 || expected == word, "A four-bar forecast did not materialize");
+         expected = static_cast<uint32_t>(cue >> 32);
+         require(expected != 0, "Missing continuation");
+         for(size_t i = 1; i < bars.size(); ++i)
+         {
+            bars[i] = music.next();
+            require(music.cue() == cue, "Notes changed inside a passage");
+         }
+         require(static_cast<int>(word & 15) == bars[0].chord.bass % 12 + 1, "First bass");
+         require(static_cast<int>((word >> 4) & 15) == bars[2].chord.bass % 12 + 1, "Second bass");
+         const auto leads = std::count_if(bars.begin(), bars.end(), [](const auto& bar) { return bar.lead != unda::Line{}; });
+         require(((word >> 22) & 1) == (leads > 0) && ((word >> 23) & 1) == (leads > 1), "Lead count");
+         require(((word >> 27) & 3) == unda::subdivisions(bars[0].energy), "Percussion density");
+         require((word >> 29) == static_cast<uint32_t>(bars[0].energy * 8), "Build contour");
+         uint32_t notes = 0;
+         unsigned int shift = 0;
+         for(const auto& bar : bars)
+         {
+            for(const auto midi : leads ? bar.lead : bar.pluck)
+            {
+               if(midi && shift < 12)
+               {
+                  notes |= static_cast<uint32_t>(midi % 12 + 1) << shift;
+                  shift += 4;
+               }
+            }
+         }
+         require(((word >> 8) & 4095) == notes, "Invented foreground pitches");
+      }
    }
 }
 
@@ -236,6 +297,79 @@ void score_examples()
 
 
 /*******************************************************************************
+ ** Pluck ornaments and dynamics alone must not disguise a repeated passage.
+ ******************************************************************************/
+struct Passage
+{
+   unsigned seed;
+   size_t bar;
+   std::span<const unda::Bar> music;
+
+
+
+   /*******************************************************************************
+    ** Compare notes at the same sixteenth-note offsets, including rests.
+    ******************************************************************************/
+   bool repeats(const Passage& earlier) const
+   {
+      return std::ranges::equal(music, earlier.music, [](const auto& a, const auto& b)
+                                { return a.chord.bass == b.chord.bass && a.chord.pad == b.chord.pad && a.lead == b.lead; });
+   }
+};
+
+
+
+/*******************************************************************************
+ ** Play the three one-hour study scores in Flow. After the written opening,
+ ** compare eight phrases at each boundary with all earlier passages, including
+ ** shifted repeats in the same take. The backing scores outlive their spans.
+ ******************************************************************************/
+void listening_study()
+{
+   constexpr std::array seeds{22u, 271828u, 590477u};
+   constexpr size_t bars_per_minute = 30;
+   constexpr size_t opening = 12 * bars_per_minute;
+   constexpr size_t phrase = 8;
+   constexpr size_t window = 8 * phrase;
+   std::array<std::vector<unda::Bar>, seeds.size()> takes;
+   std::vector<Passage> history;
+   for(size_t i = 0; i < seeds.size(); ++i)
+   {
+      unda::PhraseControl flow{seeds[i]};
+      takes[i].resize(60 * bars_per_minute);
+      std::ranges::generate(takes[i], [&flow]
+                            { return flow.next(); });
+      const auto previous = history.size();
+      for(size_t start = opening; start + window <= takes[i].size(); start += phrase)
+      {
+         const Passage current{seeds[i], start + 1, std::span{takes[i]}.subspan(start, window)};
+         const auto match = std::ranges::find_if(history, [&](const auto& earlier)
+                                                 { return current.repeats(earlier); });
+         if(match != history.end())
+         {
+            std::fprintf(stderr, "Repeated harmony and lead at seed %u bar %zu and seed %u bar %zu\n", match->seed, match->bar, current.seed, current.bar);
+            std::exit(EXIT_FAILURE);
+         }
+         history.push_back(current);
+      }
+      require(history.size() - previous == 173, "Incomplete listening hour");
+      std::printf("seed=%u study windows=%zu bars=%zu\n", seeds[i], history.size() - previous, window);
+   }
+
+   // A copied passage with a thinner pluck still repeats. A new final note must count.
+   const auto& original = history.back();
+   std::vector<unda::Bar> copy(original.music.begin(), original.music.end());
+   const Passage replay{original.seed, original.bar, copy};
+   copy.front().pluck = {};
+   copy.front().energy = 0;
+   require(original.repeats(replay), "Ornaments masked a repeat");
+   copy.back().lead.back() = copy.back().lead.back() == 0 ? 69 : 0;
+   require(!original.repeats(replay), "Missed the final lead step");
+}
+
+
+
+/*******************************************************************************
  ** Trace ten hours per seed without synthesizing PCM. Require a return after
  ** an absence and never replay the first twelve minutes at a section boundary.
  ******************************************************************************/
@@ -331,7 +465,7 @@ void long_form()
  ******************************************************************************/
 void space_and_headroom()
 {
-   auto master = std::make_unique<unda::Master>();
+   auto master = std::make_unique<unda::Master<>>();
    const unda::Groove silent{0, 0, {}, 1};
    for(int i = 0; i < 48000; ++i)
    {
@@ -371,7 +505,7 @@ void space_and_headroom()
  ******************************************************************************/
 void arrival_mix(bool capture)
 {
-   auto band = std::make_unique<unda::Ensemble>();
+   auto band = std::make_unique<unda::Ensemble<>>();
    unda::Score score{22};
    std::ofstream stems;
    if(capture)
@@ -413,7 +547,7 @@ void arrival_mix(bool capture)
 void late_handoff(bool capture)
 {
    unda::Arrangement plan{22};
-   auto ensemble = std::make_unique<unda::Ensemble>();
+   auto ensemble = std::make_unique<unda::Ensemble<>>();
    std::ofstream stream;
    if(capture)
    {
@@ -463,6 +597,120 @@ void late_handoff(bool capture)
       require(stream.good(), "Cannot save handoff");
    }
 }
+
+
+
+/*******************************************************************************
+ ** Try all eight entry points during the opening, build, crest and later arcs.
+ ** A new theme alone cannot prove that a listener hears a different line.
+ ******************************************************************************/
+void direction_contrast()
+{
+   for(const auto seed : {0ULL, 22ULL, 712ULL, UINT64_MAX})
+   {
+      unda::PhraseControl flow(seed);
+      auto previous = flow.next();
+      for(int i = 1; i < 512; ++i)
+      {
+         auto stay = flow;
+         auto move = flow;
+         const auto natural = flow.next();
+         stay.request(UNDA22_HOLD);
+         move.request(UNDA22_MOVE);
+         const auto echo = stay.next();
+         const auto lift = move.next();
+         require(echo.chord.pad == previous.chord.pad && echo.chord.bass == previous.chord.bass && echo.energy == previous.energy, "Changed the held harmony");
+         require(echo.pluck != natural.pluck && echo.pluck[0] != 0, "Inaudible hold");
+         require(lift.chord.bass != previous.chord.bass && lift.chord.bass != natural.chord.bass, "Indistinct move");
+         require(lift.pluck[2] != 0 && lift.pluck[5] != 0 && lift.pluck != natural.pluck, "Missing syncopation");
+         if(i % 2)
+         {
+            move.request(UNDA22_HOLD);
+         }
+         static_cast<void>(move.next());
+         move.request(UNDA22_MOVE);
+         const auto second = move.next();
+         require(second.pluck[2] == 0 && second.pluck[3] != 0 && second.chord.bass != lift.chord.bass, "Move repeated the last answer");
+         stay.request(UNDA22_FLOW);
+         auto continuation = flow;
+         for(int j = i % 8 + 1; j < 8; ++j)
+         {
+            static_cast<void>(continuation.next());
+         }
+         const auto resumed = stay.next();
+         const auto expected = i % 8 == 0 ? natural : continuation.next();
+         require(resumed.pluck == expected.pluck && resumed.chord.pad == expected.chord.pad, "Release missed the next written phrase");
+         previous = natural;
+      }
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Hold through an accelerated workday. Only ornaments may change.
+ ** Move on must leave the held phrase once without changing tempo.
+ ******************************************************************************/
+void groove_control()
+{
+   unda::PhraseControl music(22);
+   unda::Arrangement written(22);
+   std::array<unda::Bar, 8> first{};
+   for(auto& bar : first)
+   {
+      bar = music.next();
+      require(bar.pluck == written.next().pluck, "Changed unheld composition");
+   }
+   music.request(UNDA22_HOLD);
+   const auto echo = music.next();
+   require(echo.chord.bass == first.back().chord.bass && echo.chord.pad == first.back().chord.pad && echo.energy == first.back().energy, "Hold lost the current chord");
+   require(echo.pluck[0] > echo.pluck[3] && echo.pluck[3] > echo.pluck[6], "Missing hold echo");
+   unsigned variations = 0;
+   for(unsigned lap = 0; lap < 1800; ++lap)
+   {
+      for(const auto& original : first)
+      {
+         const auto held = music.next();
+         require(held.chord.pad == original.chord.pad && held.chord.bass == original.chord.bass && held.energy == original.energy && held.theme == original.theme,
+                 "Hold escaped the groove");
+         require(std::ranges::count(held.pluck, 0) == std::ranges::count(original.pluck, 0), "Hold changed density");
+         variations += held.pluck != original.pluck ? 1u : 0u;
+      }
+   }
+   require(variations > 1800, "Frozen ornament");
+   music.request(UNDA22_MOVE);
+   music.request(UNDA22_MOVE);
+   music.request(UNDA22_HOLD);
+   const auto answer = music.next();
+   require(answer.chord.bass != first.back().chord.bass && answer.chord.bass != first.front().chord.bass, "Move repeated the old bass");
+   require(answer.theme != first.front().theme && std::abs(answer.energy - first.back().energy) < 0.04f, "Unrelated arrival");
+   for(size_t i = 1; i < 8; ++i)
+   {
+      require(music.next().theme == answer.theme, "Move repeated");
+   }
+   auto repeated = music;
+   repeated.request(UNDA22_MOVE);
+   const auto displaced = repeated.next();
+   repeated.request(UNDA22_HOLD);
+   static_cast<void>(repeated.next());
+   bool varied = false;
+   for(unsigned bar = 1; bar <= 128; ++bar)
+   {
+      const auto held = repeated.next();
+      if(bar % 8 == 0 && held.pluck != displaced.pluck)
+      {
+         varied = true;
+      }
+   }
+   require(varied, "Second answer froze during hold");
+   require(music.next().pluck == written.next().pluck, "Natural score did not resume");
+   music.request(UNDA22_HOLD);
+   music.request(UNDA22_FLOW);
+   for(int i = 0; i < 16; ++i)
+   {
+      require(music.next().pluck == written.next().pluck, "Cancelled hold interrupted flow");
+   }
+}
 }
 
 
@@ -479,6 +727,10 @@ try
    arrival_mix(capture);
    space_and_headroom();
    long_form();
+   listening_cues();
+   listening_study();
+   direction_contrast();
+   groove_control();
    score_examples();
    melodic_voices(capture);
    std::puts("Music passed");

@@ -67,7 +67,7 @@ unda22_playback_info settle(unda22_player* player, bool running)
  ** Never play audible audio in an automated test. The optional endpoint run
  ** submits digital silence, while advancing the real synthesis and packet path.
  ******************************************************************************/
-void endpoint(unda22_player* player)
+void endpoint(unda22_player* player, uint32_t source_rate)
 {
    check(unda22_player_volume(player, 0) == UNDA22_OK, "Mute before play");
    using Clock = std::chrono::steady_clock;
@@ -83,14 +83,15 @@ void endpoint(unda22_player* player)
    const auto paused = settle(player, false);
    const auto drain = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - pause).count();
    std::printf("first submitted packet %lld ms, muted pause to idle %lld ms\n", startup, drain);
-   check(!paused.active && paused.state == UNDA22_PAUSED && paused.position > start.position + 72000, "Pause did not settle");
+   check(!paused.active && paused.state == UNDA22_PAUSED && paused.position > start.position + source_rate * 3 / 2, "Pause did not settle");
    std::this_thread::sleep_for(std::chrono::milliseconds(80));
    check(snapshot(player).position == paused.position, "Advanced during pause");
-   check(unda22_player_play(player, 1) == UNDA22_OK, "Restart");
+   check(unda22_player_resume(player) == UNDA22_OK, "Resume on same device");
    check(settle(player, true).active, "Failed restart");
    check(unda22_player_interrupt(player) == UNDA22_OK, "Suspend");
    const auto lost = settle(player, false);
    check(lost.state == UNDA22_DEVICE_LOST && !lost.active, "Unsafe automatic resume");
+   check(unda22_player_resume(player) == UNDA22_OK && snapshot(player).state == UNDA22_DEVICE_LOST, "Media key cleared loss");
    std::this_thread::sleep_for(std::chrono::milliseconds(120));
    check(snapshot(player).position == lost.position, "Leaked to new route");
    check(unda22_player_play(player, 1) == UNDA22_OK && settle(player, true).active, "Recovery");
@@ -98,7 +99,14 @@ void endpoint(unda22_player* player)
    const auto final = snapshot(player);
    std::printf("frames %llu buffered %u underruns %llu late renders %llu\n", final.position, final.buffered_frames, final.underruns, final.late_renders);
    check(final.position > lost.position && final.underruns == 0 && final.buffered_frames > 0, "Transport stalled");
-   check(final.active && final.source_rate == 48000 && final.device_error == 0, "Recovery format");
+   check((final.musical_event & 255) > 0, "No submitted bass note");
+   check(final.active && final.source_rate == source_rate && final.device_error == 0, "Recovery format");
+   std::array<float, 8192> meter{};
+   check(unda22_player_samples(player, final.position, meter.data(), meter.size()) == UNDA22_OK, "Missing meter samples");
+   check(std::ranges::any_of(meter, [](float sample)
+                             { return std::abs(sample) > 0.01f; }),
+         "Muted playback lost the pre-gain master");
+   std::printf("source %u Hz, Windows mix %u Hz, stereo history present\n", final.source_rate, final.mix_rate);
    FILETIME created{}, exited{}, kernel{}, user{};
    check(GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user) != 0, "Process CPU counters");
    const auto ticks = [](FILETIME time)
@@ -115,6 +123,44 @@ void endpoint(unda22_player* player)
       std::snprintf(actual, sizeof(actual), "%u", start.mix_rate);
       check(std::string_view(rate) == actual && start.mix_rate == final.mix_rate, "Wrong endpoint for the requested test rate");
    }
+}
+
+
+
+/*******************************************************************************
+ ** No monitoring client is open during an ordinary pause. A queued media
+ ** event can resume the same headphones but cannot change the destination.
+ ******************************************************************************/
+void paused_route()
+{
+   auto queue = std::make_unique<unda::Playback>();
+   constexpr wchar_t approved[] = L"headphones";
+   constexpr wchar_t reconnected[] = L"headphones";
+   constexpr wchar_t replacement[] = L"speakers";
+   std::atomic<HRESULT> error{S_OK};
+   check(unda::check_route(*queue, nullptr, approved) == S_FALSE, "Paused activation");
+   queue->play();
+   check(unda::check_route(*queue, nullptr, approved) == S_OK, "Explicit first play");
+   check(!queue->resume(), "Duplicate media request");
+   queue->pause();
+   check(queue->resume() && queue->state() == UNDA22_PLAYING, "Media play from pause");
+   check(unda::check_route(*queue, approved, reconnected) == S_OK, "Same endpoint after pause");
+   check(unda::check_route(*queue, nullptr, approved) == AUDCLNT_E_DEVICE_INVALIDATED, "No approved endpoint");
+   check(unda::check_route(*queue, approved, nullptr) == AUDCLNT_E_DEVICE_INVALIDATED, "Missing default on resume");
+   queue->pause();
+   check(queue->state() == UNDA22_PAUSED && queue->resume(), "Repeated media pause");
+   const auto status = unda::check_route(*queue, approved, replacement);
+   check(status == AUDCLNT_E_DEVICE_INVALIDATED, "Media key approved speaker fallback");
+   unda::finish_attempt(*queue, error, status);
+   check(!queue->resume() && queue->state() == UNDA22_DEVICE_LOST, "Delayed key cleared loss");
+   check(unda::check_route(*queue, approved, approved) == S_FALSE, "Reconnect bypassed deliberate play");
+   queue->play();
+   check(unda::check_route(*queue, approved, replacement) == S_OK, "Deliberate retry blocked");
+   queue->pause();
+   check(queue->resume(), "Delayed resume");
+   check(unda::check_route(*queue, approved, replacement) == AUDCLNT_E_DEVICE_INVALIDATED, "Stale activation");
+   queue->lost();
+   check(!queue->resume(), "Lost state changed after a stale media command");
 }
 
 
@@ -180,12 +226,27 @@ int main(int argc, char** argv)
 try
 {
    routes();
+   paused_route();
    unda22_player* player = nullptr;
+   check(unda22_player_create_rate(UNDA22_PLAYER_ABI, &player, 22, 44100) == UNDA22_INVALID_ARGUMENT, "Unexpected rate");
+   check(unda22_player_create_rate(UNDA22_PLAYER_ABI, &player, 22, 96000) == UNDA22_OK, "Reference player");
+   check(snapshot(player).source_rate == 96000 && snapshot(player).mix_rate == 0, "Source follows inactive endpoint");
+   std::array<float, 2> meter{1, 1};
+   check(unda22_player_samples(player, 0, meter.data(), 1) == UNDA22_INVALID_ARGUMENT, "Partial stereo");
+   check(unda22_player_samples(player, 1, meter.data(), 2) == UNDA22_PLAYER_UNAVAILABLE, "Leaked future");
+   check(unda22_player_samples(player, 0, meter.data(), 2) == UNDA22_OK && meter[0] == 0 && meter[1] == 0, "Meter opening");
+   if(argc == 2 && std::string_view(argv[1]) == "--muted-endpoint")
+   {
+      endpoint(player, 96000);
+   }
+   check(unda22_player_destroy(&player) == UNDA22_OK, "Destroy reference");
    check(unda22_player_create(0, &player, 22) == UNDA22_INCOMPATIBLE_ABI, "Incompatible ABI");
+   check(unda22_player_create(3, &player, 22) == UNDA22_INCOMPATIBLE_ABI, "Obsolete media policy");
    check(unda22_player_create(UNDA22_PLAYER_ABI, nullptr, 22) == UNDA22_INVALID_ARGUMENT, "Missing destination");
    check(unda22_player_destroy(nullptr) == UNDA22_INVALID_ARGUMENT, "Null owner");
    check(unda22_player_query(nullptr, nullptr) == UNDA22_INVALID_ARGUMENT, "Null snapshot");
    check(unda22_player_interrupt(nullptr) == UNDA22_INVALID_ARGUMENT, "Invalid suspend");
+   check(unda22_player_resume(nullptr) == UNDA22_INVALID_ARGUMENT, "Invalid media resume");
    check(unda22_player_play(nullptr, 1) == UNDA22_INVALID_ARGUMENT, "Invalid player");
    check(unda22_player_volume(nullptr, 1) == UNDA22_INVALID_ARGUMENT, "Invalid volume target");
    check(unda22_player_create(UNDA22_PLAYER_ABI, &player, 22) == UNDA22_OK, "Create");
@@ -194,12 +255,18 @@ try
    check(unda22_player_volume(player, NAN) == UNDA22_INVALID_ARGUMENT, "Non-finite gain");
    check(unda22_player_volume(player, 1.1f) == UNDA22_INVALID_ARGUMENT, "Excess gain");
    check(unda22_player_volume(player, -0.1f) == UNDA22_INVALID_ARGUMENT, "Negative gain");
+   check(unda22_player_direct(nullptr, UNDA22_MOVE) == UNDA22_INVALID_ARGUMENT, "Null direction");
+   check(unda22_player_direct(player, 0) == UNDA22_INVALID_ARGUMENT, "Unknown direction");
+   check(unda22_player_direct(player, UNDA22_HOLD) == UNDA22_OK, "Hold while paused");
+   check(snapshot(player).pending == UNDA22_HOLD && !snapshot(player).held, "Premature hold");
+   check(unda22_player_direct(player, UNDA22_MOVE) == UNDA22_OK && unda22_player_direct(player, UNDA22_HOLD) == UNDA22_OK, "Move and hold");
+   check(snapshot(player).pending == UNDA22_MOVE, "Move priority");
    check(unda22_player_play(player, 2) == UNDA22_INVALID_ARGUMENT, "Invalid boolean");
    check(snapshot(player).state == UNDA22_PAUSED && snapshot(player).source_rate == 48000, "Unexpected startup");
    check(unda22_player_interrupt(player) == UNDA22_OK && snapshot(player).state == UNDA22_DEVICE_LOST, "Require deliberate play");
    if(argc == 2 && std::string_view(argv[1]) == "--muted-endpoint")
    {
-      endpoint(player);
+      endpoint(player, 48000);
    }
    check(unda22_player_destroy(&player) == UNDA22_OK && !player, "Destroy");
    check(unda22_player_destroy(&player) == UNDA22_OK, "Idempotent destruction");

@@ -1,0 +1,20 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/Unda22/Unda22.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="src/Unda22.Core/Unda22.Core.csproj" />
+    <Project Path="src/Unda22.Graphics/Unda22.Graphics.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Unda22.Core.Tests/Unda22.Core.Tests.csproj" />
+    <Project Path="tests/Unda22.PromptHost/Unda22.PromptHost.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="tests/Unda22.UiTests/Unda22.UiTests.csproj" />
+    <Project Path="tests/Unda22.Graphics.Tests/Unda22.Graphics.Tests.csproj" />
+  </Folder>
+</Solution>

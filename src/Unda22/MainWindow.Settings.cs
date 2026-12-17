@@ -1,0 +1,295 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using CommunityToolkit.Mvvm.Input;
+using KofTwentyTwo.AppKit.Settings;
+using KofTwentyTwo.AppKit.WinUI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+
+
+namespace Unda22;
+
+public sealed partial class MainWindow
+{
+   private const string BlueHourHelp = "Blue Hour is the name of the continuous set. Each new session takes a different musical path. Follow the current phrase in DJ notes.";
+   private const string ClockHelp = "The clock shows listening time in hours, minutes and seconds. It stops on pause and keeps counting while you listen in the tray.";
+   private const string FlowHelp = "Flow lets the music develop on its own. Stay here holds the groove. Move on asks for a new musical answer.";
+   private const string PulseHelp = "120 beats per minute is two beats a second. Four beats make a bar and eight bars make a phrase.";
+   private const string KeyHelp = "F sharp minor is the home key. The chords move away from it and return as the set develops.";
+   private const string MixHelp = "Source is the native 32-bit float stereo render. 96 kHz uses more CPU than 48 kHz. Windows mixes apps at the rate set for this output. If the rates differ, Windows resamples the music. A higher mix rate adds no detail to the source.";
+   private readonly MenuFlyoutItem _automaticItem = new() { Text = "Automatic update checks…", Visibility = Visibility.Collapsed };
+   private readonly MenuFlyoutItem _updatesItem = new() { Text = "Check for updates…", Visibility = Visibility.Collapsed };
+   private ContentDialog? _helpDialog;
+   private int _helpVersion;
+
+
+
+   private bool ShowNotes => _settings.ShowNotes;
+
+
+
+   private void ExplainPlayer()
+   {
+      Explain(Heading, BlueHourHelp);
+      Explain(Flow, FlowHelp);
+      Explain(Tempo, PulseHelp);
+      Explain(ElapsedTime, ClockHelp);
+      Explain(KeyLabel, KeyHelp);
+      Explain(QualityLabel, Model.HasEngine ? MixHelp : Model.Status);
+      Explain(Transport, "Play or pause this set. Pausing keeps your place.");
+      Explain(StayButton, "Listen for a descending echo, then this groove repeats with variations. Release returns to the build.");
+      Explain(MoveButton, "A new bass line and higher melody enter on the next available bar, usually in two to four seconds.");
+      Explain(VolumeSlider, "Adjust this player from silence to full volume. Use the arrow keys for one percent steps.");
+      Explain(VisualsButton, "Show Blue Hour, Hi-Fi Spectrum or Stereo VU in the player or full screen. Both meters follow the music before volume control.");
+      Explain(SettingsButton, "Personalize the player, read the listening guide or get help.");
+      Explain(QuitButton, Model.HasEngine ? "Quit stops the music. Closing the window keeps it playing in the tray." : "Close Unda22.");
+   }
+
+
+
+   private MenuFlyout SettingsMenu(Uri repository, Func<Uri, Task<bool>> openLink, Func<Task> showLog, Func<Task> showAbout)
+   {
+      var menu = new MenuFlyout();
+      var theme = new MenuFlyoutSubItem { Text = "Theme" };
+      AutomationProperties.SetAutomationId(theme, "PlayerTheme");
+      foreach(AppTheme choice in Enum.GetValues<AppTheme>())
+      {
+         var option = new RadioMenuFlyoutItem { Text = choice.ToString(), GroupName = "PlayerTheme", IsChecked = _settings.ThemeKind == choice };
+         option.Click += (_, _) =>
+         {
+            _settings.ThemeKind = choice;
+            Activity.Info($"Settings · Theme changed to {choice}.");
+            ApplyPlayerTheme();
+            SavePreferences();
+         };
+         theme.Items.Add(option);
+      }
+      menu.Items.Add(theme);
+      menu.Items.Add(RateMenu());
+      menu.Items.Add(Preference("DJ notes", "ShowNotes", _settings.ShowNotes, enabled =>
+      {
+         _settings.ShowNotes = enabled;
+         ArrangePlayer(PlayerRoot.ActualWidth, PlayerRoot.ActualHeight);
+      }));
+      menu.Items.Add(Preference("Show splash at startup", "ShowSplash", _settings.ShowSplashScreen, enabled => _settings.ShowSplashScreen = enabled));
+      AutomationProperties.SetAutomationId(_updatesItem, "CheckUpdates");
+      menu.Items.Add(_updatesItem);
+      AutomationProperties.SetAutomationId(_automaticItem, "AutomaticUpdates");
+      menu.Items.Add(_automaticItem);
+      menu.Items.Add(new MenuFlyoutSeparator());
+      Add("Listening guide", "Guide", ShowGuideAsync);
+      Add("Activity log", "ActivityLog", showLog);
+      Add("Support", "Support", () => OpenHelpAsync("/src/branch/main/docs/Windows-player.md"));
+      Add("Issues", "Issues", () => OpenHelpAsync("/issues"));
+      Add("Report an issue", "ReportIssue", () => OpenHelpAsync("/issues/new"));
+      menu.Items.Add(new MenuFlyoutSeparator());
+      Add("About Unda22", "About", showAbout);
+      return menu;
+
+      Task OpenHelpAsync(string suffix) => OpenLinkAsync(new Uri(repository.AbsoluteUri + suffix), openLink);
+
+      void Add(string label, string id, Func<Task> handler)
+      {
+         var item = new MenuFlyoutItem { Text = label };
+         AutomationProperties.SetAutomationId(item, id);
+         item.Command = new AsyncRelayCommand(() =>
+         {
+            Activity.Info($"Settings · Selected {label.TrimEnd('…')}.");
+            return handler();
+         });
+         menu.Items.Add(item);
+      }
+   }
+
+
+
+   private MenuFlyoutSubItem RateMenu()
+   {
+      var rate = new MenuFlyoutSubItem { Text = "Audio quality on next launch" };
+      AutomationProperties.SetAutomationId(rate, "SourceRate");
+      foreach(bool reference in new[] { false, true })
+      {
+         var option = new RadioMenuFlyoutItem
+         {
+            Text = reference ? "96 kHz · Reference" : "48 kHz · Hi-Fi",
+            GroupName = "SourceRate",
+            IsChecked = _settings.ReferenceRate == reference,
+         };
+         option.Click += (_, _) =>
+         {
+            _confirmRate |= _settings.ReferenceRate != reference;
+            _settings.ReferenceRate = reference;
+            SavePreferences();
+         };
+         rate.Items.Add(option);
+      }
+      return rate;
+   }
+
+
+
+   private static void Explain(FrameworkElement element, string message)
+   {
+      AutomationProperties.SetHelpText(element, message);
+      ToolTipService.SetToolTip(element, new ToolTip { Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 } });
+   }
+
+
+
+   private ToggleMenuFlyoutItem Preference(string text, string id, bool value, Action<bool> changed)
+   {
+      var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = value };
+      AutomationProperties.SetAutomationId(item, id);
+      item.Click += (_, _) =>
+      {
+         changed(item.IsChecked);
+         Activity.Info($"Settings · {text} {(item.IsChecked ? "on" : "off")}.");
+         SavePreferences();
+      };
+      return item;
+   }
+
+
+
+   private bool _confirmRate;
+   private bool _saveFailed;
+
+
+
+   /// <summary>Keep update consent on the same save path as gain, theme and launch preferences.</summary>
+   private UpdatePreferences CreateUpdatePreferences() => new(_settings, () => SavePreferences(startupCheck: true));
+
+
+
+   /// <summary>Confirm changes after the file replacement succeeds, including recovery on tray close or Quit.</summary>
+   private bool SavePreferences(bool startupCheck = false)
+   {
+      _settings.Volume = Model.Volume;
+      if(!_store.Save(_settings))
+      {
+         if(startupCheck)
+         {
+            Activity.Warning(_settings.CheckForUpdatesOnStartup
+               ? "Updates · Could not enable startup checks. Checks are off for this session."
+               : "Updates · Could not save the opt-out. Checks are off for this session only.");
+         }
+         else if(!_saveFailed)
+         {
+            Activity.Warning("Settings · Could not save preferences. Check free space and write access to the settings folder.");
+         }
+         _saveFailed = true;
+         return false;
+      }
+
+      if(_confirmRate)
+      {
+         Activity.Info(_settings.ReferenceRate
+            ? "Settings · Next session will use 96 kHz."
+            : "Settings · Next session will use 48 kHz.");
+      }
+      else if(_saveFailed)
+      {
+         Activity.Info("Settings · Preferences saved after an earlier failure.");
+      }
+      _saveFailed = _confirmRate = false;
+      return true;
+   }
+
+
+
+   private void ApplyPlayerTheme()
+   {
+      WinUIShell.ApplyTheme(PlayerRoot, _settings.ThemeKind);
+      OnThemeChanged(PlayerRoot, EventArgs.Empty);
+   }
+
+
+
+   private void OnThemeChanged(FrameworkElement sender, object args)
+   {
+      bool light = Viewport.Visibility == Visibility.Visible && sender.ActualTheme == ElementTheme.Light;
+      AppWindow.TitleBar.ButtonForegroundColor = light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
+   }
+
+
+
+   /// <summary>Retire active help and any delayed browser fallback before hiding or closing the window.</summary>
+   private void DismissHelp()
+   {
+      ++_helpVersion;
+      _helpDialog?.Hide();
+   }
+
+
+
+   private async Task OpenLinkAsync(Uri uri, Func<Uri, Task<bool>> launch)
+   {
+      int version = ++_helpVersion;
+      try
+      {
+         if(await launch(uri))
+         {
+            return;
+         }
+      }
+      catch(Exception error) when(error is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or InvalidOperationException)
+      {
+         // Windows could not start the browser. Offer the address for copying.
+      }
+      if(version == _helpVersion)
+      {
+         Activity.Warning("Support · Windows could not open the requested page.");
+         await ShowHelpAsync("Open this link in a browser",
+            new TextBlock { Text = uri.AbsoluteUri, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+      }
+   }
+
+
+
+   private async Task ShowHelpAsync(string title, FrameworkElement content)
+   {
+      if(_helpDialog is not null || DialogGuard.IsDialogOpen)
+      {
+         return;
+      }
+      int version = ++_helpVersion;
+      _helpDialog = new ContentDialog
+      {
+         XamlRoot = PlayerRoot.XamlRoot,
+         RequestedTheme = PlayerRoot.ActualTheme,
+         Title = title,
+         CloseButtonText = "Done",
+         Content = content,
+      };
+      try
+      {
+         await DialogGuard.ShowAsync(_helpDialog);
+      }
+      catch(System.Runtime.InteropServices.COMException) when(version != _helpVersion)
+      {
+         // The XAML root was retired during dismissal.
+      }
+      finally
+      {
+         _helpDialog = null;
+      }
+   }
+
+
+
+   private Task ShowGuideAsync()
+   {
+      var body = new StackPanel { Spacing = 14 };
+      foreach(string text in new[] { BlueHourHelp, FlowHelp, PulseHelp, KeyHelp, ClockHelp, MixHelp,
+         "Open Visuals to change scenes while you listen. Use “Show in” to choose the player or a full-screen display. Choose Off for audio only. In full screen, move the pointer or press a key to reveal the controls.",
+         "Choose 48 or 96 kHz in Settings. Use Ctrl+Q to quit and reopen for a new set at that rate. Closing the window keeps playing in the tray." })
+      {
+         body.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
+      }
+      return ShowHelpAsync("Listening guide", new ScrollViewer { Content = body, MaxHeight = 420 });
+   }
+}

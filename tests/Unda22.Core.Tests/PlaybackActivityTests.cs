@@ -1,0 +1,142 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+
+using KofTwentyTwo.AppKit.Logging;
+
+
+namespace Unda22.Core.Tests;
+
+public sealed class PlaybackActivityTests
+{
+   private sealed class Journal : IActivityLog
+   {
+      public List<string> Entries { get; } = [];
+      public string LogDirectory => "";
+      public string CurrentLogFilePath => "";
+
+
+
+      public void Info(string message) => Entries.Add(message);
+
+
+
+      public void Warning(string message) => Entries.Add("warning " + message);
+
+
+
+      public void Error(string message, Exception? exception = null) => Entries.Add("error " + message);
+   }
+
+
+
+   [Fact]
+   public void FirstLaunchShowsBlueHourAndRestoresOnlyTheVisualStyle()
+   {
+      System.Text.Json.Serialization.Metadata.JsonTypeInfo<PlayerSettings> settings = PlayerJsonContext.Default.PlayerSettings;
+      Assert.Equal(PlayerScene.BlueHour, new PlayerSettings().Visual);
+      Assert.Equal(PlayerScene.BlueHour, System.Text.Json.JsonSerializer.Deserialize("{}", settings)!.Visual);
+      foreach(PlayerScene? style in new PlayerScene?[] { null, PlayerScene.BlueHour, PlayerScene.Spectrum, PlayerScene.StereoVu })
+      {
+         var original = new PlayerSettings { Visual = style, ShowSplashScreen = false };
+         string json = System.Text.Json.JsonSerializer.Serialize(original, settings);
+         PlayerSettings restored = System.Text.Json.JsonSerializer.Deserialize(json, settings)!;
+         restored.Sanitize();
+         Assert.Equal(style, restored.Visual);
+         Assert.False(restored.ShowSplashScreen);
+      }
+      var invalid = new PlayerSettings { Visual = (PlayerScene)20 };
+      invalid.Sanitize();
+      Assert.Equal(PlayerScene.BlueHour, invalid.Visual);
+   }
+
+
+
+   [Fact]
+   public void OpeningTheRealPlayerDescribesItsSessionInSilence()
+   {
+      var log = new Journal();
+      using var model = new PlayerViewModel(98765, 20, 96000, log);
+      Assert.Equal(0u, model.Snapshot.Active);
+      Assert.Contains(log.Entries, line => line.Contains("seed 98765", StringComparison.Ordinal));
+      Assert.DoesNotContain(log.Entries, line => line.Contains("Opened shared", StringComparison.Ordinal));
+   }
+
+
+
+   [Theory]
+   [InlineData(48000u)]
+   [InlineData(96000u)]
+   public void ReportsStreamLifetimeAndRealQueueTime(uint rate)
+   {
+      var log = new Journal();
+      var activity = new PlaybackActivity(log);
+      activity.DescribeSession(123456UL);
+      var playing = new PlaybackInfo { SourceRate = rate, MixRate = 96000, MixChannels = 2, MixBits = 32, State = PlaybackState.Playing, Active = 1, Position = rate, BufferedFrames = rate / 2 };
+      activity.Observe(playing, 20, 100);
+      int start = log.Entries.Count;
+      activity.Observe(playing with { BufferedFrames = rate }, 20, 500);
+      Assert.Equal(start, log.Entries.Count);
+      activity.Observe(playing with { BufferedFrames = rate * 2, Position = rate * 31 }, 20, 30100);
+      activity.Observe(playing with { Active = 0, State = PlaybackState.Paused }, 20, 30200);
+      activity.Observe(playing, 20, 30300);
+      activity.Observe(playing with { Active = 0, State = PlaybackState.Lost }, 20, 30400);
+      string report = string.Join(Environment.NewLine, log.Entries);
+      foreach(string text in new[] { "Blue Hour", "Flow", "120 BPM", "F♯ minor", "123456", "Stream 1", "Stream 2",
+         "500 ms", "2000 ms", "30 ms requested", "closed", "Phrase 2", "Next", "underruns" })
+      {
+         Assert.Contains(text, report, StringComparison.Ordinal);
+      }
+   }
+
+
+
+   /// <summary>A Move at six seconds starts a new phrase clock through the return to flow.</summary>
+   [Fact]
+   public void LogsTurnsFromTheSubmittedMove()
+   {
+      var log = new Journal();
+      var activity = new PlaybackActivity(log);
+      var frame = new PlaybackInfo { SourceRate = 48000, Position = 288001, PhraseOrigin = 288000, Answering = 1 };
+      activity.Observe(frame, 20, 0);
+      Assert.Contains(log.Entries, entry => entry.Contains("New bass and melody", StringComparison.Ordinal));
+      int count = log.Entries.Count;
+      activity.Observe(frame with { Position = 672000 }, 20, 8000);
+      Assert.Equal(count, log.Entries.Count);
+      activity.Observe(frame with { Position = 672001 }, 20, 8001);
+      Assert.Equal(count + 1, log.Entries.Count);
+      activity.Observe(frame with { Position = 1056001, Answering = 0 }, 20, 16000);
+      Assert.Contains("Phrase 2", log.Entries[^1], StringComparison.Ordinal);
+   }
+
+
+
+   [Fact]
+   public void ReportsChangesWithoutWritingEveryRefresh()
+   {
+      var log = new Journal();
+      var activity = new PlaybackActivity(log);
+      var state = new PlaybackInfo { Position = 1, SourceRate = 96000, State = PlaybackState.Playing, Active = 1, MixRate = 44100, MixChannels = 2, MixBits = 32 };
+      activity.Observe(state, 12, 0);
+      int count = log.Entries.Count;
+      for(int i = 1; i <= 200; ++i)
+      {
+         activity.Observe(state with { Position = (ulong)i * 2000 }, i % 100, 25 * i);
+      }
+      Assert.Equal(count, log.Entries.Count);
+      activity.Observe(state, 0, 5400);
+      Assert.Contains("Muted", log.Entries[^1], StringComparison.Ordinal);
+      activity.Observe(state with { Position = 1536001, Pending = PhraseRequest.Hold }, 23, 5500);
+      activity.Observe(state with { Position = 1536001, Held = 1, LateRenders = 1, Underruns = 2 }, 23, 5900);
+      activity.Observe(state with { State = PlaybackState.Lost, Active = 0, DeviceError = -1 }, 23, 6100);
+      activity.Observe(state with { Active = 0 }, 23, 6500);
+      activity.Observe(state with { MixRate = 96000 }, 23, 6700);
+      string entries = string.Join(Environment.NewLine, log.Entries);
+      foreach(string expected in new[] { "44100 Hz", "96000 Hz", "Phrase 2", "Hold", "23%", "warning", "error", "FFFFFFFF", "recovered" })
+      {
+         Assert.Contains(expected, entries, StringComparison.Ordinal);
+      }
+   }
+}

@@ -11,11 +11,50 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <span>
 
 namespace unda
 {
 static_assert(std::atomic<uint64_t>::is_always_lock_free && std::atomic<float>::is_always_lock_free);
+
+
+
+/*******************************************************************************
+ ** Keep four seconds of tagged sixteenths, longer than the maximum queue.
+ ** A single atomic word couples the musical event to its position in the score.
+ ******************************************************************************/
+class EventHistory
+{
+ public:
+   /*******************************************************************************
+    ** Publish before making the corresponding audio packet readable.
+    ******************************************************************************/
+   void publish(uint64_t end, uint32_t event, unda22_rate rate = {UNDA22_SAMPLE_RATE}) noexcept
+   {
+      const auto tick = (end - 1) / (rate.hz / 8);
+      events_[tick % events_.size()].store((tick << 32) | event);
+   }
+
+
+
+   /*******************************************************************************
+    ** Ignore a stale slot if a slow observer has fallen behind the producer.
+    ******************************************************************************/
+   uint32_t at(uint64_t submitted, uint32_t hz = UNDA22_SAMPLE_RATE) const noexcept
+   {
+      if(!submitted)
+      {
+         return 0;
+      }
+      const auto tick = (submitted - 1) / (hz / 8);
+      const auto word = events_[tick % events_.size()].load();
+      return (word >> 32) == static_cast<uint32_t>(tick) ? static_cast<uint32_t>(word) : 0u;
+   }
+
+ private:
+   std::array<std::atomic<uint64_t>, 32> events_{};
+};
 
 
 
@@ -35,13 +74,13 @@ struct Ramp
    /*******************************************************************************
     ** Update the slope only when the target actually changes.
     ******************************************************************************/
-   void aim(float value) noexcept
+   void aim(float value, unda22_rate rate) noexcept
    {
       if(target != value)
       {
          target = value;
-         remaining = 240;
-         step = (target - level) / 240;
+         remaining = rate.hz / 200;
+         step = (target - level) / static_cast<float>(remaining);
       }
    }
 
@@ -82,7 +121,17 @@ struct Packet
 class Playback
 {
  public:
-   static constexpr size_t capacity = 131072;
+   static constexpr size_t capacity = 262144;
+   const uint32_t rate;
+
+
+
+   /*******************************************************************************
+    ** Bind the gain ramp to the synthesis clock for the life of the player.
+    ******************************************************************************/
+   explicit Playback(uint32_t hz = UNDA22_SAMPLE_RATE) noexcept : rate(hz)
+   {
+   }
 
 
 
@@ -116,7 +165,7 @@ class Playback
       const auto command = state();
       const bool playing = command == UNDA22_PLAYING;
       Packet packet{command == UNDA22_DEVICE_LOST ? Ramp{} : ramp_};
-      packet.ramp.aim(playing ? gain_.load() : 0.0f);
+      packet.ramp.aim(playing ? gain_.load() : 0.0f, {rate});
       const auto tail = read_.load(std::memory_order_relaxed);
       const auto count = write_.load(std::memory_order_acquire) - tail;
       const auto requested = stereo.size() / 2;
@@ -186,12 +235,38 @@ class Playback
 
 
    /*******************************************************************************
+    ** Only a paused player can resume. The route restriction and state
+    ** transition must be one atomic operation with respect to device loss.
+    ******************************************************************************/
+   bool resume() noexcept
+   {
+      uint32_t paused = UNDA22_PAUSED;
+      return state_.compare_exchange_strong(paused, resume_only);
+   }
+
+
+
+   /*******************************************************************************
+    ** Only an explicit Play can select a replacement endpoint.
+    ******************************************************************************/
+   bool accepts(bool same_device) const noexcept
+   {
+      const auto command = state_.load();
+      return command == UNDA22_PLAYING || (command == resume_only && same_device);
+   }
+
+
+
+   /*******************************************************************************
     ** Never clear a device fault with a delayed pause.
     ******************************************************************************/
    void pause() noexcept
    {
-      uint32_t playing = UNDA22_PLAYING;
-      state_.compare_exchange_strong(playing, UNDA22_PAUSED);
+      auto command = state_.load();
+      if(command == UNDA22_PLAYING || command == resume_only)
+      {
+         state_.compare_exchange_strong(command, UNDA22_PAUSED);
+      }
    }
 
 
@@ -221,7 +296,8 @@ class Playback
     ******************************************************************************/
    uint32_t state() const noexcept
    {
-      return state_.load();
+      const auto command = state_.load();
+      return command == resume_only ? UNDA22_PLAYING : command;
    }
 
 
@@ -257,6 +333,7 @@ class Playback
    }
 
  private:
+   static constexpr uint32_t resume_only = 3;
    std::atomic<uint64_t> write_{0};
    std::array<float, capacity * 2> buffer_{};
    std::atomic<uint64_t> read_{0};
@@ -264,6 +341,54 @@ class Playback
    std::atomic<uint32_t> state_{UNDA22_PAUSED};
    std::atomic<float> gain_{0.2f};
    Ramp ramp_;
+};
+
+
+/*******************************************************************************
+ ** Publish a read-only copy of the pre-gain stereo master, independent of the
+ ** device queue. The sample and its frame tag always travel in one atomic word.
+ ******************************************************************************/
+class MeterHistory
+{
+ public:
+   /*******************************************************************************
+    ** Single producer. No waits or allocations, even if a reader stalls.
+    ******************************************************************************/
+   void publish(uint64_t first, std::span<const float> samples) noexcept
+   {
+      for(size_t i = 0; i < samples.size(); ++i)
+      {
+         const auto frame = first + i / 2;
+         const auto word = (frame << 32) | std::bit_cast<uint32_t>(samples[i]);
+         history_[(frame % Playback::capacity) * 2 + i % 2].store(word, std::memory_order_relaxed);
+      }
+   }
+
+
+
+   /*******************************************************************************
+    ** Stop at the submitted frame. Zero-pad the opening and reject stale copies.
+    ******************************************************************************/
+   bool read(uint64_t end, std::span<float> output) const noexcept
+   {
+      const auto count = std::min(end, output.size() / 2);
+      const auto skip = output.size() - count * 2;
+      std::ranges::fill(output.first(skip), 0.0f);
+      for(size_t i = skip; i < output.size(); ++i)
+      {
+         const auto frame = end - count + (i - skip) / 2;
+         const auto word = history_[(frame % Playback::capacity) * 2 + i % 2].load(std::memory_order_relaxed);
+         if((word >> 32) != static_cast<uint32_t>(frame))
+         {
+            return false;
+         }
+         output[i] = std::bit_cast<float>(static_cast<uint32_t>(word));
+      }
+      return true;
+   }
+
+ private:
+   std::array<std::atomic<uint64_t>, Playback::capacity * 2> history_{};
 };
 }
 #endif

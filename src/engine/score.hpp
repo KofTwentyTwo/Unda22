@@ -72,6 +72,26 @@ struct Bar
    Line lead{};
    float energy = 0;
    int theme = 0;
+
+
+
+   /*******************************************************************************
+    ** Share the exact octave decisions with the four-bar listening guide.
+    ******************************************************************************/
+   bool upper_lead(size_t step) const noexcept
+   {
+      return energy > 0.71f && lead[step] && lead[step] <= 76;
+   }
+
+
+
+   /*******************************************************************************
+    ** The pluck yields its extra octave whenever the lead plays on that step.
+    ******************************************************************************/
+   bool upper_pluck(size_t step) const noexcept
+   {
+      return energy > 0.59f && pluck[step] && !lead[step] && (step == 0 || step == 6);
+   }
 };
 
 

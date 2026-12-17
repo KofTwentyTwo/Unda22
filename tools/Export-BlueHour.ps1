@@ -16,7 +16,8 @@ param(
    [Parameter(Mandatory)][uint64]$Seed,
    [Parameter(Mandatory)][ValidateRange(1, 86400)][int]$Seconds,
    [Parameter(Mandatory)][string]$OutputPath,
-   [string]$Player = (Join-Path $PSScriptRoot '../out/windows-x64/Release/unda22.exe')
+   [string]$Player = (Join-Path $PSScriptRoot '../out/windows-x64/Release/unda22.exe'),
+   [ValidateSet(48000, 96000)][int]$SourceHz = 48000
 )
 
 Set-StrictMode -Version Latest
@@ -37,12 +38,13 @@ $program = (Get-Item -LiteralPath $Player).FullName
 $library = Join-Path (Split-Path -Parent $program) 'unda22_engine.dll'
 $encoder = (Get-Command ffmpeg.exe -CommandType Application | Select-Object -First 1).Source
 $probe = (Get-Command ffprobe.exe -CommandType Application | Select-Object -First 1).Source
+# The smoke probe always checks the default 48 kHz ABI. The PCM command selects the study rate.
 $info = & $program --smoke | ConvertFrom-Json
 if(!$info.passed -or $info.channels -ne 2 -or $info.sampleRate -ne 48000)
 {
    throw 'The local render engine failed its audio contract.'
 }
-$frames = [long]$Seconds * $info.sampleRate
+$frames = [long]$Seconds * $SourceHz
 $bytes = $frames * 6
 $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($dest))
 if($drive.AvailableFreeSpace -lt (2 * $bytes + 64MB))
@@ -61,15 +63,15 @@ $null = New-Item -ItemType Directory -Path $work
 try
 {
    # PowerShell 7.4+ preserves native bytes when redirecting standard output.
-   & $program --pcm $Seed $Seconds > $raw
+   & $program --pcm $Seed $Seconds $SourceHz > $raw
    if((Get-Item -LiteralPath $raw).Length -ne $bytes)
    {
       throw 'The renderer did not write the exact requested number of stereo frames.'
    }
    $sourceHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $raw).Hash
-   & $encoder -nostdin -v error -xerror -f s24le -ar 48000 -ac 2 -i $raw -c:a flac -sample_fmt s32 -bits_per_raw_sample 24 -metadata 'title=Blue Hour' -metadata 'artist=Unda22' $audio
+   & $encoder -nostdin -v error -xerror -f s24le -ar $SourceHz -ac 2 -i $raw -c:a flac -sample_fmt s32 -bits_per_raw_sample 24 -metadata 'title=Blue Hour' -metadata 'artist=Unda22' $audio
    $stream = (& $probe -v error -select_streams a:0 -show_entries 'stream=sample_rate,channels,duration_ts,bits_per_raw_sample' -of json $audio | ConvertFrom-Json).streams[0]
-   if($stream.duration_ts -ne $frames -or $stream.bits_per_raw_sample -ne '24' -or $stream.sample_rate -ne '48000' -or $stream.channels -ne 2)
+   if($stream.duration_ts -ne $frames -or $stream.bits_per_raw_sample -ne '24' -or $stream.sample_rate -ne [string]$SourceHz -or $stream.channels -ne 2)
    {
       throw 'Encoded sample count or audio format differs from the engine.'
    }
@@ -86,6 +88,7 @@ try
    }
    $measurements = $Matches
    $version = & $encoder -version
+   $probeVersion = & $probe -version
    $result = [ordered]@{
       title           = 'Blue Hour'
       seed            = $Seed.ToString([Globalization.CultureInfo]::InvariantCulture)
@@ -95,7 +98,7 @@ try
       content         = $info.content
       engineSHA256    = (Get-FileHash -LiteralPath $library).Hash
       cliSHA256       = (Get-FileHash -LiteralPath $program).Hash
-      sampleRate      = $info.sampleRate
+      sampleRate      = $SourceHz
       channels        = $info.channels
       bitsPerSample   = 24
       frames          = $frames
@@ -107,6 +110,7 @@ try
       flacSHA256      = (Get-FileHash -LiteralPath $audio).Hash
       byteLength      = (Get-Item -LiteralPath $audio).Length
       encoder         = $version[0]
+      probe           = $probeVersion[0]
       ffmpegSHA256    = (Get-FileHash -LiteralPath $encoder).Hash
       ffprobeSHA256   = (Get-FileHash -LiteralPath $probe).Hash
    }

@@ -7,15 +7,19 @@ For current availability, see the [project page](https://git.kof22.com/KofTwenty
 ### Press Play
 
 1. Select your headphones or speakers in Windows and set a comfortable volume. Open Unda22 and press **Play**.
-2. Leave **Flow** running to hear the full build. **Stay here** holds the groove at the next phrase. Use **Release** to let it develop again. **Move on** requests a change at a musical boundary.
+2. Leave **Flow** running to hear the full build. **Stay here** answers with a descending echo and holds the groove with small variations. Use **Release** to let it develop again. **Move on** starts an eight-bar answer with a new bass root and syncopated melody. Commands land on the first bar beyond the playback buffer, usually two to four seconds after a click while playing.
 3. Choose **Visuals** to change the scene or select **Off** for audio only. You can switch while the music plays.
-4. Close the player to keep listening in the notification area. Launch it again to reopen the controls. Use **Quit** to stop the performance and exit.
+4. Close the player to keep listening in the notification area. Click the Unda22 icon for the mini player. Adjust playback or volume, stay in a groove or move on. Press Esc or click away to dismiss it. Double-click the icon or choose **Open player** to bring the full player forward. Right-click for the playback menu. If Windows temporarily loses the tray icon, closing the player minimizes it to the taskbar so you can still reopen it. Use **Quit** to stop the performance and exit.
 
 Unda22 remembers your window size and position when you quit. It reopens paused. If a display is disconnected, the window returns to an available work area.
 
 With larger text, controls can move onto a second row. Scroll down to reach volume and **Quit**, or use **Ctrl+Q** in the player.
 
-Hover over **Blue Hour**, the tempo, key or output line for an explanation. The **Listening guide** in **Settings** also covers these controls. **DJ notes** describes the current phrase and shows a queued direction or the number of bars until the next turn. You can hide it in **Settings**.
+**Blue Hour** names the complete set. The title stays the same as the music changes. The clock next to **Playing** shows hours, minutes and seconds of music in this session. It stops on pause, keeps counting in the tray and starts over when you quit and reopen Unda22.
+
+Hover over **Blue Hour**, the clock, tempo, key or output line for an explanation. The **Listening guide** in **Settings** also covers these controls. **DJ notes** follows the music in four-bar passages, about eight seconds each. **Now** draws your ear to a part. **Next** tells you what to listen for as the set moves on. Hover over the two lines to see the actual notes and the bass underneath. Try this just before two minutes to catch the first lead entrance.
+
+**Stay here** and **Move on** take priority over the written continuation. While you hold a passage, the DJ stays with that groove. Pausing keeps your place. The guide works offline and you can hide it in **Settings**.
 
 ### Choose a visual
 
@@ -33,7 +37,7 @@ The Blue Hour eclipse appears on the splash and in the player on first launch. M
 
 The splash shows the built-in synthesizer, Windows audio and visual renderer. It lists available Windows outputs and inputs by name. Discovery reads device information only. It leaves the current output alone and never opens a microphone. Long lists advance automatically. If a device scan times out, the player still opens.
 
-**Settings → About Unda22** brings back the eclipse and credits James Maes of KofTwentyTwo. Select **Project** to visit the repository or **Credits and licenses** for copyright, the license and dependencies. Both screens identify the version, Git build and UTC package publish date. A source build shows **Unpublished**. The eclipse follows the playing set and uses a quiet idle animation when paused. Turning off Windows animations keeps the image still.
+**Settings → About Unda22** brings back the eclipse. Select [James Maes](https://kof22.com/about) for the creator profile or [KofTwentyTwo](https://kof22.com/) for the website. Select **Project** to visit the repository or **Credits and licenses** for copyright, the license and dependencies. Both screens identify the version, Git build and UTC package publish date. A source build shows **Unpublished**. The eclipse follows the playing set and uses a quiet idle animation when paused. Turning off Windows animations keeps the image still.
 
 **Settings → Activity log** opens a local timeline. Select **Follow** for live events or **Errors only** to isolate failures. The log lists each available Windows input and output, its role and its configured audio format when available. Discovery runs even if you skip or disable the splash. **Remove personal device names before sharing log excerpts.**
 
@@ -65,7 +69,9 @@ For a distributed build, verify its checksum and trusted publisher before instal
 
 ### Troubleshooting
 
-If you see **Audio components are missing or incompatible**, reinstall the verified Windows x64 package or extract the entire portable ZIP to a fresh folder. If the player asks you to close and reopen it, use **Ctrl+Q**, then launch it again. For an output change, check your headphones or speakers in Windows and press **Play** to resume.
+If you see **Audio components are missing or incompatible**, reinstall the verified Windows x64 package or extract the entire portable ZIP to a fresh folder. If the player asks you to close and reopen it, use **Ctrl+Q**, then launch it again.
+
+If **Check your audio output** appears below Play, the session is paused. Confirm your headphones or speakers in Windows, then press **Play**. The clock continues from your place in the music. The output line shows the new Windows mix rate when playback resumes.
 
 If a display is unavailable, choose another connected screen. If the scene cannot open, the player returns to audio only and shows a message below the playback status. Try **Visuals** again. If files are missing, reinstall the verified package or extract the complete portable ZIP to a fresh folder.
 

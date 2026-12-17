@@ -37,7 +37,8 @@ struct unda22_engine
 {
    uint64_t probe_frame = 0;
    uint64_t seed = 0;
-   std::optional<unda::Performance> music;
+   std::optional<unda::Performance<1>> music;
+   std::optional<unda::Performance<2>> reference;
 };
 
 
@@ -50,6 +51,34 @@ extern "C"
 uint32_t unda22_abi_version(void)
 {
    return UNDA22_ABI_VERSION;
+}
+
+
+
+/*******************************************************************************
+ ** Diagnostics have no musical event. No device or graphics code crosses the ABI.
+ ******************************************************************************/
+uint32_t unda22_event(const unda22_engine* engine)
+{
+   if(engine && engine->reference)
+   {
+      return engine->reference->event();
+   }
+   return engine && engine->music ? engine->music->event() : 0;
+}
+
+
+
+/*******************************************************************************
+ ** Expose only the rendered score. No composition work crosses to the UI.
+ ******************************************************************************/
+uint64_t unda22_cue(const unda22_engine* engine)
+{
+   if(engine && engine->reference)
+   {
+      return engine->reference->cue();
+   }
+   return engine && engine->music ? engine->music->cue() : 0;
 }
 
 
@@ -78,12 +107,47 @@ unda22_status unda22_create(uint32_t abi_version, unda22_engine** destination)
  ******************************************************************************/
 unda22_status unda22_start(unda22_engine* engine, uint64_t seed)
 {
-   if(!engine)
+   return unda22_start_rate(engine, seed, {UNDA22_SAMPLE_RATE});
+}
+
+
+
+/*******************************************************************************
+ ** Choose one complete rendering graph before processing the first sample.
+ ******************************************************************************/
+unda22_status unda22_start_rate(unda22_engine* engine, uint64_t seed, unda22_rate rate)
+{
+   const uint32_t hz = rate.hz;
+   if(!engine || (hz != UNDA22_SAMPLE_RATE && hz != UNDA22_REFERENCE_RATE))
    {
       return UNDA22_INVALID_ARGUMENT;
    }
    engine->seed = seed;
-   engine->music.emplace(seed);
+   if(hz == UNDA22_REFERENCE_RATE)
+   {
+      engine->music.reset();
+      engine->reference.emplace(seed);
+   }
+   else
+   {
+      engine->reference.reset();
+      engine->music.emplace(seed);
+   }
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
+ ** Keep diagnostic probes and invalid commands out of the musical plan.
+ ******************************************************************************/
+unda22_status unda22_direct(unda22_engine* engine, uint32_t action, uint64_t* boundary)
+{
+   if(!engine || (!engine->music && !engine->reference) || !boundary || action < UNDA22_HOLD || action > UNDA22_MOVE)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   *boundary = engine->music ? engine->music->direct(action) : engine->reference->direct(action);
    return UNDA22_OK;
 }
 
@@ -105,6 +169,11 @@ unda22_status unda22_render(unda22_engine* engine, float* output,
       return UNDA22_BUFFER_TOO_SMALL;
    }
 
+   if(engine->reference)
+   {
+      engine->reference->render(output, frames);
+      return UNDA22_OK;
+   }
    if(engine->music)
    {
       engine->music->render(output, frames);
@@ -129,6 +198,10 @@ unda22_status unda22_reset(unda22_engine* engine)
    if(!engine)
    {
       return UNDA22_INVALID_ARGUMENT;
+   }
+   if(engine->reference)
+   {
+      return unda22_start_rate(engine, engine->seed, {UNDA22_REFERENCE_RATE});
    }
    if(engine->music)
    {

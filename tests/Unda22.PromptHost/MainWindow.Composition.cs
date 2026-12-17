@@ -1,0 +1,134 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+
+using System.Numerics;
+using KofTwentyTwo.AppKit.Logging;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Unda22.Graphics;
+using Windows.Graphics;
+using Windows.Graphics.Imaging;
+
+
+namespace Unda22;
+
+public sealed partial class MainWindow
+{
+   /// <summary>Exercise both panel placements without activating a physical display or opening audio.</summary>
+   private async Task CheckCompositionAsync(string report)
+   {
+      ((OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
+      PlayerRoot.Width = PlayerRoot.Height = double.NaN;
+      PlayerRoot.RequestedTheme = ElementTheme.Light;
+      var results = new List<string>();
+      var embedded = new SwapChainPanel();
+      Artwork.Child = embedded;
+      Artwork.Visibility = Visibility.Visible;
+      double scale = PlayerRoot.XamlRoot.RasterizationScale;
+      await CheckPanelAsync(embedded, results,
+         [("player", 1142, 1242), ("portrait", (int)Math.Ceiling(342 * scale), (int)Math.Ceiling(1320 * scale)),
+          ("compact", (int)Math.Ceiling(320 * scale), (int)Math.Ceiling(340 * scale)), ("wide", 2220, 690)]);
+
+      Artwork.Child = null;
+      Artwork.Visibility = Visibility.Collapsed;
+      var surface = new SwapChainPanel();
+      Grid.SetRowSpan(surface, 2);
+      PlayerRoot.Children.Add(surface);
+      await CheckPanelAsync(surface, results, [("surface", 2000, 843), ("vertical", 1080, 1920)]);
+      File.WriteAllLines(report, results);
+   }
+
+
+
+   private async Task CheckPanelAsync(SwapChainPanel panel, List<string> results, (string Name, int Width, int Height)[] sizes)
+   {
+      var info = new PlaybackInfo { Position = 22, SourceRate = 96000, State = PlaybackState.Paused };
+      var full = new Vector4(65535);
+      var feed = new SceneFeed();
+      bool failed = false;
+      using var renderer = new PanelRenderer(panel, feed, true, _ => false, () => failed = true, NullActivityLog.Instance);
+      foreach((string name, int width, int height) in sizes)
+      {
+         AppWindow.ResizeClient(new SizeInt32(width, height));
+         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+         do
+         {
+            await Task.Delay(20, timeout.Token);
+            PlayerRoot.UpdateLayout();
+         } while(!panel.IsLoaded || Math.Abs(PlayerRoot.ActualWidth * PlayerRoot.XamlRoot.RasterizationScale - width) > 1 ||
+            Math.Abs(PlayerRoot.ActualHeight * PlayerRoot.XamlRoot.RasterizationScale - height) > 1);
+
+         RectInt32 bounds = WindowFrame.Bounds(this, panel);
+         if(panel != Artwork.Child && (Math.Abs(bounds.Width - width) > 1 || Math.Abs(bounds.Height - height) > 1))
+         {
+            throw new InvalidOperationException("The full-window panel did not fill the client area.");
+         }
+         long before = feed.Draws;
+         feed.Publish(info, new SpectrumLevels(full, full, full, full, full, full));
+         await CheckAsync("spectrum", pixels => pixels.RequireSpectrum());
+         feed.Publish(info, needles: new Vector2(0.48f, 1.11f));
+         await CheckAsync("vu", pixels => pixels.RequireVu());
+         feed.Publish(info);
+         await CheckAsync("eclipse", pixels => pixels.RequireBlueHour());
+
+         async Task CheckAsync(string style, Action<PanelPixels> check)
+         {
+            do
+            {
+               renderer.Start(AppWindow.Position);
+               await Task.Delay(20, timeout.Token);
+               if(failed)
+               {
+                  throw new InvalidOperationException($"Could not present {name} {style}.");
+               }
+            } while(feed.Draws <= before || renderer.Bounds.Width != bounds.Width || renderer.Bounds.Height != bounds.Height);
+            before = feed.Draws;
+            await CheckFrameAsync($"panel-{name}-{style}", bounds, check);
+            results.Add(FormattableString.Invariant($"{name}-{style} {width}x{height} {bounds.Width}x{bounds.Height} {panel.CompositionScaleX}"));
+         }
+      }
+   }
+
+
+
+   /// <summary>The compositor can still be showing the previous frame when Present returns.</summary>
+   private async Task CheckFrameAsync(string name, RectInt32 bounds, Action<PanelPixels> check)
+   {
+      for(int attempt = 0; ; ++attempt)
+      {
+         using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
+         try
+         {
+            check(new PanelPixels(image, bounds));
+         }
+         catch(InvalidOperationException) when(attempt < 2)
+         {
+            await Task.Delay(60);
+            continue;
+         }
+         finally
+         {
+            await SaveAsync(image, name);
+         }
+         return;
+      }
+   }
+
+
+
+   private static async Task SaveAsync(SoftwareBitmap image, string name)
+   {
+      if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 } folder)
+      {
+         await using FileStream file = File.Create(Path.Combine(folder, name + ".png"));
+         using Windows.Storage.Streams.IRandomAccessStream stream = file.AsRandomAccessStream();
+         BitmapEncoder encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+         encoder.SetSoftwareBitmap(image);
+         await encoder.FlushAsync();
+      }
+   }
+}

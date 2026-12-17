@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "directions.hpp"
 #include "route.hpp"
 
 #include <audioclient.h>
@@ -95,7 +96,7 @@ struct Endpoint
     ** Ask the Windows audio engine for stereo float with its shared-mode
     ** rate converter. The reported mix format remains independent of the source.
     ******************************************************************************/
-   HRESULT open() noexcept
+   HRESULT open(const unda::Playback& queue, LPCWSTR previous) noexcept
    {
       route = Microsoft::WRL::Make<Route>();
       if(!ready.handle || !route || !route->changed.handle)
@@ -112,10 +113,16 @@ struct Endpoint
       {
          hr = device->GetId(&route->id);
       }
-      if(SUCCEEDED(hr))
+      if(FAILED(hr))
       {
-         hr = subscribe();
+         return hr;
       }
+      hr = unda::check_route(queue, previous, route->id);
+      if(hr != S_OK)
+      {
+         return hr;
+      }
+      hr = subscribe();
       if(SUCCEEDED(hr))
       {
          hr = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(client.GetAddressOf()));
@@ -127,7 +134,7 @@ struct Endpoint
       if(SUCCEEDED(hr))
       {
          const DWORD flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY | AUDCLNT_STREAMFLAGS_NOPERSIST;
-         const WAVEFORMATEX format{WAVE_FORMAT_IEEE_FLOAT, 2, UNDA22_SAMPLE_RATE, UNDA22_SAMPLE_RATE * 8, 8, 32, 0};
+         const WAVEFORMATEX format{WAVE_FORMAT_IEEE_FLOAT, 2, queue.rate, queue.rate * 8, 8, 32, 0};
          hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 300000, 0, &format, nullptr);
       }
       if(SUCCEEDED(hr))
@@ -209,6 +216,11 @@ struct Priority
 struct unda22_player
 {
    unda::Playback queue;
+   unda::Directions directions;
+   unda::EventHistory history;
+   unda::EventHistory current_music;
+   unda::EventHistory upcoming_music;
+   unda::MeterHistory meter;
    unda22_engine* engine = nullptr;
    Event wake;
    Event refill;
@@ -222,6 +234,12 @@ struct unda22_player
    std::atomic<uint32_t> bits{0};
    std::thread producer;
    std::thread consumer;
+
+
+
+   explicit unda22_player(uint32_t hz) noexcept : queue(hz)
+   {
+   }
 
 
 
@@ -258,25 +276,47 @@ struct unda22_player
    void produce() noexcept
    {
       using Clock = std::chrono::steady_clock;
-      std::array<float, 2048> samples{};
+      std::array<float, 4096> storage{};
+      const uint32_t frames = 1024 * (queue.rate / UNDA22_SAMPLE_RATE);
+      const auto samples = std::span{storage}.first(frames * 2ULL);
+      uint64_t rendered = 0;
       while(!closing.load())
       {
          if(queue.state() != UNDA22_PLAYING)
          {
+            directions.acknowledge(queue.position());
             WaitForSingleObject(refill.handle, INFINITE);
             continue;
          }
-         if(queue.available() >= 96000)
+         const auto submitted = queue.position();
+         if(!directions.advance(submitted, engine, rendered))
+         {
+            error = E_FAIL;
+            queue.lost();
+            SetEvent(wake.handle);
+            continue;
+         }
+         if(!unda::Directions::can_render(submitted, rendered, frames, queue.rate))
          {
             WaitForSingleObject(refill.handle, 15);
             continue;
          }
          const auto start = Clock::now();
-         if(unda22_render(engine, samples.data(), samples.size(), 1024) != UNDA22_OK || !queue.push(samples))
+         const auto status = unda22_render(engine, samples.data(), samples.size(), frames);
+         const auto cue = unda22_cue(engine);
+         current_music.publish(rendered + frames, static_cast<uint32_t>(cue), {queue.rate});
+         upcoming_music.publish(rendered + frames, static_cast<uint32_t>(cue >> 32), {queue.rate});
+         history.publish(rendered + frames, unda22_event(engine), {queue.rate});
+         meter.publish(rendered, samples);
+         if(status != UNDA22_OK || !queue.push(samples))
          {
             error = E_FAIL;
             queue.lost();
             SetEvent(wake.handle);
+         }
+         else
+         {
+            rendered += frames;
          }
          if(Clock::now() - start > std::chrono::microseconds(21333))
          {
@@ -291,7 +331,7 @@ struct unda22_player
     ** Start with silence in the endpoint, leaving the first musical packet
     ** untouched if activation fails. A route change always wins over a ready event.
     ******************************************************************************/
-   HRESULT stream(Endpoint& audio, uint32_t attempt) noexcept
+   HRESULT stream(Endpoint& audio, uint32_t attempt, ComPtr<Route>& approved) noexcept
    {
       BYTE* data = nullptr;
       HRESULT hr = audio.render->GetBuffer(audio.size, &data);
@@ -307,6 +347,12 @@ struct unda22_player
       {
          return hr;
       }
+      hr = unda::check_route(queue, approved ? approved->id : nullptr, audio.route->id);
+      if(hr != S_OK || attempt != generation.load())
+      {
+         return hr;
+      }
+      approved = audio.route;
       rate = audio.mix->nSamplesPerSec;
       channels = audio.mix->nChannels;
       bits = audio.mix->wBitsPerSample;
@@ -327,6 +373,7 @@ struct unda22_player
          }
          if(queue.state() == UNDA22_PAUSED && queue.quiet())
          {
+            SetEvent(refill.handle);
             // Let the short ramp already submitted to Windows reach the device.
             UINT32 pending = 0;
             hr = audio.client->GetCurrentPadding(&pending);
@@ -354,6 +401,7 @@ struct unda22_player
    void consume() noexcept
    {
       const auto init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+      ComPtr<Route> approved;
       while(!closing.load())
       {
          if(queue.state() != UNDA22_PLAYING)
@@ -361,21 +409,22 @@ struct unda22_player
             WaitForSingleObject(wake.handle, INFINITE);
             continue;
          }
-         if(queue.available() < 8192)
+         if(queue.available() < 8192 * (queue.rate / UNDA22_SAMPLE_RATE))
          {
             WaitForSingleObject(wake.handle, 2);
             continue;
          }
          const auto attempt = generation.load();
          Endpoint audio;
-         auto hr = FAILED(init) ? init : audio.open();
-         if(SUCCEEDED(hr))
+         auto hr = FAILED(init) ? init : audio.open(queue, approved ? approved->id : nullptr);
+         if(hr == S_OK)
          {
-            hr = stream(audio, attempt);
+            hr = stream(audio, attempt, approved);
          }
          unda::finish_attempt(queue, error, hr);
          active = false;
       }
+      approved.Reset();
       if(SUCCEEDED(init))
       {
          CoUninitialize();
@@ -392,7 +441,17 @@ extern "C"
  ******************************************************************************/
 unda22_status unda22_player_create(uint32_t version, unda22_player** destination, uint64_t seed)
 {
-   if(!destination || *destination)
+   return unda22_player_create_rate(version, destination, seed, UNDA22_SAMPLE_RATE);
+}
+
+
+
+/*******************************************************************************
+ ** Reject unsupported rates before constructing the source and its queues.
+ ******************************************************************************/
+unda22_status unda22_player_create_rate(uint32_t version, unda22_player** destination, uint64_t seed, uint32_t hz)
+{
+   if(!destination || *destination || (hz != UNDA22_SAMPLE_RATE && hz != UNDA22_REFERENCE_RATE))
    {
       return UNDA22_INVALID_ARGUMENT;
    }
@@ -402,7 +461,7 @@ unda22_status unda22_player_create(uint32_t version, unda22_player** destination
    }
    try
    {
-      auto player = std::make_unique<unda22_player>();
+      auto player = std::make_unique<unda22_player>(hz);
       if(!player->wake.handle || !player->refill.handle)
       {
          return UNDA22_PLAYER_UNAVAILABLE;
@@ -412,7 +471,7 @@ unda22_status unda22_player_create(uint32_t version, unda22_player** destination
       {
          return result;
       }
-      if(unda22_start(player->engine, seed) != UNDA22_OK)
+      if(unda22_start_rate(player->engine, seed, {hz}) != UNDA22_OK)
       {
          return UNDA22_PLAYER_UNAVAILABLE;
       }
@@ -459,6 +518,25 @@ unda22_status unda22_player_play(unda22_player* player, uint32_t play)
 
 
 /*******************************************************************************
+ ** A queued media Play cannot clear a loss or authorize a new destination.
+ ******************************************************************************/
+unda22_status unda22_player_resume(unda22_player* player)
+{
+   if(!player)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   if(player->queue.resume())
+   {
+      SetEvent(player->refill.handle);
+      SetEvent(player->wake.handle);
+   }
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
  ** Reject nonfinite and out-of-range values before updating the ramp.
  ******************************************************************************/
 unda22_status unda22_player_volume(unda22_player* player, float gain)
@@ -491,6 +569,22 @@ unda22_status unda22_player_interrupt(unda22_player* player)
 
 
 /*******************************************************************************
+ ** The controller never touches the planner or waits on the producer.
+ ******************************************************************************/
+unda22_status unda22_player_direct(unda22_player* player, uint32_t action)
+{
+   if(!player || action < UNDA22_HOLD || action > UNDA22_MOVE)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   player->directions.post(action);
+   SetEvent(player->refill.handle);
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
  ** Publish source format and the active Windows mix separately.
  ******************************************************************************/
 unda22_status unda22_player_query(const unda22_player* player, unda22_playback_info* output)
@@ -501,9 +595,33 @@ unda22_status unda22_player_query(const unda22_player* player, unda22_playback_i
    }
    const bool active = player->active.load();
    const auto& queue = player->queue;
-   *output = {queue.position(), queue.underruns(), player->late.load(), queue.available(), queue.state(), UNDA22_SAMPLE_RATE,
+   const auto submitted = queue.position();
+   const auto origin = player->directions.origin.load();
+   const bool held = player->directions.held.load();
+   const bool answering = player->directions.in_answer(submitted, queue.rate);
+   *output = {submitted, queue.underruns(), player->late.load(), queue.available(), queue.state(), queue.rate,
               active ? player->rate.load() : 0u, active ? player->channels.load() : 0u, active ? player->bits.load() : 0u,
-              player->error.load(), active ? 1u : 0u};
+              player->error.load(), active ? 1u : 0u, held ? 1u : 0u, player->directions.pending.load(), player->history.at(submitted, queue.rate), answering ? 1u : 0u, origin,
+              player->current_music.at(submitted, queue.rate), player->upcoming_music.at(submitted, queue.rate)};
+   return UNDA22_OK;
+}
+
+
+
+/*******************************************************************************
+ ** Never expose rendered lookahead. Do not wait for the producer on a stale read.
+ ******************************************************************************/
+unda22_status unda22_player_samples(const unda22_player* player, uint64_t end, float* output, size_t samples)
+{
+   if(!player || !output || samples == 0 || samples > 16384 || samples % 2)
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   const auto position = player->queue.position();
+   if(end > position || position - end > 8192 || !player->meter.read(end, {output, samples}))
+   {
+      return UNDA22_PLAYER_UNAVAILABLE;
+   }
    return UNDA22_OK;
 }
 

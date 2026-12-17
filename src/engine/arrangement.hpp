@@ -140,6 +140,27 @@ class Arrangement
 
 
    /*******************************************************************************
+    ** Phrase control consumes eight bars at a time. At those boundaries
+    ** another full phrase is already in the ring, even across a wrap.
+    ******************************************************************************/
+   const Bar& upcoming(size_t offset) const noexcept
+   {
+      return queue_[(read_ + offset) % queue_.size()];
+   }
+
+
+
+   /*******************************************************************************
+    ** Phrase control always reads intact phrases with a queued bar in reserve.
+    ******************************************************************************/
+   int next_bass() const noexcept
+   {
+      return upcoming(0).chord.bass;
+   }
+
+
+
+   /*******************************************************************************
     ** Revoice the next uncommitted phrase after the written opening. Keep its
     ** bass route and tension so no queued music or sounding note changes.
     ******************************************************************************/

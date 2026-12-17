@@ -1,0 +1,257 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+
+namespace Unda22.Core.Tests;
+
+/// <summary>Keep the real transport code under test. Only the HTTP responses come from fixtures.</summary>
+internal sealed class TestRelease : HttpMessageHandler
+{
+   private readonly Dictionary<Guid, byte[]> _files = [];
+   private readonly List<JsonArray> _pages = [];
+   private (Guid Id, string Path)? _installer;
+
+   public const string Setup = "Unda22-stable-Setup.exe";
+
+   public JsonObject Release { get; }
+
+   public JsonArray Assets => Release["assets"]!.AsArray();
+
+   public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+
+   public int Requests { get; private set; }
+
+   public int? Total { get; set; }
+
+   /// <summary>Simulate a timeout or cancellation after the request reaches the service.</summary>
+   public Action? OnRequest { get; set; }
+
+   public Action? AfterFirstWrite { get; set; }
+
+   public bool Interrupt { get; set; }
+
+
+
+   public TestRelease()
+   {
+      Release = new JsonObject
+      {
+         ["id"] = 111,
+         ["tag_name"] = "v1.1.0",
+         ["target_commitish"] = new string('c', 40),
+         ["draft"] = false,
+         ["prerelease"] = false,
+         ["published_at"] = "2026-12-16T00:00:00Z",
+         ["assets"] = new JsonArray(),
+      };
+      _pages.Add(new JsonArray(Release));
+
+      string[] files = [Setup, "Unda22-stable-Portable.zip", "Unda22-1.1.0-stable-full.nupkg",
+         "releases.stable.json", "Unda22-1.1.0-setup.cdx.json", "Unda22-1.1.0-portable.cdx.json",
+         "Unda22-1.1.0-full.cdx.json", "Unda22-1.1.0.build.json",
+         "Unda22-1.1.0-setup.cdx.sigstore.json", "Unda22-1.1.0-portable.cdx.sigstore.json",
+         "Unda22-1.1.0-full.cdx.sigstore.json", "Unda22-1.1.0-provenance.sigstore.json",
+         "Unda22-stable.msi", "Unda22-1.1.0-msi.cdx.json", "Unda22-1.1.0-msi.cdx.sigstore.json",
+         "Unda22-1.1.0.md", "THIRD-PARTY-NOTICES.txt"];
+      foreach(string file in files)
+      {
+         Add(file, Encoding.UTF8.GetBytes(file));
+      }
+
+      Seal();
+   }
+
+
+
+   public void Before(params JsonObject[] entries) => _pages.Insert(0, new JsonArray(entries));
+
+
+
+   public void Replace(string name, string content)
+   {
+      _files[Id(name)] = Encoding.UTF8.GetBytes(content);
+   }
+
+
+
+   public void Bundle(string fault = "valid")
+   {
+      byte[] package = UpdateBundleTests.Archive(fault);
+      using MemoryStream setup = UpdateBundleTests.Envelope(package, fault);
+      _files[Id(Setup)] = setup.ToArray();
+      Assets[0]!["size"] = setup.Length;
+      _files[Id("Unda22-1.1.0-stable-full.nupkg")] = package;
+      Assets[2]!["size"] = package.Length;
+      Seal();
+   }
+
+
+
+   public void Seal(string extra = "", int skip = 0)
+   {
+      const string Manifest = "SHA256SUMS";
+      string lines = string.Concat(Assets.Select(asset => asset!["name"]!.GetValue<string>())
+         .Where(name => !string.Equals(name, Manifest, StringComparison.Ordinal))
+         .Skip(skip)
+         .Select(name => $"{Digest(_files[Id(name)])}  {name}\n"));
+      byte[] bytes = Encoding.UTF8.GetBytes(lines + extra);
+      if(Assets.Any(asset => string.Equals(asset!["name"]!.GetValue<string>(), Manifest, StringComparison.Ordinal)))
+      {
+         Replace(Manifest, lines + extra);
+         Assets.Last()!["size"] = bytes.Length;
+      }
+      else
+      {
+         Add(Manifest, bytes);
+      }
+
+      SetDigest(bytes);
+   }
+
+
+
+   public void DevelopmentPackage(string? run)
+   {
+      Assets.Clear();
+      _files.Clear();
+      Release["prerelease"] = true;
+      if(string.IsNullOrWhiteSpace(run))
+      {
+         Release["tag_name"] = "v1.0.0-beta.2";
+         string[] names = ["Unda22.dev-dev-Setup.exe", "Unda22.dev-dev-Portable.zip", "Unda22.dev-1.0.0-beta.2-dev-full.nupkg",
+            "releases.dev.json", "Unda22.dev-1.0.0-beta.2-setup.cdx.json", "Unda22.dev-1.0.0-beta.2-portable.cdx.json",
+            "Unda22.dev-1.0.0-beta.2-full.cdx.json", "Unda22.dev-1.0.0-beta.2.build.json",
+            "Unda22.dev-1.0.0-beta.2-setup.cdx.sigstore.json", "Unda22.dev-1.0.0-beta.2-portable.cdx.sigstore.json",
+            "Unda22.dev-1.0.0-beta.2-full.cdx.sigstore.json", "Unda22.dev-1.0.0-beta.2-provenance.sigstore.json",
+            "Unda22.dev-dev.msi", "Unda22.dev-1.0.0-beta.2-msi.cdx.json", "Unda22.dev-1.0.0-beta.2-msi.cdx.sigstore.json",
+            "Unda22.dev-1.0.0-beta.2.md", "THIRD-PARTY-NOTICES.txt"];
+         foreach(string name in names)
+         {
+            Add(name, Encoding.UTF8.GetBytes(name));
+         }
+
+         Seal();
+         return;
+      }
+
+      string folder = Path.Combine(run, "download");
+      using var feed = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "releases.dev.json")));
+      Release["tag_name"] = "v" + feed.RootElement.GetProperty(nameof(Assets))[0].GetProperty("Version").GetString();
+      foreach(string path in Directory.EnumerateFiles(folder))
+      {
+         var file = new FileInfo(path);
+         Add(file.Name, []);
+         Assets.Last()!["size"] = file.Length;
+         if(string.Equals(file.Name, "Unda22.dev-dev-Setup.exe", StringComparison.Ordinal))
+         {
+            _installer = (Id(file.Name), path);
+         }
+      }
+
+      // Publish-UndaRelease emits sorted SHA256SUMS lines with LF on every host.
+      string[] lines = File.ReadAllLines(Path.Combine(run, "UNSIGNED-SHA256SUMS"));
+      string sums = string.Join('\n', lines.OrderBy(line => line[66..], StringComparer.OrdinalIgnoreCase)) + "\n";
+      byte[] bytes = Encoding.ASCII.GetBytes(sums);
+      Add("SHA256SUMS", bytes);
+      SetDigest(bytes);
+   }
+
+
+
+   private void SetDigest(byte[] bytes)
+   {
+      Release["body"] = $"Release notes\n\nCommit `{new string('c', 40)}` / SHA256SUMS `{Digest(bytes)}`";
+   }
+
+
+
+   private void Add(string name, byte[] content)
+   {
+      var uuid = Guid.NewGuid();
+      _files.Add(uuid, content);
+      Assets.Add(new JsonObject
+      {
+         ["name"] = name,
+         ["uuid"] = uuid,
+         ["size"] = content.Length,
+         ["browser_download_url"] = "https://wrong.example/asset",
+      });
+   }
+
+
+
+   private Guid Id(string name)
+   {
+      return Assets.Single(node => string.Equals(node!["name"]!.GetValue<string>(), name, StringComparison.Ordinal))!["uuid"]!.GetValue<Guid>();
+   }
+
+
+
+   private static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+
+
+
+   protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+   {
+      cancellationToken.ThrowIfCancellationRequested();
+      Requests++;
+      Assert.Equal(HttpMethod.Get, request.Method);
+      Assert.Null(request.Headers.Authorization);
+      Assert.False(request.Headers.Contains("Cookie"));
+      Uri uri = Assert.IsType<Uri>(request.RequestUri);
+      Assert.Equal("https://git.kof22.com", uri.GetLeftPart(UriPartial.Authority));
+      OnRequest?.Invoke();
+      var response = new HttpResponseMessage(Status);
+      if(uri.AbsolutePath.StartsWith("/attachments/", StringComparison.Ordinal))
+      {
+         var id = Guid.ParseExact(uri.Segments.Last(), "D");
+         Assert.Equal($"/attachments/{id:D}", uri.PathAndQuery);
+         if(Interrupt && id == Id(Setup))
+         {
+            throw new IOException("Test connection closed.");
+         }
+
+         if(AfterFirstWrite is { } callback && id == Id(Setup))
+         {
+            response.Content = new StreamContent(new InterruptedBody(_files[id], callback));
+            return Task.FromResult(response);
+         }
+
+         response.Content = _installer is { } setup && id == setup.Id
+            ? new StreamContent(File.OpenRead(setup.Path))
+            : new ByteArrayContent(_files[id]);
+      }
+      else
+      {
+         int page = int.Parse(uri.Query.Split('=').Last(), System.Globalization.CultureInfo.InvariantCulture);
+         Assert.Equal($"/api/v1/repos/KofTwentyTwo/Unda22/releases?draft=false&limit=20&page={page}", uri.PathAndQuery);
+         response.Headers.Add("X-Total-Count", (Total ?? _pages.Sum(entries => entries.Count)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+         response.Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(_pages[page - 1]));
+      }
+
+      return Task.FromResult(response);
+   }
+
+
+
+   private sealed class InterruptedBody(byte[] bytes, Action interrupt) : MemoryStream(bytes)
+   {
+      public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+      {
+         if(Position != 0)
+         {
+            interrupt();
+         }
+
+         return base.ReadAsync(buffer, cancellationToken);
+      }
+   }
+}

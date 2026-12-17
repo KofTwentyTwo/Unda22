@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+      <TargetFramework>net10.0-windows</TargetFramework>
+   </PropertyGroup>
+   <ItemGroup>
+      <ProjectReference Include="../Unda22.Core/Unda22.Core.csproj" />
+      <PackageReference Include="Vortice.Direct3D11" />
+      <PackageReference Include="Vortice.DXGI" />
+      <UpToDateCheckInput Include="BlueHour.hlsl" />
+      <InternalsVisibleTo Include="Unda22.Graphics.Tests" />
+   </ItemGroup>
+
+   <PropertyGroup>
+      <FxcPath Condition="'$(FxcPath)' == ''">$(MSBuildProgramFiles32)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe</FxcPath>
+   </PropertyGroup>
+
+   <Target Name="CompileBlueHour" BeforeTargets="AssignTargetPaths"
+           Inputs="BlueHour.hlsl;$(MSBuildProjectFullPath);$(FxcPath)"
+           Outputs="$(IntermediateOutputPath)BlueHour.vs.cso;$(IntermediateOutputPath)BlueHour.ps.cso">
+      <Error Condition="!Exists('$(FxcPath)')" Text="Install the Windows SDK 10.0.26100.0 shader tools or set FxcPath." />
+      <MakeDir Directories="$(IntermediateOutputPath)" />
+      <Exec Command="&quot;$(FxcPath)&quot; /nologo /WX /O3 /T vs_5_0 /E MainVS /Fo &quot;$(IntermediateOutputPath)BlueHour.vs.cso&quot; BlueHour.hlsl" />
+      <Exec Command="&quot;$(FxcPath)&quot; /nologo /WX /O3 /T ps_5_0 /E MainPS /Fo &quot;$(IntermediateOutputPath)BlueHour.ps.cso&quot; BlueHour.hlsl" />
+   </Target>
+
+   <Target Name="EmbedBlueHour" BeforeTargets="AssignTargetPaths" DependsOnTargets="CompileBlueHour">
+      <ItemGroup>
+         <EmbeddedResource Include="$(IntermediateOutputPath)BlueHour.vs.cso" LogicalName="Unda22.Graphics.BlueHour.vs.cso" WithCulture="false" />
+         <EmbeddedResource Include="$(IntermediateOutputPath)BlueHour.ps.cso" LogicalName="Unda22.Graphics.BlueHour.ps.cso" WithCulture="false" />
+      </ItemGroup>
+   </Target>
+</Project>

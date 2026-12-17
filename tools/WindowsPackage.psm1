@@ -1,0 +1,336 @@
+# Copyright (c) 2026 James Maes (KofTwentyTwo)
+# SPDX-License-Identifier: MIT
+#Requires -Version 7.4
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+Import-Module "$PSScriptRoot/Delivery.psm1"
+
+
+
+<#
+.SYNOPSIS
+Map an Unda22 release to the three fields Windows Installer actually compares.
+.DESCRIPTION
+Velopack writes four fields. Leave the ignored fourth at zero. Each dev patch
+has three ordered blocks of 300 values. Within each block, .0.N comes before .N.
+Stable has a separate UpgradeCode and needs no prerelease encoding.
+#>
+function Get-UndaMsiVersion
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([Parameter(Mandatory)] [psobject]$Release)
+
+   $core, $suffix = $Release.Version -split '-', 2
+   $numeric = $null
+   if(![version]::TryParse($core, [ref]$numeric) -or $numeric.Major -gt 255 -or $numeric.Minor -gt 255 -or $numeric.Build -gt 65535)
+   {
+      throw 'MSI version exceeds the Windows Installer limit of 255.255.65535.'
+   }
+   if($Release.Channel -ceq 'stable') { return "$core.0" }
+
+   if($numeric.Build -gt 64 -or $suffix -cnotmatch '\A(alpha|beta|rc)\.(?:(0)\.)?([1-9][0-9]{0,2})\z')
+   {
+      throw 'Unsupported dev MSI version. Use patch 0 through 64 and alpha, beta or rc with .0.N or .N.'
+   }
+   $offset = @{ alpha = 0; beta = 300; rc = 600 }[$Matches[1]]
+   $preview = $Matches.ContainsKey(2)
+   $number = [int]$Matches[3]
+   if(($preview -and $number -gt 99) -or $number -gt 199)
+   {
+      throw 'Dev MSI version must use .0.1 through .0.99 or .1 through .199.'
+   }
+   $build = $numeric.Build * 1000 + $offset + ($preview ? 0 : 100) + $number
+   return "$($numeric.Major).$($numeric.Minor).$build.0"
+}
+
+
+
+<#
+.SYNOPSIS
+Fingerprint the existing Release player and restore graphs without requiring a prior desktop build.
+#>
+function Get-UndaDesktopSnapshot
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([Parameter(Mandatory)] [string]$Root)
+
+   $player = 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64'
+   $paths = @(
+      foreach($name in 'Unda22.exe', 'Unda22.dll', 'Unda22.Core.dll', 'Unda22.Graphics.dll',
+         'unda22_player.dll', 'unda22_engine.dll', 'Unda22.deps.json', 'Unda22.pri', 'App.xbf', 'MainWindow.xbf', 'BlueHourOverlay.xbf')
+      {
+         "$player/$name"
+      }
+      foreach($area in 'src', 'tests')
+      {
+         $directory = Join-Path $Root $area
+         if(!(Test-Path -LiteralPath $directory)) { continue }
+         foreach($project in Get-ChildItem -LiteralPath $directory -Directory -Filter 'Unda22*')
+         {
+            "$area/$($project.Name)/obj/project.assets.json"
+         }
+      }
+   )
+   foreach($item in ($paths | Sort-Object))
+   {
+      $path = Join-Path $Root $item
+      if(Test-Path -LiteralPath $path -PathType Leaf)
+      {
+         "$item $((Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash)"
+      }
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Check the shared module digest before loading any of its signing or verification commands.
+#>
+function Get-UndaSigningModule
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([Parameter(Mandatory)] [string]$SigningModule)
+
+   $moduleHash = '0DD06438B3626F9BE019B8F4CC3D9F2A9500E29732FB97528F724595A34CBCD3'
+   if((Get-FileHash -LiteralPath $SigningModule -Algorithm SHA256).Hash -cne $moduleHash)
+   {
+      throw 'Unexpected signing verifier. Use standards f896215ec96854b18883191759259fd9866ee9be.'
+   }
+   return (Get-Item -LiteralPath $SigningModule).FullName
+}
+
+
+
+<#
+.SYNOPSIS
+Read the tag and checkout identity directly at each packaging boundary.
+#>
+function Get-UndaPackageOrigin
+{
+   [CmdletBinding()]
+   [OutputType([hashtable])]
+   param([Parameter(Mandatory)] [string]$Tag, [switch]$Gitea)
+
+   $PSNativeCommandUseErrorActionPreference = $true
+   $source = Join-Path $PSScriptRoot '..'
+   $workflow = if($Gitea)
+   {
+      @{
+         Repository = $env:GITHUB_REPOSITORY
+         Server     = $env:GITHUB_SERVER_URL
+         RunId      = $env:GITHUB_RUN_ID
+         Ref        = $env:GITHUB_REF
+         Sha        = $env:GITHUB_SHA
+         Event      = $env:GITHUB_EVENT_NAME
+      }
+   }
+   Get-UndaBuildOrigin -Revision (git -C $source rev-parse HEAD) -Tag $Tag `
+      -Dirty ([bool](git -C $source status --porcelain)) -Workflow $workflow
+}
+
+
+
+<#
+.SYNOPSIS
+Check that the published native files came from the same Release output as the smoke probe.
+#>
+function Assert-UndaNativeBuild
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [string]$PublishDirectory, [Parameter(Mandatory)] [string]$NativeDirectory)
+
+   foreach($name in 'unda22_engine.dll', 'unda22_player.dll')
+   {
+      if((Get-FileHash -LiteralPath "$PublishDirectory/$name").Hash -cne (Get-FileHash -LiteralPath "$NativeDirectory/$name").Hash)
+      {
+         throw "The published $name does not match the native build."
+      }
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Carry only the verified content and engine versions from the build to the packaging job.
+#>
+function Get-UndaNativeRecord
+{
+   [CmdletBinding()]
+   [OutputType([hashtable])]
+   param([Parameter(Mandatory)] [psobject]$Probe)
+
+   if($Probe.passed -isnot [bool] -or !$Probe.passed) { throw 'The native content probe failed.' }
+   foreach($value in $Probe.engine, $Probe.content)
+   {
+      if(($value -isnot [int] -and $value -isnot [long]) -or $value -lt 1 -or $value -gt [int]::MaxValue)
+      {
+         throw 'Invalid native content probe version.'
+      }
+   }
+   return @{ passed = $true; engine = $Probe.engine; content = $Probe.content }
+}
+
+
+
+<#
+.SYNOPSIS
+Bind the entire self-contained application and the original ownership and build records to one digest.
+.PARAMETER ApplicationOnly
+Compare app files across independent builds. Always use the full digest for transfers and signing.
+#>
+function Get-UndaStageDigest
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([Parameter(Mandatory)] [string]$Run, [switch]$ApplicationOnly)
+
+   $root = (Get-Item -LiteralPath $Run).FullName
+   $items = @(Get-Item -LiteralPath "$root/app")
+   if(!$ApplicationOnly)
+   {
+      $items += @(Get-Item -LiteralPath "$root/preserved.json", "$root/owned.txt", "$root/stage.json")
+   }
+   $items += @(Get-ChildItem -LiteralPath "$root/app" -Recurse -Force)
+   $rows = [Collections.Generic.List[string]]::new()
+   foreach($item in $items)
+   {
+      if($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked package input.' }
+      if($item.PSIsContainer) { continue }
+      $name = [IO.Path]::GetRelativePath($root, $item.FullName).Replace('\', '/')
+      $rows.Add("$((Get-FileHash -LiteralPath $item.FullName).Hash)  $name")
+   }
+   $rows.Sort([StringComparer]::Ordinal)
+   $bytes = [Text.Encoding]::UTF8.GetBytes(($rows -join "`n") + "`n")
+   return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+}
+
+
+
+<#
+.SYNOPSIS
+Accept only the exact files generated by Velopack in this run's fresh workspace.
+#>
+function Get-UndaHelper
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param(
+      [Parameter(Mandatory)] [string]$Run,
+      [Parameter(Mandatory)] [psobject]$Release,
+      [Parameter(Mandatory)] [string]$File
+   )
+
+   $root = (Get-Item -LiteralPath $Run).FullName
+   $item = Get-Item -LiteralPath $File
+   $name = [IO.Path]::GetRelativePath($root, $item.FullName).Replace('\', '/')
+   if($item.PSIsContainer -or $name -cnotmatch '\Apacking/temp\.[0-9]+/(.+)\z')
+   {
+      throw 'Unexpected Velopack signing target.'
+   }
+   $relative = $Matches[1]
+   while($item.FullName -cne $root)
+   {
+      if($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked signing target.' }
+      $item = $item -is [IO.DirectoryInfo] ? $item.Parent : $item.Directory
+   }
+   if($relative -ceq 'PreprocessPackDirWin/Squirrel.exe') { return 'updater' }
+   if($relative -ceq "PreprocessPackDirWin/$($Release.Title)_ExecutionStub.exe") { return 'launcher' }
+   if($relative -ceq "$($Release.Id)-$($Release.Channel).msi") { return 'msi' }
+   if($relative -ceq "$($Release.Id)-$($Release.Channel)-Setup.exe") { return 'installer' }
+   throw 'Unexpected Velopack signing target.'
+}
+
+
+
+<#
+.SYNOPSIS
+Pass one unsigned file to the pinned signer supplied by the trusted shared Windows job.
+#>
+function Invoke-UndaSigner
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$File,
+      [Parameter(Mandatory)] [string]$Signer,
+      [Parameter(Mandatory)] [ValidatePattern('\A[0-9a-fA-F]{64}\z')] [string]$SignerHash
+   )
+
+   $tool = Get-Item -LiteralPath $Signer
+   if($tool.LinkType -or $tool.Extension -cne '.ps1' -or (Get-FileHash -LiteralPath $tool.FullName).Hash -ne $SignerHash)
+   {
+      throw 'Untrusted shared signer digest.'
+   }
+   if((Get-AuthenticodeSignature -LiteralPath $File).Status -ne 'NotSigned')
+   {
+      throw 'Refusing to replace an existing or invalid signature.'
+   }
+   & "$PSHOME/pwsh.exe" -NoProfile -NonInteractive -File $tool.FullName -FilePath $File
+   if($LASTEXITCODE -ne 0 -or (Get-AuthenticodeSignature -LiteralPath $File).Status -ne 'Valid')
+   {
+      throw 'The shared signer did not produce a valid signature.'
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Check both packaged copies of each signed helper and the final installer against the hook results.
+#>
+function Assert-UndaHelperDigest
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Run,
+      [Parameter(Mandatory)] [psobject]$Release,
+      [Parameter(Mandatory)] [string]$Installer,
+      [Parameter(Mandatory)] [string]$Msi,
+      [Parameter(Mandatory)] [string]$Portable,
+      [Parameter(Mandatory)] [string]$Full
+   )
+
+   $hashes = @{}
+   $folder = Join-Path $Run 'hooks'
+   if(@(Get-ChildItem -LiteralPath $folder -Force).Count -ne 4) { throw 'Incomplete Velopack signing receipts.' }
+   foreach($kind in 'launcher', 'updater', 'installer', 'msi')
+   {
+      $hash = Get-Content -LiteralPath "$folder/$kind.sha256" -Raw
+      if($hash -cnotmatch '\A[0-9A-F]{64}\z') { throw "Invalid signing receipt for $kind." }
+      $hashes[$kind] = $hash
+   }
+   if((Get-FileHash -LiteralPath $Installer).Hash -cne $hashes.installer) { throw 'Installer changed after the signing hook.' }
+   if((Get-FileHash -LiteralPath $Msi).Hash -cne $hashes.msi) { throw 'MSI changed after the signing hook.' }
+   foreach($path in $Portable, $Full)
+   {
+      $archive = [IO.Compression.ZipFile]::OpenRead($path)
+      try
+      {
+         $names = if($path -ceq $Portable)
+         {
+            @{ launcher = "$($Release.Title).exe"; updater = 'Update.exe' }
+         }
+         else
+         {
+            @{ launcher = "lib/app/$($Release.Title)_ExecutionStub.exe"; updater = 'lib/app/Squirrel.exe' }
+         }
+         foreach($kind in $names.Keys)
+         {
+            $entry = $archive.GetEntry($names[$kind])
+            if(!$entry) { throw "Missing packaged $kind." }
+            $stream = $entry.Open()
+            try { $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
+            finally { $stream.Dispose() }
+            if($digest -cne $hashes[$kind]) { throw "Packaged $kind changed after the signing hook." }
+         }
+      }
+      finally { $archive.Dispose() }
+   }
+}
+
+Export-ModuleMember -Function Get-UndaMsiVersion, Get-UndaDesktopSnapshot, Assert-UndaNativeBuild, Get-UndaNativeRecord, Get-UndaSigningModule, Get-UndaPackageOrigin, Get-UndaStageDigest, Get-UndaHelper, Invoke-UndaSigner, Assert-UndaHelperDigest

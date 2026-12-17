@@ -1,0 +1,301 @@
+/*
+ * Copyright (c) 2026 James Maes (KofTwentyTwo)
+ * SPDX-License-Identifier: MIT
+ */
+
+using CommunityToolkit.Mvvm.Input;
+using KofTwentyTwo.AppKit.Settings;
+using KofTwentyTwo.AppKit.WinUI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
+using Microsoft.UI.Xaml.Controls;
+using Windows.Graphics.Imaging;
+
+
+namespace Unda22;
+
+public sealed partial class MainWindow
+{
+   private readonly PlayerSettings _settings = new();
+   private readonly SettingsStore<PlayerSettings> _store;
+   private static TestActivityLog Activity { get; } = new();
+
+
+
+   /// <summary>Use the linked menu with a local settings file and a browser that never leaves this process.</summary>
+   private async Task CheckHelpAsync(string report)
+   {
+      var trace = new List<string>();
+      ExplainPlayer();
+      PlayerRoot.ActualThemeChanged += OnThemeChanged;
+      ApplyPlayerTheme();
+      Func<Task<bool>> response = () => Task.FromResult(true);
+      MenuFlyout menu = SettingsMenu(OverlayBuild.Product.RepositoryUrl!, uri =>
+      {
+         trace.Add(uri.AbsoluteUri);
+         return response();
+      }, () => Task.CompletedTask, () => Task.CompletedTask);
+      SettingsButton.Flyout = menu;
+      await Command(menu, "Support");
+      await Command(menu, "Issues");
+      await Command(menu, "ReportIssue");
+      await TogglePreferencesAsync(menu);
+      trace.Add("saved");
+
+      ((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
+      ResizeOverlay(340, 360);
+      await CheckGuideAsync(menu);
+      trace.Add("guide");
+      response = () => Task.FromResult(false);
+      await CheckCopyLinkAsync(menu, "Support");
+      response = () => throw new UnauthorizedAccessException();
+      await CheckCopyLinkAsync(menu, "Issues");
+      var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+      response = () => pending.Task;
+      Task link = Command(menu, "ReportIssue");
+      await CheckUpdateOverlapAsync(link, pending);
+      trace.Add("update owns dialog");
+
+      pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+      link = Command(menu, "Support");
+      DismissHelp();
+      pending.SetResult(false);
+      await link.WaitAsync(TimeSpan.FromSeconds(2));
+      if(_helpDialog is not null || DialogGuard.IsDialogOpen)
+      {
+         throw new InvalidOperationException("A late browser result reopened the dialog.");
+      }
+      trace.Add("released");
+      PlayerRoot.ActualThemeChanged -= OnThemeChanged;
+      File.WriteAllLines(report, trace);
+   }
+
+
+
+   private static Task Command(MenuFlyout menu, string id)
+   {
+      MenuFlyoutItem item = menu.Items.OfType<MenuFlyoutItem>().Single(entry =>
+         string.Equals(AutomationProperties.GetAutomationId(entry), id, StringComparison.Ordinal));
+      return ((IAsyncRelayCommand)item.Command).ExecuteAsync(null);
+   }
+
+
+
+   /// <summary>Use a file that permits reading but rejects atomic replacement.</summary>
+   private async Task CheckSaveRecoveryAsync(string report)
+   {
+      MenuFlyout menu = SettingsMenu(OverlayBuild.Product.RepositoryUrl!, _ => Task.FromResult(true),
+         () => Task.CompletedTask, () => Task.CompletedTask);
+      SettingsButton.Flyout = menu;
+      await TogglePreferencesAsync(menu);
+      byte[] original = File.ReadAllBytes(_store.Path);
+      Activity.Lines.Clear();
+      Activity.Warnings.Clear();
+      Model.Volume = 37;
+      using(File.Open(_store.Path, FileMode.Open, FileAccess.Read, FileShare.Read))
+      {
+         await SelectAsync(menu, "96 kHz · Reference");
+         SavePreferences();
+         if(!_settings.ReferenceRate || !original.SequenceEqual(File.ReadAllBytes(_store.Path)) ||
+            Activity.Warnings.Count != 1 || Activity.Lines.Count != 1)
+         {
+            throw new InvalidOperationException("A rejected write must warn once and keep the previous file.");
+         }
+      }
+      SavePreferences();
+      SavePreferences();
+      PlayerSettings saved = _store.Load();
+      if(!saved.ReferenceRate || saved.Volume != 37 || saved.ShowNotes || saved.ShowSplashScreen || Activity.Lines.Count != 2 ||
+         !Activity.Lines.Last().Contains("Next session will use 96 kHz", StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("Expected a single rate confirmation after recovery.");
+      }
+
+      UpdatePreferences updates = CreateUpdatePreferences();
+      foreach(bool previous in new[] { false, true })
+      {
+         if(!updates.SetEnabled(previous))
+         {
+            throw new InvalidOperationException("Could not save the initial startup preference.");
+         }
+         using(File.Open(_store.Path, FileMode.Open, FileAccess.Read, FileShare.Read))
+         {
+            Activity.Warnings.Clear();
+            if(updates.SetEnabled(!previous) || _settings.CheckForUpdatesOnStartup || _store.Load().CheckForUpdatesOnStartup != previous ||
+               !Activity.Warnings.Single().Contains("Checks are off for this session", StringComparison.Ordinal))
+            {
+               throw new InvalidOperationException("Failed changes must leave startup checks off and warn the listener.");
+            }
+         }
+      }
+      SavePreferences();
+      if(_store.Load().CheckForUpdatesOnStartup)
+      {
+         throw new InvalidOperationException("Recovery did not persist the opt-out.");
+      }
+      File.WriteAllLines(report, ["rate recovered", "consent recovered"]);
+   }
+
+
+
+   /// <summary>Invoke the real menu action and wait until its settings handler has run.</summary>
+   private static async Task SelectAsync(MenuFlyout menu, string label)
+   {
+      RadioMenuFlyoutItem choice = menu.Items.OfType<MenuFlyoutSubItem>().SelectMany(group => group.Items)
+         .OfType<RadioMenuFlyoutItem>().Single(option => string.Equals(option.Text, label, StringComparison.Ordinal));
+      var peer = new MenuFlyoutItemAutomationPeer(choice);
+      await ClickAsync(choice, ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke);
+   }
+
+
+
+   /// <summary>Wait for the dispatched click to finish on the UI thread.</summary>
+   private static async Task ClickAsync(MenuFlyoutItem item, Action invoke)
+   {
+      var clicked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      item.Click += OnClick;
+      try
+      {
+         invoke();
+         await clicked.Task.WaitAsync(TimeSpan.FromSeconds(3));
+      }
+      finally
+      {
+         item.Click -= OnClick;
+      }
+
+      void OnClick(object sender, RoutedEventArgs args) => clicked.TrySetResult();
+   }
+
+
+
+   /// <summary>Confirm the real toggles, theme and source rate reach the isolated file.</summary>
+   private async Task TogglePreferencesAsync(MenuFlyout menu)
+   {
+      foreach(string id in new[] { "ShowNotes", "ShowSplash" })
+      {
+         ToggleMenuFlyoutItem item = menu.Items.OfType<ToggleMenuFlyoutItem>().Single(entry =>
+            string.Equals(AutomationProperties.GetAutomationId(entry), id, StringComparison.Ordinal));
+         await ToggleAsync(item);
+         if(item.IsChecked)
+         {
+            throw new InvalidOperationException($"{id} did not toggle.");
+         }
+      }
+      await SelectAsync(menu, "Light");
+      await SelectAsync(menu, "48 kHz · Hi-Fi");
+      PlayerSettings saved = _store.Load();
+      if(saved.ShowNotes || saved.ShowSplashScreen || NotesPanel.Visibility != Visibility.Collapsed ||
+         saved.ReferenceRate || saved.ThemeKind != AppTheme.Light || PlayerRoot.ActualTheme != ElementTheme.Light)
+      {
+         throw new InvalidOperationException("Missing persisted preferences or stale UI.");
+      }
+
+      static async Task ToggleAsync(ToggleMenuFlyoutItem item)
+      {
+         var peer = new ToggleMenuFlyoutItemAutomationPeer(item);
+         await ClickAsync(item, ((IToggleProvider)peer.GetPattern(PatternInterface.Toggle)).Toggle);
+      }
+   }
+
+
+
+   /// <summary>Exercise the reverse ordering too. An open guide must prevent a network check.</summary>
+   private async Task CheckGuideAsync(MenuFlyout menu)
+   {
+      Task guide = Command(menu, "Guide");
+      await Task.Delay(500);
+      if(!DialogGuard.IsDialogOpen || _helpDialog is not { Content: ScrollViewer { Content: StackPanel body } scroll } dialog ||
+         dialog.ActualTheme != PlayerRoot.ActualTheme || body.Children.Count != 8 || scroll.ScrollableHeight <= 0 ||
+         !body.Children.OfType<TextBlock>().Any(text => text.Text.Contains("listening time", StringComparison.Ordinal)))
+      {
+         throw new InvalidOperationException("Guide missing, incorrectly themed or not scrollable.");
+      }
+      using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
+      await SaveAsync(image, "guide-compact");
+      bool attempted = false;
+      using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
+      await prompt.ShowAsync((_, _) =>
+      {
+         attempted = true;
+         prompt.Cancel();
+         return Task.FromResult(UpdateResult.Deferred);
+      });
+      await ShowGuideAsync().WaitAsync(TimeSpan.FromSeconds(2));
+      if(attempted || _helpDialog != dialog || !DialogGuard.IsDialogOpen)
+      {
+         throw new InvalidOperationException("Another command displaced the guide.");
+      }
+      scroll.ChangeView(null, scroll.ScrollableHeight, null, disableAnimation: true);
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+      while(Math.Abs(scroll.VerticalOffset - scroll.ScrollableHeight) > 1)
+      {
+         await Task.Delay(16, timeout.Token);
+      }
+      if(body.Children.Last() is not TextBlock { IsTextTrimmed: false } last || !last.Text.Contains("Ctrl+Q", StringComparison.Ordinal)
+         || last.TransformToVisual(scroll).TransformPoint(new Windows.Foundation.Point(0, last.ActualHeight)).Y > scroll.ActualHeight + 1)
+      {
+         throw new InvalidOperationException("The final listening guide paragraph was not reachable.");
+      }
+      using SoftwareBitmap end = await WindowFrame.ReadAsync(this);
+      await SaveAsync(end, "guide-end");
+      DismissHelp();
+      await guide.WaitAsync(TimeSpan.FromSeconds(2));
+   }
+
+
+
+   private async Task CheckCopyLinkAsync(MenuFlyout menu, string id)
+   {
+      Task fallback = Command(menu, id);
+      await Task.Delay(450);
+      if(!DialogGuard.IsDialogOpen || _helpDialog?.Content is not TextBlock { IsTextSelectionEnabled: true } address)
+      {
+         throw new InvalidOperationException("A failed browser request must offer a selectable address.");
+      }
+      string expected = "https://git.kof22.com/KofTwentyTwo/Unda22" + (id is "Issues" ? "/issues" : "/src/branch/main/docs/Windows-player.md");
+      if(!string.Equals(address.Text, expected, StringComparison.Ordinal) || address.IsTextTrimmed)
+      {
+         throw new InvalidOperationException("Incorrect or clipped browser fallback.");
+      }
+      using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
+      await SaveAsync(image, "link-" + id);
+      DismissHelp();
+      await fallback.WaitAsync(TimeSpan.FromSeconds(2));
+   }
+
+
+
+   private async Task CheckUpdateOverlapAsync(Task link, TaskCompletionSource<bool> pending)
+   {
+      Exception? failure = null;
+      using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
+      await prompt.ShowAsync(async (_, token) =>
+      {
+         try
+         {
+            pending.SetResult(false);
+            await link.WaitAsync(TimeSpan.FromSeconds(2), token);
+            if(!DialogGuard.IsDialogOpen || _helpDialog is not null)
+            {
+               throw new InvalidOperationException("The manual update did not own the active dialog.");
+            }
+         }
+         catch(Exception error)
+         {
+            failure = error;
+         }
+         finally
+         {
+            prompt.Cancel();
+         }
+         return UpdateResult.Deferred;
+      });
+      if(failure is not null || !link.IsCompletedSuccessfully || DialogGuard.IsDialogOpen)
+      {
+         throw new InvalidOperationException("The browser fallback conflicted with a manual update.", failure);
+      }
+   }
+}

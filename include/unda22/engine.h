@@ -27,10 +27,15 @@ extern "C"
 #endif
 
 #define UNDA22_ABI_VERSION 1u
-#define UNDA22_ENGINE_REVISION 1u
+#define UNDA22_ENGINE_REVISION 2u
 #define UNDA22_CONTENT_REVISION 2u
 #define UNDA22_SAMPLE_RATE 48000u
+#define UNDA22_REFERENCE_RATE 96000u
 #define UNDA22_CHANNELS 2u
+#define UNDA22_CONTINUE 0u
+#define UNDA22_HOLD 1u
+#define UNDA22_FLOW 2u
+#define UNDA22_MOVE 3u
 
 
 
@@ -38,6 +43,16 @@ extern "C"
  ** Only the library knows the layout. Callers own one handle per session.
  ******************************************************************************/
 typedef struct unda22_engine unda22_engine;
+
+
+
+/*******************************************************************************
+ ** Distinguish a synthesis frequency from a numeric session seed.
+ ******************************************************************************/
+typedef struct unda22_rate
+{
+   uint32_t hz;
+} unda22_rate;
 
 
 
@@ -67,6 +82,28 @@ UNDA22_API uint32_t unda22_abi_version(void);
 
 
 /*******************************************************************************
+ ** Read on the render owner only. The last sixteenth packs bass, pluck,
+ ** lead and energy from the least significant byte to the most significant.
+ ******************************************************************************/
+UNDA22_API uint32_t unda22_event(const unda22_engine* engine);
+
+
+
+/*******************************************************************************
+ ** Render owner only. Low and high words describe this and the following
+ ** four bars. Zero means no forecast (including a held phrase). Each word
+ ** starts with five nibbles, C=1 through B=12, missing=0. Two bass roots
+ ** precede up to three foreground notes. Bits 20/21 flag a net rise/fall,
+ ** 22/23 lead in one or multiple bars, 24 a final bar without new melodic
+ ** attacks, 25 an upper lead octave and 26 an upper pluck octave.
+ ** Bits 27-28 give extra percussion subdivisions, 29-31 the energy band,
+ ** both on the first downbeat of the passage.
+ ******************************************************************************/
+UNDA22_API uint64_t unda22_cue(const unda22_engine* engine);
+
+
+
+/*******************************************************************************
  ** Pass UNDA22_ABI_VERSION and an empty handle slot. Failure preserves the slot.
  ** The DLL owns the allocation. Serialize calls on a given handle.
  ******************************************************************************/
@@ -83,7 +120,23 @@ UNDA22_API unda22_status unda22_start(unda22_engine* engine, uint64_t seed);
 
 
 /*******************************************************************************
- ** Write 48 kHz interleaved stereo floats to caller-owned memory.
+ ** Start a native stereo master at 48000 or 96000 Hz. All subsequent frame
+ ** counts, including transition boundaries, use this clock until the next start.
+ ******************************************************************************/
+UNDA22_API unda22_status unda22_start_rate(unda22_engine* engine, uint64_t seed, unda22_rate rate);
+
+
+
+/*******************************************************************************
+ ** Request a hold, release or one new direction on the render owner.
+ ** Return the first source frame affected. Keep the first bar intact.
+ ******************************************************************************/
+UNDA22_API unda22_status unda22_direct(unda22_engine* engine, uint32_t action, uint64_t* boundary);
+
+
+
+/*******************************************************************************
+ ** Write native-rate interleaved stereo floats to caller-owned memory.
  ** Capacity counts samples. The DLL never retains the pointer. Zero frames
  ** allow a null output. Failure preserves the buffer and render position.
  ******************************************************************************/
