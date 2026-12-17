@@ -4,13 +4,20 @@
  */
 
 using KofTwentyTwo.AppKit;
+using Xunit.Abstractions;
 
 
 namespace Unda22.Core.Tests;
 
 /// <summary>Prove a local or prerelease build cannot reuse a stable profile or activation event.</summary>
-public sealed class DistributionTests
+public sealed class DistributionTests(ITestOutputHelper output)
 {
+   /// <summary>Bind the results to the libraries that ran in this test host.</summary>
+   [Fact]
+   public void ReportsLoadedLibraries() => LibraryEvidence.Write(output);
+
+
+
    /// <summary>The commit suffix is provenance, independent of the selected channel.</summary>
    [Theory]
    [InlineData("1.0.0+1234567", "unda22", "UNDA22_DATA_DIR")]

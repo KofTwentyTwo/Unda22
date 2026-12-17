@@ -242,8 +242,8 @@ function Get-UndaSuiteMinimum
    param()
 
    return @{
-      Core            = 159
-      Warp            = 44
+      Core            = 160
+      Warp            = 45
       Hardware        = 11
       Offscreen       = 27
       Desktop         = 28
@@ -271,7 +271,8 @@ function Assert-UndaTestRun
       [switch]$Composition,
       [string]$OverlayReceipt,
       [string]$StagingReceipt,
-      [switch]$Portable
+      [switch]$Portable,
+      [switch]$PassThru
    )
 
    if($Pointer -and !$Live) { throw 'Pointer verification requires live playback.' }
@@ -487,6 +488,7 @@ function Assert-UndaTestRun
          $previous = [long]$Matches[2]
       }
    }
+   if($PassThru) { return $report }
 }
 
 

@@ -192,7 +192,7 @@ function Write-LocalCatalog
 Restore a private artifact in a new workspace only after verifying its digest on the same open handle.
 .DESCRIPTION
 The expected digest comes from a trusted job output, never from the downloaded artifact.
-Return a local StageHash only for pre-signing packages. Distribution still requires signature verification.
+Return a local StageHash and the catalog library hashes only for pre-signing packages. Distribution still requires signature verification.
 #>
 function Import-UndaTransfer
 {
@@ -254,45 +254,166 @@ function Import-UndaTransfer
    Write-LocalCatalog -Root $root -Record $record
    Assert-TransferContent -Run $root -Release $product -Revision $origin.revision -Distribution:$Distribution
    if($Distribution) { return [pscustomobject]@{ Run = $root } }
-   return [pscustomobject]@{ Run = $root; StageHash = Get-UndaStageDigest -Run $root }
+   # Retain the verified pre-signing digests independently of the writable extraction.
+   $hashes = @{}
+   foreach($item in $record.files)
+   {
+      if($item.owned -and $item.relativePath.EndsWith('.dll', [StringComparison]::Ordinal))
+      {
+         $hashes[[IO.Path]::GetFileName($item.relativePath)] = $item.sha256.ToUpperInvariant()
+      }
+   }
+   return [pscustomobject]@{ Run = $root; StageHash = Get-UndaStageDigest -Run $root; LibraryHashes = $hashes }
 }
 
 
 
 <#
 .SYNOPSIS
-Repeat the managed tests with the transferred binaries. Leave the source coverage build untouched.
+Require unique passed results and the ordered file hashes emitted by the test process.
 #>
-function Test-StagedLibrary
+function Assert-StagedResult
 {
    [CmdletBinding()]
-   param([Parameter(Mandatory)] [string]$Run)
+   param(
+      [Parameter(Mandatory)] [string]$Report,
+      [Parameter(Mandatory)] [ValidateSet('Core', 'Graphics')] [string]$Suite,
+      [Parameter(Mandatory)] [Collections.IDictionary]$Hashes,
+      [Parameter(Mandatory)] [string[]]$Discovered,
+      [string]$StagingReceipt
+   )
 
-   $PSNativeCommandUseErrorActionPreference = $true
-   $tests = (New-Item -ItemType Directory -Path "$Run/tests").FullName
-   foreach($type in 'Core', 'Graphics')
+   $required = Get-UndaSuiteMinimum
+   if($Suite -eq 'Core')
    {
-      $graphics = $type -eq 'Graphics'
-      $framework = $graphics ? 'net10.0-windows' : 'net10.0'
-      $minimum = $graphics ? 42 : 147
-      $assembly = "Unda22.$type.Tests"
-      $bin = Join-Path $tests $type
-      Copy-Item -LiteralPath "$PSScriptRoot/../tests/$assembly/bin/Release/$framework" -Destination $bin -Recurse
-      $files = @('Unda22.Core.dll', 'unda22_player.dll', 'unda22_engine.dll')
-      if($graphics) { $files += 'Unda22.Graphics.dll' }
-      foreach($name in $files)
+      $minimum = $required.Core
+      $fixture = 'DistributionTests'
+   }
+   else
+   {
+      $minimum = $required.Warp
+      $fixture = 'SceneTests'
+   }
+   $document = Assert-UndaTestRun -Path $Report -Minimum $minimum -StagingReceipt $StagingReceipt -PassThru
+   $cases = $document.SelectNodes("//*[local-name()='UnitTestResult']")
+   $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+   $receipt = @()
+   foreach($case in $cases)
+   {
+      $inSuite = $case.testName.StartsWith("Unda22.$Suite.Tests.", [StringComparison]::Ordinal)
+      if($case.outcome -cne 'Passed' -or !$inSuite -or !$names.Add($case.testName))
       {
-         Copy-Item -LiteralPath "$Run/app/$name" -Destination "$bin/$name" -Force
+         throw "Invalid staged $Suite test result."
       }
-      dotnet test "$bin/$assembly.dll" --filter 'Category!=Hardware' --logger "trx;LogFileName=$type.trx" --results-directory $tests | Out-Host
-      Assert-UndaTestRun -Path "$tests/$type.trx" -Minimum $minimum
-      foreach($name in $files)
+      if($case.testName -ceq "Unda22.$Suite.Tests.$fixture.ReportsLoadedLibraries")
       {
-         if((Get-FileHash -LiteralPath "$Run/app/$name").Hash -cne (Get-FileHash -LiteralPath "$bin/$name").Hash)
+         $receipt = $case.SelectNodes("./*[local-name()='Output']/*[local-name()='StdOut']")
+      }
+   }
+   if($names.Count -ne [int]$document.TestRun.ResultSummary.Counters.total)
+   {
+      throw "Invalid staged $Suite test count."
+   }
+   $expected = ($Hashes.Keys | ForEach-Object { "$_ $($Hashes[$_])" }) -join "`n"
+   if($receipt.Count -ne 1 -or $receipt[0].InnerText.Trim().ReplaceLineEndings("`n") -cne $expected)
+   {
+      throw "Invalid staged $Suite library evidence."
+   }
+   if($names.Count -ne $Discovered.Count -or !$names.SetEquals($Discovered))
+   {
+      throw "Staged $Suite results do not match test discovery."
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Check the extracted application and private test copies against the original transfer.
+#>
+function Assert-StagedFileHash
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string[]]$Directories,
+      [Parameter(Mandatory)] [Collections.IDictionary]$Hashes
+   )
+
+   foreach($root in $Directories)
+   {
+      foreach($name in $Hashes.Keys)
+      {
+         if((Get-FileHash -LiteralPath "$root/$name" -Algorithm SHA256).Hash -cne $Hashes[$name])
          {
-            throw "Wrong staged binary in $type tests. Check $name."
+            throw "Changed staged binary $name in $root."
          }
       }
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Run the Core and software graphics suites against private copies of the application libraries.
+.DESCRIPTION
+Pass the pre-signing transfer hashes and a fresh results directory. Discover tests from the
+original test build before running the same harness with the transferred or portable DLLs.
+#>
+function Test-UndaStagedLibrary
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Application,
+      [Parameter(Mandatory)] [hashtable]$LibraryHashes,
+      [Parameter(Mandatory)] [string]$CoreTests,
+      [Parameter(Mandatory)] [string]$GraphicsTests,
+      [Parameter(Mandatory)] [string]$Results,
+      [string]$StagingReceipt
+   )
+
+   $PSNativeCommandUseErrorActionPreference = $true
+   $folder = (Get-Item -LiteralPath $Results).FullName
+   $coreReport = $StagingReceipt ? 'update.trx' : 'Core.trx'
+   $shared = @('Unda22.Core.dll', 'unda22_player.dll', 'unda22_engine.dll')
+   $suites = @(
+      @{ Name = 'Core'; Directory = $CoreTests; Report = $coreReport; Receipt = $StagingReceipt; Files = $shared }
+      @{ Name = 'Graphics'; Directory = $GraphicsTests; Report = 'Graphics.trx'; Receipt = ''; Files = $shared + 'Unda22.Graphics.dll' }
+   )
+   $capture = $env:UNDA22_CAPTURE_DIR
+   $package = $env:UNDA22_TEST_PACKAGE
+   try
+   {
+      $env:UNDA22_CAPTURE_DIR = $null
+      foreach($suite in $suites)
+      {
+         $name = $suite.Name
+         $bin = Join-Path $folder "$name-tests"
+         $report = Join-Path $folder $suite.Report
+         if((Test-Path -LiteralPath $bin) -or (Test-Path -LiteralPath $report)) { throw 'Staged tests require a fresh workspace.' }
+         Copy-Item -LiteralPath $suite.Directory -Destination $bin -Recurse
+         $expected = [ordered]@{}
+         foreach($file in $suite.Files)
+         {
+            $expected[$file] = $LibraryHashes[$file]
+            Copy-Item -LiteralPath "$Application/$file" -Destination "$bin/$file" -Force
+         }
+         Assert-StagedFileHash -Directories $Application, $bin -Hashes $expected
+
+         $env:UNDA22_TEST_PACKAGE = $suite.Receipt ? $package : $null
+         $assembly = "Unda22.$name.Tests.dll"
+         $listed = dotnet test "$($suite.Directory)/$assembly" --filter 'Category!=Hardware' --list-tests
+         $discovered = @($listed.Trim() | Where-Object { $_.StartsWith("Unda22.$name.Tests.", [StringComparison]::Ordinal) })
+         dotnet test "$bin/$assembly" --filter 'Category!=Hardware' --logger "trx;LogFileName=$($suite.Report)" --results-directory $folder | Out-Host
+         Assert-StagedResult -Report $report -Suite $name -Hashes $expected -Discovered $discovered -StagingReceipt $suite.Receipt
+         Assert-StagedFileHash -Directories $Application, $bin -Hashes $expected
+         Write-Information "Verified $($discovered.Count) $name tests and $($expected.Count) loaded libraries." -InformationAction Continue
+      }
+   }
+   finally
+   {
+      $env:UNDA22_CAPTURE_DIR = $capture
+      $env:UNDA22_TEST_PACKAGE = $package
    }
 }
 
@@ -305,12 +426,18 @@ Launch the transferred player and render the candidate with its exact engine in 
 function Invoke-StageSuite
 {
    [CmdletBinding()]
-   param([Parameter(Mandatory)] [string]$Run)
+   param(
+      [Parameter(Mandatory)] [string]$Run,
+      [Parameter(Mandatory)] [hashtable]$LibraryHashes
+   )
 
    $PSNativeCommandUseErrorActionPreference = $true
    $player = Join-Path $Run 'app/Unda22.exe'
    pwsh -NoProfile -NonInteractive -File "$PSScriptRoot/Test-Windows.ps1" -Desktop -Player $player | Out-Host
-   Test-StagedLibrary -Run $Run
+   $tests = (New-Item -ItemType Directory -Path "$Run/tests").FullName
+   Test-UndaStagedLibrary -Application "$Run/app" -LibraryHashes $LibraryHashes -Results $tests `
+      -CoreTests "$PSScriptRoot/../tests/Unda22.Core.Tests/bin/Release/net10.0" `
+      -GraphicsTests "$PSScriptRoot/../tests/Unda22.Graphics.Tests/bin/Release/net10.0-windows"
 
    # Never copy the CLI into the app or replace the DLLs used by the source tests.
    $render = (New-Item -ItemType Directory -Path "$Run/render").FullName
@@ -351,7 +478,7 @@ function Test-UndaTransfer
    $check = Import-UndaTransfer -Archive $Archive -Digest $Digest -Tag $Tag -Destination $Destination -Gitea:$Gitea
    $root = $check.Run
    $stage = Get-Content -LiteralPath "$root/stage.json" -Raw | ConvertFrom-Json
-   $take = Invoke-StageSuite -Run $root
+   $take = Invoke-StageSuite -Run $root -LibraryHashes $check.LibraryHashes
    if((Get-UndaStageDigest -Run $root) -cne $check.StageHash) { throw 'The application stage changed during verification.' }
    if((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $Digest) { throw 'The archive changed during verification.' }
    if($take.engineSHA256 -cne (Get-FileHash -LiteralPath "$root/app/unda22_engine.dll").Hash -or
@@ -364,4 +491,4 @@ function Test-UndaTransfer
    return $Digest
 }
 
-Export-ModuleMember -Function Export-UndaTransfer, Import-UndaTransfer, Test-UndaTransfer
+Export-ModuleMember -Function Export-UndaTransfer, Import-UndaTransfer, Test-UndaTransfer, Test-UndaStagedLibrary

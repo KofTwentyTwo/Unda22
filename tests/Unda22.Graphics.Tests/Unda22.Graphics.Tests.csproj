@@ -6,6 +6,7 @@
    </PropertyGroup>
    <ItemGroup>
       <Using Include="Xunit" />
+      <Compile Include="../LibraryEvidence.cs" Link="LibraryEvidence.cs" />
       <PackageReference Include="Vortice.D3DCompiler" />
       <PackageReference Include="Microsoft.NET.Test.Sdk" />
       <PackageReference Include="xunit" />

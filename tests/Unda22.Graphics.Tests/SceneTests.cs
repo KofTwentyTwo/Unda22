@@ -7,13 +7,20 @@ using System.Runtime.InteropServices;
 using Unda22.Core;
 using Vortice.D3DCompiler;
 using Vortice.Direct3D;
+using Xunit.Abstractions;
 
 
 namespace Unda22.Graphics.Tests;
 
 /// <summary>Compile the shipping shader and read back actual GPU pixels without showing a window.</summary>
-public sealed class SceneTests
+public sealed class SceneTests(ITestOutputHelper output)
 {
+   /// <summary>Bind the results to the libraries that ran in this test host.</summary>
+   [Fact]
+   public void ReportsLoadedLibraries() => LibraryEvidence.Write(output, typeof(BlueHour).Assembly);
+
+
+
    /// <summary>Keep buffers aligned with the shader and reject deliberately invalid HLSL.</summary>
    [Fact]
    public void CompilerContract()

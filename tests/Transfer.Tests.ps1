@@ -65,6 +65,8 @@ Describe 'Private package transfer' {
       {
          $receive.Destination = Join-Path $folder $job
          $stage = Import-UndaTransfer @receive -Digest $digest
+         $stage.LibraryHashes['Unda22.Core.dll'] | Should -BeExactly (Get-FileHash "$source/app/Unda22.Core.dll").Hash
+         $stage.LibraryHashes['Unda22.Graphics.dll'] | Should -BeExactly (Get-FileHash "$source/app/Unda22.Graphics.dll").Hash
          $stage.StageHash | Should -BeExactly (Get-UndaStageDigest $stage.Run)
          $record = Get-Content "$($stage.Run)/stage.json" -Raw | ConvertFrom-Json
          $record.native.content | Should -Be 2
@@ -78,6 +80,41 @@ Describe 'Private package transfer' {
          (Get-FileHash "$($stage.Run)/app/MainWindow.xbf").Hash | Should -BeExactly (Get-FileHash "$source/app/MainWindow.xbf").Hash
          Test-Path "$($stage.Run)/local.log" | Should -BeFalse
       }
+   }
+
+   It 'detects library changes (<Where>) and leaves the original test output alone' -ForEach @(
+      @{ Where = 'before the run'; Calls = 0 }
+      @{ Where = 'application'; Calls = 2 }
+      @{ Where = 'test copy'; Calls = 2 }
+      @{ Where = 'between suites'; Calls = 2 }
+   ) {
+      $stage = Import-UndaTransfer @receive -Digest (Export-UndaTransfer @build)
+      $test = (New-Item -ItemType Directory -Path "$source/fixture").FullName
+      Set-Content -LiteralPath "$test/Unda22.Core.dll" -Value 'separate build'
+      if($Where -eq 'before the run') { Add-Content -LiteralPath "$folder/app/Unda22.Core.dll" -Value 'changed' }
+      Mock -ModuleName WindowsTransfer dotnet {
+         if('--list-tests' -in $args) { '    Unda22.Core.Tests.DistributionTests.ReportsLoadedLibraries' }
+      }
+      Mock -ModuleName WindowsTransfer Assert-StagedResult {
+         if($Where -eq 'between suites')
+         {
+            Add-Content -LiteralPath "$folder/app/Unda22.Graphics.dll" -Value 'changed'
+            return
+         }
+         $target = $Where -eq 'application' ? "$folder/app" : "$source/Core-tests"
+         Add-Content -LiteralPath "$target/Unda22.Core.dll" -Value 'changed'
+      }
+      $inputs = @{
+         Application   = "$folder/app"
+         LibraryHashes = $stage.LibraryHashes
+         CoreTests     = $test
+         GraphicsTests = $test
+         Results       = $source
+      }
+      { Test-UndaStagedLibrary @inputs } | Should -Throw '*Changed staged binary*'
+      Get-Content -LiteralPath "$test/Unda22.Core.dll" | Should -BeExactly 'separate build'
+      { Test-UndaStagedLibrary @inputs } | Should -Throw '*fresh workspace*'
+      Should -Invoke -ModuleName WindowsTransfer dotnet -Times $Calls -Exactly
    }
 
    It 'passes the imported player to the desktop job and stops on its nonzero exit' {
@@ -95,7 +132,7 @@ exit 17
       $isolated = Import-Module "$tools/WindowsTransfer.psm1" -PassThru -Scope Local -Prefix Fixture
       try
       {
-         { & $isolated { param($Root) Invoke-StageSuite -Run $Root } $source } | Should -Throw '*17*'
+         { & $isolated { param($Root) Invoke-StageSuite -Run $Root -LibraryHashes @{} } $source } | Should -Throw '*17*'
          Get-Content -LiteralPath "$tools/player.txt" | Should -BeExactly (Join-Path $source 'app/Unda22.exe')
          Test-Path -LiteralPath "$source/render" | Should -BeFalse
       }
@@ -288,5 +325,89 @@ exit 17
       finally { $bundle.Dispose() }
       { Import-UndaTransfer @receive -Digest (Get-FileHash $archive).Hash } | Should -Throw '*entry*'
       Test-Path $folder | Should -BeFalse
+   }
+}
+
+Describe 'Library evidence from the staged test host' {
+   BeforeAll {
+      Import-Module (Join-Path $PSScriptRoot '../tools/Delivery.psm1') -Force
+   }
+
+   It 'requires a full <Suite> run and exact hashes when <Scenario>' -ForEach @(
+      @{ Suite = 'Core'; Scenario = 'complete' }
+      @{ Suite = 'Graphics'; Scenario = 'complete' }
+      @{ Suite = 'Core'; Scenario = 'below minimum' }
+      @{ Suite = 'Graphics'; Scenario = 'below minimum' }
+      @{ Suite = 'Core'; Scenario = 'wrong managed library' }
+      @{ Suite = 'Graphics'; Scenario = 'wrong shader library' }
+      @{ Suite = 'Core'; Scenario = 'missing audio library' }
+      @{ Suite = 'Graphics'; Scenario = 'wrong test case' }
+      @{ Suite = 'Core'; Scenario = 'duplicate output' }
+      @{ Suite = 'Core'; Scenario = 'summary exceeds result count' }
+      @{ Suite = 'Graphics'; Scenario = 'duplicate test' }
+      @{ Suite = 'Graphics'; Scenario = 'substituted shader test' }
+      @{ Suite = 'Core'; Scenario = 'case outside suite' }
+      @{ Suite = 'Graphics'; Scenario = 'failed case' }
+      @{ Suite = 'Core'; Scenario = 'duplicate discovery' }
+   ) {
+      $required = Get-UndaSuiteMinimum
+      $count = $Suite -eq 'Core' ? $required.Core : $required.Warp
+      if($Scenario -eq 'below minimum') { --$count }
+      $case = $Suite -eq 'Core' ? 'DistributionTests' : 'SceneTests'
+      $name = "Unda22.$Suite.Tests.$case.ReportsLoadedLibraries"
+      $hashes = [ordered]@{
+         'Unda22.Core.dll'   = 'A' * 64
+         'unda22_player.dll' = 'B' * 64
+         'unda22_engine.dll' = 'C' * 64
+      }
+      if($Suite -eq 'Graphics') { $hashes['Unda22.Graphics.dll'] = 'D' * 64 }
+      $text = ($hashes.Keys | ForEach-Object { "$_ $($hashes[$_])" }) -join "`n"
+      $discovered = @(
+         $name
+         if($Suite -eq 'Graphics') { 'Unda22.Graphics.Tests.SceneTests.CompilerContract' }
+         else { 'Unda22.Core.Tests.UpdateFeedTests.StagesDevelopmentSetup' }
+         foreach($number in 3..$count) { "Unda22.$Suite.Tests.Fixture.Case$number" }
+      )
+      $others = foreach($caseName in $discovered[1..($count - 1)])
+      {
+         "<UnitTestResult testName='$caseName' outcome='Passed'/>"
+      }
+      $output = "<StdOut>$text</StdOut>"
+      $xml = @"
+<TestRun>
+   <ResultSummary outcome='Completed'><Counters total='$count' executed='$count' passed='$count'/></ResultSummary>
+   <Results>
+      <UnitTestResult testName='$name' outcome='Passed'><Output>$output</Output></UnitTestResult>
+      $($others -join '')
+   </Results>
+</TestRun>
+"@
+      switch($Scenario)
+      {
+         'wrong managed library' { $xml = $xml.Replace('A' * 64, 'E' * 64) }
+         'wrong shader library' { $xml = $xml.Replace('D' * 64, 'E' * 64) }
+         'missing audio library' { $xml = $xml.Replace("unda22_player.dll $($hashes['unda22_player.dll'])", '') }
+         'wrong test case' { $xml = $xml.Replace($name, "Unda22.$Suite.Tests.Fixture.Unrelated") }
+         'substituted shader test' { $xml = $xml.Replace('SceneTests.CompilerContract', 'Fixture.Replacement') }
+         'case outside suite' { $xml = $xml.Replace($discovered[-1], 'Unrelated') }
+         'failed case' { $xml = $xml.Replace($others[0], $others[0].Replace('Passed', 'Failed')) }
+         'duplicate discovery' { $discovered += $discovered[1] }
+         'duplicate output' { $xml = $xml.Replace($output, $output + $output) }
+         'summary exceeds result count' { $xml = $xml.Replace($others[-1], '') }
+         'duplicate test' { $xml = $xml.Replace($others[-1], $others[0]) }
+      }
+      $path = Join-Path $TestDrive 'library.trx'
+      Set-Content -LiteralPath $path -Value $xml
+      $check = {
+         & (Get-Module WindowsTransfer) {
+            param($Report, $Type, $Expected, $Names)
+            Assert-StagedResult -Report $Report -Suite $Type -Hashes $Expected -Discovered $Names
+         } $path $Suite $hashes $discovered
+      }
+      if($Scenario -eq 'complete') { $check | Should -Not -Throw }
+      elseif($Scenario -eq 'below minimum') { $check | Should -Throw '*incomplete test suite*' }
+      elseif($Scenario -eq 'wrong test case') { $check | Should -Throw '*library evidence*' }
+      elseif($Scenario -in 'substituted shader test', 'duplicate discovery') { $check | Should -Throw '*test discovery*' }
+      else { $check | Should -Throw '*Invalid staged*' }
    }
 }

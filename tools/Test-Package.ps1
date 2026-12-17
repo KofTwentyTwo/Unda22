@@ -237,14 +237,16 @@ try
       Copy-Item -LiteralPath $asset.FullName -Destination $download
    }
    Assert-UndaDownload -Directory $download -ChecksumFile "$run/UNSIGNED-SHA256SUMS"
-   $staging = 'FullyQualifiedName=Unda22.Core.Tests.UpdateFeedTests.StagesDevelopmentSetup'
-   $retry = 'FullyQualifiedName=Unda22.Core.Tests.InstalledUpdatesTests.RetriesFailedHandoffWithFreshConsent'
-   dotnet test tests/Unda22.Core.Tests -c Release --no-restore --artifacts-path $buildDirectory `
-      "-p:Version=$version" --filter "$staging|$retry" `
-      --logger 'trx;LogFileName=update.trx' --results-directory $run
+   # The project build supplies the test harness. Exercise the DLLs shipped in the portable ZIP.
+   foreach($suite in 'Core', 'Graphics')
+   {
+      dotnet build "tests/Unda22.$suite.Tests" -c Release --no-restore --artifacts-path $buildDirectory "-p:Version=$version"
+   }
    $setupDigest = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash
    $fullDigest = (Get-FileHash -LiteralPath $full.FullName -Algorithm SHA256).Hash
-   Assert-UndaTestRun -Path "$run/update.trx" -Minimum 2 -StagingReceipt "Staged $version $setupDigest $fullDigest"
+   Test-UndaStagedLibrary -Application "$extracted/current" -LibraryHashes $check.LibraryHashes -Results $run `
+      -CoreTests "$buildDirectory/bin/Unda22.Core.Tests/release" -GraphicsTests "$buildDirectory/bin/Unda22.Graphics.Tests/release" `
+      -StagingReceipt "Staged $version $setupDigest $fullDigest"
    $after = @(Get-UndaDesktopSnapshot -Root $PWD)
    if(($desktopInputs -join "`n") -cne ($after -join "`n"))
    {

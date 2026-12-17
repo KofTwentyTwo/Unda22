@@ -13,6 +13,7 @@
 
    <ItemGroup>
       <Using Include="Xunit" />
+      <Compile Include="../LibraryEvidence.cs" Link="LibraryEvidence.cs" />
    </ItemGroup>
 
    <ItemGroup>
