@@ -15,7 +15,9 @@ Unda22 remembers your window size and position when you quit. It reopens paused.
 
 With larger text, controls can move onto a second row. Scroll down to reach volume and **Quit**, or use **Ctrl+Q** in the player.
 
-Hover over **Blue Hour**, the tempo, key or output line for an explanation. The **Listening guide** in **Settings** also covers these controls. **DJ notes** describes the current phrase and shows a queued direction or the number of bars until the next turn. You can hide it in **Settings**.
+**Blue Hour** names the complete set. The title stays the same as the music changes. The clock next to **Playing** shows hours, minutes and seconds of music in this session. It stops on pause, keeps counting in the tray and starts over when you quit and reopen Unda22.
+
+Hover over **Blue Hour**, the clock, tempo, key or output line for an explanation. The **Listening guide** in **Settings** also covers these controls. **DJ notes** describes the current phrase and shows a queued direction or the number of bars until the next turn. You can hide it in **Settings**.
 
 ### Choose a visual
 
@@ -33,7 +35,7 @@ The Blue Hour eclipse appears on the splash and in the player on first launch. M
 
 The splash shows the built-in synthesizer, Windows audio and visual renderer. It lists available Windows outputs and inputs by name. Discovery reads device information only. It leaves the current output alone and never opens a microphone. Long lists advance automatically. If a device scan times out, the player still opens.
 
-**Settings → About Unda22** brings back the eclipse and credits James Maes of KofTwentyTwo. Select **Project** to visit the repository or **Credits and licenses** for copyright, the license and dependencies. Both screens identify the version, Git build and UTC package publish date. A source build shows **Unpublished**. The eclipse follows the playing set and uses a quiet idle animation when paused. Turning off Windows animations keeps the image still.
+**Settings → About Unda22** brings back the eclipse. Select [James Maes](https://kof22.com/about) for the creator profile or [KofTwentyTwo](https://kof22.com/) for the website. Select **Project** to visit the repository or **Credits and licenses** for copyright, the license and dependencies. Both screens identify the version, Git build and UTC package publish date. A source build shows **Unpublished**. The eclipse follows the playing set and uses a quiet idle animation when paused. Turning off Windows animations keeps the image still.
 
 **Settings → Activity log** opens a local timeline. Select **Follow** for live events or **Errors only** to isolate failures. The log lists each available Windows input and output, its role and its configured audio format when available. Discovery runs even if you skip or disable the splash. **Remove personal device names before sharing log excerpts.**
 

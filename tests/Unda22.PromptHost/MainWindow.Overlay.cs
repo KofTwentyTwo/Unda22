@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Windows.Devices.Enumeration;
 using Windows.Foundation;
 using Windows.Graphics.Imaging;
@@ -24,6 +25,19 @@ public sealed partial class MainWindow
    private static PlayerBuild OverlayBuild { get; } = new(Environment.GetEnvironmentVariable("UNDA22_TEST_PACKAGE") is { Length: > 0 } run
       ? Assembly.LoadFrom(Path.Combine(run, "portable", "current", "Unda22.dll"))
       : typeof(MainWindow).Assembly);
+
+
+
+   private readonly List<string> _creatorLinks = [];
+
+
+
+   /// <summary>Capture requests locally and make the brand request exercise the browser fallback.</summary>
+   private Task OpenCreatorAsync(Uri address) => OpenLinkAsync(address, uri =>
+   {
+      _creatorLinks.Add(uri.AbsoluteUri);
+      return Task.FromResult(uri.AbsolutePath is "/about");
+   });
 
 
 
@@ -42,7 +56,7 @@ public sealed partial class MainWindow
       {
          var info = new PlaybackInfo { SourceRate = 96000 };
          using var view = new BlueHourOverlay(OverlayBuild, about ? 0 : 30000,
-            () => info, () => true, NullActivityLog.Instance)
+            () => info, () => true, NullActivityLog.Instance, OpenCreatorAsync)
          {
             Discovery = AudioDiscovery.ScanAsync(NullActivityLog.Instance, (kind, _) => Task.FromResult(kind == DeviceClass.AudioRender
                ? new[] { "Studio headphones  ·  Default", "USB audio interface", "Display audio" }
@@ -152,8 +166,51 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Invoke the real text links through their peers without using a browser or desktop input.</summary>
+   private async Task CheckCreatorLinksAsync(BlueHourOverlay view)
+   {
+      TextBlock credit = Descendants(view).OfType<TextBlock>().Single(text => text.Name is "Creator");
+      Hyperlink[] inline = [.. credit.Inlines.OfType<Hyperlink>()];
+      if(_creatorLinks.Count != 0 || inline.Length != 2 || inline.Any(link => !link.IsTabStop || link.NavigateUri is not null))
+      {
+         throw new InvalidOperationException("About must start offline with two focusable creator links.");
+      }
+      AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(credit);
+      AutomationPeer[] links = [.. peer.GetChildren().Where(child => child.GetAutomationControlType() == AutomationControlType.Hyperlink)];
+      if(!links.Select(item => item.GetName()).SequenceEqual(["James Maes", "KofTwentyTwo"], StringComparer.Ordinal))
+      {
+         throw new InvalidOperationException("Expected two named creator links.");
+      }
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+      for(int i = 0; i < links.Length; ++i)
+      {
+         ((IInvokeProvider)links[i].GetPattern(PatternInterface.Invoke)).Invoke();
+         while(_creatorLinks.Count <= i)
+         {
+            await Task.Delay(16, timeout.Token);
+         }
+      }
+      while(_helpDialog is not { IsLoaded: true })
+      {
+         await Task.Delay(16, timeout.Token);
+      }
+      if(!_creatorLinks.SequenceEqual(["https://kof22.com/about", "https://kof22.com/"], StringComparer.Ordinal)
+         || _helpDialog?.Content is not TextBlock { IsTextSelectionEnabled: true, Text: "https://kof22.com/" })
+      {
+         throw new InvalidOperationException("Expected the creator profile, brand homepage and a copyable fallback.");
+      }
+      DismissHelp();
+      while(_helpDialog is not null)
+      {
+         await Task.Delay(16, timeout.Token);
+      }
+   }
+
+
+
    private async Task CheckLinksAsync(BlueHourOverlay view, string capture)
    {
+      await CheckCreatorLinksAsync(view);
       ScrollViewer body = Descendants(view).OfType<ScrollViewer>().Single(item => item.Name is "ConsoleArea");
       body.ChangeView(null, body.ScrollableHeight, null, disableAnimation: true);
       await Task.Delay(180);
@@ -228,7 +285,7 @@ public sealed partial class MainWindow
    private async Task CheckMissingRendererAsync()
    {
       ResizeOverlay(560, 470);
-      using var view = new BlueHourOverlay(OverlayBuild, 2000, () => default, () => true, NullActivityLog.Instance)
+      using var view = new BlueHourOverlay(OverlayBuild, 2000, () => default, () => true, NullActivityLog.Instance, OpenCreatorAsync)
       {
          Discovery = Task.FromResult(new AudioDiscovery([], [])),
       };
@@ -242,7 +299,7 @@ public sealed partial class MainWindow
       view.Dispose();
       PlayerRoot.Children.Remove(view);
 
-      using var about = new BlueHourOverlay(OverlayBuild, 0, () => default, () => true, NullActivityLog.Instance);
+      using var about = new BlueHourOverlay(OverlayBuild, 0, () => default, () => true, NullActivityLog.Instance, OpenCreatorAsync);
       Grid.SetRowSpan(about, 2);
       PlayerRoot.Children.Add(about);
       await Task.Delay(350);
@@ -262,7 +319,7 @@ public sealed partial class MainWindow
    private async Task CheckDismissalAsync(bool skip)
    {
       var pending = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
-      using var view = new BlueHourOverlay(OverlayBuild, 1000, () => default, () => true, NullActivityLog.Instance)
+      using var view = new BlueHourOverlay(OverlayBuild, 1000, () => default, () => true, NullActivityLog.Instance, OpenCreatorAsync)
       {
          Discovery = AudioDiscovery.ScanAsync(NullActivityLog.Instance, (kind, _) => skip ? pending.Task :
             kind == DeviceClass.AudioRender ? Task.FromResult(Array.Empty<string>()) : throw new UnauthorizedAccessException()),

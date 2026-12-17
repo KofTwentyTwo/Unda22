@@ -4,6 +4,7 @@
  */
 
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using FlaUI.Core;
@@ -29,6 +30,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
          CheckInitialVisual(window);
          Assert.Contains("96 kHz", Find(window, "Quality").Name, StringComparison.Ordinal);
          Assert.Equal("Ready", Find(window, "Status").Name);
+         Assert.Equal("Elapsed listening time 0:00:00", Find(window, "Elapsed").Name);
          Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("CheckUpdates")));
          Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("AutomaticUpdates")));
          Button button = Find(window, "Transport").AsButton();
@@ -94,6 +96,13 @@ public sealed class LaunchTests(ITestOutputHelper output)
       AutomationElement creator = Find(window, "AboutCreator");
       Assert.False(creator.IsOffscreen);
       Assert.Equal("Created by James Maes  ·  KofTwentyTwo", creator.Name);
+      foreach((string id, string name) in new[] { ("AboutAuthor", "James Maes"), ("AboutBrand", "KofTwentyTwo") })
+      {
+         AutomationElement link = Find(window, id);
+         Assert.Equal(name, link.Name);
+         Assert.True(link.Properties.IsKeyboardFocusable.Value);
+         Assert.True(link.Patterns.Invoke.IsSupported);
+      }
       AutomationElement build = Find(window, "AboutVersionText");
       Assert.Contains("Version ", build.Name, StringComparison.Ordinal);
       Assert.Contains("Build ", build.Name, StringComparison.Ordinal);
@@ -167,6 +176,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       ExpectVisual(visuals, null);
       await probe.VerifyAudioOnly();
       output.WriteLine("Visuals off - player dismissed the scene during playback");
+      Assert.True(ListeningTime(window) > TimeSpan.Zero);
       await CheckEmbeddedScenes(window, process, automation, visuals, probe);
       await Reopen(running, start, window, probe);
 
@@ -509,6 +519,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
          Window window = app.GetMainWindow(automation, TimeSpan.FromSeconds(15)) ?? throw new InvalidOperationException("No portable window.");
          Assert.Equal(title, window.Title);
          Assert.Equal("Ready", Find(window, "Status").Name);
+         Assert.Equal("Elapsed listening time 0:00:00", Find(window, "Elapsed").Name);
          Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("CheckUpdates")));
          Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("AutomaticUpdates")));
          Assert.Equal("Play", Find(window, "Transport").Name);
@@ -807,10 +818,22 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Read the accessible clock during a short live playback test.</summary>
+   private static TimeSpan ListeningTime(Window window)
+   {
+      const string Prefix = "Elapsed listening time ";
+      string label = Find(window, "Elapsed").Name;
+      Assert.StartsWith(Prefix, label, StringComparison.Ordinal);
+      return TimeSpan.ParseExact(label[Prefix.Length..], @"h\:mm\:ss", CultureInfo.InvariantCulture);
+   }
+
+
+
    /// <summary>Validate close to tray and prove reopening reuses the original player.</summary>
    private static async Task Reopen(Process process, ProcessStartInfo start, Window window, PresentationProbe? probe)
    {
       nint handle = process.MainWindowHandle;
+      TimeSpan beforeTray = probe is null ? TimeSpan.Zero : ListeningTime(window);
       window.Patterns.Window.Pattern.Close();
       Assert.True(Retry.WhileFalse(() => VisibleHandle(process) == 0, TimeSpan.FromSeconds(3)).Success);
       Assert.False(process.HasExited);
@@ -826,6 +849,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       if(probe is not null)
       {
          await probe.VerifyAudioOnly();
+         Assert.True(ListeningTime(window) > beforeTray, "Playback time did not advance across the tray transition.");
       }
    }
 

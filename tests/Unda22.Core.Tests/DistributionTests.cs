@@ -21,6 +21,7 @@ public sealed class DistributionTests
       AppInfo info = Distribution.Identity(version);
       Assert.Equal(expected, info.Id);
       Assert.Equal("https://git.kof22.com/KofTwentyTwo/Unda22", info.RepositoryUrl?.AbsoluteUri);
+      Assert.Equal("https://kof22.com/", info.Website?.AbsoluteUri);
       Assert.Contains("Blue Hour", info.Description, StringComparison.Ordinal);
       Assert.NotEmpty(info.Attributions);
       Assert.Equal(variable, info.DataDirectoryVariable);

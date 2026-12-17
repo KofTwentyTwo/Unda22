@@ -32,6 +32,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
    private readonly Lock _transport = new();
    private readonly PlaybackActivity? _activity;
    private bool _mediaArmed;
+   private ulong _elapsedSeconds;
    private IPlayer? _output;
    private double _lastAudibleVolume = 20;
 
@@ -144,6 +145,18 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
    /// <summary>Describe why playback stopped, including the deliberate recovery step.</summary>
    [ObservableProperty]
    public partial string Status { get; private set; } = "Ready";
+
+
+
+   /// <summary>Count only music submitted to the output, including playback while the window is hidden.</summary>
+   [ObservableProperty]
+   [NotifyPropertyChangedFor(nameof(ElapsedName))]
+   public partial string Elapsed { get; private set; } = "0:00:00";
+
+
+
+   /// <summary>Identify the clock to assistive technology without a live announcement every second.</summary>
+   public string ElapsedName => "Elapsed listening time " + Elapsed;
 
 
 
@@ -264,6 +277,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          armed = _mediaArmed && Snapshot.State != PlaybackState.Lost;
       }
       _activity?.Observe(Snapshot, Volume, Environment.TickCount64);
+      UpdateElapsed();
       UpdateDirection(previous);
       Notes = ListeningNotes.From(Snapshot);
       IsPlaying = Snapshot.State == PlaybackState.Playing;
@@ -298,6 +312,19 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       {
          StayCommand.NotifyCanExecuteChanged();
          MoveCommand.NotifyCanExecuteChanged();
+      }
+   }
+
+
+
+   /// <summary>Format once per whole second and keep counting past midnight without a second timer.</summary>
+   private void UpdateElapsed()
+   {
+      ulong seconds = Snapshot.SourceRate == 0 ? 0 : Snapshot.Position / Snapshot.SourceRate;
+      if(seconds != _elapsedSeconds)
+      {
+         _elapsedSeconds = seconds;
+         Elapsed = string.Create(CultureInfo.InvariantCulture, $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}");
       }
    }
 

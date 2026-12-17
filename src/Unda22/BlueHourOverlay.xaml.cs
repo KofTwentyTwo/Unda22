@@ -8,6 +8,7 @@ using KofTwentyTwo.AppKit.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
@@ -28,7 +29,9 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
 
-   internal BlueHourOverlay(PlayerBuild build, int duration, Func<PlaybackInfo> snapshot, Func<bool> visible, IActivityLog log)
+   /// <summary>Use one host for the startup and About views, with the player owning browser and dialog lifetime.</summary>
+   internal BlueHourOverlay(PlayerBuild build, int duration, Func<PlaybackInfo> snapshot, Func<bool> visible,
+      IActivityLog log, Func<Uri, Task> openLink)
    {
       InitializeComponent();
       _snapshot = snapshot;
@@ -41,7 +44,7 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       AutomationProperties.SetName(this, duration == 0 ? "About " + app.DisplayName : "Starting " + app.DisplayName);
       if(duration == 0)
       {
-         ShowCredits(app);
+         ShowCredits(app, openLink);
       }
       DismissButton.Click += (_, _) => Dispose();
       var escape = new KeyboardAccelerator { Key = VirtualKey.Escape };
@@ -66,12 +69,37 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
 
-   private void ShowCredits(AppInfo app)
+   /// <summary>Let Windows wrap the byline as text while each name remains an independent keyboard target.</summary>
+   private void ShowCreator(AppInfo app, Func<Uri, Task> openLink)
+   {
+      Uri site = app.Website!;
+      Creator.Inlines.Add(new Run { Text = "Created by " });
+      AddName(app.Author, "AboutAuthor", new Uri(site, "about"));
+      Creator.Inlines.Add(new Run { Text = "  ·  " });
+      AddName("KofTwentyTwo", "AboutBrand", site);
+      Creator.Visibility = Visibility.Visible;
+
+      // Keep navigation in the player so Windows launch failures offer the address for copying.
+      void AddName(string name, string id, Uri address)
+      {
+         var link = new Hyperlink { Foreground = (Brush)Sky.Resources["Gold"], IsTabStop = true };
+         link.Inlines.Add(new Run { Text = name });
+         AutomationProperties.SetAutomationId(link, id);
+         AutomationProperties.SetName(link, name);
+         AutomationProperties.SetHelpText(link, address.AbsoluteUri);
+         link.Click += async (_, _) => await openLink(address);
+         Creator.Inlines.Add(link);
+      }
+   }
+
+
+
+   /// <summary>Keep the project and license actions separate from the creator’s personal links.</summary>
+   private void ShowCredits(AppInfo app, Func<Uri, Task> openLink)
    {
       Stage.Text = app.Id is "unda22-dev" ? "ABOUT UNDA22  ·  DEV" : "ABOUT UNDA22  ·  STABLE";
       Modules.Text = app.Tagline;
-      Creator.Text = $"Created by {app.Author}  ·  KofTwentyTwo";
-      Creator.Visibility = Visibility.Visible;
+      ShowCreator(app, openLink);
       Progress.Visibility = Visibility.Collapsed;
       DismissLabel.Text = "Close";
       AutomationProperties.SetName(DismissButton, "Close About. Escape");

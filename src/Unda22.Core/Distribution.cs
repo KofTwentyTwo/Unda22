@@ -22,6 +22,7 @@ public static class Distribution
          DisplayName = dev ? "Unda22 Dev" : "Unda22",
          Tagline = "Music for deep focus",
          Description = "Blue Hour is a continuous progressive house performance generated on this PC. Each session takes a different path.",
+         Website = new Uri("https://kof22.com/"),
          RepositoryUrl = new Uri("https://git.kof22.com/KofTwentyTwo/Unda22"),
          Author = "James Maes",
          Copyright = "Copyright © 2026 James Maes (KofTwentyTwo)",

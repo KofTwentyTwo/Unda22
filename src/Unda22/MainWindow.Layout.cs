@@ -90,13 +90,13 @@ public sealed partial class MainWindow
       Grid.SetColumn(MetadataRow, across ? 1 : 0);
       Grid.SetColumnSpan(MetadataRow, across ? 1 : 2);
       Grid.SetRow(MetadataRow, across ? 0 : 2);
-      Grid.SetColumn(Feedback, across ? 1 : 0);
-      Grid.SetColumnSpan(Feedback, across ? 1 : 2);
-      Grid.SetRow(Feedback, across ? 1 : 3);
+      Grid.SetColumn(StatusRow, across ? 1 : 0);
+      Grid.SetColumnSpan(StatusRow, across ? 1 : 2);
+      Grid.SetRow(StatusRow, across ? 1 : 3);
       MetadataRow.Spacing = across ? 6 : 14;
       MetadataRow.Margin = new Thickness(0, tight ? 0 : 3, 0, 0);
       Heading.FontSize = across ? Math.Clamp(width / 13, 22, PlayerRoot.ActualHeight < 380 ? 22 : 32) : split ? Math.Clamp(width / 7, 46, 68) : compact ? 34 : 51;
-      Feedback.Margin = new Thickness(0, compact ? 2 : 13, 0, 0);
+      StatusRow.Margin = new Thickness(0, compact ? 2 : 13, 0, 0);
    }
 
 

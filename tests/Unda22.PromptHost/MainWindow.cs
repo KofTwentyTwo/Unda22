@@ -398,7 +398,15 @@ public sealed partial class MainWindow : Window, IDisposable
          {
             throw new InvalidOperationException($"Text outside content: {text.Text}, {box}, width {Surface.ActualWidth}.");
          }
-         if(id is not ("Mode" or "Performance" or "Settings" or "Status" or "Stay" or "Move" or "Visuals"
+         if(id is "Elapsed" && !Model.HasEngine)
+         {
+            if(Clock.Visibility != Visibility.Collapsed || box.Width > 0 || box.Height > 0)
+            {
+               throw new InvalidOperationException("An unavailable player must not show a listening clock.");
+            }
+            continue;
+         }
+         if(id is not ("Elapsed" or "Mode" or "Performance" or "Settings" or "Status" or "Stay" or "Move" or "Visuals"
             or "Transport" or "Mute" or "Volume" or "VolumeReadout" or "Quality" or "Quit"))
          {
             continue;
@@ -418,7 +426,7 @@ public sealed partial class MainWindow : Window, IDisposable
          }
          controls.Add(id, box);
       }
-      if(controls.Count != 13)
+      if(controls.Count != (Model.HasEngine ? 14 : 13))
       {
          throw new InvalidOperationException("Incomplete player controls.");
       }

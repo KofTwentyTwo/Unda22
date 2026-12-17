@@ -149,7 +149,7 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
    private static void Run(int width, int percent, string scenario)
    {
-      string[] expected = ["Mode", "Move", "Mute", "Performance", "Quality", "Quit", "Settings", "Status", "Stay",
+      string[] expected = ["Elapsed", "Mode", "Move", "Mute", "Performance", "Quality", "Quit", "Settings", "Status", "Stay",
          "Transport", "Visuals", "Volume", "VolumeReadout"];
       Assert.Equal(expected, Measure(width, percent, scenario));
    }

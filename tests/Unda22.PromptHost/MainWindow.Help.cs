@@ -126,7 +126,8 @@ public sealed partial class MainWindow
       Task guide = Command(menu, "Guide");
       await Task.Delay(500);
       if(!DialogGuard.IsDialogOpen || _helpDialog is not { Content: ScrollViewer { Content: StackPanel body } scroll } dialog ||
-         dialog.ActualTheme != PlayerRoot.ActualTheme || body.Children.Count != 7 || scroll.ScrollableHeight <= 0)
+         dialog.ActualTheme != PlayerRoot.ActualTheme || body.Children.Count != 8 || scroll.ScrollableHeight <= 0 ||
+         !body.Children.OfType<TextBlock>().Any(text => text.Text.Contains("listening time", StringComparison.Ordinal)))
       {
          throw new InvalidOperationException("Guide missing, incorrectly themed or not scrollable.");
       }

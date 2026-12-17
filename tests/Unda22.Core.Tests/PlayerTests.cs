@@ -305,6 +305,54 @@ public sealed class PlayerTests
 
 
 
+   /// <summary>Follow submitted frames through a pause, a route change and a day boundary without polling the wall clock.</summary>
+   [Theory]
+   [InlineData(48000u)]
+   [InlineData(96000u)]
+   public void ElapsedTimeUsesSourceFrames(uint rate)
+   {
+      var audio = new MemoryPlayer { Connected = true, SourceRate = rate, Position = 0 };
+      using var model = new PlayerViewModel(() => audio, 20);
+      Assert.Equal("0:00:00", model.Elapsed);
+      int updates = 0;
+      model.PropertyChanged += (_, args) =>
+      {
+         if(args.PropertyName is nameof(PlayerViewModel.Elapsed))
+         {
+            ++updates;
+         }
+      };
+      model.Play();
+      audio.Position = rate - 1;
+      model.Refresh();
+      Assert.Equal(0, updates);
+      audio.Position = 3599UL * rate;
+      model.Refresh();
+      Assert.Equal("0:59:59", model.Elapsed);
+      model.ToggleCommand.Execute(null);
+      audio.Connected = false;
+      model.Refresh();
+      Assert.Equal("0:59:59", model.Elapsed);
+      Assert.Equal(1, updates);
+      audio.Connected = true;
+      audio.Rate = 96000;
+      model.Play();
+      audio.Position = 3600UL * rate;
+      model.Refresh();
+      Assert.Equal("1:00:00", model.Elapsed);
+      audio.Held = true;
+      audio.Position = 90061UL * rate;
+      model.Refresh();
+      Assert.Equal("25:01:01", model.Elapsed);
+      Assert.Equal("Elapsed listening time 25:01:01", model.ElapsedName);
+      Assert.Equal(3, updates);
+      audio.Interrupt();
+      model.Refresh();
+      Assert.Equal("25:01:01", model.Elapsed);
+   }
+
+
+
    /// <summary>A simulated destination lets controls observe failure with no OS settings change.</summary>
    private sealed class MemoryPlayer : IPlayer
    {
@@ -357,9 +405,18 @@ public sealed class PlayerTests
       internal uint Rate { get; set; } = 44100;
 
 
+      /// <summary>Keep the source clock independent of Windows mix changes.</summary>
+      internal uint SourceRate { get; init; } = 48000;
+
+
+
+      /// <summary>Allow the clock tests to advance submitted frames without sleeping.</summary>
+      internal ulong? Position { get; set; }
+
+
 
       /// <inheritdoc/>
-      public PlaybackInfo Read() => new() { State = _state, Pending = Pending, Held = Held ? 1u : 0, SourceRate = 48000, Active = Connected ? 1u : 0, MixRate = Connected ? Rate : 0, Position = Connected ? 120u : 0 };
+      public PlaybackInfo Read() => new() { State = _state, Pending = Pending, Held = Held ? 1u : 0, SourceRate = SourceRate, Active = Connected ? 1u : 0, MixRate = Connected ? Rate : 0, Position = Position ?? (Connected ? 120u : 0) };
 
 
 

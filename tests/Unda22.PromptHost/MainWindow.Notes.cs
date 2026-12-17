@@ -27,6 +27,7 @@ public sealed partial class MainWindow
          Cue(17, 0x2d000026) with { Held = 1, Pending = PhraseRequest.Flow },
          Cue(33, 0x32000026), Cue(47, 0x3600001c) with { Pending = PhraseRequest.Move },
          Cue(49, 0x36000026), Cue(572, 0xef453926), Cue(752, 0x44003d23), Cue(800, 0x55004026), Cue(896, 0xa9454026),
+         Cue(3599, 0x2d003926), Cue(3600, 0x2d003926), Cue(90061, 0x2d003926),
       ];
       TextBlock now = Note("Now");
       TextBlock next = Note("Next");
@@ -55,6 +56,7 @@ public sealed partial class MainWindow
             PlayerRoot.UpdateLayout();
             await bitmap.RenderAsync(PlayerRoot);
             var notes = ListeningNotes.From(state);
+            CheckClock(state.Position);
             CheckText(now, notes.Now);
             CheckText(next, notes.Next);
             CheckPositions(anchors, positions, now, next);
@@ -72,6 +74,24 @@ public sealed partial class MainWindow
          {
             throw new InvalidOperationException("A new phrase exposed disabled notes.");
          }
+      }
+   }
+
+
+
+   /// <summary>Require a readable clock that does not announce each tick or collide with the transport state.</summary>
+   private void CheckClock(ulong position)
+   {
+      var time = TimeSpan.FromSeconds((long)(position / 96000));
+      string expected = FormattableString.Invariant($"{(int)time.TotalHours}:{time:mm\\:ss}");
+      var peer = new TextBlockAutomationPeer(ElapsedTime);
+      Rect clock = NoteBounds(ElapsedTime);
+      if(ElapsedTime.IsTextTrimmed || clock.Width <= 0 || clock.Right > PlayerRoot.ActualWidth + 1 || clock.Left < NoteBounds(Feedback).Right
+         || !string.Equals(ElapsedTime.Text, expected, StringComparison.Ordinal)
+         || !string.Equals(peer.GetName(), "Elapsed listening time " + expected, StringComparison.Ordinal)
+         || peer.GetLiveSetting() != AutomationLiveSetting.Off)
+      {
+         throw new InvalidOperationException($"Invalid elapsed clock '{ElapsedTime.Text}' at {clock}.");
       }
    }
 

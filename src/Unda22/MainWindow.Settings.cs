@@ -15,7 +15,8 @@ namespace Unda22;
 
 public sealed partial class MainWindow
 {
-   private const string BlueHourHelp = "Blue Hour is one continuous set, composed on this PC. A steady pulse grows into a melody, crests and settles into another phrase.";
+   private const string BlueHourHelp = "Blue Hour is the name of the continuous set. Each new session takes a different musical path. Follow the current phrase in DJ notes.";
+   private const string ClockHelp = "The clock shows listening time in hours, minutes and seconds. It stops on pause and keeps counting while you listen in the tray.";
    private const string FlowHelp = "Flow lets the music develop on its own. Stay here holds the groove. Move on asks for a new musical answer.";
    private const string PulseHelp = "120 beats per minute is two beats a second. Four beats make a bar and eight bars make a phrase.";
    private const string KeyHelp = "F sharp minor is the home key. The chords move away from it and return as the set develops.";
@@ -36,6 +37,7 @@ public sealed partial class MainWindow
       Explain(Heading, BlueHourHelp);
       Explain(Flow, FlowHelp);
       Explain(Tempo, PulseHelp);
+      Explain(ElapsedTime, ClockHelp);
       Explain(KeyLabel, KeyHelp);
       Explain(QualityLabel, Model.HasEngine ? MixHelp : Model.Status);
       Explain(Transport, "Play or pause this set. Pausing keeps your place.");
@@ -248,7 +250,7 @@ public sealed partial class MainWindow
    private Task ShowGuideAsync()
    {
       var body = new StackPanel { Spacing = 14 };
-      foreach(string text in new[] { BlueHourHelp, FlowHelp, PulseHelp, KeyHelp, MixHelp,
+      foreach(string text in new[] { BlueHourHelp, FlowHelp, PulseHelp, KeyHelp, ClockHelp, MixHelp,
          "Open Visuals to change scenes while you listen. Use “Show in” to choose the player or a full-screen display. Choose Off for audio only. In full screen, move the pointer or press a key to reveal the controls.",
          "Choose 48 or 96 kHz in Settings. Use Ctrl+Q to quit and reopen for a new set at that rate. Closing the window keeps playing in the tray." })
       {

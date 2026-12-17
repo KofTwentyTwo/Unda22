@@ -109,8 +109,16 @@
                      <TextBlock Text="·" Foreground="{ThemeResource Separator}" />
                      <TextBlock x:Name="KeyLabel" Text="F♯ minor" Foreground="{ThemeResource Metadata}" FontSize="15" />
                   </StackPanel>
-                  <TextBlock x:Name="Feedback" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,13,0,0" Text="{x:Bind Model.Status, Mode=OneWay}" Foreground="{ThemeResource StatusText}"
-                             TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="Status" />
+                  <Grid x:Name="StatusRow" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,13,0,0" HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
+                     <TextBlock x:Name="Feedback" Text="{x:Bind Model.Status, Mode=OneWay}" Foreground="{ThemeResource StatusText}"
+                                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="Status" />
+                     <StackPanel x:Name="Clock" Grid.Column="1" Orientation="Horizontal" Spacing="9" Margin="9,0,0,0" VerticalAlignment="Top" Visibility="{x:Bind Model.HasEngine}">
+                        <TextBlock Text="·" Foreground="{ThemeResource Separator}" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="ElapsedTime" Text="{x:Bind Model.Elapsed, Mode=OneWay}" Foreground="{ThemeResource Metadata}"
+                                   Typography.NumeralAlignment="Tabular" AutomationProperties.AutomationId="Elapsed"
+                                   AutomationProperties.Name="{x:Bind Model.ElapsedName, Mode=OneWay}" />
+                     </StackPanel>
+                  </Grid>
                   <TextBlock x:Name="SceneNotice" Grid.Row="4" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,0,0,8" Foreground="{ThemeResource Emphasis}" TextWrapping="Wrap"
                              AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="SceneNotice" />
                </Grid>

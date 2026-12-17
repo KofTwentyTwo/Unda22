@@ -32,7 +32,7 @@ public sealed partial class MainWindow
       _updatesItem.Click += OnUpdates;
       _automaticItem.Click += OnAutomaticUpdates;
       SettingsButton.Flyout = SettingsMenu(Program.Product.RepositoryUrl!,
-         uri => Windows.System.Launcher.LaunchUriAsync(uri).AsTask(), ShowLog, ShowAboutAsync);
+         LaunchBrowserAsync, ShowLog, ShowAboutAsync);
       PlayerRoot.ActualThemeChanged += OnThemeChanged;
       ApplyPlayerTheme();
       Task<AudioDiscovery> discovery = AudioDiscovery.ScanAsync(Activity);
@@ -47,6 +47,12 @@ public sealed partial class MainWindow
          return Task.CompletedTask;
       }
    }
+
+
+
+   /// <summary>Ask Windows to choose the browser only in response to a deliberate link activation.</summary>
+   [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = "Tests substitute the browser launcher to avoid opening external pages on the listener’s desktop.")]
+   private static Task<bool> LaunchBrowserAsync(Uri uri) => Launcher.LaunchUriAsync(uri).AsTask();
 
 
 
@@ -68,7 +74,7 @@ public sealed partial class MainWindow
       DismissHelp();
       Activity.Info(about ? "About · Opening the credits." : "Startup · Showing the Blue Hour splash.");
       var view = new BlueHourOverlay(Program.Build, about ? 0 : _settings.SplashMilliseconds,
-         () => Model.Snapshot, OverlayVisible, Activity)
+         () => Model.Snapshot, OverlayVisible, Activity, uri => OpenLinkAsync(uri, LaunchBrowserAsync))
       {
          Discovery = discovery,
       };
@@ -91,6 +97,7 @@ public sealed partial class MainWindow
       view.Dismissed += (_, _) =>
       {
          _overlay = null;
+         DismissHelp();
          if(!_closed)
          {
             PlayerRoot.Children.Remove(view);
