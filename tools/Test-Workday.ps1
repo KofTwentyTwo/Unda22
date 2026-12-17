@@ -80,7 +80,7 @@ for($index = 0; $index -lt $rows.Count; ++$index)
       throw "Invalid graphics sample at $end seconds."
    }
    if($mix -le 0 -or [int]$row.mixHz -ne $mix -or [long]$row.underruns -or [long]$row.late -lt $late -or
-      $frames -le $last -or [math]::Abs(($frames - $last) / 48000.0 - ($elapsed - $previous)) -gt 0.25 -or
+      $frames -le $last -or [math]::Abs(($frames - $last) / 96000.0 - ($elapsed - $previous)) -gt 0.25 -or
       ([int]$row.pending -and [int]$row.pending -ne $request) -or
       ($index % 6 -ge 4 -and ([int]$row.held -ne [int]$hold -or [int]$row.pending)))
    {
@@ -99,6 +99,7 @@ if($surfaces.Count -ne 2 * [math]::Ceiling($Seconds / 600) -or $active.Count -ne
 $rates = $active | ForEach-Object { [int]$_.draws / [double]$_.observed } | Measure-Object -Minimum -Maximum
 [pscustomobject]@{
    Seconds  = $Seconds
+   SourceHz = 96000
    Samples  = $rows.Count
    Surfaces = $surfaces.Count
    MinFps   = $rates.Minimum

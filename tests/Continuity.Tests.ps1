@@ -22,7 +22,7 @@ BeforeAll {
          $held = [int](($time % 60) -lt 30 -and ($time % 60) -gt 0)
          $offset = $time * $Ppm / 1000000.0
          $drift = $offset.ToString('F4', [Globalization.CultureInfo]::InvariantCulture)
-         $position = [long](($time + $offset) * 48000)
+         $position = [long](($time + $offset) * 96000)
          "$time.000,$position,44100,0,0,$held,0,$(4MB + $time * $Growth),150,0.0350,$drift"
       }
    }
@@ -41,7 +41,8 @@ Describe 'Endpoint continuity evidence' {
       $result.Samples | Should -Be 13
       $result.PeakBytes | Should -Be 4MB
       $result.PeakHandles | Should -Be 150
-      $result.Frames | Should -Be 3120000
+      $result.SourceHz | Should -Be 96000
+      $result.Frames | Should -Be 6240000
       $result.MixHz | Should -Be 44100
    }
 
@@ -59,20 +60,20 @@ Describe 'Endpoint continuity evidence' {
    It 'rejects <Fault>' -ForEach @(
       @{ Fault = 'failure on exit'; From = "failures='0'"; To = "failures='1'" }
       @{ Fault = 'omitted case'; From = "status='run'"; To = "status='skipped'" }
-      @{ Fault = 'lost row'; From = '60.000,2880000,44100,0,0,0,0,4194304,150,0.0350,0.0000'; To = '' }
+      @{ Fault = 'lost row'; From = '60.000,5760000,44100,0,0,0,0,4194304,150,0.0350,0.0000'; To = '' }
       @{ Fault = 'missing column'; From = 'cpuPercent,'; To = '' }
       @{ Fault = 'repeated timestamp'; From = '15.000'; To = '10.000' }
-      @{ Fault = 'stalled audio'; From = ',720000,'; To = ',480000,' }
-      @{ Fault = 'inconsistent clocks'; From = ',720000,'; To = ',764000,' }
-      @{ Fault = 'route change'; From = '240000,44100'; To = '240000,48000' }
+      @{ Fault = 'stalled audio'; From = ',1440000,'; To = ',960000,' }
+      @{ Fault = 'inconsistent clocks'; From = ',1440000,'; To = ',1528000,' }
+      @{ Fault = 'route change'; From = '480000,44100'; To = '480000,48000' }
       @{ Fault = 'underruns'; From = '44100,0,'; To = '44100,1,' }
-      @{ Fault = 'unacknowledged hold'; From = '1200000,44100,0,0,1,0'; To = '1200000,44100,0,0,0,1' }
-      @{ Fault = 'unacknowledged move'; From = '2640000,44100,0,0,0,0'; To = '2640000,44100,0,0,1,0' }
+      @{ Fault = 'unacknowledged hold'; From = '2400000,44100,0,0,1,0'; To = '2400000,44100,0,0,0,1' }
+      @{ Fault = 'unacknowledged move'; From = '5280000,44100,0,0,0,0'; To = '5280000,44100,0,0,1,0' }
       @{ Fault = 'bad number'; From = '0.0350'; To = 'NaN' }
       @{ Fault = 'cpu limit'; From = '0.0350'; To = '2.0000' }
       @{ Fault = 'memory limit'; From = '4194304'; To = '536870912' }
       @{ Fault = 'clock drift'; From = ',0.0000'; To = ',0.3000' }
-      @{ Fault = 'growing handles'; From = '65.000,3120000,44100,0,0,1,0,4194304,150'; To = '65.000,3120000,44100,0,0,1,0,4194304,159' }
+      @{ Fault = 'growing handles'; From = '65.000,6240000,44100,0,0,1,0,4194304,150'; To = '65.000,6240000,44100,0,0,1,0,4194304,159' }
    ) {
       $altered = $script:xml.Replace($From, $To)
       $altered | Should -Not -BeExactly $script:xml
@@ -116,11 +117,11 @@ Describe 'Endpoint continuity evidence' {
    }
 
    It 'rejects a one-second <Fault> late in a workday even when the cumulative clocks agree' -ForEach @(
-      @{ Fault = 'stall'; Frames = 1382352000; Drift = '-1.0000' }
-      @{ Fault = 'jump'; Frames = 1382448000; Drift = '1.0000' }
+      @{ Fault = 'stall'; Frames = 2764704000; Drift = '-1.0000' }
+      @{ Fault = 'jump'; Frames = 2764896000; Drift = '1.0000' }
    ) {
       $long = (Get-TestTrace -Duration 28800) -join "`n"
-      $altered = $long.Replace('28800.000,1382400000,44100,0,0,0,0,4194304,150,0.0350,0.0000',
+      $altered = $long.Replace('28800.000,2764800000,44100,0,0,0,0,4194304,150,0.0350,0.0000',
          "28800.000,$Frames,44100,0,0,0,0,4194304,150,0.0350,$Drift")
       $altered | Should -Not -BeExactly $long
       Set-Content -LiteralPath $script:report -Value $script:xml.Replace($script:trace, $altered).Replace('continuity.65', 'continuity.28800')
@@ -128,7 +129,7 @@ Describe 'Endpoint continuity evidence' {
    }
 
    It 'allows observation jitter when the source clock advances by the actual elapsed interval' {
-      $jitter = $script:xml.Replace('10.000,480000', '10.240,491520').Replace('15.000,720000', '14.760,708480')
+      $jitter = $script:xml.Replace('10.000,960000', '10.240,983040').Replace('15.000,1440000', '14.760,1416960')
       Set-Content -LiteralPath $script:report -Value $jitter
       (& $script:check -Report $script:report -Duration 65).Samples | Should -Be 13
    }
@@ -138,7 +139,7 @@ Describe 'Endpoint continuity evidence' {
       Set-Content -LiteralPath $script:report -Value $script:xml.Replace($script:trace, $long).Replace('continuity.65', 'continuity.86400')
       $day = & $script:check -Report $script:report -Duration 86400 -MixHz 44100
       $day.Samples | Should -Be 17280
-      $day.Frames | Should -Be 4147614720L
+      $day.Frames | Should -Be 8295229440L
    }
 
    It 'detects slow growth below the one-minute allowance' {

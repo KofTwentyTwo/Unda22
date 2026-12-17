@@ -36,7 +36,7 @@ Describe 'Windows workday report' {
                      default { $phase }
                   }
                }
-               "$second.0000,$($second * 48000),44100,0,0,$([int]$hold),0,$phase,4.5000".Replace($From, $To)
+               "$second.0000,$($second * 96000),44100,0,0,$([int]$hold),0,$phase,4.5000".Replace($From, $To)
             }
          )
          $rows | Set-Content -LiteralPath $script:trace
@@ -92,7 +92,7 @@ Describe 'Windows workday report' {
       @{ Fault = 'wrong ultrawide size'; From = ',5120,'; To = ',3840,' }
       @{ Fault = 'drawing while covered'; From = 'covered,3840,2160,60,0'; To = 'covered,3840,2160,60,1' }
       @{ Fault = 'graphics after close'; From = 'off,0,0,0,0'; To = 'off,0,0,0,1' }
-      @{ Fault = 'stalled music'; From = ',480000,'; To = ',240000,' }
+      @{ Fault = 'stalled music'; From = ',960000,'; To = ',480000,' }
       @{ Fault = 'underrun'; From = ',44100,0,'; To = ',44100,1,' }
       @{ Fault = 'missing hold'; From = ',0,1,0,off'; To = ',0,0,0,off' }
       @{ Fault = 'queued move'; From = ',0,0,0,off'; To = ',0,0,3,off' }

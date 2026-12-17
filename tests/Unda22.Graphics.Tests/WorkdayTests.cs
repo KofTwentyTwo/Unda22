@@ -37,7 +37,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
       };
       string path = Path.Combine(directory, "workday.csv");
       using(var log = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true })
-      using(var player = new PlayerViewModel(seed, 0))
+      using(var player = new PlayerViewModel(seed, 0, 96000))
       {
          log.WriteLine("elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed");
          await StartAsync(player);
@@ -142,8 +142,8 @@ public sealed class WorkdayTests(ITestOutputHelper output)
       log.WriteLine(FormattableString.Invariant($"{elapsed:F4},{info.Position},{info.MixRate},{info.Underruns},{info.LateRenders},{info.Held},{(uint)info.Pending},{phase},{width},{(feed is null ? 0 : 2160)},{rate},{draws},{observed:F4}"));
       Assert.InRange(elapsed, second, second + 0.25);
       Assert.InRange(observed, 4.25, 4.75);
-      Assert.InRange((info.Position - _last) / 48000.0 - (elapsed - _lastTime), -0.25, 0.25);
-      Assert.True(Math.Abs((info.Position - _first) / 48000.0 - elapsed) < 0.25 + elapsed * 0.0005);
+      Assert.InRange((info.Position - _last) / 96000.0 - (elapsed - _lastTime), -0.25, 0.25);
+      Assert.True(Math.Abs((info.Position - _first) / 96000.0 - elapsed) < 0.25 + elapsed * 0.0005);
       _lastTime = elapsed;
       _last = info.Position;
       if(phase is "off" or "covered")
@@ -175,7 +175,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
          Assert.NotEqual(0u, info.Active);
          Assert.Equal(0, info.DeviceError);
          Assert.Equal(_mix, info.MixRate);
-         Assert.Equal(48000u, info.SourceRate);
+         Assert.Equal(96000u, info.SourceRate);
          Assert.Equal(0UL, info.Underruns);
          feed?.Publish(info);
       }

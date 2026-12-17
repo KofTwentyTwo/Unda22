@@ -89,10 +89,10 @@ struct Trace
       check(GetProcessHandleCount(GetCurrentProcess(), &handles) != 0, "Missing handle count");
       const double elapsed = std::chrono::duration<double>(Clock::now() - start).count();
       const double cpu = static_cast<double>(process_ticks() - cpu_start) / (100000.0 * elapsed * GetActiveProcessorCount(ALL_PROCESSOR_GROUPS));
-      const double drift = static_cast<double>(info.position - first) / 48000.0 - elapsed;
+      const double drift = static_cast<double>(info.position - first) / static_cast<double>(UNDA22_REFERENCE_RATE) - elapsed;
       std::printf("%.3f,%llu,%u,%llu,%llu,%u,%u,%zu,%lu,%.4f,%.4f\n", elapsed, info.position, info.mix_rate, info.underruns, info.late_renders, info.held, info.pending, memory.PrivateUsage, handles, cpu, drift);
       std::fflush(stdout);
-      check(info.active && info.position > last && info.underruns == 0 && info.source_rate == 48000, "Interrupted playback or underrun");
+      check(info.active && info.position > last && info.underruns == 0 && info.source_rate == UNDA22_REFERENCE_RATE, "Interrupted playback or underrun");
       check(std::abs(drift) < 0.25 + elapsed * 0.0005, "Music clock drifted or stopped");
       check(memory.PrivateUsage < 512ULL * 1024 * 1024, "Audio memory budget exceeded");
       check(cpu < 2, "Audio CPU budget exceeded");
@@ -159,7 +159,7 @@ try
    const std::string_view requested(argv[1]);
    check(requested == "65" || requested == "28800" || requested == "86400", "Invalid test duration");
    unda22_player* raw = nullptr;
-   check(unda22_player_create(UNDA22_PLAYER_ABI, &raw, 22) == UNDA22_OK, "Cannot create player");
+   check(unda22_player_create_rate(UNDA22_PLAYER_ABI, &raw, 22, UNDA22_REFERENCE_RATE) == UNDA22_OK, "Cannot create player");
    const auto release = [](unda22_player* player)
    { unda22_player_destroy(&player); };
    const std::unique_ptr<unda22_player, decltype(release)> player(raw, release);

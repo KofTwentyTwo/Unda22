@@ -138,17 +138,17 @@ function Assert-PlaybackTrace
       $elapsed = [double]$row.elapsed
       $drift = [double]$row.driftSeconds
       $position = [long]$row.frames
-      $origin = $position - ($elapsed + $drift) * 48000
+      $origin = $position - ($elapsed + $drift) * 96000
       if($second -eq 5) { $first = $origin }
       if([Math]::Abs($elapsed - $second) -gt 0.25 -or $position -le $frames -or
-         [Math]::Abs($drift) -ge (0.25 + $elapsed * 0.0005) -or [Math]::Abs($origin - $first) -gt 54 -or
+         [Math]::Abs($drift) -ge (0.25 + $elapsed * 0.0005) -or [Math]::Abs($origin - $first) -gt 108 -or
          [int]$row.mixHz -ne $mix -or [long]$row.underruns -or [long]$row.late -lt $late)
       {
          throw "Discontinuous playback or timing at $second seconds."
       }
       # An all-day drift allowance can hide a short stall. Compare adjacent clocks as well.
       $interval = $elapsed - $previous
-      $advanced = ($position - $frames) / 48000.0
+      $advanced = ($position - $frames) / 96000.0
       if($second -gt 5 -and [Math]::Abs($advanced - $interval) -ge (0.25 + $interval * 0.0005))
       {
          throw "Discontinuous playback interval at $second seconds."
@@ -183,6 +183,7 @@ $rows = @($lines | ConvertFrom-Csv)
 Assert-PlaybackTrace -Samples $rows -ExpectedRate $MixHz
 $result = Measure-ResourceTrend -Samples $rows
 $result.Samples = $rows.Count
+$result.SourceHz = 96000
 $result.MixHz = [int]$rows[0].mixHz
 $result.Frames = [long]$rows[-1].frames
 $result.Late = [long]$rows[-1].late
