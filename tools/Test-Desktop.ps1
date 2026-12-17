@@ -63,7 +63,7 @@ try
       throw 'Core must cover every handwritten line.'
    }
    dotnet test tests/Unda22.Graphics.Tests -c Release --no-build --filter 'Category!=Hardware' --logger 'trx;LogFileName=warp.trx' --results-directory $run
-   Assert-UndaTestRun -Path "$run/warp.trx" -Minimum 43
+   Assert-UndaTestRun -Path "$run/warp.trx" -Minimum 44
    if($Hardware)
    {
       $env:UNDA22_CAPTURE_DIR = (Resolve-Path $run).Path
@@ -71,7 +71,7 @@ try
       $env:UNDA22_WORKDAY_SOURCE_HZ = '96000'
       dotnet test tests/Unda22.Graphics.Tests -c Release --no-build --filter 'Category=Hardware' --logger 'trx;LogFileName=gpu.trx' --results-directory $run
       Assert-UndaTestRun -Path "$run/gpu.trx" -Minimum 11
-      & "$PSScriptRoot/Test-Workday.ps1" -Report "$run/gpu.trx" -Seconds 60 -SourceHz 96000 -Binaries 'tests/Unda22.Graphics.Tests/bin/Release/net10.0-windows'
+      & "$PSScriptRoot/Test-Workday.ps1" -Report "$run/gpu.trx" -Seconds 60 -SourceHz 96000 -RequireBufferSamples -Binaries 'tests/Unda22.Graphics.Tests/bin/Release/net10.0-windows'
       $env:UNDA22_LIVE_TEST = '1'
    }
    if($Format)

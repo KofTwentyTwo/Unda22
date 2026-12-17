@@ -52,7 +52,7 @@ try
    {
       if((Get-FileHash -LiteralPath "$bin/$file").Hash -cne $details.hashes[$file]) { throw "Changed $file during playback." }
    }
-   $result = & "$PSScriptRoot/Test-Workday.ps1" -Report "$run/gpu.trx" -Seconds $Seconds -SourceHz $SourceHz -Binaries $bin
+   $result = & "$PSScriptRoot/Test-Workday.ps1" -Report "$run/gpu.trx" -Seconds $Seconds -SourceHz $SourceHz -Binaries $bin -RequireBufferSamples
    $result | ConvertTo-Json | Set-Content -LiteralPath "$run/verified.json"
    $result
 }

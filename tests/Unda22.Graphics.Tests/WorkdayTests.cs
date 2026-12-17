@@ -4,6 +4,7 @@
  */
 
 using System.Diagnostics;
+using System.Globalization;
 using System.Numerics;
 using System.Security.Cryptography;
 using Unda22.Core;
@@ -16,6 +17,7 @@ namespace Unda22.Graphics.Tests;
 public sealed class WorkdayTests(ITestOutputHelper output)
 {
    private readonly Stopwatch _clock = new();
+   private BufferSample _buffer = new(0);
    private double _lastTime;
    private ulong _first;
    private ulong _last;
@@ -48,7 +50,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
       using(var log = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true })
       using(var player = new PlayerViewModel(seed, 0, _sourceHz))
       {
-         log.WriteLine("elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed,sourceHz,changes,fallbackSeconds");
+         log.WriteLine("elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed,sourceHz,changes,fallbackSeconds,minBufferedFrames,polls,maxGapMs");
          await StartAsync(player);
          for(int start = 0; start < seconds; start += 30)
          {
@@ -56,6 +58,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
             System.Windows.Input.ICommand command = hold ? player.StayCommand : player.MoveCommand;
             Assert.True(command.CanExecute(null));
             command.Execute(null);
+            _buffer.Observe(_clock.Elapsed.TotalSeconds, player.Snapshot.BufferedFrames);
             Assert.Equal(hold ? PhraseRequest.Hold : PhraseRequest.Move, player.Snapshot.Pending);
 
             // Exercise full-screen and scaled player buffers on the same continuous audio clock.
@@ -186,6 +189,56 @@ public sealed class WorkdayTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Include settling, command refreshes and time without a swap chain in the audio measurement.</summary>
+   private sealed class BufferSample(double start)
+   {
+      /// <summary>Carry the timestamp across intervals so a slow handoff remains visible.</summary>
+      public double LastPoll { get; private set; } = start;
+
+      /// <summary>Bound what may have gone unnoticed between snapshots.</summary>
+      public double MaxGapMs { get; private set; }
+
+      /// <summary>Keep the smallest reading even if the queue refills before the interval ends.</summary>
+      public uint MinBufferedFrames { get; private set; } = uint.MaxValue;
+
+      /// <summary>Count only fresh reads of the player state.</summary>
+      public int Polls { get; private set; }
+
+
+
+      /// <summary>Record the source frame count without another call into the player.</summary>
+      public void Observe(double now, uint frames)
+      {
+         MaxGapMs = Math.Max(MaxGapMs, (now - LastPoll) * 1000);
+         LastPoll = now;
+         MinBufferedFrames = Math.Min(MinBufferedFrames, frames);
+         ++Polls;
+      }
+   }
+
+
+
+   /// <summary>Keep a transient low reading and the time between windows even after the queue recovers.</summary>
+   [Fact]
+   public void CapturesReserveAcrossRefreshes()
+   {
+      var window = new BufferSample(5.0);
+      window.Observe(5.25, 192000);
+      window.Observe(5.375, 960);
+      window.Observe(5.5, 192000);
+      Assert.Equal(960u, window.MinBufferedFrames);
+      Assert.Equal(3, window.Polls);
+      Assert.Equal(250, window.MaxGapMs);
+
+      var next = new BufferSample(window.LastPoll);
+      next.Observe(5.625, 192000);
+      Assert.Equal(192000u, next.MinBufferedFrames);
+      Assert.Equal(1, next.Polls);
+      Assert.Equal(125, next.MaxGapMs);
+   }
+
+
+
    /// <summary>Reproduce a late render followed by a healthy recovery partway through a spectrum sample.</summary>
    [Fact]
    public void RecoveryDuringMeasurement()
@@ -264,13 +317,17 @@ public sealed class WorkdayTests(ITestOutputHelper output)
       FrameSample? sample = phase is "spectrum" or "vu" or "resumed" ? new FrameSample(before, feed!.TargetRate) : null;
       await PublishUntilAsync(player, feed, observation, second, sample);
       int changes = observation.Changes - baseline;
-      double elapsed = _clock.Elapsed.TotalSeconds;
-      double observed = elapsed - before;
+      double elapsed = _buffer.LastPoll;
+      double finished = _clock.Elapsed.TotalSeconds;
+      double observed = finished - before;
       long draws = BlueHour.Presentations - previous;
       int rate = feed?.TargetRate ?? 0;
-      sample?.Observe(elapsed, rate);
+      sample?.Observe(finished, rate);
       PlaybackInfo info = player.Snapshot;
-      log.WriteLine(FormattableString.Invariant($"{elapsed:F4},{info.Position},{info.MixRate},{info.Underruns},{info.LateRenders},{info.Held},{(uint)info.Pending},{phase},{width},{height},{rate},{draws},{observed:F4},{info.SourceRate},{changes},{sample?.Fallback ?? 0:F4}"));
+      log.WriteLine(string.Create(CultureInfo.InvariantCulture,
+         $"{elapsed:F4},{info.Position},{info.MixRate},{info.Underruns},{info.LateRenders},{info.Held},{(uint)info.Pending},"
+         + $"{phase},{width},{height},{rate},{draws},{observed:F4},{info.SourceRate},{changes},{sample?.Fallback ?? 0:F4},"
+         + $"{_buffer.MinBufferedFrames},{_buffer.Polls},{_buffer.MaxGapMs:F3}"));
       if(phase is "spectrum" or "vu")
       {
          Assert.True(changes >= 2, $"No sustained {phase} activity at {second} seconds.");
@@ -280,6 +337,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
       Assert.InRange(observed, 4.25, 4.75);
       Assert.InRange((info.Position - _last) / (double)_sourceHz - (elapsed - _lastTime), -0.25, 0.25);
       Assert.True(Math.Abs((info.Position - _first) / (double)_sourceHz - elapsed) < 0.25 + elapsed * 0.0005);
+      _buffer = new BufferSample(elapsed);
       _lastTime = elapsed;
       _last = info.Position;
       if(phase is "off" or "covered")
@@ -302,12 +360,13 @@ public sealed class WorkdayTests(ITestOutputHelper output)
 
    private async Task PublishUntilAsync(PlayerViewModel player, SceneFeed? feed, Observation observation, double end, FrameSample? sample = null)
    {
-      while(_clock.Elapsed.TotalSeconds < end)
+      while(_buffer.LastPoll < end)
       {
          double delay = Math.Clamp((end - _clock.Elapsed.TotalSeconds) * 1000, 1, feed is null ? 200 : 25);
          await Task.Delay((int)delay);
          player.Refresh();
          PlaybackInfo info = player.Snapshot;
+         _buffer.Observe(_clock.Elapsed.TotalSeconds, info.BufferedFrames);
          Assert.Equal(PlaybackState.Playing, info.State);
          Assert.NotEqual(0u, info.Active);
          Assert.Equal(0, info.DeviceError);

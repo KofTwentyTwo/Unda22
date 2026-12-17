@@ -7,6 +7,7 @@ Describe 'Windows workday report' {
       $script:check = Join-Path $PSScriptRoot '../tools/Test-Workday.ps1'
       $script:files = 'Unda22.Graphics.Tests.dll', 'Unda22.Graphics.dll', 'Unda22.Core.dll', 'unda22_engine.dll', 'unda22_player.dll'
       $script:report = "$TestDrive/gpu.trx"
+      $script:lowWindow = ',960,160,250.000'
       $script:trace = "$TestDrive/workday.csv"
 
       <#
@@ -16,11 +17,12 @@ Describe 'Windows workday report' {
       function Write-WorkdayFixture
       {
          [CmdletBinding()]
-         param([int]$Seconds = 60, [int]$SourceHz = 96000, [switch]$Legacy, [string]$From = 'unchanged', [string]$To = '')
+         param([int]$Seconds = 60, [int]$SourceHz = 96000, [switch]$Legacy, [switch]$Buffer, [string]$From = 'unchanged', [string]$To = '')
 
          $rows = @(
             $header = 'elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed'
             if(!$Legacy) { $header += ',sourceHz,changes,fallbackSeconds' }
+            if($Buffer) { $header += ',minBufferedFrames,polls,maxGapMs' }
             $header.Replace($From, $To)
             for($second = 5; $second -le $Seconds; $second += 5)
             {
@@ -44,6 +46,16 @@ Describe 'Windows workday report' {
                }
                $row = "$second.0000,$($second * $SourceHz),44100,0,0,$([int]$hold),0,$phase,4.5000"
                if(!$Legacy) { $row += ",$SourceHz,$changes,0.0000" }
+               if($Buffer)
+               {
+                  $row += switch($true)
+                  {
+                     ($second -eq 15) { $script:lowWindow; break }
+                     ($phase -like 'off,*') { ",$SourceHz,26,200.000"; break }
+                     ($second % 30 -eq 5) { ",$SourceHz,201,25.000"; break }
+                     default { ",$SourceHz,200,25.000" }
+                  }
+               }
                $row.Replace($From, $To)
             }
          )
@@ -79,6 +91,19 @@ Describe 'Windows workday report' {
       $result.LiveSwitches | Should -Be ($Count * 2)
    }
 
+   It 'requires settling and measured refreshes beyond the command snapshot' {
+      Write-WorkdayFixture -Buffer -From ',201,25.000' -To ',2,2600.000'
+      { & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 } | Should -Throw '*buffer sample at 5 seconds*'
+   }
+
+   It 'retains an early low reading throughout an eight-hour trace' {
+      Write-WorkdayFixture -Buffer -Seconds 28800
+      $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 28800 -RequireBufferSamples
+      $result.MinBufferedWindowEnd | Should -Be 15
+      $result.BelowBlockWindows | Should -Be 1
+      $result.Samples | Should -Be 5760
+   }
+
    It 'checks the measured <Rate> Hz clock and changing meter values' -ForEach @( @{ Rate = 48000 }, @{ Rate = 96000 } ) {
       Write-WorkdayFixture -SourceHz $Rate
       $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz $Rate
@@ -87,6 +112,63 @@ Describe 'Windows workday report' {
       $result.LiveSwitches | Should -Be 4
       $result.FallbackSamples | Should -Be 0
       { & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz (144000 - $Rate) } | Should -Throw '*sample*'
+   }
+
+   It 'reports sampled reserve against the <Rate> Hz source independently of the mix and underruns' -ForEach @(
+      @{ Rate = 48000; Milliseconds = 20 }
+      @{ Rate = 96000; Milliseconds = 10 }
+   ) {
+      Write-WorkdayFixture -SourceHz $Rate -Buffer
+      $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz $Rate -RequireBufferSamples
+      $result.MinBufferedMs | Should -Be $Milliseconds
+      $result.MinBufferedWindowEnd | Should -Be 15
+      $result.MaxPollGapMs | Should -Be 250
+      $result.BufferPolls | Should -Be 2014
+      $result.BelowBlockWindows | Should -Be 1
+   }
+
+   It 'reports the first of two matching minima and counts both windows' {
+      Write-WorkdayFixture -Buffer -From ',139,0.0000,96000,200,25.000' -To ",139,0.0000$script:lowWindow"
+      $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60
+      $result.MinBufferedWindowEnd | Should -Be 15
+      $result.BelowBlockWindows | Should -Be 2
+   }
+
+   It 'preserves a sampled empty queue and distinguishes one full block' {
+      Write-WorkdayFixture -Buffer -From $script:lowWindow -To ',0,160,250.000'
+      $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60
+      $result.MinBufferedMs | Should -BeExactly 0
+      $result.BelowBlockWindows | Should -Be 1
+      Write-WorkdayFixture -Buffer -From $script:lowWindow -To ',2048,160,250.000'
+      $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60
+      $result.MinBufferedMs | Should -Be 21.333
+      $result.BelowBlockWindows | Should -Be 0
+   }
+
+   It 'keeps earlier receipts readable without inventing buffer evidence' {
+      Write-WorkdayFixture
+      $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz 96000
+      foreach($field in 'MinBufferedMs', 'MinBufferedWindowEnd', 'MaxPollGapMs', 'BufferPolls', 'BelowBlockWindows')
+      {
+         $result.$field | Should -BeNullOrEmpty
+      }
+      { & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -RequireBufferSamples } | Should -Throw '*buffer samples*'
+   }
+
+   It 'rejects <Fault> in a buffer trace with a matching receipt' -ForEach @(
+      @{ Fault = 'queue beyond ring capacity'; To = ',262145,160,250.000' }
+      @{ Fault = 'unreported depth'; To = ',,160,250.000' }
+      @{ Fault = 'more changes than polls'; To = ',960,125,80.000' }
+      @{ Fault = 'every poll counted as a meter change'; To = ',960,139,80.000' }
+      @{ Fault = 'missing refresh'; To = ',960,0,80.000' }
+      @{ Fault = 'missing settling interval'; To = ',960,1,5000.000' }
+      @{ Fault = 'zero refresh gap'; To = ',960,160,0.000' }
+      @{ Fault = 'gap shorter than the mean'; To = ',960,160,31.240' }
+      @{ Fault = 'gap longer than the interval'; To = ',960,160,5001.000' }
+      @{ Fault = 'truncated gap'; To = ',960,160,80' }
+   ) {
+      Write-WorkdayFixture -Buffer -From $script:lowWindow -To $To
+      { & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -RequireBufferSamples } | Should -Throw '*sample*'
    }
 
    It 'identifies earlier eclipse-only workdays without crediting live switches' {

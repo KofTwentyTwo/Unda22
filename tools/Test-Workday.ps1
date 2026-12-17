@@ -9,19 +9,81 @@ Verify one completed muted graphics workload against the actual test and player 
 The hardware test writes its receipt after the final observation. A partial trace,
 a different duration or a rebuild must not substitute for a completed workday.
 .EXAMPLE
-./tools/Test-Workday.ps1 -Report out/workday/gpu.trx -Seconds 28800 -SourceHz 96000 -Binaries out/workday/bin
+./tools/Test-Workday.ps1 -Report out/workday/gpu.trx -Seconds 28800 -SourceHz 96000 -Binaries out/workday/bin -RequireBufferSamples
 #>
 [CmdletBinding()]
 param(
    [Parameter(Mandatory)] [string]$Report,
    [Parameter(Mandatory)] [ValidateSet(60, 120, 28800)] [int]$Seconds,
    [Parameter(Mandatory)] [string]$Binaries,
-   [ValidateSet(48000, 96000)] [int]$SourceHz = 96000
+   [ValidateSet(48000, 96000)] [int]$SourceHz = 96000,
+   [switch]$RequireBufferSamples
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/Delivery.psm1"
+
+
+
+<#
+.SYNOPSIS
+Validate refresh timing and report the smallest observed reserve in source time.
+#>
+function Measure-WorkdayBuffer
+{
+   [CmdletBinding()]
+   [OutputType([System.Collections.Specialized.OrderedDictionary])]
+   param([object[]]$Samples, [int]$Rate)
+
+   $minFrames = [int]::MaxValue
+   $minWindow = $null
+   $maxGapMs = 0.0
+   $bufferPolls = 0L
+   $belowBlock = 0
+   $previous = 0.0
+   # Playback::capacity is fixed. The producer doubles its block size at 96 kHz.
+   $capacity = 262144
+   $block = 1024 * ($Rate / 48000)
+   for($index = 0; $index -lt $Samples.Count; ++$index)
+   {
+      $row = $Samples[$index]
+      $end = ($index + 1) * 5
+      $reserve = [int]$row.minBufferedFrames
+      $polls = [int]$row.polls
+      $gap = [double]$row.maxGapMs
+      # The command refresh precedes settling every 30 seconds. Only later polls can count as meter changes.
+      $settling = $index % 6 -eq 0 ? 2 : 1
+      $invalidCount = $polls -lt $settling + 1 -or [int]$row.changes -gt $polls - $settling
+      # The longest gap includes the handoff. Timestamps round to 0.1 ms and gaps to 0.001 ms.
+      $intervalMs = ([double]$row.elapsed - $previous) * 1000
+      $invalidGap = ![double]::IsFinite($gap) -or $gap -le 0 -or $gap -gt $intervalMs + 0.101
+      if($reserve -gt $capacity -or $invalidCount -or $invalidGap -or ($gap + 0.0005) * $polls + 0.101 -lt $intervalMs)
+      {
+         throw "Invalid buffer sample at $end seconds."
+      }
+      if($reserve -lt $minFrames)
+      {
+         $minFrames = $reserve
+         $minWindow = $end
+      }
+      $maxGapMs = [math]::Max($maxGapMs, $gap)
+      $bufferPolls += $polls
+      if($reserve -lt $block) { ++$belowBlock }
+      $previous = [double]$row.elapsed
+   }
+   [ordered]@{
+      MinBufferedMs        = $Samples.Count ? [math]::Round(1000.0 * $minFrames / $Rate, 3) : $null
+      MinBufferedWindowEnd = $minWindow
+      BufferPolls          = $Samples.Count ? $bufferPolls : $null
+      MaxPollGapMs         = $Samples.Count ? $maxGapMs : $null
+      BelowBlockWindows    = $Samples.Count ? $belowBlock : $null
+   }
+}
+
+
+
+# Check the trace against the exact workday test output.
 Assert-UndaTestRun -Path $Report -Minimum 1
 [xml]$doc = Get-Content -LiteralPath $Report -Raw
 $test = "//*[local-name()='UnitTestResult' and @outcome='Passed' and @testName='Unda22.Graphics.Tests.WorkdayTests.PlaysThroughSceneChanges(seed: 22)']"
@@ -48,17 +110,28 @@ $header = 'elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,t
 $sample = '^[0-9]+\.[0-9]{4},(?:[0-9]+,){4}[01],[013],(?:starting|drawing|spectrum|vu|covered|resumed|off),(?:[0-9]+,){4}[0-9]+\.[0-9]{4}$'
 # Earlier 96 kHz receipts cover the eclipse only. A caller requesting live comparisons must supply the measured rate.
 $legacy = $Seconds -ne 120 -and !$PSBoundParameters.ContainsKey('SourceHz') -and $lines[0] -ceq $header
-$timed = !$legacy -and $lines[0] -ceq "$header,sourceHz,changes,fallbackSeconds"
+$buffered = $false
+$timed = $false
 if(!$legacy)
 {
    $header += ',sourceHz,changes'
    $sample = $sample.TrimEnd('$') + ",$SourceHz,[0-9]+$"
+   $timedHeader = "$header,fallbackSeconds"
+   $bufferFields = ',minBufferedFrames,polls,maxGapMs'
+   $buffered = $lines[0] -ceq "$timedHeader$bufferFields"
+   $timed = $buffered -or $lines[0] -ceq $timedHeader
    if($timed)
    {
-      $header += ',fallbackSeconds'
+      $header = $timedHeader
       $sample = $sample.TrimEnd('$') + ',[0-9]+\.[0-9]{4}$'
    }
+   if($buffered)
+   {
+      $header += $bufferFields
+      $sample = $sample.TrimEnd('$') + ',[0-9]+,[0-9]+,[0-9]+\.[0-9]{3}$'
+   }
 }
+if($RequireBufferSamples -and !$buffered) { throw 'Missing workday buffer samples.' }
 if($lines[0] -cne $header) { throw 'Invalid workday sample header.' }
 for($line = 1; $line -lt $lines.Count; ++$line)
 {
@@ -143,7 +216,7 @@ if($surfaces.Count -ne $perCycle * [math]::Ceiling($Seconds / 600) -or $active.C
    throw 'Missing workday surface samples.'
 }
 $rates = $active | ForEach-Object { [int]$_.draws / [double]$_.observed } | Measure-Object -Minimum -Maximum
-[pscustomobject]@{
+$summary = [ordered]@{
    Seconds         = $Seconds
    SourceHz        = $SourceHz
    Samples         = $rows.Count
@@ -156,3 +229,6 @@ $rates = $active | ForEach-Object { [int]$_.draws / [double]$_.observed } | Meas
    MixHz           = [int]$rows[0].mixHz
    Late            = [long]$rows[-1].late
 }
+$bufferRows = @()
+if($buffered) { $bufferRows = $rows }
+[pscustomobject]($summary + (Measure-WorkdayBuffer -Samples $bufferRows -Rate $SourceHz))
