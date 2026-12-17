@@ -79,15 +79,15 @@ A changed digest requires investigation. To adopt an intentional musical change,
 
 ## Render a listening study
 
-Use PowerShell 7.4 or newer and trusted local `ffmpeg.exe` and `ffprobe.exe` tools on PATH. The reference run used FFmpeg 9.1. Encoding and analysis are developer tools. They are outside the playback engine. Allow about 1.1 GB of free space for the 30-minute export.
+Use PowerShell 7.4 or newer and trusted local `ffmpeg.exe` and `ffprobe.exe` tools on PATH. The reference run used FFmpeg 9.1. Encoding and analysis are developer tools. They are outside the playback engine. Allow 1.2 GB for a 30-minute export at 48 kHz or 2.2 GB at 96 kHz.
 
 ```powershell
 ./tools/Export-BlueHour.ps1 -Seed 22 -Seconds 1800 -OutputPath ./out/Blue-Hour.flac
 ```
 
-Choose an existing directory and an unused file name. The [export script](tools/Export-BlueHour.ps1) runs the native CLI, checks the decoded 24-bit, 48 kHz stereo PCM against the packed source and writes an adjacent JSON manifest. It records the seed, engine and content revisions, frame count, hashes, loudness and true peak. The full session has 86,400,000 frames. Keep the FLAC and JSON together outside Git.
+Choose an existing directory and an unused file name. The [export script](tools/Export-BlueHour.ps1) runs the native CLI, checks the decoded 24-bit stereo PCM against the packed source and writes an adjacent JSON manifest. It records the seed, engine and content revisions, frame count, hashes, loudness and true peak. The example preserves the original 48 kHz reference of 86,400,000 frames. Add `-SourceHz 96000` to generate the same duration at the Windows player’s default rate of 96 kHz, or 172,800,000 frames. The engine generates at the requested rate. Keep the FLAC and JSON together outside Git.
 
-The native command `unda22.exe --pcm SEED SECONDS` sends signed little-endian stereo samples to a binary stream. Use an unsigned 64-bit decimal seed and 1–86,400 whole seconds. The excerpt ends at the requested frame without changing the live master or adding a fade. Press Ctrl+C to cancel an export. A normal cancellation removes the staging files. A power loss can leave a hidden `.unda22-*` directory beside the destination.
+The native command `unda22.exe --pcm SEED SECONDS [48000|96000]` sends signed little-endian stereo samples to a binary stream. Use an unsigned 64-bit decimal seed and 1–86,400 whole seconds. The excerpt ends at the requested frame without changing the live master or adding a fade. Press Ctrl+C to cancel an export. A normal cancellation removes the staging files. A power loss can leave a hidden `.unda22-*` directory beside the destination.
 
 ## Development sequence
 

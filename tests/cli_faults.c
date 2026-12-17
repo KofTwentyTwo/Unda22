@@ -92,9 +92,10 @@ unda22_status unda22_destroy(unda22_engine** owner)
 
 
 /* The probe has no PCM mode. */
-unda22_status unda22_start(unda22_engine* engine, uint64_t seed)
+unda22_status unda22_start_rate(unda22_engine* engine, uint64_t seed, unda22_rate rate)
 {
    (void)engine;
    (void)seed;
+   (void)rate;
    return UNDA22_INVALID_ARGUMENT;
 }

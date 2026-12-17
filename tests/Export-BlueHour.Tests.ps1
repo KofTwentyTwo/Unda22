@@ -16,6 +16,7 @@ Describe 'Blue Hour lossless study' {
       $take.bitsPerSample | Should -Be 24
       $take.channels | Should -Be 2
       $take.sampleRate | Should -Be 48000
+      $take.pcmSHA256 | Should -BeExactly '64F02605A2096CA1D77D24D5CF3AD0F3C92BB85E3BE4E5FC01A1BD8402BBA52D'
       $take.pcmSHA256 | Should -BeExactly $take.decodedSHA256
       $take.truePeakDBTP | Should -BeLessThan -1
       $copy = Get-Content -LiteralPath (Join-Path $TestDrive 'test take.json') -Raw | ConvertFrom-Json
@@ -23,6 +24,20 @@ Describe 'Blue Hour lossless study' {
       $copy.flacSHA256 | Should -BeExactly (Get-FileHash -LiteralPath $file).Hash
       { & $script:exportBlueHour -Seed 23 -Seconds 1 -OutputPath $file } | Should -Throw '*already exists*'
       (Get-FileHash -LiteralPath $file).Hash | Should -BeExactly $take.flacSHA256
+   }
+
+   # Both two-second hashes come from the player DLL rendered independently in 997-frame blocks.
+   It 'reproduces the native 96 kHz player samples in a lossless export' {
+      $file = Join-Path $TestDrive 'player.flac'
+      $take = & $script:exportBlueHour -Seed 22 -Seconds 2 -SourceHz 96000 -OutputPath $file
+      $take.frames | Should -Be 192000
+      $take.sampleRate | Should -Be 96000
+      $take.decodedSHA256 | Should -BeExactly '8B045D6B41FD3377F315F52BBC95729607B578FCB089A4FE048778183CE7C996'
+      $take.pcmSHA256 | Should -BeExactly $take.decodedSHA256
+   }
+
+   It 'rejects unsupported device mix rates as engine rates' {
+      { & $script:exportBlueHour -Seed 22 -Seconds 1 -SourceHz 44100 -OutputPath (Join-Path $TestDrive 'mix.flac') } | Should -Throw
    }
 
    It 'rejects a missing directory, invalid format or empty duration before rendering' {

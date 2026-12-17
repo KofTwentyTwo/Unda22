@@ -111,11 +111,16 @@ static void pack(uint8_t* output, const float* input, size_t samples)
  ** The console host owns I/O. Refuse accidental binary output to a terminal.
  ** A broken pipe or full disk fails the export even on the final buffered write.
  ******************************************************************************/
-static int pcm(const char* seed_text, const char* duration_text)
+static int pcm(const char* seed_text, const char* duration_text, const char* rate_text)
 {
    uint64_t seed = 0;
    uint64_t seconds = 0;
+   uint64_t hz = UNDA22_SAMPLE_RATE;
    if(!decimal(seed_text, &seed) || !decimal(duration_text, &seconds) || seconds == 0 || seconds > 86400)
+   {
+      return 0;
+   }
+   if(rate_text && (!decimal(rate_text, &hz) || (hz != UNDA22_SAMPLE_RATE && hz != UNDA22_REFERENCE_RATE)))
    {
       return 0;
    }
@@ -126,8 +131,9 @@ static int pcm(const char* seed_text, const char* duration_text)
    }
 #endif
    unda22_engine* engine = NULL;
-   int ok = unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK && unda22_start(engine, seed) == UNDA22_OK;
-   uint64_t remaining = seconds * UNDA22_SAMPLE_RATE;
+   const unda22_rate rate = {(uint32_t)hz};
+   int ok = unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK && unda22_start_rate(engine, seed, rate) == UNDA22_OK;
+   uint64_t remaining = seconds * hz;
    float buffer[4096 * UNDA22_CHANNELS];
    uint8_t packed[4096 * UNDA22_CHANNELS * 3];
    while(ok && remaining != 0)
@@ -152,13 +158,13 @@ static int pcm(const char* seed_text, const char* duration_text)
  ******************************************************************************/
 int main(int argc, char** argv)
 {
-   if(argc == 4 && strcmp(argv[1], "--pcm") == 0)
+   if((argc == 4 || argc == 5) && strcmp(argv[1], "--pcm") == 0)
    {
-      return pcm(argv[2], argv[3]) ? EXIT_SUCCESS : EXIT_FAILURE;
+      return pcm(argv[2], argv[3], argc == 5 ? argv[4] : NULL) ? EXIT_SUCCESS : EXIT_FAILURE;
    }
    if(argc != 2 || strcmp(argv[1], "--smoke") != 0)
    {
-      fputs("{\"usage\":\"unda22 --smoke | --pcm SEED SECONDS\"}\n", stderr);
+      fputs("{\"usage\":\"unda22 --smoke | --pcm SEED SECONDS [48000|96000]\"}\n", stderr);
       return EXIT_FAILURE;
    }
    const int passed = smoke();

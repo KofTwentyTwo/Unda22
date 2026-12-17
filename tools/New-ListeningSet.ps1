@@ -7,7 +7,7 @@
 Shuffle three verified one-hour Blue Hour exports without changing the mastered audio.
 .DESCRIPTION
 Use a private folder containing exactly three take-*.flac files with matching JSON
-reports from Export-BlueHour. Keep order.json outside the listening packet.
+reports from Export-BlueHour at one source rate. Keep order.json outside the listening packet.
 .EXAMPLE
 ./tools/New-ListeningSet.ps1 -Directory out/listening-28
 #>
@@ -47,8 +47,8 @@ $takes = foreach($report in $reports)
    }
    if($take.seed -isnot [string] -or $take.seed -notmatch '\A(0|[1-9][0-9]{0,19})\z' -or
       ![uint64]::TryParse($take.seed, [ref]$null) -or $take.byteLength -ne (Get-Item -LiteralPath $file).Length -or
-      $take.frames -ne 172800000 -or $take.seconds -ne 3600 -or $take.bitsPerSample -ne 24 -or
-      $take.channels -ne 2 -or $take.sampleRate -ne 48000 -or $take.truePeakDBTP -gt -1 -or
+      $take.sampleRate -notin 48000, 96000 -or $take.seconds -ne 3600 -or $take.frames -ne (3600 * $take.sampleRate) -or
+      $take.bitsPerSample -ne 24 -or $take.channels -ne 2 -or $take.truePeakDBTP -gt -1 -or
       $take.pcmSHA256 -ne $take.decodedSHA256 -or $take.flacSHA256 -ne (Get-FileHash -LiteralPath $file).Hash)
    {
       throw 'Invalid listening set. Check seed, build, duration, format, meters, lossless decode and FLAC bytes.'
@@ -59,11 +59,12 @@ $measurements = $takes.Report
 $levels = $measurements.integratedLUFS | Measure-Object -Maximum -Minimum
 # Meter readings are decimal LU. Binary arithmetic can put an exact 0.2 LU spread over the limit.
 if(([decimal]$levels.Maximum - [decimal]$levels.Minimum) -gt 0.2D -or @($measurements.engineSHA256 | Sort-Object -Unique).Count -ne 1 -or
+   @($measurements.sampleRate | Sort-Object -Unique).Count -ne 1 -or
    @($measurements.cliSHA256 | Sort-Object -Unique).Count -ne 1 -or
    @($measurements.content | Sort-Object -Unique).Count -ne 1 -or @($measurements.seed | Sort-Object -Unique).Count -ne 3 -or
    @($measurements.pcmSHA256 | Sort-Object -Unique).Count -ne 3)
 {
-   throw 'Use three distinct performances from the same build within 0.2 LU for the listening set.'
+   throw 'Use three distinct performances from the same build and source rate within 0.2 LU for the listening set.'
 }
 if(!$PSCmdlet.ShouldProcess($listener, 'Copy the recordings in a blind order')) { return }
 $null = New-Item -ItemType Directory -Path $listener
@@ -85,14 +86,17 @@ Keep the visualizer off and use the same headphones and comfortable volume acros
 Try one uninterrupted hour per recording. Use comparable blocks of implementation and difficult reading or debugging.
 Add a familiar mix at a matched level and a quiet block when possible. Leave the key sealed until the next morning.
 
-| Session | Task and rework | Distraction times and transitions | Repetition and bass comfort | Volume or track changes | Focus 1-5 | Replay tomorrow? |
-| --- | --- | --- | --- | --- | --- | --- |
-| A | | | | | | |
-| B | | | | | | |
-| C | | | | | | |
-| Familiar mix | | | | | | |
-| Quiet | | | | | | |
+| Session | Work completed | Rework | Distraction times and transitions | Repetition and bass comfort | Volume or track changes | Focus 1-5 | Replay tomorrow? |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A | | | | | | | |
+| B | | | | | | | |
+| C | | | | | | | |
+| Familiar mix | | | | | | | |
+| Quiet | | | | | | | |
 
 Record what you chose the next morning before opening the key. Mark any session that needs another pass.
+
+After the blind comparison, try similar coding tasks in the live player with DJ notes on and off.
+Record when a note helped you follow the music or distracted you. Which setting would you keep?
 '@ | Set-Content -LiteralPath (Join-Path $listener 'Sessions.md') -Encoding utf8NoBOM
 Write-Output "Three level-matched performances in $listener"

@@ -4,6 +4,14 @@
 
 BeforeAll {
    $script:makeStudy = Join-Path $PSScriptRoot '../tools/New-ListeningSet.ps1'
+   $script:setTakeRate = {
+      param($Index, $Rate, $Frames)
+      $path = Join-Path $script:folder "take-$Index.json"
+      $item = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+      $item.sampleRate = $Rate
+      $item.frames = $Frames
+      $item | ConvertTo-Json | Set-Content -LiteralPath $path
+   }
 }
 
 Describe 'Blind listening packet' {
@@ -41,6 +49,28 @@ Describe 'Blind listening packet' {
       $key = Get-Content -LiteralPath "$script:folder/order.json" -Raw | ConvertFrom-Json
       ($key.seed | Sort-Object -Unique).Count | Should -Be 3
       { & $script:makeStudy -Directory $script:folder } | Should -Throw '*already exists*'
+   }
+
+   It 'accepts three hour-long 96 kHz takes from the player engine' {
+      foreach($i in 1..3)
+      {
+         & $script:setTakeRate -Index $i -Rate 96000 -Frames 345600000
+      }
+      & $script:makeStudy -Directory $script:folder
+      (Get-ChildItem -LiteralPath "$script:folder/listen" -Filter '*.flac').Count | Should -Be 3
+   }
+
+   It 'rejects <Case> before creating the packet' -ForEach @(
+      @{ Case = 'mixed source rates'; Rate = 96000; Frames = 345600000; Indices = @(2) }
+      @{ Case = 'an unsupported rate'; Rate = 44100; Frames = 158760000; Indices = 1..3 }
+      @{ Case = 'a truncated 96 kHz take'; Rate = 96000; Frames = 345599999; Indices = 1..3 }
+   ) {
+      foreach($i in $Indices)
+      {
+         & $script:setTakeRate -Index $i -Rate $Rate -Frames $Frames
+      }
+      { & $script:makeStudy -Directory $script:folder } | Should -Throw '*listening set*'
+      Test-Path -LiteralPath "$script:folder/listen" | Should -BeFalse
    }
 
    It 'rejects identical invalid source and decoded digests' {

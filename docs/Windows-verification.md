@@ -51,7 +51,18 @@ The two-rate test opens a matching endpoint directly without changing the Window
 
 The fast `engine.music` test checks the three listening seeds (22, 271828 and 590477) in Flow. Starting at 12:00, it compares every eight-phrase passage with all earlier passages in the same and previous performances. A match requires the same bass notes, pad voicings and lead notes with their timing across 64 bars (2:08), even when the pluck or dynamics differ. The 519 windows start on phrase boundaries and include the last complete window in each hour. The shared opening, shorter returns and deliberate holds are outside this test.
 
-For the blind study, render those three seeds into a fresh folder with `./tools/Export-BlueHour.ps1 -Seed 22 -Seconds 3600 -OutputPath ./out/study/take-22.flac`, changing the seed and filename each time. Run `./tools/New-ListeningSet.ps1 -Directory ./out/study`. Each export needs its original report with the exact file size, digests and unsigned decimal seed. Listening files must match within 0.2 LU, retain the exact decoded samples and use the same engine and command-line renderer. Keep the key separate. Compare with a familiar mix at a matched level and record the next morning's choice. Automation cannot grade musical fatigue or focus.
+For the [blind study](https://git.kof22.com/KofTwentyTwo/Unda22/issues/28), use a fresh private folder and the Windows player’s default 96 kHz source. Keep the 48 kHz regression reference separate.
+
+```powershell
+$study = (New-Item -ItemType Directory -Path ./out/study).FullName
+foreach($seed in 22, 271828, 590477)
+{
+   ./tools/Export-BlueHour.ps1 -Seed $seed -Seconds 3600 -SourceHz 96000 -OutputPath "$study/take-$seed.flac"
+}
+./tools/New-ListeningSet.ps1 -Directory $study
+```
+
+Keep each report with the original FLAC. Compare its engine hash with the tested player’s `unda22_engine.dll`. The three takes must use the same engine, renderer and source rate, preserve all decoded samples and measure within 0.2 LU. Give the listener only the `listen` folder. Keep `order.json` private until they record the next morning’s choice. Compare with a familiar mix at a matched level and a quiet session. Review DJ notes separately in the live player. Automation cannot grade musical fatigue or focus.
 
 ### Workday with shader load
 
