@@ -248,7 +248,7 @@ ABOUT UNDA22  `u{00b7}  DEV | $label</StdOut></Output></UnitTestResult></Results
       }
       $order = 'Transport Mute Volume Stay Move Visuals Settings Quit'
       $receipt = "Keyboard normal - $order`r`nKeyboard compact - $order`r`nTray registration - present, removed, restored, released on Quit"
-      $activation = 'Tray activation - single and double from hidden and minimized, one Open per gesture'
+      $activation = 'Tray activation - single opens mini, double restores foreground, one transport'
       $size = 'Compact save - 425x450 pixels at 120 DPI'
       $restart = 'Restart - compact bounds and volume restored, ready without playback'
       $log = 'Activity log - two requests, one live window, released on Quit'

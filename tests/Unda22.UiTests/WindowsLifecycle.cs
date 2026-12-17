@@ -96,7 +96,7 @@ internal sealed partial class WindowsLifecycle
 
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-   private static partial nint GetForegroundWindow();
+   internal static partial nint GetForegroundWindow();
 
 
 

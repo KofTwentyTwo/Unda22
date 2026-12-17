@@ -4,7 +4,12 @@
 
 Describe 'Windows player contrast' {
    BeforeAll {
-      [xml]$player = Get-Content -LiteralPath "$PSScriptRoot/../src/Unda22/MainWindow.xaml" -Raw
+      $views = foreach($name in 'MainWindow', 'MiniPlayer', 'PlayerTheme', 'TransportTheme')
+      {
+         [xml]$view = Get-Content -LiteralPath "$PSScriptRoot/../src/Unda22/$name.xaml" -Raw
+         $view.DocumentElement.OuterXml
+      }
+      [xml]$player = "<views>$($views -join '')</views>"
       $brushes = @{}
       foreach($theme in 'Default', 'Light', 'HighContrast')
       {

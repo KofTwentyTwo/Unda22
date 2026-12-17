@@ -11,6 +11,21 @@ namespace Unda22.Core.Tests;
 /// <summary>Exercise real preferences in an isolated directory and simulated monitor layouts.</summary>
 public sealed class SettingsTests
 {
+   /// <summary>The tray controller stays inside small work areas, including displays left of the primary.</summary>
+   [Theory]
+   [InlineData(-20, 1040, 1.25, 300, -460, 655, 450, 375)]
+   [InlineData(-1920, 0, 1, 220, -1912, 8, 360, 220)]
+   [InlineData(-980, 1080, 2, 540, -1340, 0, 720, 1040)]
+   public void KeepsTrayControlsReachable(int x, int y, double scale, int height, int left, int top, int width, int pixels)
+   {
+      var work = new WindowBounds(-1920, 0, 1920, 1040);
+      Assert.Equal(new WindowBounds(left, top, width, pixels), WindowBounds.AtTray(work, x, y, scale, height));
+      var tiny = new WindowBounds(50, 50, 240, 160);
+      Assert.Equal(tiny, WindowBounds.AtTray(tiny, x, y, scale, height));
+   }
+
+
+
    /// <summary>Recover from a corrupt document, invalid values and a removed display.</summary>
    [Fact]
    public void MaintainsSafePreferences()

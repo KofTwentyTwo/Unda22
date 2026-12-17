@@ -29,6 +29,7 @@ public sealed partial class MainWindow : Window, IDisposable
    private readonly PlayerTray? _tray;
    private readonly MediaControls? _media;
    private EclipseWindow? _scene;
+   private MiniPlayer? _mini;
    private Func<long>? _presentations;
    private bool _quitting;
    private bool _closed;
@@ -62,7 +63,7 @@ public sealed partial class MainWindow : Window, IDisposable
       VisualsButton.Flyout = CreatePicker();
       if(Model.HasEngine)
       {
-         _tray = new PlayerTray(Model, ShowPlayer, Quit);
+         _tray = new PlayerTray(Model, ShowMini, ShowPlayer, Quit);
          AppWindow.Closing += OnClosing;
          Activity.Info("Shell · Tray icon registered.");
          try
@@ -95,24 +96,27 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
 
+   /// <summary>Open a second view of this session without waking the main visual surface.</summary>
+   private void ShowMini(Guid icon)
+   {
+      _mini ??= new MiniPlayer(Model, ShowPlayer);
+      _mini.ShowAt(icon, PlayerRoot.ActualTheme);
+      Activity.Info("Window · Showing the mini player.");
+   }
+
+
+
    /// <summary>Reopen only on explicit activation, including a second process launch.</summary>
    internal void ShowPlayer()
    {
+      _mini?.AppWindow.Hide();
       if(AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
       {
          presenter.Restore();
       }
       Activity.Info("Window · Showing the player.");
-      AppWindow.Show();
-      Activate();
+      PlayerActivation.Raise(this);
    }
-
-
-
-   /// <summary>Use the window DPI before XAML has a root to report its scale.</summary>
-   [System.Runtime.InteropServices.LibraryImport("user32.dll")]
-   [System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
-   private static partial uint GetDpiForWindow(nint window);
 
 
 
@@ -132,10 +136,10 @@ public sealed partial class MainWindow : Window, IDisposable
       RectInt32 work = area.WorkArea;
       var available = new WindowBounds(work.X, work.Y, work.Width, work.Height);
       nint handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
-      uint initialDpi = GetDpiForWindow(handle);
+      uint initialDpi = PlayerActivation.GetDpiForWindow(handle);
       Apply(initialDpi);
       // A move can change the monitor. Recalculate from the original saved rectangle on the destination.
-      uint destinationDpi = GetDpiForWindow(handle);
+      uint destinationDpi = PlayerActivation.GetDpiForWindow(handle);
       if(destinationDpi != initialDpi)
       {
          Apply(destinationDpi);
@@ -353,6 +357,7 @@ public sealed partial class MainWindow : Window, IDisposable
       KofTwentyTwo.AppKit.WinUI.LogWindow.CloseCurrent();
       AppWindow.Closing -= OnClosing;
       _tray?.Dispose();
+      _mini?.Retire();
       _media?.Dispose();
       Feedback.UnregisterPropertyChangedCallback(AutomationProperties.NameProperty, _feedbackObserver);
       PlayerRoot.SizeChanged -= OnPlayerSizeChanged;

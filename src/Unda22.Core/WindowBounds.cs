@@ -19,6 +19,30 @@ public readonly record struct WindowBounds(int X, int Y, int Width, int Height)
 
 
 
+   /// <summary>Width of the mini player in effective pixels, including its inset.</summary>
+   public const int TrayWidth = 360;
+
+
+
+   /// <summary>Center over the tray icon and fall below a top-mounted taskbar when necessary.</summary>
+   public static WindowBounds AtTray(WindowBounds work, int iconX, int iconY, double scale, double contentHeight)
+   {
+      int margin = (int)Math.Ceiling(8 * scale);
+      int width = Math.Min(work.Width, (int)Math.Ceiling(TrayWidth * scale));
+      int height = Math.Min(work.Height, (int)Math.Ceiling(contentHeight * scale));
+      int x = iconX - (width / 2);
+      int y = iconY - height - margin;
+      if(y < work.Y)
+      {
+         y = iconY + margin;
+      }
+      int inset = Math.Min(margin, (work.Width - width) / 2);
+      return new WindowBounds(Math.Clamp(x, work.X + inset, work.X + work.Width - width - inset),
+         Math.Clamp(y, work.Y, work.Y + work.Height - height), width, height);
+   }
+
+
+
    /// <summary>Repair saved pixel bounds for the current work area and DPI.</summary>
    public static WindowBounds Place(WindowBounds? saved, WindowBounds work, double scale)
    {

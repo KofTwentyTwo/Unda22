@@ -242,7 +242,7 @@ function Get-UndaSuiteMinimum
    param()
 
    return @{
-      Core            = 168
+      Core            = 174
       Warp            = 45
       Hardware        = 11
       Offscreen       = 27
@@ -415,7 +415,7 @@ function Assert-UndaTestRun
          }
          $lines = $output.InnerText -split '\r?\n'
          $required = @{
-            'Tray activation' = 'single and double from hidden and minimized, one Open per gesture'
+            'Tray activation' = 'single opens mini, double restores foreground, one transport'
             'Restart'         = 'compact bounds and volume restored, ready without playback'
             'Activity log'    = 'two requests, one live window, released on Quit'
          }

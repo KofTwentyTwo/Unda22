@@ -149,12 +149,34 @@ public sealed partial class MainWindow : Window, IDisposable
                .. actions.Where(control => control.IsEnabled).Select(control => AutomationProperties.GetAutomationId(control))]);
             break;
          case "resize":
+            await CheckMiniAsync();
             await CheckPickerAsync(bitmap);
             await ResizeAsync(bitmap);
             File.WriteAllLines(report, CheckLayout());
             break;
          default:
             throw new InvalidOperationException("Unknown layout scenario.");
+      }
+   }
+
+
+
+   /// <summary>Measure both tray themes and exercise the shared transport without foreground activation.</summary>
+   private async Task CheckMiniAsync()
+   {
+      PlaybackInfo previous = _sample.Snapshot;
+      _sample.Snapshot = previous with { Position = 3789UL * 96000, Pending = PhraseRequest.None };
+      Model.Refresh();
+      var mini = new MiniPlayer(Model, () => throw new InvalidOperationException("Unexpected full player activation."));
+      try
+      {
+         await mini.CheckDeckAsync(CaptureAsync);
+      }
+      finally
+      {
+         mini.Retire();
+         _sample.Snapshot = previous;
+         Model.Refresh();
       }
    }
 

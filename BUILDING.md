@@ -43,7 +43,7 @@ For a local check while the player is running, use `./tools/Test-Desktop.ps1 -Of
 
 The player opens paused. Use Tab to reach Play, Mute and Volume. Space activates a focused button. The arrow keys adjust a focused slider. The Windows mix appears after activation. Check your destination before pressing Play after a device change. No account, music service or model is required.
 
-Stay here settles into the current groove at a phrase boundary. Move on asks for a related answer. Use Visuals to switch between Blue Hour, Hi-Fi Spectrum and Stereo VU. Show in places the visual inside the player or on a full screen. Press Escape to return. Closing the player hides it in the notification area. Reopen from the tray or by launching the player again. Use Quit or Ctrl+Q to end playback.
+Stay here echoes the current chord and holds the groove. Move on changes the bass and melody. Both settle at the first bar beyond the queued audio. Use Visuals to switch between Blue Hour, Hi-Fi Spectrum and Stereo VU. Show in places the visual inside the player or on a full screen. Press Escape to return. Closing the player hides it in the notification area. Click the icon for a mini player. Double-click or launch the player again to reopen the full window. Use Quit or Ctrl+Q to end playback.
 
 ## How to use the harness
 

@@ -24,7 +24,7 @@ internal sealed class PlayerTray : IDisposable
 
 
    /// <summary>Use the same commands as the window. Keep audio at ordinary priority while hidden.</summary>
-   internal PlayerTray(PlayerViewModel model, Action show, Action quit)
+   internal PlayerTray(PlayerViewModel model, Action<Guid> mini, Action show, Action quit)
    {
       _model = model;
       var open = new RelayCommand(show);
@@ -39,12 +39,17 @@ internal sealed class PlayerTray : IDisposable
          Icon = _icon,
          ToolTipText = Program.Product.DisplayName + " · Blue Hour",
          ContextFlyout = _menu,
-         LeftClickCommand = open,
+         LeftClickCommand = new RelayCommand(() => mini(IconId)),
          DoubleClickCommand = open,
       };
       _tray.ForceCreate(false);
       model.PropertyChanged += Update;
    }
+
+
+
+   /// <summary>Use the live identifier after the tray provider registers its icon.</summary>
+   private Guid IconId => _tray.TrayIcon.Id;
 
 
 

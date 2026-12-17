@@ -6,76 +6,7 @@
    xmlns:core="using:Unda22.Core">
    <Grid x:Name="PlayerRoot" RowDefinitions="48,*">
       <Grid.Resources>
-         <ResourceDictionary>
-            <ResourceDictionary.ThemeDictionaries>
-               <ResourceDictionary x:Key="Default">
-                  <SolidColorBrush x:Key="PlayerSurface" Color="#0D1016" />
-                  <SolidColorBrush x:Key="PlayerText" Color="#FFFFFF" />
-                  <SolidColorBrush x:Key="BrandMark" Color="#F3B670" />
-                  <SolidColorBrush x:Key="Emphasis" Color="#EFB978" />
-                  <SolidColorBrush x:Key="Metadata" Color="#BCC7D7" />
-                  <SolidColorBrush x:Key="Separator" Color="#8390A3" />
-                  <SolidColorBrush x:Key="StatusText" Color="#B5CAE0" />
-                  <SolidColorBrush x:Key="VolumeText" Color="#CBD4E2" />
-                  <SolidColorBrush x:Key="QualityText" Color="#A8B4C7" />
-                  <SolidColorBrush x:Key="OutputIcon" Color="#95A3B9" />
-                  <SolidColorBrush x:Key="DividerBrush" Color="#303642" />
-                  <SolidColorBrush x:Key="IconSurface" Color="Transparent" />
-                  <SolidColorBrush x:Key="IconText" Color="#A8B4C7" />
-                  <SolidColorBrush x:Key="MuteText" Color="#CBD4E2" />
-                  <SolidColorBrush x:Key="SliderThumbBackground" Color="#F5BB79" />
-                  <SolidColorBrush x:Key="SliderTrackValueFill" Color="#F5BB79" />
-                  <SolidColorBrush x:Key="PlayFill" Color="#F5BB79" />
-                  <SolidColorBrush x:Key="PlayText" Color="#161416" />
-               </ResourceDictionary>
-               <ResourceDictionary x:Key="Light">
-                  <SolidColorBrush x:Key="PlayerSurface" Color="#F7F6F3" />
-                  <SolidColorBrush x:Key="PlayerText" Color="#182132" />
-                  <SolidColorBrush x:Key="BrandMark" Color="#974306" />
-                  <SolidColorBrush x:Key="Emphasis" Color="#934200" />
-                  <SolidColorBrush x:Key="Metadata" Color="#485976" />
-                  <SolidColorBrush x:Key="Separator" Color="#56677B" />
-                  <SolidColorBrush x:Key="StatusText" Color="#465774" />
-                  <SolidColorBrush x:Key="VolumeText" Color="#39496A" />
-                  <SolidColorBrush x:Key="QualityText" Color="#4E5D74" />
-                  <SolidColorBrush x:Key="OutputIcon" Color="#4D5F77" />
-                  <SolidColorBrush x:Key="DividerBrush" Color="#CDD2DA" />
-                  <SolidColorBrush x:Key="IconSurface" Color="Transparent" />
-                  <SolidColorBrush x:Key="IconText" Color="#435372" />
-                  <SolidColorBrush x:Key="MuteText" Color="#374567" />
-                  <SolidColorBrush x:Key="SliderThumbBackground" Color="#A04909" />
-                  <SolidColorBrush x:Key="SliderTrackValueFill" Color="#A04909" />
-                  <SolidColorBrush x:Key="PlayFill" Color="#924208" />
-                  <SolidColorBrush x:Key="PlayText" Color="#FFFFFF" />
-               </ResourceDictionary>
-               <ResourceDictionary x:Key="HighContrast">
-                  <SolidColorBrush x:Key="PlayerSurface" Color="{ThemeResource SystemColorWindowColor}" />
-                  <SolidColorBrush x:Key="PlayerText" Color="{ThemeResource SystemColorWindowTextColor}" />
-                  <SolidColorBrush x:Key="BrandMark" Color="{ThemeResource SystemColorWindowTextColor}" />
-                  <SolidColorBrush x:Key="Emphasis" Color="{ThemeResource SystemColorWindowTextColor}" />
-                  <SolidColorBrush x:Key="Metadata" Color="{ThemeResource SystemColorWindowTextColor}" />
-                  <SolidColorBrush x:Key="Separator" Color="{ThemeResource SystemColorWindowTextColor}" />
-                  <SolidColorBrush x:Key="StatusText" Color="{ThemeResource SystemColorWindowTextColor}" />
-                  <SolidColorBrush x:Key="VolumeText" Color="{ThemeResource SystemColorWindowTextColor}" />
-                  <SolidColorBrush x:Key="QualityText" Color="{ThemeResource SystemColorWindowTextColor}" />
-                  <SolidColorBrush x:Key="OutputIcon" Color="{ThemeResource SystemColorWindowTextColor}" />
-                  <SolidColorBrush x:Key="DividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
-                  <SolidColorBrush x:Key="IconSurface" Color="{ThemeResource SystemColorButtonFaceColor}" />
-                  <SolidColorBrush x:Key="IconText" Color="{ThemeResource SystemColorButtonTextColor}" />
-                  <SolidColorBrush x:Key="MuteText" Color="{ThemeResource SystemColorButtonTextColor}" />
-                  <SolidColorBrush x:Key="SliderThumbBackground" Color="{ThemeResource SystemColorButtonTextColor}" />
-                  <SolidColorBrush x:Key="SliderTrackValueFill" Color="{ThemeResource SystemColorHighlightColor}" />
-                  <SolidColorBrush x:Key="PlayFill" Color="{ThemeResource SystemColorHighlightColor}" />
-                  <SolidColorBrush x:Key="PlayText" Color="{ThemeResource SystemColorHighlightTextColor}" />
-               </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
-            <!-- Size changing labels with WinUI's own text metrics, outside the control and content automation views. -->
-            <Style x:Key="MeasureLabel" TargetType="TextBlock">
-               <Setter Property="Opacity" Value="0" />
-               <Setter Property="IsHitTestVisible" Value="False" />
-               <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
-            </Style>
-         </ResourceDictionary>
+         <ResourceDictionary Source="ms-appx:///PlayerTheme.xaml" />
       </Grid.Resources>
       <Grid.Style>
          <Style TargetType="Grid">
@@ -142,7 +73,7 @@
                      <Button x:Name="StayButton" Command="{x:Bind Model.StayCommand}" MinWidth="0" CornerRadius="16" MinHeight="30"
                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Stay"
                              AutomationProperties.Name="{x:Bind Model.HoldLabel, Mode=OneWay}"
-                             ToolTipService.ToolTip="Keep the current groove at the next phrase">
+                             ToolTipService.ToolTip="Keep the current groove on the next available bar">
                         <Grid>
                            <TextBlock Text="{x:Bind core:PlayerViewModel.KeepHoldingText}" TextWrapping="Wrap" Style="{StaticResource MeasureLabel}" />
                            <TextBlock Text="{x:Bind Model.HoldLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
@@ -151,7 +82,7 @@
                      <Button x:Name="MoveButton" Grid.Column="1" Command="{x:Bind Model.MoveCommand}" MinWidth="0" CornerRadius="16" MinHeight="30"
                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Move"
                              AutomationProperties.Name="{x:Bind Model.MoveLabel, Mode=OneWay}"
-                             ToolTipService.ToolTip="Change direction at the next phrase">
+                             ToolTipService.ToolTip="Change direction on the next available bar">
                         <Grid>
                            <TextBlock Text="{x:Bind core:PlayerViewModel.MoveQueuedText}" TextWrapping="Wrap" Style="{StaticResource MeasureLabel}" />
                            <TextBlock Text="{x:Bind Model.MoveLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
@@ -183,28 +114,7 @@
                              Command="{x:Bind Model.ToggleCommand}" Background="{ThemeResource PlayFill}" Foreground="{ThemeResource PlayText}"
                              MinHeight="52" MinWidth="128" BorderThickness="0" CornerRadius="26" UseSystemFocusVisuals="True">
                         <Button.Resources>
-                           <ResourceDictionary>
-                              <ResourceDictionary.ThemeDictionaries>
-                                 <ResourceDictionary x:Key="Default">
-                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FFD198" />
-                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E4A765" />
-                                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#161416" />
-                                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#161416" />
-                                 </ResourceDictionary>
-                                 <ResourceDictionary x:Key="Light">
-                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#A84E0A" />
-                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#773200" />
-                                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFFFFF" />
-                                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#FFFFFF" />
-                                 </ResourceDictionary>
-                                 <ResourceDictionary x:Key="HighContrast">
-                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource SystemColorHighlightTextColor}" />
-                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource SystemColorHighlightTextColor}" />
-                                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{ThemeResource SystemColorHighlightColor}" />
-                                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="{ThemeResource SystemColorHighlightColor}" />
-                                 </ResourceDictionary>
-                              </ResourceDictionary.ThemeDictionaries>
-                           </ResourceDictionary>
+                           <ResourceDictionary Source="ms-appx:///TransportTheme.xaml" />
                         </Button.Resources>
                         <StackPanel Orientation="Horizontal" Spacing="10">
                            <FontIcon Glyph="{x:Bind Model.ActionGlyph, Mode=OneWay}" FontSize="16" />

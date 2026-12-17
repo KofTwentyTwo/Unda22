@@ -890,7 +890,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       var signals = new WindowsLifecycle(process);
       IWindowPattern pattern = window.Patterns.Window.Pattern;
       int expected = CountEvents(file, Showing);
-      foreach(TrayGesture gesture in new[] { TrayGesture.DoubleClickNotification, TrayGesture.DoubleClick, TrayGesture.SingleClick })
+      foreach(TrayGesture gesture in new[] { TrayGesture.DoubleClickNotification, TrayGesture.DoubleClick })
       {
          HidePlayer(process, window);
          signals.ClickTray(gesture);
@@ -905,10 +905,26 @@ public sealed class LaunchTests(ITestOutputHelper output)
          Assert.True(Retry.WhileFalse(() => pattern.WindowVisualState.Value == WindowVisualState.Minimized, TimeSpan.FromSeconds(3)).Success);
          signals.ClickTray(gesture);
          Assert.True(Retry.WhileFalse(() => pattern.WindowVisualState.Value == WindowVisualState.Normal
-            && VisibleHandle(process) == handle, TimeSpan.FromSeconds(6)).Success, $"{gesture} did not restore the minimized player.");
+            && VisibleHandle(process) == handle && WindowsLifecycle.GetForegroundWindow() == handle, TimeSpan.FromSeconds(6)).Success, $"{gesture} did not restore the minimized player.");
          Assert.Equal(++expected, CountEvents(file, Showing));
       }
-      output.WriteLine("Tray activation - single and double from hidden and minimized, one Open per gesture");
+      HidePlayer(process, window);
+      signals.ClickTray(TrayGesture.SingleClick);
+      nint miniHandle = 0;
+      Assert.True(Retry.WhileFalse(() => (miniHandle = VisibleHandle(process)) != 0 && miniHandle != handle, TimeSpan.FromSeconds(6)).Success);
+      Window mini = window.Automation.FromHandle(miniHandle).AsWindow();
+      Assert.Equal("Move queued", Find(mini, "MiniMove").Name);
+      Assert.Equal("Play", Find(mini, "MiniTransport").Name);
+      Assert.Equal(expected, CountEvents(file, Showing));
+      Find(mini, "MiniVolume").AsSlider().Value = 27;
+      Find(mini, "OpenPlayer").AsButton().Invoke();
+      ExpectPlayer(process, handle, "Mini player Open");
+      Slider volume = Find(window, "Volume").AsSlider();
+      Assert.Equal(27, volume.Value);
+      volume.Value = 35;
+      Assert.True(Retry.WhileFalse(() => volume.Value == 35, TimeSpan.FromSeconds(2)).Success);
+      Assert.Equal(++expected, CountEvents(file, Showing));
+      output.WriteLine("Tray activation - single opens mini, double restores foreground, one transport");
    }
 
 
@@ -927,7 +943,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
    private static void ExpectPlayer(Process process, nint handle, string action)
    {
       Assert.NotEqual(0, handle);
-      Assert.True(Retry.WhileFalse(() => VisibleHandle(process) == handle, TimeSpan.FromSeconds(6)).Success,
+      Assert.True(Retry.WhileFalse(() => VisibleHandle(process) == handle && WindowsLifecycle.GetForegroundWindow() == handle, TimeSpan.FromSeconds(6)).Success,
          $"{action} did not reopen the original player.");
    }
 

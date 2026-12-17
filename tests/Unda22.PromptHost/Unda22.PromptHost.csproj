@@ -31,6 +31,11 @@
       <Compile Include="../../src/Unda22/PanelRenderer.cs" Link="PanelRenderer.cs" />
       <Compile Include="../../src/Unda22/ISwapChainPanelNative.cs" Link="ISwapChainPanelNative.cs" />
       <Compile Include="../../src/Unda22/UpdatePrompt.cs" Link="UpdatePrompt.cs" />
+      <Page Include="../../src/Unda22/MiniPlayer.xaml" Link="MiniPlayer.xaml" />
+      <Compile Include="../../src/Unda22/MiniPlayer.xaml.cs" Link="MiniPlayer.xaml.cs" />
+      <Compile Include="../../src/Unda22/PlayerActivation.cs" Link="PlayerActivation.cs" />
+      <Page Include="../../src/Unda22/TransportTheme.xaml" Link="TransportTheme.xaml" />
+      <Page Include="../../src/Unda22/PlayerTheme.xaml" Link="PlayerTheme.xaml" />
       <Page Include="../../src/Unda22/MainWindow.xaml" Link="MainWindow.xaml" />
       <Compile Include="../../src/Unda22/MainWindow.Settings.cs" Link="MainWindow.Settings.cs" />
       <Compile Include="../../src/Unda22/MainWindow.Layout.cs" Link="MainWindow.Layout.cs" />
