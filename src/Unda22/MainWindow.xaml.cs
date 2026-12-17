@@ -9,6 +9,7 @@ using KofTwentyTwo.AppKit.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Win32;
@@ -45,7 +46,7 @@ public sealed partial class MainWindow : Window, IDisposable
       _dispatcher = DispatcherQueue;
       Model = new PlayerViewModel(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong))), _settings.Volume, _settings.ReferenceRate ? 96000u : 48000u, Activity);
       InitializeComponent();
-      _feedbackObserver = Feedback.RegisterPropertyChangedCallback(TextBlock.TextProperty, OnFeedbackChanged);
+      _feedbackObserver = Feedback.RegisterPropertyChangedCallback(AutomationProperties.NameProperty, OnFeedbackChanged);
       ObserveLayout();
       Title = Program.Product.DisplayName;
       AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Brand", "app.ico"));
@@ -197,10 +198,12 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
 
-   /// <summary>Follow the actual bound text. Skip the initial label and the short transition to Playing.</summary>
+   /// <summary>The full announcement changes even when the visible state stays Paused after a wake.</summary>
    private static void OnFeedbackChanged(DependencyObject sender, DependencyProperty property)
    {
-      if(sender is TextBlock text && text.IsLoaded && text.Text is not ("Ready" or "Starting"))
+      string name = AutomationProperties.GetName(sender);
+      if(sender is TextBlock text && text.IsLoaded
+         && !string.Equals(name, "Ready", StringComparison.Ordinal) && !string.Equals(name, "Starting", StringComparison.Ordinal))
       {
          Announce(text);
       }
@@ -352,7 +355,7 @@ public sealed partial class MainWindow : Window, IDisposable
       AppWindow.Closing -= OnClosing;
       _tray?.Dispose();
       _media?.Dispose();
-      Feedback.UnregisterPropertyChangedCallback(TextBlock.TextProperty, _feedbackObserver);
+      Feedback.UnregisterPropertyChangedCallback(AutomationProperties.NameProperty, _feedbackObserver);
       PlayerRoot.SizeChanged -= OnPlayerSizeChanged;
       Deck.SizeChanged -= FitVolume;
       Details.SizeChanged -= OnDetailsSizeChanged;

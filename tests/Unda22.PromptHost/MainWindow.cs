@@ -105,6 +105,7 @@ public sealed partial class MainWindow : Window, IDisposable
          }
          await CheckVolumeAsync(bitmap);
          await CheckArtworkAsync(bitmap, scale);
+         await CheckOutputAsync(bitmap, scale);
          await CheckNotesAsync(bitmap);
          File.WriteAllLines(report, elements);
       }
@@ -397,6 +398,18 @@ public sealed partial class MainWindow : Window, IDisposable
          if(item is TextBlock text && (text.IsTextTrimmed || box.Left < -1 || box.Right > Surface.ActualWidth + 1))
          {
             throw new InvalidOperationException($"Text outside content: {text.Text}, {box}, width {Surface.ActualWidth}.");
+         }
+         if(item == OutputAdvice || item == QualityLabel)
+         {
+            if((item == OutputAdvice) != Model.NeedsOutputCheck)
+            {
+               if(item.Visibility != Visibility.Collapsed)
+               {
+                  throw new InvalidOperationException($"Unexpected output label {id}.");
+               }
+               continue;
+            }
+            id = "Quality";
          }
          if(id is "Elapsed" && !Model.HasEngine)
          {

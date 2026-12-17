@@ -142,9 +142,32 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Use the same next step in the output row and in the full spoken status.</summary>
+   public const string OutputAdvice = "Check your audio output. Press Play.";
+
+
+
    /// <summary>Describe why playback stopped, including the deliberate recovery step.</summary>
    [ObservableProperty]
+   [NotifyPropertyChangedFor(nameof(StatusLabel))]
    public partial string Status { get; private set; } = "Ready";
+
+
+
+   /// <summary>Keep the state next to elapsed time and the recovery action next to Play.</summary>
+   public string StatusLabel => NeedsOutputCheck ? "Paused" : Status;
+
+
+
+   /// <summary>Replace the inactive output format until the listener explicitly chooses Play.</summary>
+   [ObservableProperty]
+   [NotifyPropertyChangedFor(nameof(ShowQuality))]
+   public partial bool NeedsOutputCheck { get; private set; }
+
+
+
+   /// <summary>Keep the output row available for the recovery action.</summary>
+   public bool ShowQuality => !NeedsOutputCheck;
 
 
 
@@ -282,9 +305,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       Notes = ListeningNotes.From(Snapshot);
       IsPlaying = Snapshot.State == PlaybackState.Playing;
       MediaKeysEnabled = armed;
+      NeedsOutputCheck = Snapshot.State == PlaybackState.Lost || (!armed && Snapshot.Position > 0);
       Status = Snapshot.State switch
       {
-         _ when Snapshot.State == PlaybackState.Lost || (!armed && Snapshot.Position > 0) => "Playback paused. Check your audio output, then press Play.",
+         _ when NeedsOutputCheck => "Playback paused. " + OutputAdvice,
          PlaybackState.Playing when Snapshot.Active != 0 => "Playing",
          PlaybackState.Playing => "Starting",
          _ when Snapshot.Position > 0 => "Paused",

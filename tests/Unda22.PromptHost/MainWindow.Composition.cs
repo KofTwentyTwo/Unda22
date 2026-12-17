@@ -87,7 +87,7 @@ public sealed partial class MainWindow
                }
             } while(feed.Draws <= before || renderer.Bounds.Width != bounds.Width || renderer.Bounds.Height != bounds.Height);
             before = feed.Draws;
-            await CheckFrameAsync($"{name}-{style}", bounds, check);
+            await CheckFrameAsync($"panel-{name}-{style}", bounds, check);
             results.Add(FormattableString.Invariant($"{name}-{style} {width}x{height} {bounds.Width}x{bounds.Height} {panel.CompositionScaleX}"));
          }
       }
@@ -112,7 +112,7 @@ public sealed partial class MainWindow
          }
          finally
          {
-            await SaveAsync(image, $"panel-{name}");
+            await SaveAsync(image, name);
          }
          return;
       }

@@ -110,7 +110,8 @@
                      <TextBlock x:Name="KeyLabel" Text="F♯ minor" Foreground="{ThemeResource Metadata}" FontSize="15" />
                   </StackPanel>
                   <Grid x:Name="StatusRow" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,13,0,0" HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
-                     <TextBlock x:Name="Feedback" Text="{x:Bind Model.Status, Mode=OneWay}" Foreground="{ThemeResource StatusText}"
+                     <TextBlock x:Name="Feedback" Text="{x:Bind Model.StatusLabel, Mode=OneWay}" Foreground="{ThemeResource StatusText}"
+                                AutomationProperties.Name="{x:Bind Model.Status, Mode=OneWay}"
                                 TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="Status" />
                      <StackPanel x:Name="Clock" Grid.Column="1" Orientation="Horizontal" Spacing="9" Margin="9,0,0,0" VerticalAlignment="Top" Visibility="{x:Bind Model.HasEngine}">
                         <TextBlock Text="·" Foreground="{ThemeResource Separator}" AutomationProperties.AccessibilityView="Raw" />
@@ -138,7 +139,7 @@
                </Grid>
                <Grid x:Name="Controls" ColumnDefinitions="0,*" Grid.Row="2" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
                   <Grid x:Name="Actions" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="10">
-                     <Button x:Name="StayButton" Command="{x:Bind Model.StayCommand}" MinWidth="0" CornerRadius="16" Padding="6,5"
+                     <Button x:Name="StayButton" Command="{x:Bind Model.StayCommand}" MinWidth="0" CornerRadius="16" MinHeight="30"
                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Stay"
                              AutomationProperties.Name="{x:Bind Model.HoldLabel, Mode=OneWay}"
                              ToolTipService.ToolTip="Keep the current groove at the next phrase">
@@ -147,7 +148,7 @@
                            <TextBlock Text="{x:Bind Model.HoldLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                      </Button>
-                     <Button x:Name="MoveButton" Grid.Column="1" Command="{x:Bind Model.MoveCommand}" MinWidth="0" CornerRadius="16" Padding="6,5"
+                     <Button x:Name="MoveButton" Grid.Column="1" Command="{x:Bind Model.MoveCommand}" MinWidth="0" CornerRadius="16" MinHeight="30"
                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Move"
                              AutomationProperties.Name="{x:Bind Model.MoveLabel, Mode=OneWay}"
                              ToolTipService.ToolTip="Change direction at the next phrase">
@@ -158,7 +159,7 @@
                      </Button>
                   </Grid>
                   <Grid x:Name="Options" Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,8,0,0">
-                     <Button x:Name="VisualsButton" IsEnabled="{x:Bind Model.HasEngine}" Padding="6,5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" CornerRadius="16"
+                     <Button x:Name="VisualsButton" IsEnabled="{x:Bind Model.HasEngine}" MinHeight="30" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" CornerRadius="16"
                              AutomationProperties.AutomationId="Visuals" AutomationProperties.Name="Visuals"
                              ToolTipService.ToolTip="Choose a visual and where to show it">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
@@ -167,7 +168,7 @@
                            <FontIcon x:Name="Disclosure" Grid.Column="2" Glyph="&#xE70D;" FontSize="10" />
                         </Grid>
                      </Button>
-                     <Button x:Name="SettingsButton" Grid.Column="1" Padding="6,5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" CornerRadius="16"
+                     <Button x:Name="SettingsButton" Grid.Column="1" MinHeight="30" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" CornerRadius="16"
                              AutomationProperties.Name="Settings" AutomationProperties.AutomationId="Settings" ToolTipService.ToolTip="Settings and help">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                            <FontIcon x:Name="Gear" Glyph="&#xE713;" FontSize="16" />
@@ -233,7 +234,11 @@
                   <Grid x:Name="FormatLine" Grid.ColumnSpan="2" Grid.Row="4" ColumnDefinitions="Auto,*,34" ColumnSpacing="9" Margin="0,13,0,-7">
                      <FontIcon x:Name="OutputGlyph" Glyph="&#xE7F6;" FontSize="14" Foreground="{ThemeResource OutputIcon}" AutomationProperties.AccessibilityView="Raw" />
                      <TextBlock x:Name="QualityLabel" Grid.Column="1" Text="{x:Bind Model.Quality, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                Visibility="{x:Bind Model.ShowQuality, Mode=OneWay}"
                                 FontSize="13" Foreground="{ThemeResource QualityText}" AutomationProperties.AutomationId="Quality" />
+                     <TextBlock x:Name="OutputAdvice" Grid.Column="1" Text="{x:Bind core:PlayerViewModel.OutputAdvice}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                Visibility="{x:Bind Model.NeedsOutputCheck, Mode=OneWay}" FontSize="13"
+                                Foreground="{ThemeResource Emphasis}" AutomationProperties.AutomationId="OutputAdvice" />
                      <Button x:Name="QuitButton" Grid.Column="2" Width="34" Height="34"
                              HorizontalAlignment="Right" Background="{ThemeResource IconSurface}" Foreground="{ThemeResource IconText}"
                              BorderThickness="0" Padding="0"

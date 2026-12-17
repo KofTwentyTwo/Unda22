@@ -195,11 +195,11 @@ try
       }
       $env:UNDA22_LIVE_TEST = '0'
       dotnet test tests/Unda22.UiTests -c Release -p:Platform=x64 --no-restore --artifacts-path $buildDirectory `
-         "-p:Version=$version" --filter 'FullyQualifiedName~ShowsBrandedOverlays|FullyQualifiedName~ShowsAudioRecovery|FullyQualifiedName~KeepsHelpAndUpdatesSeparate' `
+         "-p:Version=$version" --filter '(FullyQualifiedName~Unda22.UiTests.LayoutTests&Category=Prompt)|FullyQualifiedName~ShowsBrandedOverlays' `
          --logger 'trx;LogFileName=identity.trx' --results-directory $run
       $revision = (git rev-parse HEAD).Substring(0, 9)
       $date = $publishDate.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
-      Assert-UndaTestRun -Path "$run/identity.trx" -Minimum 3 -OverlayReceipt "Version $version  `u{00b7}  Build $revision | Published $date"
+      Assert-UndaTestRun -Path "$run/identity.trx" -Minimum 12 -Layout -OverlayReceipt "Version $version  `u{00b7}  Build $revision | Published $date"
    }
    if($Desktop)
    {

@@ -67,7 +67,9 @@ For a distributed build, verify its checksum and trusted publisher before instal
 
 ### Troubleshooting
 
-If you see **Audio components are missing or incompatible**, reinstall the verified Windows x64 package or extract the entire portable ZIP to a fresh folder. If the player asks you to close and reopen it, use **Ctrl+Q**, then launch it again. For an output change, check your headphones or speakers in Windows and press **Play** to resume.
+If you see **Audio components are missing or incompatible**, reinstall the verified Windows x64 package or extract the entire portable ZIP to a fresh folder. If the player asks you to close and reopen it, use **Ctrl+Q**, then launch it again.
+
+If **Check your audio output** appears below Play, the session is paused. Confirm your headphones or speakers in Windows, then press **Play**. The clock continues from your place in the music. The output line shows the new Windows mix rate when playback resumes.
 
 If a display is unavailable, choose another connected screen. If the scene cannot open, the player returns to audio only and shows a message below the playback status. Try **Visuals** again. If files are missing, reinstall the verified package or extract the complete portable ZIP to a fresh folder.
 

@@ -353,13 +353,12 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Require the resized eclipse in composed pixels before checking the overlay controls.</summary>
    private async Task CheckViewAsync(BlueHourOverlay view, bool about, int w, int h)
    {
       string name = about ? "about" : "splash";
-      using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
-      await SaveAsync(image, $"{name}-{w}x{h}");
       SwapChainPanel panel = Descendants(view).OfType<SwapChainPanel>().Single();
-      new PanelPixels(image, WindowFrame.Bounds(this, panel)).RequireBlueHour();
+      await CheckFrameAsync($"{name}-{w}x{h}", WindowFrame.Bounds(this, panel), pixels => pixels.RequireBlueHour());
       if(w == 560 && new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
       {
          long start = Graphics.BlueHour.Presentations;

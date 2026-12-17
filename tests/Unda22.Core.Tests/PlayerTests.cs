@@ -102,11 +102,16 @@ public sealed class PlayerTests
       Assert.True(model.IsPlaying);
       model.Pause();
       Assert.Equal("Paused", model.Status);
+      Assert.Equal("Paused", model.StatusLabel);
+      Assert.True(model.ShowQuality);
       Assert.True(model.MediaKeysEnabled);
       model.SuspendOutput();
       Assert.True(model.MediaKeysEnabled);
       model.Refresh();
       Assert.False(model.MediaKeysEnabled);
+      Assert.Equal("Paused", model.StatusLabel);
+      Assert.True(model.NeedsOutputCheck);
+      Assert.False(model.ShowQuality);
       Assert.Contains("Check your audio output", model.Status, StringComparison.Ordinal);
       model.MediaRequest(playing: true);
       Assert.False(model.IsPlaying);
@@ -115,6 +120,8 @@ public sealed class PlayerTests
       Assert.True(model.IsPlaying);
       Assert.True(model.MediaKeysEnabled);
       Assert.Equal("Playing", model.Status);
+      Assert.Equal("Playing", model.StatusLabel);
+      Assert.True(model.ShowQuality);
    }
 
 

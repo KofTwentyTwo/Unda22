@@ -48,12 +48,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
          {
             await LiveVisuals(start, window, button, new PresentationProbe(start.Environment["UNDA22_DATA_DIR"]!, output));
          }
-         int width = window.BoundingRectangle.Width;
-         window.Patterns.Transform.Pattern.Resize(320, 300);
-         Assert.True(Retry.WhileFalse(() => window.BoundingRectangle.Width < width, TimeSpan.FromSeconds(3)).Success);
-         AutomationElement quality = Find(window, "Quality");
-         Assert.True(Retry.WhileFalse(() => volume.BoundingRectangle.Width >= window.BoundingRectangle.Width * 0.23
-            && !quality.IsOffscreen && quality.BoundingRectangle.Bottom < window.BoundingRectangle.Bottom, TimeSpan.FromSeconds(3)).Success);
+         CheckCompactOutput(window, volume, live);
 
          CheckKeyboard(window, volume, "compact");
          CheckPhraseCommands(window, holdRequested: live);
@@ -70,6 +65,23 @@ public sealed class LaunchTests(ITestOutputHelper output)
          mute.Invoke();
          Assert.True(Retry.WhileFalse(() => volume.Value == 35 && string.Equals(mute.Name, "Mute", StringComparison.Ordinal), TimeSpan.FromSeconds(2)).Success);
       });
+   }
+
+
+
+   /// <summary>At the minimum size, keep the active output line and the volume thumb in reach after a wake.</summary>
+   private static void CheckCompactOutput(Window window, Slider volume, bool live)
+   {
+      int width = window.BoundingRectangle.Width;
+      window.Patterns.Transform.Pattern.Resize(320, 300);
+      Assert.True(Retry.WhileFalse(() => window.BoundingRectangle.Width < width, TimeSpan.FromSeconds(3)).Success);
+      AutomationElement outputLine = Find(window, live ? "OutputAdvice" : "Quality");
+      if(live)
+      {
+         Assert.Equal("Check your audio output. Press Play.", outputLine.Name);
+      }
+      Assert.True(Retry.WhileFalse(() => volume.BoundingRectangle.Width >= window.BoundingRectangle.Width * 0.23
+         && !outputLine.IsOffscreen && outputLine.BoundingRectangle.Bottom < window.BoundingRectangle.Bottom, TimeSpan.FromSeconds(3)).Success);
    }
 
 

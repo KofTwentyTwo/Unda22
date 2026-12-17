@@ -147,9 +147,13 @@ public sealed partial class MainWindow
          throw new InvalidOperationException("Another command displaced the guide.");
       }
       scroll.ChangeView(null, scroll.ScrollableHeight, null, disableAnimation: true);
-      await Task.Delay(160);
-      if(Math.Abs(scroll.VerticalOffset - scroll.ScrollableHeight) > 1 ||
-         body.Children.Last() is not TextBlock { IsTextTrimmed: false } last || !last.Text.Contains("Ctrl+Q", StringComparison.Ordinal))
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+      while(Math.Abs(scroll.VerticalOffset - scroll.ScrollableHeight) > 1)
+      {
+         await Task.Delay(16, timeout.Token);
+      }
+      if(body.Children.Last() is not TextBlock { IsTextTrimmed: false } last || !last.Text.Contains("Ctrl+Q", StringComparison.Ordinal)
+         || last.TransformToVisual(scroll).TransformPoint(new Windows.Foundation.Point(0, last.ActualHeight)).Y > scroll.ActualHeight + 1)
       {
          throw new InvalidOperationException("The final listening guide paragraph was not reachable.");
       }

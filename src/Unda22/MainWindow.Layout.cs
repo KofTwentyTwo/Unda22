@@ -49,7 +49,9 @@ public sealed partial class MainWindow
       int inset = width < 460 ? 14 : compact ? 20 : 36;
       PlayerRoot.RowDefinitions[0].Height = new GridLength(tight ? 32 : 48);
       Viewport.Width = Math.Min(width, beside ? 1600 : split ? 1160 : 720);
-      Surface.Margin = new Thickness(inset, tight ? 2 : compact ? 6 : 16, inset, tight ? 4 : compact ? 14 : 28);
+      Surface.Margin = height < 380
+         ? new Thickness(inset, 0, inset, 1)
+         : new Thickness(inset, tight ? 2 : compact ? 6 : 16, inset, tight ? 4 : compact ? 14 : 28);
       double available = Math.Max(0, Viewport.Width - 2 * inset);
       Surface.ColumnSpacing = beside ? (width < 1024 ? 20 : 44) : 0;
       double left = beside ? Math.Max(0, Math.Floor((available - Surface.ColumnSpacing) * 0.56)) : 0;
@@ -105,6 +107,11 @@ public sealed partial class MainWindow
    private void ArrangeControls(double width, bool compact, bool tight, bool split)
    {
       bool single = compact && width >= 448 && Readout.ActualWidth <= 45;
+      bool shortWindow = PlayerRoot.ActualHeight < 380;
+      QuitButton.Height = shortWindow ? 30 : 34;
+      int vertical = shortWindow ? 2 : 5;
+      Thickness padding = new(6, vertical, 6, vertical);
+      StayButton.Padding = MoveButton.Padding = VisualsButton.Padding = SettingsButton.Padding = padding;
       Controls.ColumnSpacing = single ? 8 : 0;
       Controls.ColumnDefinitions[0].Width = new GridLength(single ? Math.Floor((width - 8) / 2) : 0);
       Grid.SetColumnSpan(Actions, single ? 1 : 2);
@@ -114,7 +121,7 @@ public sealed partial class MainWindow
       Actions.ColumnSpacing = Options.ColumnSpacing = compact ? 6 : 10;
       Options.Margin = new Thickness(0, single ? 0 : tight ? 4 : 8, 0, 0);
       Controls.Margin = new Thickness(0, split ? 0 : tight ? 4 : compact ? 10 : 24, 0, 0);
-      Divider.Visibility = tight && PlayerRoot.ActualHeight < 380 ? Visibility.Collapsed : Visibility.Visible;
+      Divider.Visibility = shortWindow ? Visibility.Collapsed : Visibility.Visible;
       Deck.Margin = Divider.Visibility == Visibility.Collapsed ? new Thickness(0, 4, 0, 0) : default;
       OutputGlyph.Visibility = width < 360 ? Visibility.Collapsed : Visibility.Visible;
       FormatLine.ColumnSpacing = width < 360 ? 2 : 9;
