@@ -2,7 +2,7 @@
 
 [Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Issue index](Issue-index.md) · [1.0 release checklist](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31)
 
-**Current status.** Run the [native harness](../README.md#build-from-source) locally throughout pre-alpha. Gitea checks repository hygiene, documentation and security on pushes. The Windows job runs only by manual dispatch. The release identity, update feed and automatic publication remain planned work.
+**Current status.** Run the [native harness](../BUILDING.md#build-from-source) locally throughout pre-alpha. Gitea checks repository hygiene, documentation and security on pushes. The Windows job runs only by manual dispatch. The release identity, update feed and automatic publication remain planned work.
 
 ## First alpha trial
 
@@ -10,7 +10,7 @@ Keep the fast feedback loop local while developing the music. After the [30-minu
 
 Use the same command locally and on the Windows x64 runner for [issue 2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2). Run `cmake --workflow --preset windows-x64` with the pinned toolchain. The first test needs neither a desktop session nor a sound device.
 
-Use the [shared Gitea Windows workflow](https://git.kof22.com/KofTwentyTwo/ci-workflows/src/branch/main/.gitea/workflows/windows.yaml) and the [Windows template](https://git.kof22.com/KofTwentyTwo/windows-app-template) as starting points. Check the runner image before relying on installed tools. Defer full shell work until the [30-minute listening decision](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10). For the managed and UI work, compare the [Windows architecture guide](https://git.kof22.com/KofTwentyTwo/standards/src/branch/main/architecture/windows-desktop-app.md) with the [existing Windows build](https://git.kof22.com/KofTwentyTwo/MarkdownViewr.Windows/src/branch/main/.gitea/workflows/build.yaml). Confirm Gitea-specific identity and publication behavior independently.
+Use the [shared Gitea Windows workflow](https://git.kof22.com/KofTwentyTwo/ci-workflows/src/branch/main/.gitea/workflows/windows.yaml) and the [Windows template](https://git.kof22.com/KofTwentyTwo/windows-app-template) as starting points. Check the runner image before relying on installed tools. For the managed and UI work, compare the [Windows architecture guide](https://git.kof22.com/KofTwentyTwo/standards/src/branch/main/architecture/windows-desktop-app.md) with the [existing Windows build](https://git.kof22.com/KofTwentyTwo/MarkdownViewr.Windows/src/branch/main/.gitea/workflows/build.yaml). Confirm Gitea-specific identity and publication behavior independently.
 
 ## Trigger and outcome
 
@@ -28,10 +28,10 @@ These tags illustrate the intended behavior. Creating the first real tag is part
 ## What should leave the runner
 
 1. [Package](https://git.kof22.com/KofTwentyTwo/Unda22/issues/23) a self-contained Windows x64 player. Include the Windows runtime, native dependencies, shaders and approved content. Keep the studies, tools, model weights and future-platform assets out of 1.0.
-2. [Sign](https://git.kof22.com/KofTwentyTwo/Unda22/issues/24) owned binaries before packing and sign Setup after packing. Verify the expected publisher and timestamp, including the payloads inside archives. Establish a trusted Gitea release identity before granting signing access. A signing failure stops promotion.
+2. [Sign](https://git.kof22.com/KofTwentyTwo/Unda22/issues/24) owned binaries before packing and sign the helpers, Setup and MSI during packaging. Verify the expected publisher and timestamp, including the payloads inside archives. Establish a trusted Gitea release identity before granting signing access. A signing failure stops promotion.
 3. [Inventory and verify](https://git.kof22.com/KofTwentyTwo/Unda22/issues/25) Setup, portable ZIP, full package, channel feed and any same-channel delta. Include release notes, SBOM, applicable notices, provenance and SHA256SUMS of the final bytes.
 4. [Publish](https://git.kof22.com/KofTwentyTwo/Unda22/issues/26) through a draft. Compare the remote inventory and hashes before exposing it to updates. The shared workflow’s simple tag uploader can replace same-name assets. Implement and test the draft and retry rules before connecting the production release path.
-5. [Rehearse recovery](https://git.kof22.com/KofTwentyTwo/Unda22/issues/27) on an isolated channel. Test access to a private feed without embedding a maintainer credential. Keep offline install and playback available. Apply updates only when the listener agrees to restart.
+5. [Rehearse recovery](https://git.kof22.com/KofTwentyTwo/Unda22/issues/27) on an isolated channel. Test anonymous public release discovery and verify the signed publisher before updating. Keep offline install and playback available. Apply updates only when the listener agrees to restart.
 
 ## Evidence before closing 1.0
 
@@ -41,4 +41,4 @@ Include the candidate revision, content versions, device details, final asset ha
 - [Workday review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/29) covers eight hours of playback under load, a 24-hour memory trace, graphics isolation and device recovery.
 - [Distribution review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/30) covers both the workstation and an ordinary 8 GB Windows laptop. Exercise clean installation, portable launch, offline playback, upgrade and recovery. Repeat affected checks if the final package changes.
 
-Keep the release private while distribution is undecided. Publishing to the repository and making the repository public are separate decisions.
+The source is public. Keep pre-release rehearsals local. Publish stable Windows downloads only after the signed candidate passes the release review.
