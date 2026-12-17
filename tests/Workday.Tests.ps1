@@ -20,7 +20,7 @@ Describe 'Windows workday report' {
 
          $rows = @(
             $header = 'elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed'
-            if(!$Legacy) { $header += ',sourceHz,changes' }
+            if(!$Legacy) { $header += ',sourceHz,changes,fallbackSeconds' }
             $header.Replace($From, $To)
             for($second = 5; $second -le $Seconds; $second += 5)
             {
@@ -43,7 +43,7 @@ Describe 'Windows workday report' {
                   }
                }
                $row = "$second.0000,$($second * $SourceHz),44100,0,0,$([int]$hold),0,$phase,4.5000"
-               if(!$Legacy) { $row += ",$SourceHz,$changes" }
+               if(!$Legacy) { $row += ",$SourceHz,$changes,0.0000" }
                $row.Replace($From, $To)
             }
          )
@@ -97,10 +97,26 @@ Describe 'Windows workday report' {
       { & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz 96000 } | Should -Throw '*header*'
    }
 
-   It 'reports fallback separately from full-rate drawing' {
-      Write-WorkdayFixture -From ',60,270,' -To ',30,135,'
+   It 'recognizes a measured 30 to 60 FPS recovery without accepting a stall' {
+      $from = ',60,270,4.5000,96000,148,0.0000'
+      $to = ',60,191,4.5033,96000,148,2.6333'
+      Write-WorkdayFixture -From $from -To $to
       $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz 96000
-      $result.FallbackSamples | Should -Be 6
+      $result.FallbackSamples | Should -Be 2
+      $result.FallbackSeconds | Should -Be 5.2666
+      $result.MinFps | Should -BeLessThan 43
+      foreach($bad in $to.Replace('191', '160'), $to.Replace('2.6333', '0.0000'), $to.Replace('2.6333', '5.0000'))
+      {
+         Write-WorkdayFixture -From $from -To $bad
+         { & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz 96000 } | Should -Throw '*graphics sample*'
+      }
+   }
+
+   It 'reports fallback separately from full-rate drawing' {
+      Write-WorkdayFixture -From ',60,270,4.5000,96000,148,0.0000' -To ',30,135,4.5000,96000,148,4.5000'
+      $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz 96000
+      $result.FallbackSamples | Should -Be 2
+      $result.FallbackSeconds | Should -Be 9
       $result.MinFps | Should -Be 30
    }
 
@@ -143,6 +159,9 @@ Describe 'Windows workday report' {
       @{ Fault = 'missing hold'; From = ',0,1,0,off'; To = ',0,0,0,off' }
       @{ Fault = 'queued move'; From = ',0,0,0,off'; To = ',0,0,3,off' }
       @{ Fault = 'slow rendering'; From = ',60,270,'; To = ',60,180,' }
+      @{ Fault = 'fallback while hidden'; From = ',96000,0,0.0000'; To = ',96000,0,1.5000' }
+      @{ Fault = 'missing fallback time'; From = ',96000,148,0.0000'; To = ',96000,148,' }
+      @{ Fault = 'negative fallback time'; From = ',96000,148,0.0000'; To = ',96000,148,-1.0000' }
       @{ Fault = 'brief observation'; From = ',4.5000'; To = ',0.0100' }
       @{ Fault = 'missing underrun count'; From = ',44100,0,0,'; To = ',44100,,0,' }
       @{ Fault = 'fractional underruns'; From = ',44100,0,0,'; To = ',44100,0.1,0,' }

@@ -63,7 +63,7 @@ try
       throw 'Core must cover every handwritten line.'
    }
    dotnet test tests/Unda22.Graphics.Tests -c Release --no-build --filter 'Category!=Hardware' --logger 'trx;LogFileName=warp.trx' --results-directory $run
-   Assert-UndaTestRun -Path "$run/warp.trx" -Minimum 42
+   Assert-UndaTestRun -Path "$run/warp.trx" -Minimum 43
    if($Hardware)
    {
       $env:UNDA22_CAPTURE_DIR = (Resolve-Path $run).Path

@@ -48,10 +48,16 @@ $header = 'elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,t
 $sample = '^[0-9]+\.[0-9]{4},(?:[0-9]+,){4}[01],[013],(?:starting|drawing|spectrum|vu|covered|resumed|off),(?:[0-9]+,){4}[0-9]+\.[0-9]{4}$'
 # Earlier 96 kHz receipts cover the eclipse only. A caller requesting live comparisons must supply the measured rate.
 $legacy = $Seconds -ne 120 -and !$PSBoundParameters.ContainsKey('SourceHz') -and $lines[0] -ceq $header
+$timed = !$legacy -and $lines[0] -ceq "$header,sourceHz,changes,fallbackSeconds"
 if(!$legacy)
 {
    $header += ',sourceHz,changes'
    $sample = $sample.TrimEnd('$') + ",$SourceHz,[0-9]+$"
+   if($timed)
+   {
+      $header += ',fallbackSeconds'
+      $sample = $sample.TrimEnd('$') + ',[0-9]+\.[0-9]{4}$'
+   }
 }
 if($lines[0] -cne $header) { throw 'Invalid workday sample header.' }
 for($line = 1; $line -lt $lines.Count; ++$line)
@@ -63,6 +69,8 @@ $previous = 0.0
 $last = 0L
 $late = 0L
 $mix = [int]$rows[0].mixHz
+$fallbackSamples = 0
+$fallbackSeconds = 0.0
 $phases = $legacy ? @('starting', 'drawing', 'covered', 'resumed', 'off', 'off') : @('starting', 'spectrum', 'vu', 'covered', 'resumed', 'off')
 $measured = 'spectrum', 'vu', 'drawing', 'resumed'
 $perCycle = $legacy -or $Seconds -eq 60 ? 2 : 4
@@ -92,12 +100,28 @@ for($index = 0; $index -lt $rows.Count; ++$index)
          throw "Invalid visual activity sample at $end seconds."
       }
    }
+   # Earlier receipts have only the final target. Never infer a transition from the observed FPS.
+   $fallback = $timed ? [double]$row.fallbackSeconds : 0.0
+   $expectedDraws = $target * $observed
+   if($timed)
+   {
+      if(![double]::IsFinite($fallback) -or $fallback -gt $observed -or ($phase -notin $measured -and $fallback))
+      {
+         throw "Invalid graphics sample at $end seconds."
+      }
+      $expectedDraws = 30 * $fallback + 60 * ($observed - $fallback)
+   }
+   if($phase -in $measured -and ($fallback -gt 0 -or $target -eq 30))
+   {
+      ++$fallbackSamples
+      $fallbackSeconds += $fallback
+   }
    if(![double]::IsFinite($elapsed) -or ![double]::IsFinite($observed) -or
       $elapsed -lt $end -or $elapsed -gt $end + 0.25 -or $observed -lt 4.25 -or $observed -gt 4.75 -or
       $row.phase -cne $phase -or [int]$row.width -ne $width -or [int]$row.height -ne $height -or
       ($width -and $target -notin 30, 60) -or (!$width -and $target) -or
       ($phase -in 'covered', 'off' -and $draws) -or ($phase -eq 'starting' -and $draws -le 0) -or
-      ($phase -in $measured -and [math]::Abs($draws / $observed - $target) -gt $target * 0.1))
+      ($phase -in $measured -and [math]::Abs($draws - $expectedDraws) -gt $expectedDraws * 0.1))
    {
       throw "Invalid graphics sample at $end seconds."
    }
@@ -125,7 +149,8 @@ $rates = $active | ForEach-Object { [int]$_.draws / [double]$_.observed } | Meas
    Samples         = $rows.Count
    Surfaces        = $surfaces.Count
    LiveSwitches    = @($rows.Where({ $_.phase -in 'spectrum', 'vu' })).Count
-   FallbackSamples = @($active.Where({ [int]$_.target -eq 30 })).Count
+   FallbackSamples = $fallbackSamples
+   FallbackSeconds = $timed ? [math]::Round($fallbackSeconds, 4) : $null
    MinFps          = $rates.Minimum
    MaxFps          = $rates.Maximum
    MixHz           = [int]$rows[0].mixHz

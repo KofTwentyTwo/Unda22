@@ -48,7 +48,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
       using(var log = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true })
       using(var player = new PlayerViewModel(seed, 0, _sourceHz))
       {
-         log.WriteLine("elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed,sourceHz,changes");
+         log.WriteLine("elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed,sourceHz,changes,fallbackSeconds");
          await StartAsync(player);
          for(int start = 0; start < seconds; start += 30)
          {
@@ -186,6 +186,72 @@ public sealed class WorkdayTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Reproduce a late render followed by a healthy recovery partway through a spectrum sample.</summary>
+   [Fact]
+   public void RecoveryDuringMeasurement()
+   {
+      var budget = new SceneBudget(false);
+      var draw = TimeSpan.FromMilliseconds(2);
+      budget.Observe(draw, 2);
+      budget.Observe(draw, 3);
+      for(int frame = 0; frame < 41; ++frame)
+      {
+         budget.Observe(draw, 3);
+      }
+      Assert.Equal(30, budget.Rate);
+
+      var sample = new FrameSample(0, budget.Rate);
+      double elapsed = 0;
+      int draws = 0;
+      while(elapsed + 1.0 / budget.Rate < 4.5033)
+      {
+         elapsed += 1.0 / budget.Rate;
+         ++draws;
+         budget.Observe(draw, 3);
+         sample.Observe(elapsed, budget.Rate);
+      }
+      sample.Observe(4.5033, budget.Rate);
+      Assert.Equal(191, draws);
+      Assert.Equal(60, budget.Rate);
+      Assert.InRange(sample.Fallback, 2.63, 2.64);
+      Assert.True(sample.WithinBudget(draws, 4.5033));
+      Assert.False(sample.WithinBudget(draws - 25, 4.5033));
+      Assert.False(new FrameSample(0, 60).WithinBudget(draws, 4.5033));
+   }
+
+
+
+   /// <summary>Integrate the target sampled at each refresh independently of actual frame submissions.</summary>
+   private sealed class FrameSample(double start, int initialRate)
+   {
+      private double _last = start;
+      private int _rate = initialRate;
+
+      internal double Fallback { get; private set; }
+
+
+
+      internal void Observe(double now, int rate)
+      {
+         if(_rate == 30)
+         {
+            Fallback += now - _last;
+         }
+         _last = now;
+         _rate = rate;
+      }
+
+
+
+      internal bool WithinBudget(long draws, double observed)
+      {
+         double expected = 30 * Fallback + 60 * (observed - Fallback);
+         return Math.Abs(draws - expected) <= expected * 0.10;
+      }
+   }
+
+
+
    /// <summary>Allow 500 ms for an in-flight frame to settle. Sample active chains at the player's 25 ms cadence.</summary>
    private async Task ObserveAsync(PlayerViewModel player, StreamWriter log, int second, string phase, SceneFeed? feed = null, int width = 0, int height = 0)
    {
@@ -195,14 +261,16 @@ public sealed class WorkdayTests(ITestOutputHelper output)
       double before = _clock.Elapsed.TotalSeconds;
       long previous = BlueHour.Presentations;
       long submitted = feed?.Draws ?? 0;
-      await PublishUntilAsync(player, feed, observation, second);
+      FrameSample? sample = phase is "spectrum" or "vu" or "resumed" ? new FrameSample(before, feed!.TargetRate) : null;
+      await PublishUntilAsync(player, feed, observation, second, sample);
       int changes = observation.Changes - baseline;
       double elapsed = _clock.Elapsed.TotalSeconds;
       double observed = elapsed - before;
       long draws = BlueHour.Presentations - previous;
       int rate = feed?.TargetRate ?? 0;
+      sample?.Observe(elapsed, rate);
       PlaybackInfo info = player.Snapshot;
-      log.WriteLine(FormattableString.Invariant($"{elapsed:F4},{info.Position},{info.MixRate},{info.Underruns},{info.LateRenders},{info.Held},{(uint)info.Pending},{phase},{width},{height},{rate},{draws},{observed:F4},{info.SourceRate},{changes}"));
+      log.WriteLine(FormattableString.Invariant($"{elapsed:F4},{info.Position},{info.MixRate},{info.Underruns},{info.LateRenders},{info.Held},{(uint)info.Pending},{phase},{width},{height},{rate},{draws},{observed:F4},{info.SourceRate},{changes},{sample?.Fallback ?? 0:F4}"));
       if(phase is "spectrum" or "vu")
       {
          Assert.True(changes >= 2, $"No sustained {phase} activity at {second} seconds.");
@@ -225,13 +293,14 @@ public sealed class WorkdayTests(ITestOutputHelper output)
       else
       {
          Assert.True(rate is 30 or 60);
-         Assert.InRange(draws / observed, rate * 0.90, rate * 1.10);
+         Assert.True(sample!.WithinBudget(draws, observed),
+            $"{phase} at {second}s presented {draws} frames over {observed:F4}s with {sample.Fallback:F4}s at 30 FPS.");
       }
    }
 
 
 
-   private async Task PublishUntilAsync(PlayerViewModel player, SceneFeed? feed, Observation observation, double end)
+   private async Task PublishUntilAsync(PlayerViewModel player, SceneFeed? feed, Observation observation, double end, FrameSample? sample = null)
    {
       while(_clock.Elapsed.TotalSeconds < end)
       {
@@ -247,6 +316,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
          Assert.Equal(0UL, info.Underruns);
          if(feed is not null)
          {
+            sample?.Observe(_clock.Elapsed.TotalSeconds, feed.TargetRate);
             observation.Publish(player, feed);
          }
       }
