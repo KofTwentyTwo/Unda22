@@ -10,3 +10,21 @@ jobs:
     with:
       commands: |
         pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Alpha.ps1
+
+  policy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: kof-windows-amd64
+    timeout-minutes: 10
+    steps:
+      - uses: builtin:checkout
+        with:
+          persist-credentials: false
+      - name: Verify the protected revision with a read-only job identity
+        shell: pwsh
+        env:
+          UNDA_TOKEN: ${{ github.token }}
+        run: |
+          Import-Module ./tools/GiteaRelease.psm1
+          $token = ConvertTo-SecureString $env:UNDA_TOKEN -AsPlainText -Force
+          $env:UNDA_TOKEN = $null
+          Get-UndaReleasePolicy -Token $token -Revision $env:GITHUB_SHA
