@@ -33,6 +33,8 @@
       <Compile Include="../../src/Unda22/MainWindow.Layout.cs" Link="MainWindow.Layout.cs" />
       <Compile Include="../../src/Unda22/VisualPicker.cs" Link="VisualPicker.cs" />
       <Compile Include="../../src/Unda22/PlayerSceneNames.cs" Link="PlayerSceneNames.cs" />
+      <Content Include="$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_engine.dll;$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_player.dll"
+               Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
       <Using Include="Unda22.Core" />
       <AssemblyMetadata Include="UndaPublishDate" Value="2026-12-17" />
    </ItemGroup>

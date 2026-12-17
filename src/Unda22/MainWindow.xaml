@@ -150,7 +150,7 @@
                      </Button>
                   </Grid>
                   <Grid x:Name="Options" Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,8,0,0">
-                     <Button x:Name="VisualsButton" Padding="6,5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" CornerRadius="16"
+                     <Button x:Name="VisualsButton" IsEnabled="{x:Bind Model.HasEngine}" Padding="6,5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" CornerRadius="16"
                              AutomationProperties.AutomationId="Visuals" AutomationProperties.Name="Visuals"
                              ToolTipService.ToolTip="Choose a visual and where to show it">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
@@ -213,7 +213,7 @@
                            <FontIcon Glyph="{x:Bind Model.VolumeGlyph, Mode=OneWay}" FontSize="18" />
                         </Button>
                         <Slider x:Name="VolumeSlider" Grid.Column="1" TabIndex="2" Value="{x:Bind Model.Volume, Mode=TwoWay}" Minimum="0" Maximum="100"
-                                SmallChange="1" LargeChange="5" StepFrequency="1" VerticalAlignment="Center"
+                                IsEnabled="{x:Bind Model.HasEngine}" SmallChange="1" LargeChange="5" StepFrequency="1" VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="Volume" AutomationProperties.Name="Volume" ToolTipService.ToolTip="Volume" />
                         <Grid x:Name="Readout" Grid.Column="2" MinWidth="36" VerticalAlignment="Center">
                            <TextBlock Text="100%" FontSize="13" Style="{StaticResource MeasureLabel}" />

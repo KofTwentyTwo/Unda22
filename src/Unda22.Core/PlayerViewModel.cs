@@ -95,7 +95,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
    /// <summary>Silence output immediately without pausing or disturbing the master.</summary>
-   [RelayCommand]
+   [RelayCommand(CanExecute = nameof(HasEngine))]
    private void ToggleMute()
    {
       if(Volume > 0)
@@ -147,9 +147,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Keep controls available after device loss, but only when the native player loaded.</summary>
+   public bool HasEngine => _output is not null;
+
+
+
    /// <summary>Describe the shared-mode mix only after Windows reports it.</summary>
    [ObservableProperty]
-   public partial string Quality { get; private set; } = "48 kHz  ·  32-bit float stereo";
+   public partial string Quality { get; private set; } = "Audio engine unavailable";
 
 
 
@@ -299,7 +304,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
    /// <summary>One outstanding Move takes precedence over either state of Stay.</summary>
-   private bool CanDirect() => _output is not null && Snapshot.Pending != PhraseRequest.Move;
+   private bool CanDirect() => HasEngine && Snapshot.Pending != PhraseRequest.Move;
 
 
 
@@ -339,6 +344,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       MediaKeysEnabled = false;
       IsPlaying = false;
       ToggleCommand.NotifyCanExecuteChanged();
+      ToggleMuteCommand.NotifyCanExecuteChanged();
       StayCommand.NotifyCanExecuteChanged();
       MoveCommand.NotifyCanExecuteChanged();
    }
@@ -350,13 +356,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
-   /// <summary>Disable transport when the binary could not be opened.</summary>
-   private bool CanToggle() => _output is not null;
-
-
-
    /// <summary>Use one command for keyboard, button and media input.</summary>
-   [RelayCommand(CanExecute = nameof(CanToggle))]
+   [RelayCommand(CanExecute = nameof(HasEngine))]
    private void Toggle()
    {
       if(IsPlaying)

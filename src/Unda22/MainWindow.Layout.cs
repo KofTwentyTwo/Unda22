@@ -14,6 +14,12 @@ public sealed partial class MainWindow
    /// <summary>Reflow when either the available space or the measured text size changes.</summary>
    private void ObserveLayout()
    {
+      if(!Model.HasEngine)
+      {
+         // Let the disabled transport use the same system brushes as the other unavailable actions.
+         Transport.ClearValue(Control.BackgroundProperty);
+         Transport.ClearValue(Control.ForegroundProperty);
+      }
       PlayerRoot.SizeChanged += OnPlayerSizeChanged;
       Deck.SizeChanged += FitVolume;
       Details.SizeChanged += OnDetailsSizeChanged;
@@ -65,7 +71,7 @@ public sealed partial class MainWindow
       Grid.SetRowSpan(Controls, split ? 2 : 1);
       double column = available - left - Surface.ColumnSpacing;
       ArrangeIdentity(split ? titleWidth : column, compact, tight, split);
-      NotesPanel.Visibility = !ShowNotes || height < (stacked ? (width < 490 ? 432 : 400) : 382) ? Visibility.Collapsed : Visibility.Visible;
+      NotesPanel.Visibility = !Model.HasEngine || !ShowNotes || height < (stacked ? (width < 490 ? 432 : 400) : 382) ? Visibility.Collapsed : Visibility.Visible;
       NotesPanel.Margin = new Thickness(0, tight ? 4 : compact ? 8 : 16, 0, 0);
       ArrangeControls(column - titleWidth - Details.ColumnSpacing, compact, tight, split);
       FitArtwork(height);

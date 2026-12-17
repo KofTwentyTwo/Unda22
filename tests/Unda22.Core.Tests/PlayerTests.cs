@@ -24,6 +24,9 @@ public sealed class PlayerTests
       model.MediaRequest(playing: true);
       Assert.Equal(PlaybackState.Lost, model.Snapshot.State);
       Assert.Contains("Check your audio output", model.Status, StringComparison.Ordinal);
+      Assert.True(model.HasEngine);
+      Assert.True(model.ToggleCommand.CanExecute(null));
+      Assert.True(model.ToggleMuteCommand.CanExecute(null));
       Assert.Equal(35, model.Volume);
       Assert.Equal("Release", model.HoldLabel);
       model.ToggleCommand.Execute(null);
@@ -192,6 +195,7 @@ public sealed class PlayerTests
    [InlineData(1)]
    [InlineData(2)]
    [InlineData(3)]
+   [InlineData(4)]
    public void FailedStartup(int failure)
    {
       using var model = new PlayerViewModel(() => throw failure switch
@@ -199,11 +203,16 @@ public sealed class PlayerTests
          0 => new DllNotFoundException(),
          1 => new EntryPointNotFoundException(),
          2 => new NotSupportedException(),
+         3 => new BadImageFormatException(),
          _ => new InvalidOperationException(),
       }, 30);
       Assert.False(model.ToggleCommand.CanExecute(null));
+      Assert.False(model.ToggleMuteCommand.CanExecute(null));
+      Assert.False(model.StayCommand.CanExecute(null));
+      Assert.False(model.MoveCommand.CanExecute(null));
       Assert.False(model.IsPlaying);
-      Assert.Contains("Unda22", model.Status, StringComparison.Ordinal);
+      Assert.Equal("Audio engine unavailable", model.Quality);
+      Assert.Contains(failure == 4 ? "Close and reopen Unda22" : "Reinstall Unda22", model.Status, StringComparison.Ordinal);
       model.Refresh();
       model.Play();
       model.Pause();
@@ -242,6 +251,7 @@ public sealed class PlayerTests
    {
       using var model = new PlayerViewModel(22, double.NaN);
       Assert.Equal(20, model.Volume);
+      Assert.True(model.ToggleMuteCommand.CanExecute(null));
       Assert.Equal("Ready", model.Status);
       Assert.Equal("Play", model.ActionText);
       Assert.Equal("\uE768", model.ActionGlyph);

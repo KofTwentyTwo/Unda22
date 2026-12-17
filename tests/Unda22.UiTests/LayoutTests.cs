@@ -76,6 +76,35 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Start paused, then remove each real native component in an isolated copy and compare the bound controls.</summary>
+   [Fact]
+   [Trait("Category", "Prompt")]
+   public void ShowsAudioRecovery()
+   {
+      string[] ready = ["Ready", "Source 96 kHz  ·  32-bit float stereo", "Visible", "Transport", "Mute", "Volume",
+         "Stay", "Move", "Visuals", "Settings", "Quit"];
+      Assert.Equal(ready, Measure(560, 100, "audio"));
+      foreach(string missing in new[] { "unda22_player.dll", "unda22_engine.dll" })
+      {
+         DirectoryInfo root = Directory.CreateTempSubdirectory("unda22-audio-");
+         try
+         {
+            string copy = LaunchTests.IncompleteCopy(Host(), root, missing);
+            string[] actual = Measure(560, 100, "audio", copy);
+            Assert.Contains("Reinstall Unda22", actual[0], StringComparison.Ordinal);
+            string[] recovery = ["Audio engine unavailable", "Collapsed", "Settings", "Quit"];
+            Assert.Equal(recovery, actual[1..]);
+            Assert.Equal(actual, Measure(320, 100, "audio", copy));
+         }
+         finally
+         {
+            root.Delete(recursive: true);
+         }
+      }
+   }
+
+
+
    private static void Run(int width, int percent, string scenario)
    {
       string[] expected = ["Mode", "Move", "Mute", "Performance", "Quality", "Quit", "Settings", "Status", "Stay",

@@ -556,7 +556,13 @@ public sealed class LaunchTests(ITestOutputHelper output)
       await RunPlayer("unda22_player.dll", (_, window) =>
       {
          Assert.Contains("Reinstall Unda22", Find(window, "Status").Name, StringComparison.Ordinal);
-         Assert.False(Find(window, "Transport").IsEnabled);
+         Assert.Equal("Audio engine unavailable", Find(window, "Quality").Name);
+         foreach(string id in new[] { "Transport", "Mute", "Volume", "Stay", "Move", "Visuals" })
+         {
+            Assert.False(Find(window, id).IsEnabled, id);
+         }
+         Assert.True(Find(window, "Settings").IsEnabled);
+         Assert.True(Find(window, "Quit").IsEnabled);
          return Task.CompletedTask;
       });
    }

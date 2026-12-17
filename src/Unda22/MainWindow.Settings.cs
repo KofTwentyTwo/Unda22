@@ -51,7 +51,7 @@ public sealed partial class MainWindow
       Explain(Flow, FlowHelp);
       Explain(Tempo, PulseHelp);
       Explain(KeyLabel, KeyHelp);
-      Explain(QualityLabel, MixHelp);
+      Explain(QualityLabel, Model.HasEngine ? MixHelp : Model.Status);
       Explain(Transport, "Play or pause this set. Pausing keeps your place.");
       Explain(StayButton, "Hold the next eight-bar groove with small variations. Release returns to the longer build.");
       Explain(MoveButton, "Queue a new eight-bar answer at the next available phrase without changing tempo.");
@@ -59,7 +59,7 @@ public sealed partial class MainWindow
       Explain(NotesPanel, "Now describes the current phrase. Next shows a queued change or the distance to the next phrase.");
       Explain(VisualsButton, "Show Blue Hour, Hi-Fi Spectrum or Stereo VU in the player or full screen. Both meters follow the music before volume control.");
       Explain(SettingsButton, "Personalize the player, read the listening guide or get help.");
-      Explain(QuitButton, "Quit stops the music. Closing the window keeps it playing in the tray.");
+      Explain(QuitButton, Model.HasEngine ? "Quit stops the music. Closing the window keeps it playing in the tray." : "Close Unda22.");
    }
 
 

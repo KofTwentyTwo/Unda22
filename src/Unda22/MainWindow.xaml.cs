@@ -59,8 +59,7 @@ public sealed partial class MainWindow : Window, IDisposable
       QuitButton.Click += OnQuit;
       SetUpShell();
       VisualsButton.Flyout = CreatePicker();
-      VisualsButton.IsEnabled = Model.ToggleCommand.CanExecute(null);
-      if(Model.ToggleCommand.CanExecute(null))
+      if(Model.HasEngine)
       {
          _tray = new PlayerTray(Model, ShowPlayer, Quit);
          AppWindow.Closing += OnClosing;
@@ -81,7 +80,7 @@ public sealed partial class MainWindow : Window, IDisposable
       _timer.Interval = TimeSpan.FromMilliseconds(200);
       _timer.Tick += OnTick;
       _timer.Start();
-      if(VisualsButton.IsEnabled && _settings.Visual is { } style)
+      if(Model.HasEngine && _settings.Visual is { } style)
       {
          ChangeVisual(style, null);
       }

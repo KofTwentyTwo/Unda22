@@ -48,7 +48,7 @@ try
    dotnet restore Unda22.slnx --locked-mode -p:Platform=x64
    dotnet build Unda22.slnx --no-restore -c Release -p:Platform=x64
    dotnet test tests/Unda22.Core.Tests -c Release --no-build --settings coverage.runsettings --collect 'XPlat Code Coverage' --logger 'trx;LogFileName=core.trx' --results-directory $run
-   Assert-UndaTestRun -Path "$run/core.trx" -Minimum 149
+   Assert-UndaTestRun -Path "$run/core.trx" -Minimum 150
    $files = @(Get-ChildItem -LiteralPath $run -Recurse -Filter 'coverage.cobertura.xml')
    # TRX copies the collector attachment into its own result tree. Accept identical bytes only.
    $digests = @($files | Get-FileHash -Algorithm SHA256 | Select-Object -ExpandProperty Hash -Unique)
@@ -103,7 +103,7 @@ try
    {
       $env:UNDA22_CAPTURE_DIR = (Resolve-Path $run).Path
       dotnet test tests/Unda22.UiTests -c Release --no-build --filter 'Category=Prompt|Category=Composition' --logger 'trx;LogFileName=offscreen.trx' --results-directory $run
-      Assert-UndaTestRun -Path "$run/offscreen.trx" -Minimum 23 -Layout -Composition -UpdateDialogs
+      Assert-UndaTestRun -Path "$run/offscreen.trx" -Minimum 24 -Layout -Composition -UpdateDialogs
    }
    if($Desktop)
    {
@@ -115,7 +115,7 @@ try
       if(!$Player) { $Player = 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.exe' }
       $env:K22_UITEST_EXE = (Get-Item -LiteralPath $Player).FullName
       $filter = $Hardware ? 'Category!=Portable' : 'Category!=Portable&Category!=Composition'
-      $minimum = $Hardware ? 27 : 25
+      $minimum = $Hardware ? 28 : 26
       dotnet test tests/Unda22.UiTests -c Release --no-build --filter $filter --logger 'trx;LogFileName=desktop.trx' --results-directory $run
       Assert-UndaTestRun -Path "$run/desktop.trx" -Minimum $minimum -Composition:$Hardware -Player $env:K22_UITEST_EXE -Layout -UpdateDialogs -Live:$Hardware -Pointer:$Pointer
    }

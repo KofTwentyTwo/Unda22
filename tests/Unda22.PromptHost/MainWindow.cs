@@ -27,13 +27,24 @@ public sealed partial class MainWindow : Window, IDisposable
 
    public MainWindow()
    {
-      Model = new PlayerViewModel(() => _sample, 100);
-      Model.Play();
+      if(_args[^1] is "audio")
+      {
+         Model = new PlayerViewModel(seed: 22, volume: 0, sourceRate: 96000);
+      }
+      else
+      {
+         Model = new PlayerViewModel(() => _sample, 100);
+         Model.Play();
+      }
       InitializeComponent();
       Bindings.Update();
       ObserveLayout();
       PlayerRoot.Width = int.Parse(_args[1], System.Globalization.CultureInfo.InvariantCulture);
       PlayerRoot.Height = PlayerRoot.Width switch { < 440 => 340, < 900 => 460, < 1800 => 720, _ => 864 };
+      if(_args[^1] is "audio")
+      {
+         PlayerRoot.RequestedTheme = PlayerRoot.Width < 440 ? ElementTheme.Light : ElementTheme.Dark;
+      }
       AppWindow.ResizeClient(new Windows.Graphics.SizeInt32(1024, 900));
       PlayerRoot.Loaded += Measure;
    }
@@ -63,16 +74,9 @@ public sealed partial class MainWindow : Window, IDisposable
       {
          var bitmap = new RenderTargetBitmap();
          await bitmap.RenderAsync(PlayerRoot);
-         if(_args[^1] is "composition" or "overlay")
+         if(_args[^1] is not "layout")
          {
-            await (_args[^1] is "composition" ? CheckCompositionAsync(report) : CheckOverlayAsync(report));
-            return;
-         }
-         if(_args[^1] is "resize")
-         {
-            await CheckPickerAsync(bitmap);
-            await ResizeAsync(bitmap);
-            File.WriteAllLines(report, CheckLayout());
+            await CheckScenarioAsync(bitmap, report);
             return;
          }
          double scale = int.Parse(_args[2], System.Globalization.CultureInfo.InvariantCulture) / 100.0;
@@ -115,6 +119,37 @@ public sealed partial class MainWindow : Window, IDisposable
       {
          Dispose();
          Close();
+      }
+   }
+
+
+
+   /// <summary>Measure a specific player surface without starting the interactive application.</summary>
+   private async Task CheckScenarioAsync(RenderTargetBitmap bitmap, string report)
+   {
+      switch(_args[^1])
+      {
+         case "composition":
+            await CheckCompositionAsync(report);
+            break;
+         case "overlay":
+            await CheckOverlayAsync(report);
+            break;
+         case "audio":
+            CheckLayout();
+            await CaptureAsync(bitmap, Model.Snapshot.SourceRate == 0 ? "recovery" : "ready");
+            Button mute = Gain.Children.OfType<Button>().Single();
+            Control[] actions = [Transport, mute, VolumeSlider, StayButton, MoveButton, VisualsButton, SettingsButton, QuitButton];
+            File.WriteAllLines(report, [Feedback.Text, QualityLabel.Text, NotesPanel.Visibility.ToString(),
+               .. actions.Where(control => control.IsEnabled).Select(control => AutomationProperties.GetAutomationId(control))]);
+            break;
+         case "resize":
+            await CheckPickerAsync(bitmap);
+            await ResizeAsync(bitmap);
+            File.WriteAllLines(report, CheckLayout());
+            break;
+         default:
+            throw new InvalidOperationException("Unknown layout scenario.");
       }
    }
 
