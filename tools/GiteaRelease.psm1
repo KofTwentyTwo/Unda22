@@ -13,26 +13,42 @@ $script:repository = "$script:origin/api/v1/repos/KofTwentyTwo/Unda22"
 
 <#
 .SYNOPSIS
+Stream to disk and report the HTTP result without buffering a second copy of the installer.
+#>
+function Invoke-ReleaseDownload
+{
+   [CmdletBinding()]
+   [OutputType([int])]
+   param([Parameter(Mandatory)] [hashtable]$Request)
+
+   $status = 0
+   Invoke-RestMethod @Request -StatusCodeVariable status
+   return $status
+}
+
+
+
+<#
+.SYNOPSIS
 Use a fixed Gitea origin for API operations. Never follow an asset URL supplied by a release.
 #>
 function Invoke-ReleaseRequest
 {
    [CmdletBinding()]
    param(
-      [Parameter(Mandatory)] [securestring]$Token,
-      [string]$Route = '',
+      [Parameter(Mandatory, Position = 0, ParameterSetName = 'Authenticated')] [securestring]$Token,
+      [Parameter(Position = 1)] [string]$Route = '',
       [ValidateSet('GET', 'POST', 'PATCH')] [string]$Method = 'GET',
       [hashtable]$Json,
       [IO.FileInfo]$Upload,
       [guid]$Attachment,
       [string]$OutputFile,
-      [switch]$ReleasePage
+      [switch]$ReleasePage,
+      [Parameter(Mandatory, ParameterSetName = 'Public')] [switch]$Anonymous
    )
 
    $options = @{
       Uri                      = "$script:repository$Route"
-      Authentication           = 'Bearer'
-      Token                    = $Token
       Method                   = $Method
       MaximumRedirection       = 0
       MaximumRetryCount        = 0
@@ -40,6 +56,15 @@ function Invoke-ReleaseRequest
       OperationTimeoutSeconds  = 300
       ErrorAction              = 'Stop'
       ProgressAction           = 'SilentlyContinue'
+   }
+   if($PSCmdlet.ParameterSetName -eq 'Authenticated')
+   {
+      $options.Authentication = 'Bearer'
+      $options.Token = $Token
+   }
+   elseif(!$Anonymous -or $Method -ne 'GET' -or $Json -or $Upload -or !($ReleasePage -or $OutputFile))
+   {
+      throw 'Only release pages and attachments may be read anonymously.'
    }
    if($Json)
    {
@@ -52,6 +77,8 @@ function Invoke-ReleaseRequest
       if(!$Attachment -or $Attachment -eq [guid]::Empty) { throw 'Missing release attachment identifier.' }
       $options.Uri = "$script:origin/attachments/$($Attachment.ToString('D'))"
       $options.OutFile = $OutputFile
+      if((Invoke-ReleaseDownload -Request $options) -ne 200) { throw 'Unexpected release attachment response.' }
+      return
    }
    if($ReleasePage)
    {
@@ -62,8 +89,13 @@ function Invoke-ReleaseRequest
       {
          throw 'Missing or invalid release page count.'
       }
+      if($Anonymous -and [Text.Encoding]::UTF8.GetByteCount($response.Content) -gt 1MB)
+      {
+         throw 'Oversized public release page.'
+      }
       $items = ConvertFrom-Json -InputObject $response.Content -NoEnumerate
-      if($items -isnot [array] -or $items.Count -gt 50) { throw 'Invalid release page.' }
+      $limit = $Anonymous ? 20 : 50
+      if($items -isnot [array] -or $items.Count -gt $limit) { throw 'Invalid release page.' }
       return [pscustomobject]@{ Items = $items; Total = [int]$count[0] }
    }
    Invoke-RestMethod @options
@@ -345,6 +377,10 @@ function Get-VerifiedAsset
    $expected = @{}
    $lines = foreach($asset in ($assets + $verified.Files) | Sort-Object Name)
    {
+      if($asset.Length -le 0 -or $asset.Length -gt 512MB)
+      {
+         throw 'The Windows update reader cannot accept this asset size.'
+      }
       $files.Add($asset.Name, $asset)
       $hash = (Get-FileHash -LiteralPath $asset.FullName).Hash
       if($hash -ne $verified.Hashes[$asset.Name]) { throw 'A release file changed after attestation.' }
@@ -353,6 +389,10 @@ function Get-VerifiedAsset
    }
    $path = Join-Path $root 'SHA256SUMS'
    $content = ($lines -join "`n") + "`n"
+   if([Text.Encoding]::ASCII.GetByteCount($content) -gt 4KB)
+   {
+      throw 'The checksum list exceeds the Windows update reader limit.'
+   }
    if(!(Test-Path -LiteralPath $path))
    {
       $stream = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
@@ -379,6 +419,7 @@ function Get-RemoteInventory
    [OutputType([hashtable])]
    param([Parameter(Mandatory)] [hashtable]$Context, [Parameter(Mandatory)] [object]$Release)
 
+   $access = $Release.draft ? @{ Token = $Context.Token } : @{ Anonymous = $true }
    $hashes = @{}
    $ids = [Collections.Generic.HashSet[guid]]::new()
    foreach($asset in $Release.assets)
@@ -392,7 +433,7 @@ function Get-RemoteInventory
       $file = [IO.Path]::GetTempFileName()
       try
       {
-         $null = Invoke-ReleaseRequest -Token $Context.Token -Attachment $asset.uuid -OutputFile $file
+         $null = Invoke-ReleaseRequest @access -Attachment $asset.uuid -OutputFile $file
          $hashes[$name] = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
       }
       finally { Remove-Item -LiteralPath $file -Force }
@@ -404,23 +445,31 @@ function Get-RemoteInventory
 
 <#
 .SYNOPSIS
-Scan both listings to completion. Gitea tag_filter can return prereleases for a stable tag.
+Scan the listener feed or both authenticated listings to completion. Gitea tag_filter also matches longer tags.
 #>
 function Find-ExactRelease
 {
    [CmdletBinding()]
-   param([Parameter(Mandatory)] [hashtable]$Context)
+   param([Parameter(Mandatory)] [hashtable]$Context, [switch]$Anonymous)
 
    $ids = [Collections.Generic.HashSet[long]]::new()
    $match = $null
-   foreach($filter in 'false', 'true')
+   $filters = $Anonymous ? @('false') : @('false', 'true')
+   foreach($filter in $filters)
    {
       $total = $null
       $seen = 0
       for($number = 1; ; ++$number)
       {
-         $route = "/releases?tag_filter=$($Context.Tag)&limit=50&draft=$filter&page=$number"
-         $page = Invoke-ReleaseRequest $Context.Token $route -ReleasePage
+         if($Anonymous)
+         {
+            $page = Invoke-ReleaseRequest -Anonymous -Route "/releases?draft=false&limit=20&page=$number" -ReleasePage
+         }
+         else
+         {
+            $route = "/releases?tag_filter=$($Context.Tag)&limit=50&draft=$filter&page=$number"
+            $page = Invoke-ReleaseRequest $Context.Token $route -ReleasePage
+         }
          $total ??= $page.Total
          $seen += $page.Items.Count
          if($total -ne $page.Total -or $seen -gt $total -or (!$page.Items.Count -and $seen -lt $total))
@@ -431,7 +480,8 @@ function Find-ExactRelease
          {
             if($item.id -isnot [long] -or $item.id -le 0 -or !$ids.Add($item.id) -or
                $item.draft -isnot [bool] -or $item.draft -ne ($filter -ceq 'true') -or
-               $item.tag_name -isnot [string] -or !$item.tag_name.Contains($Context.Tag, [StringComparison]::OrdinalIgnoreCase))
+               $item.tag_name -isnot [string] -or
+               (!$Anonymous -and !$item.tag_name.Contains($Context.Tag, [StringComparison]::OrdinalIgnoreCase)))
             {
                throw 'Invalid or repeated release in filtered response.'
             }
@@ -443,6 +493,41 @@ function Find-ExactRelease
       }
    }
    return $match
+}
+
+
+
+<#
+.SYNOPSIS
+Require listeners to see the same published record and attachment identities as the publisher.
+#>
+function Assert-PublicRelease
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [hashtable]$Context, [Parameter(Mandatory)] [object]$Release)
+
+   $public = Find-ExactRelease -Context $Context -Anonymous
+   if(!$public -or $public.id -ne $Release.id -or $public.name -cne $Release.name -or
+      $public.target_commitish -cne $Release.target_commitish -or $public.prerelease -isnot [bool] -or
+      $public.prerelease -ne $Release.prerelease -or $public.published_at -isnot [datetime] -or
+      $public.published_at.ToUniversalTime() -ne $Release.published_at.ToUniversalTime() -or
+      $public.body.Replace("`r`n", "`n") -cne $Release.body.Replace("`r`n", "`n"))
+   {
+      throw 'The public release is missing or differs from the published record.'
+   }
+
+   $assets = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
+   foreach($asset in $Release.assets) { $assets.Add($asset.name, $asset) }
+   foreach($asset in $public.assets)
+   {
+      $expected = $assets[$asset.name]
+      if(!$expected -or $asset.uuid -cne $expected.uuid -or $asset.size -isnot [long] -or $asset.size -ne $expected.size)
+      {
+         throw 'The public release contains an unexpected or changed attachment.'
+      }
+      $null = $assets.Remove($asset.name)
+   }
+   if($assets.Count) { throw 'The public release is missing attachments.' }
 }
 
 
@@ -473,6 +558,7 @@ function Get-ReleaseState
       {
          throw 'Conflicting release metadata or revision.'
       }
+      if(!$item.draft) { Assert-PublicRelease $Context $item }
       $remote = @{
          Tag        = $item.tag_name
          Revision   = $item.target_commitish

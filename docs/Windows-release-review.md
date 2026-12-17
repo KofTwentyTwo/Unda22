@@ -95,9 +95,13 @@ $inputs = @{
 Publish-UndaRelease @inputs -WhatIf
 ```
 
-The read-only invocation checks Gitea authorization conditions and stops before touching local inventory or writing to Gitea. A trusted invocation without `-WhatIf` verifies the signed package, creates or checks an exact `SHA256SUMS` and identifies the draft by its version, revision, notes and digest. It uploads missing names, downloads each attachment by UUID from the fixed Gitea host, checks the refs and jobs again, and publishes only a complete matching draft. It then re-downloads every published asset. The module never deletes or overwrites a release file.
+The read-only invocation checks Gitea authorization conditions and stops before touching local inventory or writing to Gitea. A trusted invocation without `-WhatIf` verifies the signed package, creates or checks an exact `SHA256SUMS` and identifies the draft by its version, revision, notes and digest. It uploads missing names, downloads each attachment by UUID from the fixed Gitea host, checks the refs and jobs again, and publishes only a complete matching draft. It rejects empty assets, files over 512 MiB and checksum lists over 4 KiB before creating a draft. The module never deletes or overwrites a release file.
 
 Gitea can return partial tag matches. For example, a search for `v1.0.0` can also return `v1.0.0-alpha.0.1`. The publisher checks every page of published and draft results and selects only the exact, case-sensitive tag. A changing total, repeated ID, incorrect draft status or duplicate exact match stops the operation. A published result must have the publication time expected by the Windows update reader.
+
+After publication and on every retry of a published tag, the publisher checks the same anonymous listing the Windows player reads. It compares the release ID, revision, title, notes, channel, publication time and complete attachment inventory with the authenticated record. It downloads every attachment by UUID without credentials or redirects, requires HTTP 200 and checks the bytes against the sealed hashes. The public feed must fit the player's limits of 1,000 releases, 20 entries per page and 1 MiB per page.
+
+A failed public check means the release may already be visible. Stop distribution, check anonymous access and preserve the original evidence. Retry the same run after restoring access. Verification of an existing published release performs no edits or uploads.
 
 If an upload is interrupted, preserve the original staged files and retry the same run. A changed file, unknown name, conflicting release or failed check stops publication. After a published mismatch, halt promotion, preserve evidence and follow the recovery procedure above. The [protocol tests](../tests/Publication.Tests.ps1) intercept the HTTP client and substitute local fixture files for the signed set. The separate [signature checks](../tools/Test-SignedPackage.ps1) require real binaries and a trusted subject.
 

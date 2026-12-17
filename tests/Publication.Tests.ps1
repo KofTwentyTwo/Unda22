@@ -6,7 +6,7 @@ BeforeAll {
    Import-Module (Join-Path $PSScriptRoot '../tools/GiteaRelease.psm1') -Force
 }
 
-Describe 'Private Gitea publishing protocol' {
+Describe 'Gitea publishing protocol' {
    BeforeEach {
       $script:root = 'https://git.kof22.com/api/v1/repos/KofTwentyTwo/Unda22'
       $script:revision = 'c' * 40
@@ -79,6 +79,8 @@ Describe 'Private Gitea publishing protocol' {
          attempts = 0
          related  = @()
          pages    = [Collections.Generic.List[string]]::new()
+         feed     = [Collections.Generic.List[int]]::new()
+         fetched  = [Collections.Generic.List[string]]::new()
       }
       $script:parameters = @{
          Run             = $script:run
@@ -101,7 +103,7 @@ Describe 'Private Gitea publishing protocol' {
       Mock Get-SignedPayload -ModuleName GiteaRelease { $script:files['Setup.exe'] }
       Mock Get-UndaVerifiedAttestation -ModuleName GiteaRelease {
          if($Inputs.WorkflowRun -ne 123 -or $Inputs.Revision -cne $script:revision -or $Inputs.Builder -cne 'fixture' -or
-            $PublicKey -cne 'fixture.pub' -or $KeyHash -cne ('d' * 64) -or $Inputs.Assets[0].Name -cne 'Setup.exe')
+            $PublicKey -cne 'fixture.pub' -or $KeyHash -cne ('d' * 64) -or $Inputs.Assets[0].Name -cne $script:files['Setup.exe'].Name)
          {
             throw 'Missing protected release inputs.'
          }
@@ -116,6 +118,40 @@ Describe 'Private Gitea publishing protocol' {
          $state = $script:fixture
          $prefix = "$script:root/releases?tag_filter=$($state.tag)&limit=50&draft="
          $path = $Uri.ToString()
+         if($path -cmatch '/releases\?draft=false&limit=20&page=([1-9][0-9]*)$')
+         {
+            $number = [int]$Matches[1]
+            if($path -cne "$script:root/releases?draft=false&limit=20&page=$number" -or $Method -ne 'GET' -or
+               $PesterBoundParameters.ContainsKey('Token') -or $PesterBoundParameters.ContainsKey('Authentication') -or
+               $MaximumRedirection -ne 0 -or !$state.release -or $state.release.draft)
+            {
+               throw 'Unexpected anonymous release request.'
+            }
+            $state.feed.Add($number)
+            $public = $state.release | ConvertTo-Json -Depth 10 | ConvertFrom-Json -AsHashtable
+            $all = @(@{ id = 17; tag_name = 'v0.0.4'; draft = $false; published_at = '2026-12-01T03:00:00Z' }, $public)
+            $code = 200
+            switch($state.change)
+            {
+               'hidden release' { $all = @($all[0]) }
+               'different ID' { $public.id = 49 }
+               'different timestamp' { $public.published_at = '2026-12-17T03:00:01Z' }
+               'different revision' { $public.target_commitish = 'b' * 40 }
+               'different channel' { $public.prerelease = !$public.prerelease }
+               'different size' { ++$public.assets[0].size }
+               'reordered assets' { [array]::Reverse($public.assets) }
+               'different release notes' { $public.body = 'different' }
+               'invisible asset' { $public.assets = @($public.assets[0]) }
+               'different UUID' { $public.assets[0].uuid = [guid]::NewGuid().ToString() }
+               'anonymous draft' { $public.draft = $true }
+               'anonymous redirect' { $code = 302 }
+               'anonymous duplicate' { $all += @{ id = 19; tag_name = $state.tag; draft = $false } }
+               'oversized public page' { $public.body = 'x' * 1048577 }
+            }
+            $headers = @{ 'X-Total-Count' = @([string]$all.Count) }
+            $items = if($number -eq 2 -and $state.change -eq 'anonymous lost page') { , @() } else { , @($all[$number - 1]) }
+            return @{ Headers = $headers; StatusCode = $code; Content = ConvertTo-Json -InputObject $items -Depth 10 -Compress }
+         }
          if($Method -ne 'GET' -or $Token -ne $script:token -or $MaximumRedirection -ne 0 -or $Authentication -ne 'Bearer' -or
             !$path.StartsWith($prefix, [StringComparison]::Ordinal) -or
             $path.Substring($prefix.Length) -cnotmatch '^(true|false)&page=([1-9][0-9]*)$')
@@ -143,6 +179,30 @@ Describe 'Private Gitea publishing protocol' {
          }
          return @{ Headers = $headers; StatusCode = $code; Content = ConvertTo-Json -InputObject $items -Depth 10 -Compress }
       }
+      Mock Invoke-ReleaseDownload -ModuleName GiteaRelease {
+         $state = $script:fixture
+         if($Request.Method -ne 'GET' -or $Request.MaximumRedirection -ne 0 -or
+            $Request.Uri -cnotmatch '^https://git\.kof22\.com/attachments/([0-9a-f-]{36})$')
+         {
+            throw 'Unexpected release download.'
+         }
+         $uuid = $Matches[1]
+         if($state.release.draft)
+         {
+            if($Request.Token -ne $script:token -or $Request.Authentication -ne 'Bearer') { throw 'Missing draft credentials.' }
+         }
+         else
+         {
+            if($Request.ContainsKey('Token') -or $Request.ContainsKey('Authentication')) { throw 'Public download used credentials.' }
+            $state.fetched.Add($uuid)
+            if($state.change -eq 'denied download') { throw 'Public download denied.' }
+            if($state.change -eq 'partial download') { return 206 }
+         }
+         $bytes = $state.bytes[$uuid]
+         if($state.corrupt -or (!$state.release.draft -and $state.change -eq 'changed public bytes')) { $bytes = [byte[]](9, 9, 9, 9) }
+         [IO.File]::WriteAllBytes($Request.OutFile, $bytes)
+         return 200
+      }
       Mock Invoke-RestMethod -ModuleName GiteaRelease {
          if($Token -ne $script:token -or $MaximumRedirection -ne 0 -or $Authentication -ne 'Bearer')
          {
@@ -150,13 +210,6 @@ Describe 'Private Gitea publishing protocol' {
          }
          $path = $Uri.ToString()
          $state = $script:fixture
-         if($path -match '^https://git\.kof22\.com/attachments/([0-9a-f-]{36})$')
-         {
-            $bytes = $state.bytes[$Matches[1]]
-            if($state.corrupt) { $bytes = [byte[]](9, 9, 9, 9) }
-            [IO.File]::WriteAllBytes($OutFile, $bytes)
-            return
-         }
          if(!$path.StartsWith($script:root, [StringComparison]::Ordinal)) { throw 'Unexpected API host.' }
          $route = $path.Substring($script:root.Length)
          if($Method -ne 'GET') { $state.writes.Add("$Method $route") }
@@ -276,6 +329,63 @@ Describe 'Private Gitea publishing protocol' {
       Join-Path $run 'SHA256SUMS' | Should -Not -Exist
    }
 
+   It 'rejects <Fault> before sending any release files' -ForEach @(
+      @{ Fault = 'empty payload'; Length = 0; AssetName = 'Setup.exe' }
+      @{ Fault = 'oversized payload'; Length = 512MB + 1; AssetName = 'Setup.exe' }
+      @{ Fault = 'oversized checksum list'; Length = 4; AssetName = 'z' * 4096 }
+   ) {
+      # Keep large inputs virtual. The test still seals a real four-byte file.
+      $files['Setup.exe'] = [pscustomobject]@{ Name = $AssetName; Length = $Length; FullName = $files['Setup.exe'].FullName }
+      { Publish-UndaRelease @parameters } | Should -Throw '*update reader*'
+      $fixture.writes.Count | Should -Be 0
+      Join-Path $run 'SHA256SUMS' | Should -Not -Exist
+   }
+
+   It 'confirms the same release on the anonymous listener feed for <Tag>' -ForEach @(
+      @{ Tag = 'v1.0.0' }
+      @{ Tag = 'v1.0.0-alpha.2' }
+   ) {
+      $fixture.tag = $Tag
+      $parameters.Ref = "refs/tags/$Tag"
+      (Publish-UndaRelease @parameters).Action | Should -BeExactly 'Complete'
+      $fixture.feed | Should -Be @(1, 2)
+      $fixture.fetched.Count | Should -Be 3
+      $fixture.fetched | Sort-Object | Should -Be ($fixture.release.assets.uuid | Sort-Object)
+      $fixture.change = 'reordered assets'
+      (Publish-UndaRelease @parameters).Action | Should -BeExactly 'Complete'
+      $fixture.fetched.Count | Should -Be 6
+      $fixture.writes.Count | Should -Be 5
+   }
+
+   It 'leaves a published release alone when listeners encounter <Fault>' -ForEach @(
+      @{ Fault = 'hidden release'; Message = '*public release*' }
+      @{ Fault = 'different ID'; Message = '*public release*' }
+      @{ Fault = 'different timestamp'; Message = '*public release*' }
+      @{ Fault = 'different revision'; Message = '*public release*' }
+      @{ Fault = 'different channel'; Message = '*public release*' }
+      @{ Fault = 'different size'; Message = '*public release*' }
+      @{ Fault = 'partial download'; Message = '*attachment response*' }
+      @{ Fault = 'different release notes'; Message = '*public release*' }
+      @{ Fault = 'invisible asset'; Message = '*public release*' }
+      @{ Fault = 'different UUID'; Message = '*public release*' }
+      @{ Fault = 'anonymous draft'; Message = '*filtered response*' }
+      @{ Fault = 'anonymous redirect'; Message = '*page count*' }
+      @{ Fault = 'anonymous lost page'; Message = '*incomplete*' }
+      @{ Fault = 'anonymous duplicate'; Message = '*ambiguous*' }
+      @{ Fault = 'oversized public page'; Message = '*release page*' }
+      @{ Fault = 'denied download'; Message = '*public download denied*' }
+      @{ Fault = 'changed public bytes'; Message = '*changed release asset*' }
+   ) {
+      $fixture.change = $Fault
+      { Publish-UndaRelease @parameters } | Should -Throw $Message
+      $fixture.release.draft | Should -BeFalse
+      { Publish-UndaRelease @parameters } | Should -Throw $Message
+      $fixture.writes.Count | Should -Be 5
+      $fixture.change = 'none'
+      (Publish-UndaRelease @parameters).Action | Should -BeExactly 'Complete'
+      $fixture.writes.Count | Should -Be 5
+   }
+
    It 'includes proof bytes in the verified release and the public key in its notes' {
       (Publish-UndaRelease @parameters).Action | Should -BeExactly 'Complete'
       $fixture.release.assets.name | Should -Contain 'proof.sigstore.json'
@@ -291,7 +401,7 @@ Describe 'Private Gitea publishing protocol' {
       $fixture.writes.Count | Should -Be 5
       (Publish-UndaRelease @parameters).Action | Should -BeExactly 'Complete'
       $fixture.writes.Count | Should -Be 5
-      Should -Invoke Invoke-RestMethod -ModuleName GiteaRelease -ParameterFilter { $OutFile } -Times 9 -Exactly
+      Should -Invoke Invoke-ReleaseDownload -ModuleName GiteaRelease -Times 9 -Exactly
    }
 
    It 'leaves partial uploads in draft and resumes missing names only' {
