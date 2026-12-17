@@ -435,6 +435,21 @@ Describe 'Gitea publishing protocol' {
       $fixture.writes | Should -Not -Contain 'PATCH /releases/42'
    }
 
+   It 'resolves tag-shadowed parents only from the complete signed main attempt' {
+      foreach($status in $fixture.statuses)
+      {
+         if($status.context -cin 'checks / gates (push)', 'checks / docs (push)', 'security / security (push)')
+         {
+            $status.status = 'skipped'
+            $status.target_url = ''
+         }
+      }
+      $policy = Get-UndaReleasePolicy -Token $token -Revision $revision
+      $policy.RequiredChecks | Should -Be 12
+      $fixture.runs['jobs-401'].jobs[0].conclusion = 'skipped'
+      { Get-UndaReleasePolicy -Token $token -Revision $revision } | Should -Throw '*unsuccessful*'
+   }
+
    It 'reads the single-element JSON array returned by Invoke-RestMethod without needing a release tag' {
       $fixture.change = 'array'
       $policy = Get-UndaReleasePolicy -Token $token -Revision $revision

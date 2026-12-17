@@ -58,7 +58,7 @@ $server = [PowerShell]::Create()
 try
 {
    $arguments = @{
-      Name = $env:UNDA_PIPE; Run = $Stage.Run; Product = (Get-UndaRelease $Tag); Credential = $SigningKey
+      Name = $env:UNDA_PIPE; Run = $Stage.Run; Product = (Get-UndaRelease $Tag); SigningKey = $SigningKey
       SignTool = $signTool; Client = $client; Metadata = $metadata; Cancellation = $cancel.Token
    }
    $null = $server.AddCommand("$PSScriptRoot/Invoke-SignatureBroker.ps1").AddParameters($arguments)

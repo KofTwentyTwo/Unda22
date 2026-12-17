@@ -162,11 +162,16 @@ function Get-VerifiedPushRun
    {
       throw 'Incomplete release protection checks.'
    }
+   # A tag push writes empty 'skipped' parent statuses over the main parents.
+   # The child URLs still identify both exact runs. Resolve every missing parent
+   # by its job name on that same successful main attempt, never by the tag run.
+   $parents = @('checks / gates (push)', 'checks / docs (push)', 'security / security (push)')
    $verified = @{}
    foreach($name in $Required)
    {
       $status = @($summary.statuses | Where-Object context -CEQ $name)
-      if($status.Count -ne 1 -or $status[0].status -cne 'success' -or $verified.ContainsKey($name))
+      $shadowed = $status.Count -eq 1 -and $name -cin $parents -and $status[0].status -ceq 'skipped' -and !$status[0].target_url
+      if($status.Count -ne 1 -or (!$shadowed -and $status[0].status -cne 'success') -or $verified.ContainsKey($name))
       {
          throw "Required release check failed for $name."
       }
@@ -181,6 +186,11 @@ function Get-VerifiedPushRun
       foreach($context in $workflows[$workflow])
       {
          $name = "$context (push)"
+         if($name -cin $Required -and $verified[$name].status -ceq 'skipped')
+         {
+            $jobs.Add(($context -split ' / ')[1], 0)
+            continue
+         }
          if($name -cnotin $Required -or
             $verified[$name].target_url -cnotmatch '\A/KofTwentyTwo/Unda22/actions/runs/([1-9][0-9]{0,17})/jobs/([1-9][0-9]{0,17})\z')
          {
