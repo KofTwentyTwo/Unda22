@@ -93,7 +93,7 @@ try
    & $collector collect -f cobertura -o "$run/native.xml" ctest --preset windows-x64 -C Debug -R '^(cli|engine|playback)'
    Assert-UndaNativeCoverage -Report "$run/native.xml"
    Invoke-UndaMeasuredSuite -Name core -Project Core.Tests -Filter 'FullyQualifiedName~Unda22.Core.Tests' -Minimum 142
-   Invoke-UndaMeasuredSuite -Name graphics -Project Graphics.Tests -Filter 'Category!=Hardware' -Minimum 38
+   Invoke-UndaMeasuredSuite -Name graphics -Project Graphics.Tests -Filter 'Category!=Hardware' -Minimum 42
    $env:K22_UITEST_EXE = (Get-Item 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.exe').FullName
    $env:UNDA22_PROMPT_HOST = (Get-Item 'tests/Unda22.PromptHost/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.PromptHost.exe').FullName
    $env:UNDA22_POINTER_TEST = '0'

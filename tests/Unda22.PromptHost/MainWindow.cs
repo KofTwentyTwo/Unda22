@@ -188,13 +188,7 @@ public sealed partial class MainWindow : Window
                await bitmap.RenderAsync(PlayerRoot);
                await CaptureAsync(bitmap, $"{w}x{h}-{embedded}");
             }
-            CheckLayout();
-            if(Artwork.Child is SwapChainPanel panel &&
-               (Math.Abs(panel.ActualWidth - Artwork.ActualWidth) > 1 || Math.Abs(panel.ActualHeight - Artwork.ActualHeight) > 1 ||
-               panel.CompositionScaleX <= 0 || panel.CompositionScaleY <= 0))
-            {
-               throw new InvalidOperationException($"At {w}x{h}, the composition panel did not follow the artwork.");
-            }
+            CheckSpacing(w, h, embedded, failures);
             foreach(FrameworkElement item in new FrameworkElement[] { Artwork, Identity, NotesPanel, Controls, QuitButton })
             {
                if(item.Visibility != Visibility.Visible)
@@ -221,6 +215,28 @@ public sealed partial class MainWindow : Window
       if(failures.Count != 0)
       {
          throw new InvalidOperationException(string.Join(Environment.NewLine, failures));
+      }
+   }
+
+
+
+   private void CheckSpacing(int w, int h, bool embedded, List<string> failures)
+   {
+      CheckLayout();
+      double gap = Deck.TransformToVisual(Options).TransformPoint(new Point(0, 0)).Y - Options.ActualHeight;
+      if(gap < 3.5)
+      {
+         failures.Add($"At {w}x{h} embedded {embedded}, only {gap} pixels separate the actions and transport.");
+      }
+      if(embedded && w < 460 && h >= 1200 && Artwork.ActualHeight < Artwork.ActualWidth)
+      {
+         failures.Add($"At {w}x{h}, the tall player still constrains the visual to a short landscape strip.");
+      }
+      if(Artwork.Child is SwapChainPanel panel &&
+         (Math.Abs(panel.ActualWidth - Artwork.ActualWidth) > 1 || Math.Abs(panel.ActualHeight - Artwork.ActualHeight) > 1 ||
+         panel.CompositionScaleX <= 0 || panel.CompositionScaleY <= 0))
+      {
+         throw new InvalidOperationException($"At {w}x{h}, the composition panel did not follow the artwork.");
       }
    }
 

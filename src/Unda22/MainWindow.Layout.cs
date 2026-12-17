@@ -52,7 +52,7 @@ public sealed partial class MainWindow
       Grid.SetColumn(Details, beside ? 1 : 0);
       Grid.SetColumnSpan(Details, beside ? 1 : 2);
       Grid.SetRow(Details, beside ? 0 : 1);
-      Artwork.Margin = new Thickness(0, 0, 0, beside ? 0 : tight ? 6 : 16);
+      Artwork.Margin = new Thickness(0, 0, 0, beside ? 0 : tight ? 4 : 16);
 
       Details.ColumnSpacing = split ? 36 : 0;
       double titleWidth = split ? Math.Floor(available * 0.42) : 0;
@@ -107,8 +107,9 @@ public sealed partial class MainWindow
       Grid.SetColumnSpan(Options, single ? 1 : 2);
       Actions.ColumnSpacing = Options.ColumnSpacing = compact ? 6 : 10;
       Options.Margin = new Thickness(0, single ? 0 : tight ? 4 : 8, 0, 0);
-      Controls.Margin = new Thickness(0, split ? 0 : tight ? 6 : compact ? 10 : 24, 0, 0);
+      Controls.Margin = new Thickness(0, split ? 0 : tight ? 4 : compact ? 10 : 24, 0, 0);
       Divider.Visibility = tight && PlayerRoot.ActualHeight < 380 ? Visibility.Collapsed : Visibility.Visible;
+      Deck.Margin = Divider.Visibility == Visibility.Collapsed ? new Thickness(0, 4, 0, 0) : default;
       OutputGlyph.Visibility = width < 360 ? Visibility.Collapsed : Visibility.Visible;
       FormatLine.ColumnSpacing = width < 360 ? 2 : 9;
       Divider.Margin = tight ? new Thickness(0, 5, 0, 5) : compact ? new Thickness(0, 10, 0, 10) : new Thickness(0, 22, 0, 20);
@@ -137,7 +138,8 @@ public sealed partial class MainWindow
       double remaining = height - PlayerRoot.RowDefinitions[0].Height.Value - Surface.Margin.Top - Surface.Margin.Bottom;
       double width = beside ? Surface.ColumnDefinitions[0].Width.Value : Viewport.Width - Surface.Margin.Left - Surface.Margin.Right;
       double capacity = remaining - (beside ? 0 : Details.ActualHeight + Artwork.Margin.Bottom);
-      Artwork.Height = Math.Max(90, Math.Floor(Math.Min(width * (beside ? 0.82 : 0.62), capacity - 3)));
+      // Allow both VU faces to stack in portrait layouts when the controls leave enough room.
+      Artwork.Height = Math.Max(90, Math.Floor(Math.Min(width * 1.32, capacity - 3)));
    }
 
 

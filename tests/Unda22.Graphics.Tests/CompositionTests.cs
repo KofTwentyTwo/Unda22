@@ -68,6 +68,10 @@ public sealed class CompositionTests
    [Theory]
    [InlineData(292, 90)]
    [InlineData(810, 350)]
+   [InlineData(810, 542)]
+   [InlineData(393, 518)]
+   [InlineData(2000, 843)]
+   [InlineData(3440, 1440)]
    [InlineData(840, 570)]
    [InlineData(400, 740)]
    [InlineData(1720, 720)]
@@ -106,8 +110,8 @@ public sealed class CompositionTests
       Assert.True(faces.Min() > width * height * 0.04 && faces.Min() > faces.Max() * 0.95);
       if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 } folder)
       {
-         File.WriteAllBytes(Path.Combine(folder, FormattableString.Invariant($"vu-panel-{width}.bgra")), vu);
-         File.WriteAllBytes(Path.Combine(folder, FormattableString.Invariant($"spectrum-panel-{width}.bgra")), spectrum);
+         File.WriteAllBytes(Path.Combine(folder, FormattableString.Invariant($"vu-panel-{width}x{height}.bgra")), vu);
+         File.WriteAllBytes(Path.Combine(folder, FormattableString.Invariant($"spectrum-panel-{width}x{height}.bgra")), spectrum);
       }
    }
 
