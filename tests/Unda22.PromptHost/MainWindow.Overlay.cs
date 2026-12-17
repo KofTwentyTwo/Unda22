@@ -55,11 +55,7 @@ public sealed partial class MainWindow
          await Task.Delay(650);
          foreach((int w, int h) in new[] { (560, 470), (340, 360), (913, 992), (1600, 520) })
          {
-            PlayerRoot.Width = w;
-            PlayerRoot.Height = h;
-            AppWindow.ResizeClient(new Windows.Graphics.SizeInt32((int)Math.Ceiling(w * PlayerRoot.XamlRoot.RasterizationScale),
-               (int)Math.Ceiling(h * PlayerRoot.XamlRoot.RasterizationScale)));
-            PlayerRoot.UpdateLayout();
+            ResizeOverlay(w, h);
             await Task.Delay(420);
             await CheckViewAsync(view, about, w, h);
          }
@@ -97,14 +93,21 @@ public sealed partial class MainWindow
 
 
 
+   private void ResizeOverlay(int width, int height)
+   {
+      PlayerRoot.Width = width;
+      PlayerRoot.Height = height;
+      double scale = PlayerRoot.XamlRoot.RasterizationScale;
+      AppWindow.ResizeClient(new Windows.Graphics.SizeInt32((int)Math.Ceiling(width * scale), (int)Math.Ceiling(height * scale)));
+      PlayerRoot.UpdateLayout();
+   }
+
+
+
    /// <summary>Keep the release identity and dismissal reachable at the compact limit with double text.</summary>
    private async Task CheckEnlargedAsync(BlueHourOverlay view, bool about)
    {
-      PlayerRoot.Width = 340;
-      PlayerRoot.Height = 360;
-      double scale = PlayerRoot.XamlRoot.RasterizationScale;
-      AppWindow.ResizeClient(new Windows.Graphics.SizeInt32((int)Math.Ceiling(340 * scale), (int)Math.Ceiling(360 * scale)));
-      PlayerRoot.UpdateLayout();
+      ResizeOverlay(340, 360);
       await Task.Delay(220);
       foreach(TextBlock text in Descendants(view).OfType<TextBlock>())
       {
@@ -139,7 +142,7 @@ public sealed partial class MainWindow
       }
       if(about)
       {
-         await CheckLinksAsync(view);
+         await CheckLinksAsync(view, "about-large-links");
       }
       else if(Descendants(view).OfType<TextBlock>().Any(item => item.Text is "IN" or "OUT" && item.IsTextTrimmed))
       {
@@ -149,13 +152,13 @@ public sealed partial class MainWindow
 
 
 
-   private async Task CheckLinksAsync(BlueHourOverlay view)
+   private async Task CheckLinksAsync(BlueHourOverlay view, string capture)
    {
       ScrollViewer body = Descendants(view).OfType<ScrollViewer>().Single(item => item.Name is "ConsoleArea");
       body.ChangeView(null, body.ScrollableHeight, null, disableAnimation: true);
       await Task.Delay(180);
       using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
-      await SaveAsync(image, "about-large-links");
+      await SaveAsync(image, capture);
       HyperlinkButton project = Descendants(view).OfType<HyperlinkButton>().Single();
       Button credits = Descendants(view).OfType<Button>().Single(item => item.Flyout is Flyout);
       if(project.NavigateUri?.AbsoluteUri is not "https://git.kof22.com/KofTwentyTwo/Unda22")
@@ -224,6 +227,7 @@ public sealed partial class MainWindow
 
    private async Task CheckMissingRendererAsync()
    {
+      ResizeOverlay(560, 470);
       using var view = new BlueHourOverlay(OverlayBuild, 2000, () => default, () => true, NullActivityLog.Instance)
       {
          Discovery = Task.FromResult(new AudioDiscovery([], [])),
@@ -248,7 +252,7 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("Missing graphics must preserve the About credits and build.");
       }
-      await CheckLinksAsync(about);
+      await CheckLinksAsync(about, "about-no-graphics");
       about.Dispose();
       PlayerRoot.Children.Remove(about);
    }
