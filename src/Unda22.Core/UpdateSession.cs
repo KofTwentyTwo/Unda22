@@ -10,9 +10,9 @@ using Velopack;
 
 namespace Unda22.Core;
 
-/// <summary>One private AppKit check. Only foreground sessions have the callbacks needed to apply an offer.</summary>
+/// <summary>One public AppKit check. Only foreground sessions have the callbacks needed to apply an offer.</summary>
 [SupportedOSPlatform("windows")]
-public sealed class UpdateSession(InstalledUpdates? installed, UpdateFeed feed, string token,
+public sealed class UpdateSession(InstalledUpdates? installed, UpdateFeed feed,
    Func<UpdateOffer, UpdateStep, Task<bool>>? confirm = null, Action<VelopackAsset>? launch = null) : IUpdateService
 {
    private const string Unavailable = "Unda22 couldn’t verify the update.";
@@ -46,7 +46,7 @@ public sealed class UpdateSession(InstalledUpdates? installed, UpdateFeed feed, 
       }
       try
       {
-         UpdateOffer? offer = await installed.FindAsync(feed, token, cancellationToken);
+         UpdateOffer? offer = await installed.FindAsync(feed, cancellationToken);
          cancellationToken.ThrowIfCancellationRequested();
          if(offer is null)
          {
@@ -74,7 +74,7 @@ public sealed class UpdateSession(InstalledUpdates? installed, UpdateFeed feed, 
       }
       try
       {
-         Outcome = await installed.ApplyAsync(feed, token, offer, confirm, launch, cancellationToken, progress);
+         Outcome = await installed.ApplyAsync(feed, offer, confirm, launch, cancellationToken, progress);
          return Outcome switch
          {
             UpdateResult.Restarting => null,

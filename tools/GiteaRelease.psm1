@@ -13,7 +13,7 @@ $script:repository = "$script:origin/api/v1/repos/KofTwentyTwo/Unda22"
 
 <#
 .SYNOPSIS
-Use a fixed private origin for API operations. Never follow an asset URL supplied by a release.
+Use a fixed Gitea origin for API operations. Never follow an asset URL supplied by a release.
 #>
 function Invoke-ReleaseRequest
 {
@@ -188,11 +188,11 @@ function Get-UndaReleasePolicy
 
    $repo = Invoke-ReleaseRequest $Token
    $main = Invoke-ReleaseRequest $Token '/branches/main'
-   if($repo.full_name -cne 'KofTwentyTwo/Unda22' -or $repo.private -ne $true -or $repo.default_branch -cne 'main' -or
+   if($repo.full_name -cne 'KofTwentyTwo/Unda22' -or $repo.private -isnot [bool] -or $repo.private -or $repo.default_branch -cne 'main' -or
       $main.protected -ne $true -or $main.effective_branch_protection_name -cne 'main' -or $main.user_can_push -ne $false -or
       $main.enable_status_check -ne $true -or $main.commit.id -cne $Revision -or $main.commit.verification.verified -ne $true)
    {
-      throw 'Release requires a private repository and a verified signed commit on protected main.'
+      throw 'Release requires a public repository and a verified signed commit on protected main.'
    }
    $response = Invoke-ReleaseRequest $Token '/tag_protections?limit=50'
    $rules = @($response)
@@ -534,7 +534,7 @@ function Invoke-DraftUpload
 
 <#
 .SYNOPSIS
-Publish one verified Windows build to the private repository from a trusted tag workflow.
+Publish one verified Windows build to the public repository from a trusted tag workflow.
 .DESCRIPTION
 Use a release-job-only secure token. Serialize each channel on the Windows publisher.
 A failure after upload requires retrying with the identical staging directory and tag.

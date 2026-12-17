@@ -22,4 +22,4 @@ Only x64 is in scope. Use the AppKit opt-out and duration for an in-window splas
 
 ## Verification
 
-Use [the desktop suite](../../README.md#build-and-test-the-windows-player). Verify the UI-free Core against simulated and real DLLs. The UI suite starts a release process with a disposable AppKit profile, inspects the accessibility tree, resizes the window, checks duplicate launch, changes volume, mutes, closes and confirms the process exit and saved gain. The missing-library test copies the release tree to a private temporary directory and omits the player DLL there. Neither test should start audible playback.
+Use [the desktop suite](../../BUILDING.md#build-and-test-the-windows-player). Verify the UI-free Core against simulated and real DLLs. The UI suite starts a release process with a disposable AppKit profile, inspects the accessibility tree, resizes the window, checks duplicate launch, changes volume, mutes, closes and confirms the process exit and saved gain. The missing-library test copies the release tree to a private temporary directory and omits the player DLL there. Neither test should start audible playback.

@@ -71,7 +71,7 @@ Describe 'Private Gitea publishing protocol' {
          tag      = $script:tag
          bytes    = @{}
          change   = 'none'
-         private  = $true
+         private  = $false
          protect  = $true
          sha      = $script:revision
          corrupt  = $false
@@ -510,7 +510,7 @@ Describe 'Private Gitea publishing protocol' {
       @{ Fault = 'job from another commit'; Modify = { $fixture.runs['jobs-401'].jobs[0].head_sha = 'e' * 40 } }
       @{ Fault = 'skipped security job'; Modify = { $fixture.runs['jobs-402'].jobs[1].conclusion = 'skipped' } }
       @{ Fault = 'no protected tags'; Modify = { $fixture.change = 'tag' } }
-      @{ Fault = 'public repository'; Modify = { $fixture.private = $false } }
+      @{ Fault = 'private repository'; Modify = { $fixture.private = $true } }
       @{ Fault = 'unprotected main'; Modify = { $fixture.protect = $false } }
       @{ Fault = 'different commit'; Modify = { $fixture.sha = 'd' * 40 } }
       @{ Fault = 'missing signing result'; Modify = { $fixture.jobs = @('build', 'verify') } }

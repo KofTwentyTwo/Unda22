@@ -13,7 +13,7 @@ Pass the resulting archive digest to verification independently of the staged fi
 param(
    [Parameter(Mandatory)] [string]$Tag,
    [switch]$Gitea,
-   [datetime]$PublishDate = [datetime]::UtcNow,
+   [DateTimeOffset]$PublishDate = [DateTimeOffset]::UtcNow,
    [string]$SigningModule = (Join-Path $PSScriptRoot '../../standards/tools/WindowsSigning.psm1')
 )
 
@@ -31,7 +31,7 @@ Push-Location (Join-Path $PSScriptRoot '..')
 try
 {
    $version = $release.Version
-   $stamp = $PublishDate.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+   $stamp = $PublishDate.UtcDateTime.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
    $tools = Join-Path $PWD 'out/tools'
    if(!(Test-Path -LiteralPath "$tools/vpk.exe"))
    {
@@ -58,7 +58,7 @@ try
       $file = Get-Item -LiteralPath (Join-Path $publish $name)
       if(!$file.Length) { throw "Empty dependency $name." }
    }
-   Assert-UndaVersion -PublishDirectory $publish -Version $version -Revision $origin.revision
+   Assert-UndaVersion -PublishDirectory $publish -Version $version -Revision $origin.revision -PublishDate $stamp
    $forbidden = @(Get-ChildItem -LiteralPath $publish -File -Recurse | Where-Object {
          $_.Extension -in '.hlsl', '.cpp', '.wav', '.flac', '.mp3', '.gguf', '.onnx' -or
          $_.Name -match 'tests?\.|^ff(mpeg|probe)|^vpk\.|^unda22.*\.html$|^Vortice\.D3DCompiler'

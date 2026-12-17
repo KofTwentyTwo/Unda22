@@ -5,7 +5,6 @@
 
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Velopack;
@@ -13,7 +12,7 @@ using Velopack;
 
 namespace Unda22.Core;
 
-/// <summary>On-demand, read-only access to published Unda22 releases. The caller supplies a listener credential.</summary>
+/// <summary>On-demand, read-only access to published Unda22 releases. Requests carry no credentials or cookies.</summary>
 public sealed class UpdateFeed : IDisposable
 {
    private const string Origin = "https://git.kof22.com";
@@ -46,20 +45,19 @@ public sealed class UpdateFeed : IDisposable
 
 
    /// <summary>Fetch the exact manifest only for the highest newer version of the installed channel.</summary>
-   public async Task<UpdateOffer?> FindAsync(UpdateChannel installed, string token, CancellationToken cancellationToken)
+   public async Task<UpdateOffer?> FindAsync(UpdateChannel installed, CancellationToken cancellationToken)
    {
       ArgumentNullException.ThrowIfNull(installed);
-      ArgumentException.ThrowIfNullOrWhiteSpace(token);
       using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
       timeout.CancelAfter(TimeSpan.FromSeconds(45));
-      JsonElement? newest = await FindLatestAsync(installed, token, timeout.Token);
+      JsonElement? newest = await FindLatestAsync(installed, timeout.Token);
       if(newest is null)
       {
          return null;
       }
 
       var inventory = new UpdateInventory(installed, newest.Value);
-      using HttpResponseMessage response = await GetAsync(Attachment(inventory.ManifestId), token, timeout.Token);
+      using HttpResponseMessage response = await GetAsync(Attachment(inventory.ManifestId), timeout.Token);
       await response.Content.LoadIntoBufferAsync(MaximumManifestBytes, timeout.Token);
       return inventory.Verify(await response.Content.ReadAsByteArrayAsync(timeout.Token));
    }
@@ -67,16 +65,16 @@ public sealed class UpdateFeed : IDisposable
 
 
    /// <summary>Stage untrusted bytes only. The caller must verify Windows trust and the embedded package separately.</summary>
-   internal async Task<FileStream> StageAsync(UpdateChannel installed, UpdateOffer offer, string token, CancellationToken cancellationToken, IProgress<int>? progress = null)
+   internal async Task<FileStream> StageAsync(UpdateChannel installed, UpdateOffer offer, CancellationToken cancellationToken, IProgress<int>? progress = null)
    {
-      if(await FindAsync(installed, token, cancellationToken) != offer)
+      if(await FindAsync(installed, cancellationToken) != offer)
       {
          throw new InvalidDataException("The offered update changed or was withdrawn.");
       }
 
       using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
       timeout.CancelAfter(TimeSpan.FromMinutes(10));
-      using HttpResponseMessage response = await GetAsync(Attachment(offer.SetupId), token, timeout.Token);
+      using HttpResponseMessage response = await GetAsync(Attachment(offer.SetupId), timeout.Token);
       await using Stream source = await response.Content.ReadAsStreamAsync(timeout.Token);
       FileStream output = TemporaryFile();
       try
@@ -144,7 +142,7 @@ public sealed class UpdateFeed : IDisposable
 
 
 
-   private async Task<JsonElement?> FindLatestAsync(UpdateChannel installed, string token, CancellationToken cancellationToken)
+   private async Task<JsonElement?> FindLatestAsync(UpdateChannel installed, CancellationToken cancellationToken)
    {
       var seen = new HashSet<long>();
       var versions = new HashSet<string>(StringComparer.Ordinal);
@@ -154,7 +152,7 @@ public sealed class UpdateFeed : IDisposable
       for(int page = 1; ; page++)
       {
          string path = FormattableString.Invariant($"/api/v1/repos/KofTwentyTwo/Unda22/releases?draft=false&limit={PageLimit}&page={page}");
-         using HttpResponseMessage response = await GetAsync(path, token, cancellationToken);
+         using HttpResponseMessage response = await GetAsync(path, cancellationToken);
          int count = ReadCount(response);
          total ??= count;
          await response.Content.LoadIntoBufferAsync(MaximumPageBytes, cancellationToken);
@@ -225,10 +223,9 @@ public sealed class UpdateFeed : IDisposable
 
 
 
-   private async Task<HttpResponseMessage> GetAsync(string path, string token, CancellationToken cancellationToken)
+   private async Task<HttpResponseMessage> GetAsync(string path, CancellationToken cancellationToken)
    {
       using var request = new HttpRequestMessage(HttpMethod.Get, path);
-      request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
       HttpResponseMessage response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
       if(response.StatusCode == HttpStatusCode.OK)
       {
@@ -236,6 +233,6 @@ public sealed class UpdateFeed : IDisposable
       }
 
       response.Dispose();
-      throw new HttpRequestException("The private update feed is unavailable.");
+      throw new HttpRequestException("The update feed is unavailable.");
    }
 }

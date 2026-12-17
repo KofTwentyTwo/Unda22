@@ -45,43 +45,22 @@ public sealed partial class PromptApp : Application
 
 
 
-   /// <summary>Set the inert value on the owning dispatcher after the test verifies the empty, protected field.</summary>
-   private static async Task SupplyFixtureAsync(Grid root)
-   {
-      using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\Unda22.PromptHost.{Environment.ProcessId}");
-      if(!await Task.Run(() => signal.WaitOne(TimeSpan.FromSeconds(15))))
-      {
-         return;
-      }
-      PasswordBox input = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot)
-         .SelectMany(popup => MainWindow.Descendants(popup.Child)).OfType<PasswordBox>().Single();
-      input.Password = "local-fixture";
-   }
-
-
-
    private async void Show(object sender, RoutedEventArgs args)
    {
       var root = (Grid)sender;
       root.Loaded -= Show;
-      if(_scenario is not ("cancel" or "forget" or "saved"))
+      if(_scenario is "enable" or "disable" or "cancelOptions")
       {
-         _ = SupplyFixtureAsync(root);
-      }
-      if(_scenario is "save" or "forget")
-      {
-         PasswordBox input = UpdatePrompt.TokenInput();
-         ContentDialog dialog = UpdatePrompt.Options(root, input, _scenario is "forget");
+         ContentDialog dialog = UpdatePrompt.Options(root, _scenario is "disable");
          ContentDialogResult choice = await dialog.ShowAsync();
-         bool expected = _scenario is "forget" ? choice == ContentDialogResult.Secondary && input.Password.Length == 0 :
-            choice == ContentDialogResult.Primary && input.Password is "local-fixture";
+         bool expected = choice == (_scenario is "cancelOptions" ? ContentDialogResult.None : ContentDialogResult.Primary);
          Environment.ExitCode = expected ? 0 : 1;
          _window!.Close();
          return;
       }
       using var prompt = new UpdatePrompt(root.XamlRoot);
       _prompt = prompt;
-      bool restart = await prompt.ShowAsync(SimulateAsync, _scenario is "saved" ? "local-fixture" : null);
+      bool restart = await prompt.ShowAsync(SimulateAsync);
       _prompt = null;
       Environment.ExitCode = string.Equals(_scenario, _outcome, StringComparison.Ordinal) && restart == (_scenario is "restart") ? 0 : 1;
       _window!.Close();
@@ -89,11 +68,11 @@ public sealed partial class PromptApp : Application
 
 
 
-   private async Task<UpdateResult> SimulateAsync(string token, Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken cancellationToken)
+   private async Task<UpdateResult> SimulateAsync(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken cancellationToken)
    {
-      if(token is not "local-fixture")
+      if(_scenario is "cancel")
       {
-         throw new InvalidDataException();
+         await Task.Delay(Timeout.Infinite, cancellationToken);
       }
 
       if(_scenario is "close")
@@ -109,7 +88,7 @@ public sealed partial class PromptApp : Application
          throw new InvalidDataException("Private error local-fixture");
       }
 
-      if(_scenario is "current" or "saved")
+      if(_scenario is "current")
       {
          _outcome = _scenario;
          return UpdateResult.Current;

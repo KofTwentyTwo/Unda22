@@ -92,6 +92,9 @@ public sealed class LaunchTests(ITestOutputHelper output)
       Assert.False(Find(window, "Now").IsOffscreen);
       settings.Invoke();
       FindInPlayer(process, automation, "About").AsMenuItem().Invoke();
+      AutomationElement creator = Find(window, "AboutCreator");
+      Assert.False(creator.IsOffscreen);
+      Assert.Equal("Created by James Maes  ·  KofTwentyTwo", creator.Name);
       AutomationElement build = Find(window, "AboutVersionText");
       Assert.Contains("Version ", build.Name, StringComparison.Ordinal);
       Assert.Contains("Build ", build.Name, StringComparison.Ordinal);

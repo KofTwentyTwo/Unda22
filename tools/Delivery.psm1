@@ -304,7 +304,7 @@ function Assert-UndaTestRun
    if($UpdateDialogs)
    {
       $cases = $report.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Passed']")
-      foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'save', 'forget', 'saved')
+      foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
       {
          $name = 'Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: "' + $scenario + '")'
          if(@($cases.Where({ $_.testName -ceq $name })).Count -ne 1)
@@ -466,7 +466,69 @@ function Get-UndaSymbolPath
 
 <#
 .SYNOPSIS
-Check release versions, revision and reproducible symbol paths in the managed application.
+Read the two assembly attributes used by Splash and About without loading the player.
+#>
+function Get-UndaPlayerStamp
+{
+   [CmdletBinding()]
+   [OutputType([pscustomobject])]
+   param([Parameter(Mandatory)] [string]$Path)
+
+   $stream = [IO.File]::OpenRead((Convert-Path -LiteralPath $Path))
+   try
+   {
+      $reader = [Reflection.PortableExecutable.PEReader]::new($stream)
+      try
+      {
+         $metadata = [Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($reader)
+         $identity = $null
+         $dates = [Collections.Generic.List[string]]::new()
+         foreach($handle in $metadata.GetAssemblyDefinition().GetCustomAttributes())
+         {
+            $attribute = $metadata.GetCustomAttribute($handle)
+            if($attribute.Constructor.Kind -ne 'MemberReference') { continue }
+            $member = $metadata.GetMemberReference([Reflection.Metadata.MemberReferenceHandle]$attribute.Constructor)
+            if($member.Parent.Kind -ne 'TypeReference') { continue }
+            $type = $metadata.GetTypeReference([Reflection.Metadata.TypeReferenceHandle]$member.Parent)
+            if($metadata.GetString($type.Namespace) -cne 'System.Reflection') { continue }
+            $name = $metadata.GetString($type.Name)
+            if($name -cnotin 'AssemblyInformationalVersionAttribute', 'AssemblyMetadataAttribute') { continue }
+
+            # These attributes take only serialized string arguments and no named arguments.
+            $blob = $metadata.GetBlobReader($attribute.Value)
+            if($blob.ReadUInt16() -ne 1) { throw "Invalid $name header." }
+            $value = $blob.ReadSerializedString()
+            if($name -ceq 'AssemblyInformationalVersionAttribute')
+            {
+               if($null -ne $identity) { throw 'Duplicate player informational version.' }
+               $identity = $value
+            }
+            else
+            {
+               $data = $blob.ReadSerializedString()
+               if($value -ceq 'UndaPublishDate') { $dates.Add($data) }
+            }
+            if($blob.ReadUInt16() -ne 0 -or $blob.RemainingBytes) { throw "Invalid $name arguments." }
+         }
+
+         $day = [DateOnly]::MinValue
+         if($dates.Count -ne 1 -or ![DateOnly]::TryParseExact($dates[0], 'yyyy-MM-dd',
+               [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$day))
+         {
+            throw 'Expected a single ISO publish date in Unda22.dll.'
+         }
+         return [pscustomobject]@{ Identity = $identity; PublishDate = $dates[0] }
+      }
+      finally { $reader.Dispose() }
+   }
+   finally { $stream.Dispose() }
+}
+
+
+
+<#
+.SYNOPSIS
+Check the displayed version, revision, publish date and reproducible symbol paths in the managed application.
 #>
 function Assert-UndaVersion
 {
@@ -474,7 +536,9 @@ function Assert-UndaVersion
    param(
       [Parameter(Mandatory)] [string]$PublishDirectory,
       [Parameter(Mandatory)] [string]$Version,
-      [ValidatePattern('\A[0-9a-f]{40}\z')] [string]$Revision
+      [ValidatePattern('\A[0-9a-f]{40}\z')] [string]$Revision,
+      [ValidateNotNullOrEmpty()] [string]$PublishDate,
+      [switch]$PassThru
    )
 
    $manifest = Get-Content -LiteralPath "$PublishDirectory/Unda22.deps.json" -Raw | ConvertFrom-Json -AsHashtable
@@ -497,6 +561,7 @@ function Assert-UndaVersion
       {
          throw "The version of $binary differs from the intended package."
       }
+      if($binary -ceq 'Unda22.dll') { $playerVersion = $identity }
    }
    foreach($project in 'Unda22', 'Unda22.Core', 'Unda22.Graphics')
    {
@@ -508,6 +573,10 @@ function Assert-UndaVersion
          throw "Unexpected symbol path in $project.dll."
       }
    }
+   $stamp = Get-UndaPlayerStamp -Path "$PublishDirectory/Unda22.dll"
+   if($stamp.Identity -cne $playerVersion) { throw 'The player informational version differs from the file version.' }
+   if($PublishDate -and $stamp.PublishDate -cne $PublishDate) { throw 'The player stamp differs from the requested publish date.' }
+   if($PassThru) { return $stamp }
 }
 
 
@@ -682,14 +751,17 @@ function Get-UndaEvidence
    }
    $notes = Get-Content -LiteralPath "$Directory/$stem.md" -Raw
    $build = Get-Content -LiteralPath "$Directory/$stem.build.json" -Raw | ConvertFrom-Json
-   if($notes.TrimEnd() -cne (Get-UndaReleaseNote $Release) -or $build.revision -cne $Revision -or
+   $root = (Get-Item -LiteralPath $Directory).Parent.FullName
+   $stamp = Get-UndaPlayerStamp -Path "$root/app/Unda22.dll"
+   if($stamp.Identity -cne "$($Release.Version)+$Revision" -or $build.publishDate -isnot [string] -or
+      $build.publishDate -cne $stamp.PublishDate -or $notes.TrimEnd() -cne (Get-UndaReleaseNote $Release) -or
+      $build.revision -cne $Revision -or
       $build.release.Id -cne $Release.Id -or $build.release.Version -cne $Release.Version -or
       $build.release.Channel -cne $Release.Channel -or (Split-Path -Leaf $Directory) -cne 'evidence')
    {
-      throw 'Release evidence does not match the requested product, source and version.'
+      throw 'Release evidence does not match the player, source, version or publish date.'
    }
    Import-Module "$PSScriptRoot/PackageInventory.psm1" -Scope Local
-   $root = (Get-Item -LiteralPath $Directory).Parent.FullName
    $payload = @(Get-UndaPayload -Release $Release -Directory "$root/artifacts")
    Assert-UndaInventory -Run $root -Release $Release -Payload $payload
    foreach($file in $names) { Get-Item -LiteralPath "$Directory/$file" }

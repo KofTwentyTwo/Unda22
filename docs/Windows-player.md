@@ -8,7 +8,7 @@ The Blue Hour eclipse appears on a new installation. **Skip** or **Escape** open
 
 The splash shows the built-in synthesizer, Windows audio and visual renderer. It lists available Windows outputs and inputs by name. Discovery reads device information only. It leaves the current output alone and never opens a microphone. Long lists advance automatically. If a device scan times out, the player still opens.
 
-**Settings → About Unda22** brings back the eclipse. Select **Project** to visit the repository or **Credits and licenses** for the author, license and dependencies. Both screens identify the version, Git build and UTC package publish date. A source build shows **Unpublished**. The eclipse follows the playing set and uses a quiet idle animation when paused. Turning off Windows animations keeps the image still.
+**Settings → About Unda22** brings back the eclipse and credits James Maes of KofTwentyTwo. Select **Project** to visit the repository or **Credits and licenses** for copyright, the license and dependencies. Both screens identify the version, Git build and UTC package publish date. A source build shows **Unpublished**. The eclipse follows the playing set and uses a quiet idle animation when paused. Turning off Windows animations keeps the image still.
 
 **Settings → Activity log** opens a local timeline. Select **Follow** for live events or **Errors only** to isolate failures. It records startup and discovery counts, transport, musical turns, mixer format, level changes, audio interruptions, visual placement, preferences, updates and shutdown. The device list stays on the splash. Review any copied lines before sharing them.
 
@@ -37,9 +37,9 @@ A media key can resume playback on the same output. After sleep or a change of o
 
 Choose either the full Windows Installer package (`.msi`) or Setup for a per-user installation. Both include the runtime and support offline listening. Install one format per channel. For portable use, extract the whole ZIP and open the launcher in its root. All three forms share settings on the same channel. Development and stable builds use separate profiles.
 
-In a signed installation, choose **Check for updates** from Settings or the notification area. Enter your own read-only token for the private Unda22 repository on git.kof22.com. A one-time check leaves the token unsaved.
+In a signed installation, choose **Check for updates** from Settings or the notification area. The player reads the public release list at git.kof22.com without signing you in.
 
-To check once at launch, open **Settings → Automatic update checks**, enter your token and choose **Save and enable**. Windows Credential Manager stores it for this Windows account and release channel. If a newer version is available, look for **Review update** in Settings. You can still listen offline. To replace an expired token, enter a new one and choose **Replace token**. Choose **Turn off and forget** to stop automatic checks and delete the saved token. Do this before uninstalling if you want to remove the credential.
+To check once at launch, open **Settings → Automatic update checks** and choose **Turn on**. If a newer version is available, look for **Review update** in Settings. Select **Turn off** to stop startup checks. You can always listen offline.
 
 Choose **Download** to verify a release while you listen. Choose **Later** to defer it, or **Restart and install** to end the session and apply it.
 
@@ -51,4 +51,4 @@ For a distributed build, verify its checksum and trusted publisher before instal
 
 If a display is unavailable, choose another connected screen. If the scene cannot open, the player returns to audio only and shows a message below the playback status. Try **Visuals** again. If files are missing, reinstall the verified package or extract the complete portable ZIP to a fresh folder.
 
-For help, [open a private issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) with your version, Windows build, output format, display resolution and steps to reproduce. Remove personal information from logs before sharing.
+For help, [open a public issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) with your version, Windows build, output format, display resolution and steps to reproduce. Remove personal information from logs before sharing.

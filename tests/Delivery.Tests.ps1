@@ -118,14 +118,14 @@ Describe 'Version tags' {
 Describe 'Test evidence' {
    It 'requires all consent and cancellation paths exactly once even when the total looks right' {
       $report = Join-Path $TestDrive 'prompts.trx'
-      $cases = foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'save', 'forget', 'saved')
+      $cases = foreach($scenario in 'cancel', 'failure', 'current', 'decline', 'interrupt', 'later', 'restart', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
       {
          '<UnitTestResult testName="Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: &quot;' + $scenario + '&quot;)" outcome="Passed"/>'
       }
       $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='12' executed='12' passed='12'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
       { Assert-UndaTestRun $report 12 -UpdateDialogs } | Should -Not -Throw
-      foreach($missing in 'interrupt', 'close', 'launchFailure', 'save', 'forget', 'saved')
+      foreach($missing in 'interrupt', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
       {
          Set-Content -LiteralPath $report -Value $xml.Replace($missing, 'unrelated')
          { Assert-UndaTestRun $report 12 -UpdateDialogs } | Should -Throw '*update dialog case*'
@@ -410,6 +410,7 @@ Describe 'Test evidence' {
       '{"libraries":{"Unda22/1.0.0":{},"Unda22.Core/1.0.0":{},"Unda22.Graphics/1.0.0":{}}}' |
          Set-Content -LiteralPath "$TestDrive/Unda22.deps.json"
       Mock Get-Item -ModuleName Delivery { @{ VersionInfo = @{ ProductVersion = '1.0.0' } } }
+      Mock Get-UndaPlayerStamp -ModuleName Delivery { @{ Identity = '1.0.0'; PublishDate = '2024-02-29' } }
       Mock Get-UndaSymbolPath -ModuleName Delivery {
          switch([IO.Path]::GetFileName($Path))
          {
@@ -426,6 +427,38 @@ Describe 'Test evidence' {
       {
          { Assert-UndaVersion $TestDrive '1.0.0' } | Should -Throw '*symbol path*Unda22.Core.dll*'
       }
+   }
+
+   It 'checks the displayed package identity with <Case>' -ForEach @(
+      @{ Case = 'leap day'; Dates = @('2024-02-29'); Failure = '' }
+      @{ Case = 'no stamp'; Dates = @(); Failure = '*publish date*' }
+      @{ Case = 'two stamps'; Dates = @('2024-02-29', '2024-03-01'); Failure = '*publish date*' }
+      @{ Case = 'impossible day'; Dates = @('2026-02-29'); Failure = '*publish date*' }
+      @{ Case = 'localized date'; Dates = @('2/29/2024'); Failure = '*publish date*' }
+      @{ Case = 'wrong day'; Dates = @('2024-03-01'); Failure = '*differs from*publish date*' }
+      @{ Case = 'different build'; Dates = @('2024-02-29'); Failure = '*informational version*' }
+   ) {
+      $revision = 'a' * 40
+      $version = $Case -ceq 'different build' ? "1.0.0+$('b' * 40)" : "1.0.0+$revision"
+      $fields = foreach($day in $Dates) { '[assembly: AssemblyMetadata("UndaPublishDate", "' + $day + '")]' }
+      $app = (New-Item -ItemType Directory -Path "$TestDrive/$([guid]::NewGuid().ToString('N'))").FullName
+      Add-Type -OutputAssembly "$app/Unda22.dll" -TypeDefinition @"
+using System.Reflection;
+[assembly: AssemblyInformationalVersion("$version")]
+[assembly: AssemblyMetadata("RepositoryUrl", "UndaPublishDate")]
+$fields
+"@
+      '{"libraries":{"Unda22/1.0.0":{},"Unda22.Core/1.0.0":{},"Unda22.Graphics/1.0.0":{}}}' |
+         Set-Content -LiteralPath "$app/Unda22.deps.json"
+      Mock Get-Item -ModuleName Delivery { @{ VersionInfo = @{ ProductVersion = "1.0.0+$('a' * 40)" } } }
+      Mock Get-UndaSymbolPath -ModuleName Delivery {
+         $name = [IO.Path]::GetFileNameWithoutExtension($Path)
+         $target = $name -ceq 'Unda22' ? 'release_win-x64' : 'release'
+         "/_/build/obj/$name/$target/$name.pdb"
+      }
+      $verify = { Assert-UndaVersion $app '1.0.0' -Revision $revision -PublishDate '2024-02-29' -PassThru }
+      if($Failure) { $verify | Should -Throw $Failure }
+      else { (& $verify).PublishDate | Should -BeExactly '2024-02-29' }
    }
 
    It 'refuses to package an unsigned stable build' {

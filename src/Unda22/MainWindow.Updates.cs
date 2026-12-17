@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: MIT
  */
 
-using KofTwentyTwo.AppKit.Secrets;
 using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -43,7 +42,7 @@ public sealed partial class MainWindow
          if(!_closed && _updates is not null)
          {
             Activity.Info("Updates · Installed application verified. Update controls enabled.");
-            _updatePreferences = new UpdatePreferences(_settings, new CredentialManagerVault(Program.Product.Id), () => _store.Save(_settings));
+            _updatePreferences = new UpdatePreferences(_settings, () => _store.Save(_settings));
             _updatesItem.Visibility = _automaticItem.Visibility = Visibility.Visible;
             _tray?.EnableUpdates(CheckUpdatesAsync);
             await CheckQuietlyAsync(_updatePreferences);
@@ -118,9 +117,9 @@ public sealed partial class MainWindow
       try
       {
          using var feed = new UpdateFeed();
-         async Task<UpdateResult> RunAsync(string token, Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken ct)
+         async Task<UpdateResult> RunAsync(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken ct)
          {
-            var service = new UpdateSession(_updates, feed, token, confirm, LaunchUpdate);
+            var service = new UpdateSession(_updates, feed, confirm, LaunchUpdate);
             if((await service.CheckAsync(ct)).IsUpdateAvailable)
             {
                await service.DownloadAndApplyAsync(new Progress<int>(prompt.ReportDownload), ct);
@@ -130,7 +129,7 @@ public sealed partial class MainWindow
             return outcome;
          }
 
-         if(await prompt.ShowAsync(RunAsync, _updatePreferences.SavedToken()) && !_closed)
+         if(await prompt.ShowAsync(RunAsync) && !_closed)
          {
             Quit();
          }
@@ -148,7 +147,7 @@ public sealed partial class MainWindow
 
 
 
-   /// <summary>Saving credentials is a separate choice from a one-time update check.</summary>
+   /// <summary>Checking once leaves the startup preference unchanged.</summary>
    private async void OnAutomaticUpdates(object sender, RoutedEventArgs args)
    {
       if(_closed || _updatePreferences is null || _updatePrompt is not null || DialogGuard.IsDialogOpen)
@@ -156,20 +155,18 @@ public sealed partial class MainWindow
          return;
       }
 
-      PasswordBox input = UpdatePrompt.TokenInput();
-      _updateOptions = UpdatePrompt.Options(PlayerRoot, input, _updatePreferences.SavedToken() is not null);
+      _updateOptions = UpdatePrompt.Options(PlayerRoot, _settings.CheckForUpdatesOnStartup);
       try
       {
          ContentDialogResult? result = await DialogGuard.ShowAsync(_updateOptions);
-         if(_closed || result is not (ContentDialogResult.Primary or ContentDialogResult.Secondary))
+         if(_closed || result != ContentDialogResult.Primary)
          {
             return;
          }
 
          _startupCheck?.Cancel();
          ShowUpdateNotice(null);
-         bool saved = result == ContentDialogResult.Primary ? _updatePreferences.Enable(input.Password) : _updatePreferences.Forget();
-         input.Password = "";
+         bool saved = _updatePreferences.SetEnabled(!_settings.CheckForUpdatesOnStartup);
          Activity.Info(saved ? "Updates · Saved preferences." : "Updates · Could not save preferences.");
          if(!saved)
          {
@@ -177,7 +174,7 @@ public sealed partial class MainWindow
             {
                XamlRoot = PlayerRoot.XamlRoot,
                Title = "Couldn’t save update preferences",
-               Content = "Automatic checks are off for this session. Check Windows Credential Manager and try again.",
+               Content = "Automatic checks are off for this session. Check your settings folder and try again.",
                CloseButtonText = "Done",
             });
          }
@@ -188,7 +185,6 @@ public sealed partial class MainWindow
       }
       finally
       {
-         input.Password = "";
          _updateOptions = null;
       }
    }

@@ -25,7 +25,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
       using var server = new TestRelease();
       server.Before(Entry(12, "v1.0.1"), Entry(13, "v2.0.0", draft: true), Entry(14, "v1.2.0-beta.1", prerelease: true));
       using var feed = new UpdateFeed(server);
-      UpdateOffer? offer = await feed.FindAsync(Stable, TestRelease.Credential, CancellationToken.None);
+      UpdateOffer? offer = await feed.FindAsync(Stable, CancellationToken.None);
       Assert.NotNull(offer);
       Assert.Equal("1.1.0", offer.Version);
       Assert.Equal(111, offer.Id);
@@ -47,19 +47,19 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
       server.Release["draft"] = draft;
       server.Release["prerelease"] = prerelease;
       using var feed = new UpdateFeed(server);
-      Assert.Null(await feed.FindAsync(Stable, TestRelease.Credential, CancellationToken.None));
+      Assert.Null(await feed.FindAsync(Stable, CancellationToken.None));
       Assert.Equal(1, server.Requests);
    }
 
 
 
-   /// <summary>An absent listener credential never causes an anonymous fallback.</summary>
+   /// <summary>Cancellation before discovery never contacts the public listing.</summary>
    [Fact]
-   public async Task MissingAuthorizationMakesNoRequest()
+   public async Task CancelledDiscoveryMakesNoRequest()
    {
       using var server = new TestRelease();
       using var feed = new UpdateFeed(server);
-      await Assert.ThrowsAsync<ArgumentException>(() => feed.FindAsync(Stable, " ", CancellationToken.None));
+      await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.FindAsync(Stable, new CancellationToken(canceled: true)));
       Assert.Equal(0, server.Requests);
    }
 
@@ -74,7 +74,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
    {
       using var server = new TestRelease { Status = status };
       using var feed = new UpdateFeed(server);
-      await Assert.ThrowsAsync<HttpRequestException>(() => feed.FindAsync(Stable, TestRelease.Credential, CancellationToken.None));
+      await Assert.ThrowsAsync<HttpRequestException>(() => feed.FindAsync(Stable, CancellationToken.None));
       Assert.Equal(1, server.Requests);
    }
 
@@ -99,7 +99,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
       server.Assets.Remove(server.Assets.Single(asset => string.Equals(asset!["name"]!.GetValue<string>(), name, StringComparison.Ordinal)));
       server.Seal();
       using var feed = new UpdateFeed(server);
-      await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, TestRelease.Credential, CancellationToken.None));
+      await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
       Assert.Equal(1, server.Requests);
    }
 
@@ -160,7 +160,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
       }
 
       using var feed = new UpdateFeed(server);
-      await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, TestRelease.Credential, CancellationToken.None));
+      await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
    }
 
 
@@ -171,10 +171,10 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
    {
       using var server = new TestRelease();
       using var feed = new UpdateFeed(server);
-      UpdateOffer? offer = await feed.FindAsync(Stable, TestRelease.Credential, CancellationToken.None);
+      UpdateOffer? offer = await feed.FindAsync(Stable, CancellationToken.None);
       Assert.NotNull(offer);
       string path;
-      await using(FileStream file = await feed.StageAsync(Stable, offer, TestRelease.Credential, CancellationToken.None))
+      await using(FileStream file = await feed.StageAsync(Stable, offer, CancellationToken.None))
       {
          path = file.Name;
          Assert.EndsWith(".part", path, StringComparison.Ordinal);
@@ -206,7 +206,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
    {
       using var server = new TestRelease();
       using var feed = new UpdateFeed(server);
-      UpdateOffer? offer = await feed.FindAsync(Stable, TestRelease.Credential, CancellationToken.None);
+      UpdateOffer? offer = await feed.FindAsync(Stable, CancellationToken.None);
       Assert.NotNull(offer);
       switch(reason)
       {
@@ -238,14 +238,14 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
             break;
          case "interrupt":
             server.Interrupt = true;
-            await Assert.ThrowsAsync<IOException>(() => feed.StageAsync(Stable, offer, TestRelease.Credential, CancellationToken.None));
+            await Assert.ThrowsAsync<IOException>(() => feed.StageAsync(Stable, offer, CancellationToken.None));
             return;
          case "cancel":
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.StageAsync(Stable, offer, TestRelease.Credential, new CancellationToken(canceled: true)));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.StageAsync(Stable, offer, new CancellationToken(canceled: true)));
             return;
       }
 
-      await Assert.ThrowsAsync<InvalidDataException>(() => feed.StageAsync(Stable, offer, TestRelease.Credential, CancellationToken.None));
+      await Assert.ThrowsAsync<InvalidDataException>(() => feed.StageAsync(Stable, offer, CancellationToken.None));
    }
 
 
@@ -272,17 +272,17 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
       }
 
       using var feed = new UpdateFeed(server);
-      await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, TestRelease.Credential, CancellationToken.None));
+      await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
    }
 
 
 
    /// <summary>Constructing a real client cannot trigger a background check.</summary>
    [Fact]
-   public async Task ProductionClientRejectsMissingToken()
+   public async Task ProductionClientRejectsMissingChannel()
    {
       using var client = new UpdateFeed();
-      await Assert.ThrowsAsync<ArgumentException>(() => client.FindAsync(Stable, "", CancellationToken.None));
+      await Assert.ThrowsAsync<ArgumentNullException>(() => client.FindAsync(null!, CancellationToken.None));
    }
 
 
@@ -297,9 +297,9 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
       using var server = new TestRelease();
       server.DevelopmentPackage(run);
       using var feed = new UpdateFeed(server);
-      UpdateOffer? offer = await feed.FindAsync(installed, TestRelease.Credential, CancellationToken.None);
+      UpdateOffer? offer = await feed.FindAsync(installed, CancellationToken.None);
       Assert.NotNull(offer);
-      await using FileStream file = await feed.StageAsync(installed, offer, TestRelease.Credential, CancellationToken.None);
+      await using FileStream file = await feed.StageAsync(installed, offer, CancellationToken.None);
       string digest = Convert.ToHexString(await SHA256.HashDataAsync(file));
       Assert.Equal(offer.SetupHash, digest);
       Assert.Equal(offer.SetupSize, file.Length);
@@ -333,7 +333,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
       {
          using var interrupted = new CancellationTokenSource();
          using var feed = new UpdateFeed(server, staging.FullName);
-         UpdateOffer? offer = await feed.FindAsync(Stable, TestRelease.Credential, interrupted.Token);
+         UpdateOffer? offer = await feed.FindAsync(Stable, interrupted.Token);
          Assert.NotNull(offer);
          bool started = false;
          server.AfterFirstWrite = () =>
@@ -353,17 +353,17 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
 
          if(cancel)
          {
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.StageAsync(Stable, offer, TestRelease.Credential, interrupted.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.StageAsync(Stable, offer, interrupted.Token));
          }
          else
          {
-            await Assert.ThrowsAsync<IOException>(() => feed.StageAsync(Stable, offer, TestRelease.Credential, interrupted.Token));
+            await Assert.ThrowsAsync<IOException>(() => feed.StageAsync(Stable, offer, interrupted.Token));
          }
 
          Assert.True(started);
          Assert.Empty(staging.EnumerateFileSystemInfos());
          server.AfterFirstWrite = null;
-         await using(FileStream complete = await feed.StageAsync(Stable, offer, TestRelease.Credential, CancellationToken.None))
+         await using(FileStream complete = await feed.StageAsync(Stable, offer, CancellationToken.None))
          {
             Assert.Equal(131072, complete.Length);
          }
@@ -391,7 +391,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
          string name = asset["name"]!.GetValue<string>();
          asset["name"] = name.Insert(generator.Next(name.Length + 1), insertions[i / 9]);
          using var feed = new UpdateFeed(server);
-         await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, TestRelease.Credential, CancellationToken.None));
+         await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
          Assert.Equal(1, server.Requests);
       }
    }

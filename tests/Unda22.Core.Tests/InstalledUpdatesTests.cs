@@ -5,7 +5,6 @@
 
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
-using KofTwentyTwo.AppKit.Secrets;
 using KofTwentyTwo.AppKit.Updates;
 using Velopack;
 using Xunit.Abstractions;
@@ -66,8 +65,8 @@ public sealed class InstalledUpdatesTests : IDisposable
 
    private async Task<UpdateResult> Run(InstalledUpdates app, Func<UpdateOffer, UpdateStep, Task<bool>>? consent = null, CancellationToken token = default)
    {
-      UpdateOffer? offer = await app.FindAsync(_feed, TestRelease.Credential, token);
-      return offer is null ? UpdateResult.Current : await app.ApplyAsync(_feed, TestRelease.Credential, offer, consent ?? Accept, _launches.Add, token);
+      UpdateOffer? offer = await app.FindAsync(_feed, token);
+      return offer is null ? UpdateResult.Current : await app.ApplyAsync(_feed, offer, consent ?? Accept, _launches.Add, token);
    }
 
 
@@ -85,15 +84,12 @@ public sealed class InstalledUpdatesTests : IDisposable
    public async Task ChecksAreOptInAndNeverDownloadInTheBackground()
    {
       var settings = new PlayerSettings();
-      var vault = new InMemorySecretVault();
       string path = Path.Combine(_root.FullName, "settings.json");
       var store = new KofTwentyTwo.AppKit.Settings.SettingsStore<PlayerSettings>(path, PlayerJsonContext.Default.PlayerSettings);
-      var access = new UpdatePreferences(settings, vault, () => store.Save(settings));
+      var access = new UpdatePreferences(settings, () => store.Save(settings));
       Assert.Null(await access.CheckAtStartupAsync(Open(), _feed, default));
-      Assert.True(access.Enable(TestRelease.Credential));
+      Assert.True(access.SetEnabled(true));
       Assert.True(store.Load().CheckForUpdatesOnStartup);
-      Assert.DoesNotContain(TestRelease.Credential, File.ReadAllText(path), StringComparison.Ordinal);
-      Assert.Equal(TestRelease.Credential, access.SavedToken());
       Assert.Null(await access.CheckAtStartupAsync(null, _feed, default));
       Assert.Equal(0, _server.Requests);
 
@@ -101,10 +97,8 @@ public sealed class InstalledUpdatesTests : IDisposable
       Assert.Equal(2, _server.Requests);
       _server.Status = System.Net.HttpStatusCode.Unauthorized;
       Assert.Null(await access.CheckAtStartupAsync(Open(), _feed, default));
-      Assert.True(access.Forget());
+      Assert.True(access.SetEnabled(false));
       Assert.False(store.Load().CheckForUpdatesOnStartup);
-      settings.CheckForUpdatesOnStartup = true;
-      Assert.Null(access.SavedToken());
       Assert.Null(await access.CheckAtStartupAsync(Open(), _feed, default));
       Assert.Equal(3, _server.Requests);
       Unchanged();
@@ -115,13 +109,13 @@ public sealed class InstalledUpdatesTests : IDisposable
    [Fact]
    public async Task AppKitReportsUnsupportedAndCurrentWithoutOfferingADownload()
    {
-      var unsupported = new UpdateSession(null, _feed, TestRelease.Credential);
+      var unsupported = new UpdateSession(null, _feed);
       Assert.False(unsupported.IsSupported);
       Assert.Null(unsupported.CurrentVersion);
       Assert.NotNull((await unsupported.CheckAsync()).Error);
       Assert.Equal(0, _server.Requests);
       _server.Release["tag_name"] = "v1.0.0";
-      var current = new UpdateSession(Open(), _feed, TestRelease.Credential);
+      var current = new UpdateSession(Open(), _feed);
       Assert.Equal(UpdateCheckResult.UpToDate, await current.CheckAsync());
       Assert.Equal(UpdateResult.Current, current.Outcome);
       Assert.NotNull(await current.DownloadAndApplyAsync());
@@ -133,10 +127,10 @@ public sealed class InstalledUpdatesTests : IDisposable
    [Fact]
    public async Task OnlyForegroundApprovalCanUseTheLatestOfferOnce()
    {
-      var quiet = new UpdateSession(Open(), _feed, TestRelease.Credential);
+      var quiet = new UpdateSession(Open(), _feed);
       Assert.True((await quiet.CheckAsync()).IsUpdateAvailable);
       Assert.NotNull(await quiet.DownloadAndApplyAsync());
-      var session = new UpdateSession(Open(), _feed, TestRelease.Credential, (_, _) => Task.FromResult(false), _launches.Add);
+      var session = new UpdateSession(Open(), _feed, (_, _) => Task.FromResult(false), _launches.Add);
       Assert.True((await session.CheckAsync()).IsUpdateAvailable);
       Assert.NotNull(await session.DownloadAndApplyAsync());
       Assert.Equal(UpdateResult.Deferred, session.Outcome);
@@ -156,12 +150,12 @@ public sealed class InstalledUpdatesTests : IDisposable
    [Fact]
    public async Task RedactsFailuresAndDoesNotApplyChangedOffers()
    {
-      var session = new UpdateSession(Open(), _feed, TestRelease.Credential, Accept, _launches.Add);
+      var session = new UpdateSession(Open(), _feed, Accept, _launches.Add);
       Assert.True((await session.CheckAsync()).IsUpdateAvailable);
       _server.Release["draft"] = true;
       string? error = await session.DownloadAndApplyAsync();
       Assert.NotNull(error);
-      Assert.DoesNotContain(TestRelease.Credential, error, StringComparison.Ordinal);
+      Assert.Equal("Unda22 couldn’t verify the update.", error);
       Assert.Null(session.Outcome);
       Assert.Equal([UpdateStep.Download], _prompts);
       Unchanged();
@@ -170,47 +164,23 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
    [Fact]
-   public async Task VaultErrorsAndCancellationStayOffline()
+   public async Task PreferenceFailuresAndCancellationStayOffline()
    {
-      var settings = new PlayerSettings { CheckForUpdatesOnStartup = true };
-      var access = new UpdatePreferences(settings, new FailingVault(), () => true);
+      var settings = new PlayerSettings();
+      var access = new UpdatePreferences(settings, () => false);
+      Assert.False(access.SetEnabled(true));
+      Assert.False(settings.CheckForUpdatesOnStartup);
       Assert.Null(await access.CheckAtStartupAsync(Open(), _feed, default));
-      Assert.False(access.Enable(TestRelease.Credential));
-      Assert.False(settings.CheckForUpdatesOnStartup);
-      Assert.False(access.Forget());
-      var vault = new InMemorySecretVault();
-      access = new UpdatePreferences(settings, vault, () => false);
-      Assert.False(access.Enable(" "));
-      Assert.False(access.Enable(TestRelease.Credential));
-      Assert.False(settings.CheckForUpdatesOnStartup);
-      settings.CheckForUpdatesOnStartup = true;
-      Assert.Null(access.SavedToken());
-      access = new UpdatePreferences(settings, vault, () => true);
-      Assert.True(access.Enable(TestRelease.Credential));
+      access = new UpdatePreferences(settings, () => true);
+      Assert.True(access.SetEnabled(true));
       using var cancelled = new CancellationTokenSource();
       cancelled.Cancel();
       Assert.Null(await access.CheckAtStartupAsync(Open(), _feed, cancelled.Token));
-      access = new UpdatePreferences(settings, vault, () => throw new IOException());
-      Assert.False(access.Forget());
-      settings.CheckForUpdatesOnStartup = true;
-      Assert.Null(access.SavedToken());
+      access = new UpdatePreferences(settings, () => throw new IOException());
+      Assert.False(access.SetEnabled(false));
+      Assert.False(settings.CheckForUpdatesOnStartup);
       Assert.Equal(0, _server.Requests);
       Unchanged();
-   }
-
-
-
-   private sealed class FailingVault : ISecretVault
-   {
-      public void Store(string key, string secret) => throw new InvalidOperationException(secret);
-
-
-
-      public string? TryRetrieve(string key) => throw new InvalidOperationException(TestRelease.Credential);
-
-
-
-      public void Delete(string key) => throw new InvalidOperationException(TestRelease.Credential);
    }
 
 
@@ -444,7 +414,7 @@ public sealed class InstalledUpdatesTests : IDisposable
          }
       }
 
-      Task<UpdateResult?> Attempt() => AttemptAsync(new UpdateSession(app, _feed, TestRelease.Credential, Consent, Launch), local);
+      Task<UpdateResult?> Attempt() => AttemptAsync(new UpdateSession(app, _feed, Consent, Launch), local);
 
       Assert.Equal(UpdateResult.LaunchFailed, await Attempt());
       VelopackAsset first = Assert.Single(_launches);

@@ -12,7 +12,7 @@ namespace Unda22;
 /// <summary>One dialog per foreground check. Cancel or closing the player retires any pending request.</summary>
 internal sealed class UpdatePrompt : IDisposable
 {
-   internal delegate Task<UpdateResult> Check(string token, Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken cancellationToken);
+   internal delegate Task<UpdateResult> Check(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken cancellationToken);
 
 
 
@@ -39,104 +39,45 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
-   internal static PasswordBox TokenInput()
+   internal static ContentDialog Options(FrameworkElement root, bool enabled) => new()
    {
-      var password = new PasswordBox
-      {
-         Header = "Read-only Gitea token",
-         PlaceholderText = "For git.kof22.com",
-         PasswordRevealMode = PasswordRevealMode.Hidden,
-         MaxLength = 512,
-      };
-      Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(password, "ListenerToken");
-      return password;
-   }
+      XamlRoot = root.XamlRoot,
+      RequestedTheme = root.ActualTheme,
+      Title = "Automatic update checks",
+      Content = (enabled ? "On. " : "Off. ") +
+         "Check git.kof22.com for updates when Unda22 starts. No account is needed. " +
+         "You decide when to download and restart. Listening works offline.",
+      PrimaryButtonText = enabled ? "Turn off" : "Turn on",
+      CloseButtonText = "Cancel",
+      DefaultButton = ContentDialogButton.Close,
+   };
 
 
 
-   internal static ContentDialog Options(FrameworkElement root, PasswordBox input, bool enabled)
+   /// <summary>Check the public release listing. Download and restart each require a separate decision.</summary>
+   internal async Task<bool> ShowAsync(Check run)
    {
-      var body = new StackPanel { Spacing = 14 };
-      body.Children.Add(new TextBlock
-      {
-         Text = (enabled ? "On. Enter a new token to replace the saved one. " : "Off. ") +
-            "Save your read-only token in Windows Credential Manager to check git.kof22.com when Unda22 starts. " +
-            "You decide when to download and restart. Listening works offline.",
-         TextWrapping = TextWrapping.Wrap,
-      });
-      body.Children.Add(input);
-      var dialog = new ContentDialog
-      {
-         XamlRoot = root.XamlRoot,
-         RequestedTheme = root.ActualTheme,
-         Title = "Automatic update checks",
-         Content = body,
-         PrimaryButtonText = enabled ? "Replace token" : "Save and enable",
-         IsPrimaryButtonEnabled = false,
-         SecondaryButtonText = "Turn off and forget",
-         CloseButtonText = "Cancel",
-         DefaultButton = ContentDialogButton.Close,
-      };
-      void Changed(object sender, RoutedEventArgs args) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(input.Password);
-      input.PasswordChanged += Changed;
-      dialog.Closed += (_, _) => input.PasswordChanged -= Changed;
-      return dialog;
-   }
-
-
-
-   private Task<bool> RequestCredential(PasswordBox password)
-   {
-      var intro = new StackPanel { Spacing = 16 };
-      intro.Children.Add(new TextBlock
-      {
-         Text = "Use a read-only token for this check only. Choose Automatic update checks in Settings to save one for future checks.",
-         TextWrapping = TextWrapping.Wrap,
-      });
-      intro.Children.Add(password);
-      Task<bool> check = AskAsync(intro, "Check");
-      _dialog.IsPrimaryButtonEnabled = false;
-      password.PasswordChanged += EnableCheck;
-      return check;
-   }
-
-
-
-   private void EnableCheck(object sender, RoutedEventArgs args) =>
-      _dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(((PasswordBox)sender).Password);
-
-
-
-   /// <summary>Never display a saved credential. A one-time password stays out of settings and logs.</summary>
-   internal async Task<bool> ShowAsync(Check run, string? savedToken = null)
-   {
-      PasswordBox? password = savedToken is null ? TokenInput() : null;
-      Task<bool>? check = password is null ? null : RequestCredential(password);
-      if(check is null)
-      {
-         Busy("Checking the installed version and private releases…");
-      }
+      Busy("Checking for updates…");
+      var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      _dialog.Opened += (_, _) => opened.TrySetResult();
       Task<ContentDialogResult> visible = _dialog.ShowAsync().AsTask();
+      if(await Task.WhenAny(visible, opened.Task) == visible)
+      {
+         await visible;
+         return false;
+      }
+      if(_lifetime.IsCancellationRequested)
+      {
+         _dialog.Hide();
+         await visible;
+         return false;
+      }
       bool restart = false;
       try
       {
-         if(check is not null)
-         {
-            await Task.WhenAny(visible, check);
-            password!.PasswordChanged -= EnableCheck;
-         }
-         if(!_lifetime.IsCancellationRequested && (check is null || (check.IsCompletedSuccessfully && await check)))
-         {
-            string token = savedToken ?? password!.Password;
-            if(password is not null)
-            {
-               password.Password = "";
-               Busy("Checking the installed version and private releases…");
-            }
-            UpdateResult result = await run(token, ConfirmAsync, _lifetime.Token);
-            restart = result == UpdateResult.Restarting;
-            ShowOutcome(result);
-         }
+         UpdateResult result = await run(ConfirmAsync, _lifetime.Token);
+         restart = result == UpdateResult.Restarting;
+         ShowOutcome(result);
       }
       catch(OperationCanceledException) when(_lifetime.IsCancellationRequested)
       {
@@ -144,14 +85,7 @@ internal sealed class UpdatePrompt : IDisposable
       }
       catch(Exception)
       {
-         Finish("Update unavailable", "Unda22 couldn’t verify the update. Check your read access and connection, or use a signed offline installer. You can keep listening.");
-      }
-      finally
-      {
-         if(password is not null)
-         {
-            password.Password = "";
-         }
+         Finish("Update unavailable", "Unda22 couldn’t verify the update. Check your connection or use a signed offline installer. You can keep listening.");
       }
 
       if(restart && !_lifetime.IsCancellationRequested)
@@ -263,7 +197,11 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
-   internal void Cancel() => _dialog.Hide();
+   internal void Cancel()
+   {
+      _lifetime.Cancel();
+      _dialog.Hide();
+   }
 
 
 

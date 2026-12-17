@@ -177,6 +177,13 @@ public sealed partial class MainWindow
       }
       if(about)
       {
+         TextBlock byline = Descendants(view).OfType<TextBlock>().Single(text => text.Text is "Created by James Maes  ·  KofTwentyTwo");
+         Rect credit = byline.TransformToVisual(view).TransformBounds(new Rect(0, 0, byline.ActualWidth, byline.ActualHeight));
+         if(credit.Width <= 0 || credit.Height <= 0 || credit.Left < 0 || credit.Top < 0 || credit.Right > w + 1 || credit.Bottom > h + 1
+            || byline.IsTextTrimmed || byline.Visibility != Visibility.Visible)
+         {
+            throw new InvalidOperationException($"Author credit not fully visible at {w}x{h}.");
+         }
          Button credits = Descendants(view).OfType<Button>().Single(link => link.Flyout is Flyout);
          var dialog = (Flyout)credits.Flyout;
          if(!Descendants(((ScrollViewer)dialog.Content).Content as StackPanel ?? throw new InvalidOperationException())

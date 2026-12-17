@@ -19,7 +19,6 @@ internal sealed class TestRelease : HttpMessageHandler
    private readonly List<JsonArray> _pages = [];
    private (Guid Id, string Path)? _installer;
 
-   public const string Credential = "listener-test-value";
    public const string Setup = "Unda22-stable-Setup.exe";
 
    public JsonObject Release { get; }
@@ -202,8 +201,8 @@ internal sealed class TestRelease : HttpMessageHandler
       cancellationToken.ThrowIfCancellationRequested();
       Requests++;
       Assert.Equal(HttpMethod.Get, request.Method);
-      Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
-      Assert.Equal(Credential, request.Headers.Authorization?.Parameter);
+      Assert.Null(request.Headers.Authorization);
+      Assert.False(request.Headers.Contains("Cookie"));
       Uri uri = Assert.IsType<Uri>(request.RequestUri);
       Assert.Equal("https://git.kof22.com", uri.GetLeftPart(UriPartial.Authority));
       var response = new HttpResponseMessage(Status);

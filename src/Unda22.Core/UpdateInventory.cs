@@ -11,7 +11,7 @@ using System.Text.Json;
 
 namespace Unda22.Core;
 
-/// <summary>Match the private release layout and digest emitted by Publish-UndaRelease.</summary>
+/// <summary>Match the public release layout and digest emitted by Publish-UndaRelease.</summary>
 internal sealed class UpdateInventory
 {
    private static readonly SearchValues<char> s_hex = SearchValues.Create("0123456789ABCDEFabcdef");

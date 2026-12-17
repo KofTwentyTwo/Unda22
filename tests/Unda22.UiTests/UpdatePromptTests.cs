@@ -27,9 +27,9 @@ public sealed class UpdatePromptTests
    [InlineData("close")]
    [InlineData("launchFailure")]
    [InlineData("restart")]
-   [InlineData("save")]
-   [InlineData("forget")]
-   [InlineData("saved")]
+   [InlineData("enable")]
+   [InlineData("disable")]
+   [InlineData("cancelOptions")]
    public void RequiresEachExplicitDecision(string scenario)
    {
       string exe = Environment.GetEnvironmentVariable("UNDA22_PROMPT_HOST") ?? throw new InvalidOperationException("No dialog host.");
@@ -39,15 +39,22 @@ public sealed class UpdatePromptTests
          using var automation = new UIA3Automation();
          using var app = Application.Attach(host.Id);
          Window window = app.GetMainWindow(automation, TimeSpan.FromSeconds(12)) ?? throw new InvalidOperationException("No dialog window.");
-         if(scenario is "saved")
+         if(scenario is "enable" or "disable" or "cancelOptions")
          {
-            _ = Named(window, "You’re up to date");
+            _ = Named(window, "Automatic update checks");
             Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("ListenerToken")));
-            Respond(window, "current");
+            string choice = scenario switch { "enable" => "Turn on", "disable" => "Turn off", _ => "Cancel" };
+            Named(window, choice).AsButton().Invoke();
+         }
+         else if(scenario is "cancel")
+         {
+            _ = Named(window, "Checking for updates…");
+            Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("ListenerToken")));
+            Named(window, "Cancel").AsButton().Invoke();
          }
          else
          {
-            EnterCredential(window, scenario);
+            Respond(window, scenario);
          }
 
          Assert.True(host.WaitForExit(8000));
@@ -59,39 +66,6 @@ public sealed class UpdatePromptTests
          {
             host.Kill();
             host.WaitForExit(5000);
-         }
-      }
-   }
-
-
-
-   private static void EnterCredential(Window window, string scenario)
-   {
-      AutomationElement input = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId("ListenerToken")), TimeSpan.FromSeconds(5)).Result
-         ?? throw new InvalidOperationException("No protected input.");
-      Assert.True(input.Properties.IsPassword.Value);
-      if(scenario is "forget")
-      {
-         Assert.False(Named(window, "Replace token").AsButton().IsEnabled);
-         Named(window, "Turn off and forget").AsButton().Invoke();
-         return;
-      }
-
-      Button check = Named(window, scenario is "save" ? "Save and enable" : "Check").AsButton();
-      Assert.False(check.IsEnabled);
-      if(scenario is "cancel")
-      {
-         Named(window, "Cancel").AsButton().Invoke();
-      }
-      else
-      {
-         using var signal = EventWaitHandle.OpenExisting($@"Local\Unda22.PromptHost.{window.Properties.ProcessId.Value}");
-         Assert.True(signal.Set());
-         Assert.True(Retry.WhileFalse(() => check.IsEnabled, TimeSpan.FromSeconds(3)).Success);
-         check.Invoke();
-         if(scenario is not "save")
-         {
-            Respond(window, scenario);
          }
       }
    }

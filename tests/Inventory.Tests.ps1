@@ -94,6 +94,7 @@ Describe 'Published native attribution' {
 
 Describe 'Versioned release evidence' {
    BeforeEach {
+      Mock Get-UndaPlayerStamp -ModuleName Delivery { @{ Identity = "1.0.0-rc.1+$('a' * 40)"; PublishDate = '2024-02-29' } }
       $script:release = Get-UndaRelease 'v1.0.0-rc.1'
       $script:revision = 'a' * 40
       $script:root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
@@ -129,7 +130,7 @@ Describe 'Versioned release evidence' {
          dependencies = @(@{ ref = 'app'; dependsOn = @('original') })
       }
       $bill | ConvertTo-Json -Depth 8 | Set-Content "$root/runtime.cdx.json"
-      @{ revision = $revision; release = $release } | ConvertTo-Json | Set-Content "$stem.build.json"
+      @{ revision = $revision; release = $release; publishDate = '2024-02-29' } | ConvertTo-Json | Set-Content "$stem.build.json"
       Set-Content -LiteralPath "$stem.md" -Value (Get-UndaReleaseNote $release)
       foreach($dir in 'portable/current', 'package/lib/app')
       {
@@ -239,6 +240,7 @@ Describe 'Versioned release evidence' {
    It 'rejects <Fault>' -ForEach @(
       @{ Fault = 'wrong component'; Suffix = 'full.cdx.json'; From = 'Unda22.Core'; To = 'Other' }
       @{ Fault = 'wrong inventory version'; Suffix = 'full.cdx.json'; From = '1.0.0-rc.1'; To = '0.9.0' }
+      @{ Fault = 'wrong publish date'; Suffix = 'build.json'; From = '2024-02-29'; To = '2024-03-01' }
       @{ Fault = 'wrong checkout'; Suffix = 'build.json'; From = 'aaaaaaaa'; To = 'bbbbbbbb' }
       @{ Fault = 'wrong identity'; Suffix = 'build.json'; From = 'Unda22.dev'; To = 'Unda22' }
       @{ Fault = 'stale release notes'; Suffix = 'md'; From = '1.0.0-rc.1'; To = '0.1.0' }

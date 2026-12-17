@@ -30,7 +30,7 @@ $root = (Get-Item -LiteralPath $Run).FullName
 $stage = Get-Content -LiteralPath "$root/stage.json" -Raw | ConvertFrom-Json
 $native = Get-UndaNativeRecord -Probe $stage.native
 $publish = Join-Path $root 'app'
-Assert-UndaVersion $publish $release.Version -Revision $origin.revision
+$stamp = Assert-UndaVersion $publish $release.Version -Revision $origin.revision -PassThru
 $output = Join-Path $root 'evidence'
 if(Test-Path -LiteralPath $output) { throw 'Evidence already exists. Use a new staging directory.' }
 if(!$PSCmdlet.ShouldProcess($output, 'Scan release dependencies and collect local evidence')) { return }
@@ -209,6 +209,7 @@ $notices | Set-Content -LiteralPath "$output/THIRD-PARTY-NOTICES.txt" -Encoding 
    release     = $release
    build       = $origin.build
    revision    = $origin.revision
+   publishDate = $stamp.PublishDate
    dirty       = $origin.dirty
    workflowRun = $origin.workflowRun
    content     = $native.content

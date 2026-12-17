@@ -81,6 +81,8 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
    {
       Stage.Text = "ABOUT UNDA22";
       Modules.Text = app.Tagline;
+      Creator.Text = $"Created by {app.Author}  ·  KofTwentyTwo";
+      Creator.Visibility = Visibility.Visible;
       Progress.Visibility = Visibility.Collapsed;
       DismissLabel.Text = "Close";
       AutomationProperties.SetName(DismissButton, "Close About. Escape");
@@ -137,6 +139,7 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       Details.Height = _duration == 0 ? double.NaN : compact ? 44 : h < 570 ? 88 : 110;
       Details.MaxHeight = _duration == 0 ? Math.Clamp(h * 0.29, 78, 140) : 132;
       Modules.FontSize = compact ? 13 : 16;
+      Creator.FontSize = compact ? 12 : 14;
       Rows.Spacing = _duration == 0 ? compact ? 1 : 6 : 3;
       Details.Margin = new Thickness(0, compact ? 4 : 10, 0, 4);
    }

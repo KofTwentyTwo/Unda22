@@ -10,7 +10,7 @@ using Velopack;
 
 namespace Unda22.Core;
 
-/// <summary>Offer a private update only to the signed installed player. Keep all disk and network work off the UI thread.</summary>
+/// <summary>Offer an update only to the signed installed player. Keep all disk and network work off the UI thread.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class InstalledUpdates
 {
@@ -31,7 +31,7 @@ public sealed class InstalledUpdates
 
 
 
-   /// <summary>Cache-only discovery never requires access to a private feed or the network.</summary>
+   /// <summary>Cache-only discovery never requires network access.</summary>
    public static InstalledUpdates? Open(UpdateInstallation local) => Open(local, WindowsPublisher.Verify);
 
 
@@ -65,21 +65,21 @@ public sealed class InstalledUpdates
 
 
 
-   /// <summary>Check the installed publisher before making a private request.</summary>
-   internal Task<UpdateOffer?> FindAsync(UpdateFeed feed, string token, CancellationToken cancellationToken)
+   /// <summary>Check the installed publisher before making an anonymous request.</summary>
+   internal Task<UpdateOffer?> FindAsync(UpdateFeed feed, CancellationToken cancellationToken)
    {
       return Task.Run(async () =>
       {
          using FileStream player = File.OpenRead(_local.Player);
          CheckPublisher(player);
-         return await feed.FindAsync(_channel, token, cancellationToken);
+         return await feed.FindAsync(_channel, cancellationToken);
       }, cancellationToken);
    }
 
 
 
    /// <summary>Resume on the caller's dispatcher for each decision. Staging does not confer permission to install.</summary>
-   internal async Task<UpdateResult> ApplyAsync(UpdateFeed feed, string token, UpdateOffer offer,
+   internal async Task<UpdateResult> ApplyAsync(UpdateFeed feed, UpdateOffer offer,
       Func<UpdateOffer, UpdateStep, Task<bool>> confirm, Action<VelopackAsset> launch, CancellationToken cancellationToken, IProgress<int>? progress = null)
    {
       cancellationToken.ThrowIfCancellationRequested();
@@ -90,7 +90,7 @@ public sealed class InstalledUpdates
 
       await using FileStream package = await Task.Run(async () =>
       {
-         await using FileStream setup = await feed.StageAsync(_channel, offer, token, cancellationToken, progress);
+         await using FileStream setup = await feed.StageAsync(_channel, offer, cancellationToken, progress);
          CheckPublisher(setup);
          FileStream payload = feed.TemporaryFile();
          try
@@ -113,7 +113,7 @@ public sealed class InstalledUpdates
 
       return await Task.Run(async () =>
       {
-         if(await feed.FindAsync(_channel, token, cancellationToken) != offer)
+         if(await feed.FindAsync(_channel, cancellationToken) != offer)
          {
             throw new InvalidDataException("The verified update changed or was withdrawn.");
          }
