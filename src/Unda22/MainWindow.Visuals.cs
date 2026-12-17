@@ -21,10 +21,10 @@ public sealed partial class MainWindow
 
 
    /// <summary>Attach a real swap chain only after the listener chooses this surface.</summary>
-   private void StartEmbedded(bool spectrum)
+   private void StartEmbedded(PlayerScene choice)
    {
       var panel = new SwapChainPanel { IsHitTestVisible = false };
-      _embedded = new PresentationSurface(this, panel, OnEmbeddedFailure, spectrum ? Model : null);
+      _embedded = new PresentationSurface(this, panel, OnEmbeddedFailure, Model, choice);
       _presentations ??= static () => Graphics.BlueHour.Presentations;
       Artwork.Child = panel;
       Artwork.Visibility = Visibility.Visible;

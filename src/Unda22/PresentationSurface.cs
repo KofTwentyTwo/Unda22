@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+using System.Numerics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Unda22.Graphics;
@@ -22,7 +23,9 @@ internal sealed class PresentationSurface : IDisposable
    private readonly SceneFeed _feed = new();
    private readonly bool _reduced = !new UISettings().AnimationsEnabled;
    private readonly nint _window;
-   private readonly PlayerViewModel? _meterSource;
+   private readonly PlayerViewModel _player;
+   private readonly StereoVu? _vu;
+   private Vector2 _needles;
    private readonly SpectrumMeter? _meter;
    private ulong? _meterPosition;
    private SpectrumLevels _levels;
@@ -32,16 +35,20 @@ internal sealed class PresentationSurface : IDisposable
 
 
 
-   internal PresentationSurface(Window owner, SwapChainPanel panel, Action failure, PlayerViewModel? meterSource)
+   internal PresentationSurface(Window owner, SwapChainPanel panel, Action failure, PlayerViewModel player, PlayerScene choice)
    {
       _queue = owner.DispatcherQueue;
       _window = WinRT.Interop.WindowNative.GetWindowHandle(owner);
       _panel = panel;
       _failure = failure;
-      _meterSource = meterSource;
-      if(meterSource is not null)
+      _player = player;
+      if(choice == PlayerScene.Spectrum)
       {
-         _meter = new SpectrumMeter(meterSource.Snapshot.SourceRate, _reduced);
+         _meter = new SpectrumMeter(player.Snapshot.SourceRate, _reduced);
+      }
+      else if(choice == PlayerScene.StereoVu)
+      {
+         _vu = new StereoVu(player.Snapshot.SourceRate, _reduced);
       }
    }
 
@@ -74,12 +81,20 @@ internal sealed class PresentationSurface : IDisposable
          _nextVisibilityCheck = Environment.TickCount64 + 250;
          _feed.Covered = SceneVisibility.Covered(_window, _bounds);
       }
-      if(_meter is not null && _meterPosition != info.Position && !_feed.Covered && _meterSource!.ReadSamples(_meter.Samples))
+      if(_meterPosition != info.Position && !_feed.Covered)
       {
-         _levels = _meter.Analyze(info.Position);
-         _meterPosition = info.Position;
+         if(_meter is not null && _player.ReadSamples(_meter.Samples))
+         {
+            _levels = _meter.Analyze(info.Position);
+            _meterPosition = info.Position;
+         }
+         else if(_vu is not null && _player.ReadSamples(_vu.Samples))
+         {
+            _needles = _vu.Analyze(info.Position);
+            _meterPosition = info.Position;
+         }
       }
-      _feed.Publish(info, _meter is null ? null : _levels);
+      _feed.Publish(info, _meter is null ? null : _levels, _vu is null ? null : _needles);
    }
 
 

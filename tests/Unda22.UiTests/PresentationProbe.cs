@@ -92,7 +92,7 @@ internal sealed partial class PresentationProbe(string profile, ITestOutputHelpe
       Assert.Equal(0, last.Draws);
       Assert.Equal(0, last.Underruns);
       Assert.Equal(0, last.Late);
-      Assert.InRange((last.Frames - first.Frames) / seconds, 45500, 50500);
+      Assert.InRange((last.Frames - first.Frames) / seconds, 91000, 101000);
       output.WriteLine(FormattableString.Invariant($"Audio across failure {seconds:F3} s, {last.Frames - first.Frames} frames, {last.Draws} presents, {last.Underruns} underruns, {last.Late} late renders"));
    }
 
@@ -187,7 +187,7 @@ internal sealed partial class PresentationProbe(string profile, ITestOutputHelpe
          }
          else
          {
-            Assert.InRange((last.Frames - start.Frames) / seconds, 45500, 50500);
+            Assert.InRange((last.Frames - start.Frames) / seconds, 91000, 101000);
          }
          if(string.Equals(state, "visible", StringComparison.Ordinal))
          {

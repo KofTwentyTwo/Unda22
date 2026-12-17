@@ -20,9 +20,9 @@ BeforeAll {
          $info = @(
             if($Live)
             {
-               'Surface off 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 57600 frames, 0 underruns, 0 late renders'
-               'Surface off 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 57600 frames, 0 underruns, 0 late renders'
-               'Audio across failure 4.250 s, 204000 frames, 0 presents, 0 underruns, 0 late renders'
+               'Surface off 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 115200 frames, 0 underruns, 0 late renders'
+               'Surface off 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 115200 frames, 0 underruns, 0 late renders'
+               'Audio across failure 4.250 s, 408000 frames, 0 presents, 0 underruns, 0 late renders'
             }
             'Live region - visuals unavailable'
             "Graphics recovery - $name"
@@ -244,15 +244,15 @@ Describe 'Test evidence' {
       $report = Join-Path $TestDrive 'desktop.trx'
       $head = "<TestRun><ResultSummary outcome='Completed'><Counters total='2' executed='2' passed='2'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>"
       $foot = "</StdOut></Output></UnitTestResult>$(Get-GraphicsFixture -Live)</Results></TestRun>"
-      $phases = 'visible', 'hidden', 'visible', 'covered', 'visible', 'off', 'tray', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'paused', 'off', 'visible', 'paused', 'off'
+      $phases = 'visible', 'hidden', 'visible', 'covered', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'tray', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'paused', 'off', 'visible', 'paused', 'off'
       $rows = foreach($phase in $phases)
       {
          switch($phase)
          {
-            'visible' { 'Surface visible 5120x2160, 3.500 s, 210 presents, 60.00 FPS, target 60, 168000 frames, 0 underruns, 0 late renders' }
+            'visible' { 'Surface visible 5120x2160, 3.500 s, 210 presents, 60.00 FPS, target 60, 336000 frames, 0 underruns, 0 late renders' }
             'paused' { 'Surface paused 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 0 frames, 0 underruns, 0 late renders' }
-            { $_ -in 'hidden', 'covered' } { "Surface $phase 5120x2160, 1.200 s, 0 presents, 0.00 FPS, target 60, 57600 frames, 0 underruns, 0 late renders" }
-            default { "Surface $phase 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 57600 frames, 0 underruns, 0 late renders" }
+            { $_ -in 'hidden', 'covered' } { "Surface $phase 5120x2160, 1.200 s, 0 presents, 0.00 FPS, target 60, 115200 frames, 0 underruns, 0 late renders" }
+            default { "Surface $phase 0x0, 1.200 s, 0 presents, 0.00 FPS, target 0, 115200 frames, 0 underruns, 0 late renders" }
          }
       }
       $lines = $rows -join "`r`n"
@@ -276,7 +276,7 @@ Describe 'Test evidence' {
          $foot.Replace('Live region - visuals unavailable', 'Missing live event'),
          $foot.Replace('Live region - visuals unavailable', "Live region - visuals unavailable`nLive region - visuals unavailable"),
          $foot.Replace('Audio across failure', 'missing interval'),
-         $foot.Replace('204000 frames', '1000 frames'),
+         $foot.Replace('408000 frames', '1000 frames'),
          $foot.Replace('0 presents, 0 underruns', '1 presents, 0 underruns'),
          $foot.Replace('0 underruns, 0 late renders', '1 underruns, 0 late renders'),
          $foot.Replace('Surface off', 'Surface tray'),
@@ -302,7 +302,8 @@ Describe 'Test evidence' {
          $lines.Replace('210 presents, 60.00', '105 presents, 30.00'),
          $lines.Replace('target 60', 'target 59'),
          $lines.Replace('tray 0x0, 1.200 s, 0 presents, 0.00', 'tray 0x0, 1.200 s, 12 presents, 10.00'),
-         $lines.Replace('57600 frames', '0 frames'),
+         $lines.Replace('115200 frames', '0 frames'),
+         $lines.Replace('115200 frames', '57600 frames'),
          $lines.Replace('target 0, 0 frames', 'target 0, 1 frames'),
          $lines.Replace('0 underruns', '1 underruns'),
          $lines.Replace('0 late renders', ''),

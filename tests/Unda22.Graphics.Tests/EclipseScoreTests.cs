@@ -36,16 +36,23 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
       {
          Assert.Equal(0, StartRate(engine, seed, new RenderRate(96000)));
          var meter = new SpectrumMeter(96000, false);
+         var vu = new StereoVu(96000, false);
+         System.Numerics.Vector2 reading = default;
          SpectrumLevels levels = default;
          for(int step = 1; step <= 192; ++step)
          {
             Assert.Equal(0, Render(engine, meter.Samples, (nuint)meter.Samples.Length, 8192));
             levels = meter.Analyze((ulong)step * 8192);
+            meter.Samples[^vu.Samples.Length..].CopyTo(vu.Samples);
+            reading = vu.Analyze((ulong)step * 8192);
          }
          Assert.True(Enumerable.Range(0, 24).Count(band => meter.Level(band) > 0.05f) >= 8);
          var frame = new SceneFrame(Width, Height, 0, 0, 0, 0, 0, 0, 0) { Meter = System.Numerics.Vector3.UnitX, Bands = levels };
          byte[] image = BlueHour.Capture(frame, DriverType.Hardware);
          Save(folder, "meter", image);
+         Assert.True(reading.X > 0.05f && reading.Y > 0.05f);
+         SceneFrame dials = frame with { Meter = new System.Numerics.Vector3(2, reading.X, reading.Y), Bands = default };
+         Save(folder, "stereo-vu", BlueHour.Capture(dials, DriverType.Hardware));
          Assert.True(image.Where((_, index) => index % 4 == 2).Count(channel => channel > 200) > 10000);
       }
       finally

@@ -49,7 +49,7 @@ public sealed partial class MainWindow
       Explain(MoveButton, "Queue a new eight-bar answer at the next available phrase without changing tempo.");
       Explain(VolumeSlider, "Adjust this player from silence to full volume. Use the arrow keys for one percent steps.");
       Explain(NotesPanel, "Now describes the current phrase. Next shows a queued change or the distance to the next phrase.");
-      Explain(VisualsButton, "Show Blue Hour or the Hi-Fi Spectrum in the player or full screen. The spectrum measures the music before volume control.");
+      Explain(VisualsButton, "Show Blue Hour, Hi-Fi Spectrum or Stereo VU in the player or full screen. Both meters follow the music before volume control.");
       Explain(SettingsButton, "Personalize the player, read the listening guide or get help.");
       Explain(QuitButton, "Quit stops the music. Closing the window keeps it playing in the tray.");
    }
@@ -210,7 +210,7 @@ public sealed partial class MainWindow
    {
       var body = new StackPanel { Spacing = 14 };
       foreach(string text in new[] { BlueHourHelp, FlowHelp, PulseHelp, KeyHelp, MixHelp,
-         "Visuals offers Blue Hour and Hi-Fi Spectrum in the player or full screen. The bars follow the stereo music before volume control. Press Escape to exit full screen.",
+         "Visuals offers Blue Hour, Hi-Fi Spectrum and Stereo VU in the player or full screen. The bars show frequencies. The needles show left and right levels before volume control. Press Escape to exit full screen.",
          "Choose 48 or 96 kHz in Settings. Use Ctrl+Q to quit and reopen for a new set at that rate. Closing the window keeps playing in the tray." })
       {
          body.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });

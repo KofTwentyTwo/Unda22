@@ -128,6 +128,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       Assert.True(Retry.WhileFalse(() => string.Equals(visuals.Name, "Visuals", StringComparison.Ordinal), TimeSpan.FromSeconds(3)).Success);
       await probe.VerifyAudioOnly();
       output.WriteLine("Hide visuals - player dismissed the scene during playback");
+      await CheckEmbeddedScenes(window, process, automation, visuals, probe);
       await Reopen(running, start, window, probe);
 
       await CheckSceneExits(window, process, automation, signals, probe);
@@ -148,6 +149,29 @@ public sealed class LaunchTests(ITestOutputHelper output)
       announcements.Expect(status);
       output.WriteLine("Live region - pause and output check");
       output.WriteLine("Media keys - restored after Play, released after waking from pause");
+   }
+
+
+
+   /// <summary>Each in-player choice must animate without losing audio or opening a full-screen view.</summary>
+   private static async Task CheckEmbeddedScenes(Window window, Application process, UIA3Automation automation,
+      Button visuals, PresentationProbe probe)
+   {
+      Assert.Contains("continuous", Find(window, "Performance").Properties.HelpText.ValueOrDefault, StringComparison.Ordinal);
+      Assert.Contains("Windows", Find(window, "Quality").Properties.HelpText.ValueOrDefault, StringComparison.Ordinal);
+      foreach(string id in new[] { "InPlayer", "SpectrumInPlayer", "StereoVuInPlayer" })
+      {
+         visuals.Invoke();
+         FindInPlayer(process, automation, id).Patterns.Invoke.Pattern.Invoke();
+         Assert.True(Retry.WhileFalse(() => visuals.Name is "Hide visuals", TimeSpan.FromSeconds(3)).Success);
+         await probe.VerifyReopenedDisplay();
+         Assert.Equal("Pause", Find(window, "Transport").Name);
+         Assert.DoesNotContain(process.GetAllTopLevelWindows(automation),
+            candidate => candidate.FindFirstDescendant(cf => cf.ByAutomationId("ExitVisuals")) is not null);
+         visuals.Invoke();
+         Assert.True(Retry.WhileFalse(() => visuals.Name is "Visuals", TimeSpan.FromSeconds(3)).Success);
+         await probe.VerifyAudioOnly();
+      }
    }
 
 

@@ -13,7 +13,7 @@ namespace Unda22.Core;
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct SceneFrame(float Width, float Height, float Seconds, float Arc, float Bass, float Pluck, float Lead, float Harmonic, float Afterglow)
 {
-   /// <summary>Enable the spectrum in X. The other two components are reserved for alignment.</summary>
+   /// <summary>X selects eclipse, spectrum or VU. Y and Z are the two analog needle deflections.</summary>
    public Vector3 Meter { get; init; }
 
 

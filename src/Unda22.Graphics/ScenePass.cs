@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+using System.Numerics;
 using Unda22.Core;
 
 
@@ -28,7 +29,7 @@ internal sealed class ScenePass(SceneFeed feed, int width, int height, bool redu
       {
          return false;
       }
-      PlaybackInfo info = feed.Latest(out SpectrumLevels? bands);
+      PlaybackInfo info = feed.Latest(out SpectrumLevels? bands, out Vector2? needles);
       if(_last is { } previous && info.Position <= previous)
       {
          return false;
@@ -36,7 +37,11 @@ internal sealed class ScenePass(SceneFeed feed, int width, int height, bool redu
       SceneFrame frame = _motion.Sample(info, width, height, reduced);
       if(bands is { } levels)
       {
-         frame = frame with { Meter = System.Numerics.Vector3.UnitX, Bands = levels };
+         frame = frame with { Meter = Vector3.UnitX, Bands = levels };
+      }
+      else if(needles is { } channels)
+      {
+         frame = frame with { Meter = new Vector3(2, channels.X, channels.Y) };
       }
       submit(frame);
       feed.RecordDraw();

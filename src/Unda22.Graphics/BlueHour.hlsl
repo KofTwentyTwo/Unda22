@@ -127,12 +127,166 @@ float4 spectrum(float2 uv)
 
 
 
+// Distances in units of one instrument width. Keep engraved strokes legible at small sizes.
+float strokeDistance(float2 p, float2 a, float2 b)
+{
+   float2 d = b - a;
+   return length(p - a - d * saturate(dot(p - a, d) / dot(d, d)));
+}
+
+
+
+float faceBox(float2 p, float2 bounds, float radius)
+{
+   float2 q = abs(p) - bounds + radius;
+   return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - radius;
+}
+
+
+
+// A miniature segmented typeface cut directly into the scale.
+float figure(float2 q, uint digit, float pixel)
+{
+   static const uint glyphs[11] = {63, 6, 91, 79, 102, 109, 125, 7, 127, 111, 64};
+   uint mask = glyphs[digit];
+   float2 d = abs(q);
+   uint vertical = q.x > 0. ? (q.y > 0. ? 2 : 4) : (q.y > 0. ? 32 : 16);
+   uint horizontal = d.y < .5 ? 64 : (q.y > 0. ? 1 : 8);
+   float v = length(float2(d.x - .53, max(0., abs(d.y - .5) - .45)));
+   float h = length(float2(max(0., d.x - .49), min(d.y, abs(d.y - 1.))));
+   float dist = min((mask & vertical) ? v : 2., (mask & horizontal) ? h : 2.);
+   return 1. - smoothstep(.12 - pixel, .12 + pixel, dist);
+}
+
+
+
+float dialInk(float2 p, float angle, float radius, float aa)
+{
+   float ink = 0.;
+   if(abs(radius - .413) < .026)
+   {
+      float position = .71 + angle / 1.28;
+      float db = 20. * log10(max(.001, position));
+      float label = db < -15. ? -20. : db < -8.5 ? -10.
+         : db < -6.                              ? -7.
+         : db < -4.                              ? -5.
+                                                 : clamp(round(db), -3., 3.);
+      float delta = angle - 1.28 * (exp2(label * .1660964) - .71);
+      float2 q = float2(delta * .413, radius - .413) / .013;
+      float pixel = aa / .013;
+      uint digit = (uint)abs(label);
+      if(label <= -10.)
+      {
+         ink = max(figure(q + float2(1.52, 0.), 10, pixel), max(figure(q, digit / 10, pixel), figure(q - float2(1.52, 0.), 0, pixel)));
+      }
+      else
+      {
+         ink = figure(q + float2(digit == 1 ? .53 : 0., 0.), digit, pixel);
+         if(label > 0.)
+         {
+            float2 signAt = abs(q + float2(1.65, 0.));
+            float plus = min(max(signAt.x - .5, signAt.y - .1), max(signAt.x - .1, signAt.y - .5));
+            ink = max(ink, 1. - smoothstep(-pixel, pixel, plus));
+         }
+      }
+   }
+   float2 word = p - float2(0., .193);
+   float v = strokeDistance(float2(abs(word.x + .032), word.y), float2(.019, .025), float2(0., -.024));
+   float2 u = word - float2(.027, -.006);
+   float bowl = abs(length(float2(u.x, min(0., u.y))) - .018);
+   float mark = min(v, max(bowl, u.y - .031));
+   return max(ink, 1. - smoothstep(.004 - aa, .004 + aa, mark));
+}
+
+
+
+// Dual moving-coil instruments with a black bezel, paper faces, engraved scales and glass.
+float4 stereoVu(float2 uv)
+{
+   float2 xy = (uv - .5) * screen;
+   bool stacked = screen.x < screen.y * 1.28;
+   bool right = stacked ? xy.y < 0. : xy.x > 0.;
+   float width = stacked ? min(screen.x * .94, screen.y / 1.34) : min(screen.x / 2.12, screen.y / .72);
+   float2 center = (right ? 1. : -1.) * (stacked ? float2(0., -.317) : float2(.514, 0.));
+   float2 q = xy / width - center;
+   float aa = .76 / width;
+   float brushed = hash(float2(floor(xy.x * .006), floor(xy.y)));
+   float grain = hash(floor(xy));
+   float3 panel = float3(.049, .061, .076) * (.63 + .43 * uv.y) + .017 * brushed;
+   float outer = faceBox(q, float2(.492, .3), .026);
+   float3 black = float3(.032, .034, .037);
+   float3 metal = black + (.14 + .47 * saturate(q.y * 3. + .4)) * exp(-abs(outer + .007) * 320.);
+   panel *= .58 + .42 * smoothstep(0., .055, outer);
+   float3 color = lerp(metal, panel, smoothstep(-aa, aa, outer));
+   float rim = faceBox(q - float2(0., .018), float2(.456, .242), .022);
+   if(rim > .009)
+   {
+      return float4(color, 1.);
+   }
+   float2 p = q + float2(0., .25);
+   float radius = length(p);
+   float angle = atan2(p.x, p.y + .00001);
+   float value = .71 + angle / 1.28;
+   float3 red = float3(.76, .072, .022);
+   float3 printColor = value > (radius > .39 ? 1.06 : 1.003) ? red : black;
+   float3 glow = lerp(float3(1., .57, .22), float3(1., .89, .625), saturate(1.1 - 2.4 * dot(q, q)));
+   glow *= 1. - .46 * exp(min(0., rim) * 48.);
+   glow += .021 * (grain - .5);
+   float ink = dialInk(p, angle, radius, aa);
+   if(value >= -.005 && value <= 1.426)
+   {
+      float decibel = 20. * log10(max(value, .001));
+      float nearest = decibel < -15. ? .1 : exp2(max(-10., round(decibel)) * .1660964);
+      float longTick = step(.1, nearest) * step(abs(nearest - value), .006);
+      float tick = min(abs(frac(value * 20. + .5) - .5), .5) * .05;
+      float tickHeight = abs(frac(value * 10. + .5) - .5) < .1 ? .019 : .01;
+      float marks = min(abs(radius - .354) - (value >= 1. ? .009 : .0024), max(tick * .45 - .00155, abs(radius - .354 + tickHeight * .5) - tickHeight * .5));
+      marks = min(marks, max(abs(radius - .373) - .017, abs(nearest - value) * .47 - .002 - longTick * .0004 + step(nearest, .095)));
+      ink = max(ink, 1. - smoothstep(-aa, aa, marks));
+      ink = max(ink, 1. - smoothstep(.0009 - aa, .0009 + aa, abs(radius - .321)));
+   }
+   // Channel initials are cut as strokes, independent of fonts and display scaling.
+   float2 tag = q - float2(-.386, -.147);
+   float letter = strokeDistance(tag, float2(-.012, -.018), float2(-.012, .018));
+   if(right)
+   {
+      float bowl = abs(length(float2(max(0., tag.x), tag.y - .009)) - .009);
+      letter = min(letter, max(bowl, -.012 - tag.x));
+      letter = min(letter, strokeDistance(tag, float2(-.005, 0), float2(.012, -.018)));
+   }
+   else
+   {
+      letter = min(letter, strokeDistance(tag, float2(-.012, -.018), float2(.011, -.018)));
+   }
+   ink = max(ink, 1. - smoothstep(.0026 - aa, .0026 + aa, letter));
+   float3 face = lerp(glow, printColor, ink);
+   float deflection = right ? meter.z : meter.y;
+   float theta = 1.28 * (deflection - .71);
+   float2 tip = .396 * float2(sin(theta), cos(theta));
+   float shadow = strokeDistance(p + float2(.009, .006), 0., tip);
+   face *= 1. - .33 * exp(-shadow * 155.);
+   float distanceToNeedle = strokeDistance(p, 0., tip);
+   float thickness = lerp(.0054, .00165, saturate(radius / .38));
+   face = lerp(black, face, smoothstep(-aa, aa, distanceToNeedle - thickness));
+   float3 pivot = black + (.35 + .2 * p.y) * exp(-abs(radius - .083) * 380.);
+   face = lerp(pivot, face, smoothstep(.098 - aa, .098 + aa, radius));
+   face += .045 * smoothstep(.015, .02, q.y - .21 * q.x);
+   color = lerp(face, color, smoothstep(-aa, aa, rim));
+   return float4(color, 1.);
+}
+
+
+
 // Height-normalized coordinates preserve the circular silhouette on every monitor.
 float4 MainPS(float4 position : SV_POSITION) : SV_TARGET
 {
    float2 fragment = float2(position.x, screen.y - position.y);
    float stage = 2.0 * arc;
    float2 uv = fragment / screen;
+   [branch] if(meter.x > 1.5)
+   {
+      return stereoVu(uv);
+   }
    [branch] if(meter.x > 0.)
    {
       return spectrum(uv);

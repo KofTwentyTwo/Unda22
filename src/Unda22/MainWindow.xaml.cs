@@ -220,16 +220,21 @@ public sealed partial class MainWindow : Window, IDisposable
 
       void AddScenes(string location, string id, DisplayArea? display)
       {
-         foreach(bool spectrum in new[] { false, true })
+         foreach(PlayerScene scene in Enum.GetValues<PlayerScene>())
          {
-            string name = spectrum ? "Hi-Fi Spectrum" : "Blue Hour";
+            (string prefix, string glyph) = scene switch
+            {
+               PlayerScene.Spectrum => ("Spectrum", "\uE9D9"),
+               PlayerScene.StereoVu => ("StereoVu", "\uEC4A"),
+               _ => ("", "\uE8B9"),
+            };
             var item = new MenuFlyoutItem
             {
-               Text = name + "  ·  " + location,
-               Icon = new FontIcon { Glyph = spectrum ? "\uE9D9" : "\uE8B9" },
+               Text = scene.Label() + "  ·  " + location,
+               Icon = new FontIcon { Glyph = glyph },
             };
-            AutomationProperties.SetAutomationId(item, spectrum ? "Spectrum" + id : id);
-            item.Click += (_, _) => OpenScene(display, spectrum);
+            AutomationProperties.SetAutomationId(item, prefix + id);
+            item.Click += (_, _) => OpenScene(display, scene);
             menu.Items.Add(item);
          }
       }
@@ -238,7 +243,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
    /// <summary>The selected monitor gets its own window. The music window never changes size.</summary>
-   private void OpenScene(DisplayArea? area, bool spectrum)
+   private void OpenScene(DisplayArea? area, PlayerScene choice)
    {
       if(_scene is not null || _embedded is not null)
       {
@@ -249,11 +254,11 @@ public sealed partial class MainWindow : Window, IDisposable
          SceneNotice.Visibility = Visibility.Collapsed;
          if(area is null)
          {
-            StartEmbedded(spectrum);
+            StartEmbedded(choice);
          }
          else
          {
-            StartScene(area, spectrum);
+            StartScene(area, choice);
          }
       }
       catch(Exception error) when(error is FileNotFoundException or FileLoadException or BadImageFormatException or TypeLoadException or DllNotFoundException)
@@ -309,9 +314,9 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
    /// <summary>Show the overlay only after constructing the optional surface.</summary>
-   private void StartScene(DisplayArea area, bool spectrum)
+   private void StartScene(DisplayArea area, PlayerScene choice)
    {
-      var scene = new EclipseWindow(area, spectrum ? Model : null);
+      var scene = new EclipseWindow(area, Model, choice);
       _scene = scene;
       // The tracing path must not load optional graphics code before a scene exists.
       _presentations ??= static () => Graphics.BlueHour.Presentations;

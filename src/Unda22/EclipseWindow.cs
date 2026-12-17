@@ -30,16 +30,16 @@ internal sealed class EclipseWindow : Window, IDisposable
 
 
    /// <summary>Position before entering full screen. Only the control overlay uses XAML.</summary>
-   internal EclipseWindow(DisplayArea area, PlayerViewModel? meterSource)
+   internal EclipseWindow(DisplayArea area, PlayerViewModel player, PlayerScene choice)
    {
       _area = area;
       _surface = new PresentationSurface(this, _panel, () =>
       {
          Failed = true;
          Close();
-      }, meterSource);
+      }, player, choice);
       _queue = DispatcherQueue;
-      _name = meterSource is null ? "Blue Hour" : "Hi-Fi Spectrum";
+      _name = choice.Label();
       Title = _name + " · Unda22";
       var root = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Black), IsTabStop = true, UseSystemFocusVisuals = false };
       // Do not show the automatic Esc tooltip over the scene when the pointer comes to rest.

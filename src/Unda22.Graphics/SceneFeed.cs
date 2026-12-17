@@ -4,6 +4,7 @@
  */
 
 using System.Diagnostics;
+using System.Numerics;
 using Unda22.Core;
 
 
@@ -12,7 +13,7 @@ namespace Unda22.Graphics;
 /// <summary>One latest snapshot. The presentation thread never receives a pointer to an audio object.</summary>
 public sealed class SceneFeed
 {
-   private sealed record Sample(PlaybackInfo Info, long Time, SpectrumLevels? Bands);
+   private sealed record Sample(PlaybackInfo Info, long Time, SpectrumLevels? Bands, Vector2? Needles);
 
    private Sample? _current;
    private long _draws;
@@ -40,7 +41,8 @@ public sealed class SceneFeed
 
 
    /// <summary>Publish from the UI owner. New information always supersedes stale frames.</summary>
-   public void Publish(PlaybackInfo info, SpectrumLevels? bands = null) => Volatile.Write(ref _current, new Sample(info, Stopwatch.GetTimestamp(), bands));
+   public void Publish(PlaybackInfo info, SpectrumLevels? bands = null, Vector2? needles = null) =>
+      Volatile.Write(ref _current, new Sample(info, Stopwatch.GetTimestamp(), bands, needles));
 
 
 
@@ -55,14 +57,15 @@ public sealed class SceneFeed
 
 
    /// <summary>Interpolate only between nearby observations. Stop extrapolating if the UI stalls.</summary>
-   internal PlaybackInfo Latest() => Latest(out _);
+   internal PlaybackInfo Latest() => Latest(out _, out _);
 
 
 
-   internal PlaybackInfo Latest(out SpectrumLevels? bands)
+   internal PlaybackInfo Latest(out SpectrumLevels? bands, out Vector2? needles)
    {
       Sample? sample = Volatile.Read(ref _current);
       bands = sample?.Bands;
+      needles = sample?.Needles;
       if(sample is null)
       {
          return default;

@@ -178,7 +178,7 @@ function Read-SurfacePhase
    {
       if($frames) { throw 'Playback advanced during the pause.' }
    }
-   elseif($frames / $seconds -lt 45500 -or $frames / $seconds -gt 50500)
+   elseif($frames / $seconds -lt 91000 -or $frames / $seconds -gt 101000)
    {
       throw 'Playback phase clock outside the allowed range.'
    }
@@ -222,7 +222,7 @@ function Assert-GraphicsRecovery
       }
       $seconds = [double]$Matches[1]
       $frames = [long]$Matches[2]
-      if($seconds -lt 1.2 -or $frames / $seconds -lt 45500 -or $frames / $seconds -gt 50500)
+      if($seconds -lt 1.2 -or $frames / $seconds -lt 91000 -or $frames / $seconds -gt 101000)
       {
          throw "Unexpected playback clock across graphics failure for $file."
       }
@@ -367,7 +367,7 @@ function Assert-UndaTestRun
             $minimumSeconds = 1.2
          }
       }
-      if(($phases -join ' ') -cne 'visible hidden visible covered visible off tray off visible off visible off visible off visible paused off visible paused off')
+      if(($phases -join ' ') -cne 'visible hidden visible covered visible off visible off visible off visible off tray off visible off visible off visible off visible paused off visible paused off')
       {
          throw "Missing or out-of-order desktop playback phases in $Path."
       }
