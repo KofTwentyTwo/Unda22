@@ -70,11 +70,12 @@ switch($Phase)
 {
    'Build'
    {
-      & "$PSScriptRoot/Invoke-Alpha.ps1" -Action {
+      & "$PSScriptRoot/Invoke-Alpha.ps1" -CompileOnly -Action {
          cmake --preset windows-x64
          cmake --build --preset windows-x64
          $built = & ./tools/New-PackageStage.ps1 -Gitea -Tag $tag -SigningModule $verifier
          $digest = Export-UndaTransfer -Run $built.Run -StageHash $built.StageHash -Tag $tag -Gitea -Archive $application
+         Write-Output "Staged application SHA-256 $digest."
          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "application=$digest"
       }
    }

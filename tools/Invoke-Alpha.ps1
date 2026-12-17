@@ -13,7 +13,7 @@ and the Windows SDK. The build uses the private .NET SDK specified by global.jso
 pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Alpha.ps1
 #>
 [CmdletBinding()]
-param([scriptblock]$Action, [switch]$SdkOnly)
+param([scriptblock]$Action, [switch]$SdkOnly, [switch]$CompileOnly)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -46,6 +46,9 @@ $previousPath = $env:PATH
 $previousDotnet = $env:DOTNET_ROOT
 $previousModules = $env:PSModulePath
 $previousCI = $env:CI
+$previousReuse = $env:MSBUILDDISABLENODEREUSE
+$previousCompiler = $env:UseSharedCompilation
+$previousServer = $env:DOTNET_CLI_USE_MSBUILD_SERVER
 $tools = [IO.Directory]::CreateTempSubdirectory('unda22-build-').FullName
 try
 {
@@ -56,6 +59,9 @@ try
       Expand-AlphaTool -Name $cmake -Destination $tools `
          -Uri "https://github.com/Kitware/CMake/releases/download/v4.2.3/$cmake.zip" `
          -Sha256 'EB4EBF5155DBB05436D675706B2A08189430DF58904257AE5E91BCBA4C86933C'
+   }
+   if(!$SdkOnly -and !$CompileOnly)
+   {
       Expand-AlphaTool -Name $media -Destination $tools `
          -Uri "https://github.com/GyanD/codexffmpeg/releases/download/9.1/$media.zip" `
          -Sha256 'B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD'
@@ -72,6 +78,10 @@ try
 
    $env:DOTNET_ROOT = "$tools/dotnet"
    $env:CI = 'true'
+   # The private SDK disappears when this step ends. No build servers may outlive it.
+   $env:MSBUILDDISABLENODEREUSE = '1'
+   $env:UseSharedCompilation = 'false'
+   $env:DOTNET_CLI_USE_MSBUILD_SERVER = '0'
    $env:PATH = "$tools\$cmake\bin;$tools\$media\bin;$env:DOTNET_ROOT;$previousPath"
    $env:PSModulePath = "$tools\modules;$PSHOME\Modules"
    if($Action) { & $Action }
@@ -81,6 +91,9 @@ finally
 {
    $env:DOTNET_ROOT = $previousDotnet
    $env:CI = $previousCI
+   $env:MSBUILDDISABLENODEREUSE = $previousReuse
+   $env:UseSharedCompilation = $previousCompiler
+   $env:DOTNET_CLI_USE_MSBUILD_SERVER = $previousServer
    $env:PSModulePath = $previousModules
    $env:PATH = $previousPath
    $target = (Resolve-Path -LiteralPath $tools).Path
@@ -88,6 +101,19 @@ finally
    if($target -eq $tools -and (Split-Path -Parent $target) -eq $tempRoot -and
       (Split-Path -Leaf $target) -like 'unda22-build-*' -and !(Get-Item -LiteralPath $target -Force).LinkType)
    {
-      Remove-Item -LiteralPath $target -Force -Recurse
+      for($retry = 0; $retry -lt 6; $retry++)
+      {
+         try
+         {
+            Remove-Item -LiteralPath $target -Force -Recurse -ErrorAction Stop
+            break
+         }
+         catch
+         {
+            # A locked SDK file must never obscure a verification failure.
+            if($retry -eq 5) { Write-Warning "Temporary SDK cleanup deferred for $target." }
+            else { Start-Sleep -Seconds 2 }
+         }
+      }
    }
 }
