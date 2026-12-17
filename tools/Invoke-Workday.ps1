@@ -12,7 +12,10 @@ The long run requires an explicit duration. Keep the endpoint and GPU available.
 ./tools/Invoke-Workday.ps1 -Seconds 28800
 #>
 [CmdletBinding()]
-param([ValidateSet(60, 28800)] [int]$Seconds = 60)
+param(
+   [ValidateSet(60, 120, 28800)] [int]$Seconds = 60,
+   [ValidateSet(48000, 96000)] [int]$SourceHz = 96000
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -24,15 +27,18 @@ $bin = Join-Path $run 'bin'
 Copy-Item -LiteralPath $build -Destination $bin -Recurse
 $originalCapture = $env:UNDA22_CAPTURE_DIR
 $originalSeconds = $env:UNDA22_WORKDAY_SECONDS
+$originalSource = $env:UNDA22_WORKDAY_SOURCE_HZ
 try
 {
    $env:UNDA22_CAPTURE_DIR = $run
    $env:UNDA22_WORKDAY_SECONDS = [string]$Seconds
+   $env:UNDA22_WORKDAY_SOURCE_HZ = [string]$SourceHz
    $details = [ordered]@{
-      seconds = $Seconds
-      start   = [datetime]::UtcNow.ToString('o')
-      seed    = 22
-      hashes  = [ordered]@{}
+      seconds  = $Seconds
+      sourceHz = $SourceHz
+      start    = [datetime]::UtcNow.ToString('o')
+      seed     = 22
+      hashes   = [ordered]@{}
    }
    foreach($file in 'Unda22.Graphics.Tests.dll', 'Unda22.Graphics.dll', 'Unda22.Core.dll', 'unda22_engine.dll', 'unda22_player.dll')
    {
@@ -46,12 +52,13 @@ try
    {
       if((Get-FileHash -LiteralPath "$bin/$file").Hash -cne $details.hashes[$file]) { throw "Changed $file during playback." }
    }
-   $result = & "$PSScriptRoot/Test-Workday.ps1" -Report "$run/gpu.trx" -Seconds $Seconds -Binaries $bin
+   $result = & "$PSScriptRoot/Test-Workday.ps1" -Report "$run/gpu.trx" -Seconds $Seconds -SourceHz $SourceHz -Binaries $bin
    $result | ConvertTo-Json | Set-Content -LiteralPath "$run/verified.json"
    $result
 }
 finally
 {
+   $env:UNDA22_WORKDAY_SOURCE_HZ = $originalSource
    $env:UNDA22_WORKDAY_SECONDS = $originalSeconds
    $env:UNDA22_CAPTURE_DIR = $originalCapture
 }

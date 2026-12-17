@@ -16,27 +16,35 @@ Describe 'Windows workday report' {
       function Write-WorkdayFixture
       {
          [CmdletBinding()]
-         param([int]$Seconds = 60, [string]$From = 'unchanged', [string]$To = '')
+         param([int]$Seconds = 60, [int]$SourceHz = 96000, [switch]$Legacy, [string]$From = 'unchanged', [string]$To = '')
 
          $rows = @(
-            'elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed'.Replace($From, $To)
+            $header = 'elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed'
+            if(!$Legacy) { $header += ',sourceHz,changes' }
+            $header.Replace($From, $To)
             for($second = 5; $second -le $Seconds; $second += 5)
             {
                $hold = ($second - 1) % 60 -lt 30
                $phase = 'off,0,0,0,0'
-               if(($second - 1) % 600 -lt 60)
+               $changes = 0
+               $start = ($second - 1) % 600
+               if($start -lt 60 -or (!$Legacy -and $start -lt 120))
                {
-                  $width = $hold ? 3840 : 5120
+                  $size = $hold ? '3840,2160' : '5120,2160'
+                  if($start -ge 60) { $size = $hold ? '810,350' : '512,1352' }
                   $phase = switch($second % 30)
                   {
-                     5 { "starting,$width,2160,60,265" }
-                     10 { "drawing,$width,2160,60,270" }
-                     15 { "covered,$width,2160,60,0" }
-                     20 { "resumed,$width,2160,60,270" }
+                     5 { "starting,$size,60,265" }
+                     10 { if($Legacy) { "drawing,$size,60,270" } else { $changes = 148; "spectrum,$size,60,270" } }
+                     15 { if($Legacy) { "covered,$size,60,0" } else { $changes = 139; "vu,$size,60,270" } }
+                     20 { if($Legacy) { "resumed,$size,60,270" } else { "covered,$size,60,0" } }
+                     25 { if($Legacy) { $phase } else { "resumed,$size,60,270" } }
                      default { $phase }
                   }
                }
-               "$second.0000,$($second * 96000),44100,0,0,$([int]$hold),0,$phase,4.5000".Replace($From, $To)
+               $row = "$second.0000,$($second * $SourceHz),44100,0,0,$([int]$hold),0,$phase,4.5000"
+               if(!$Legacy) { $row += ",$SourceHz,$changes" }
+               $row.Replace($From, $To)
             }
          )
          $rows | Set-Content -LiteralPath $script:trace
@@ -60,18 +68,50 @@ Describe 'Windows workday report' {
 
    It 'accepts <Count> complete surface cycles in <Seconds> seconds' -ForEach @(
       @{ Seconds = 60; Count = 2 }
-      @{ Seconds = 28800; Count = 96 }
+      @{ Seconds = 120; Count = 4 }
+      @{ Seconds = 28800; Count = 192 }
    ) {
       Write-WorkdayFixture -Seconds $Seconds
       $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds $Seconds
       $result.Surfaces | Should -Be $Count
       $result.Samples | Should -Be ($Seconds / 5)
       $result.MinFps | Should -Be 60
+      $result.LiveSwitches | Should -Be ($Count * 2)
+   }
+
+   It 'checks the measured <Rate> Hz clock and changing meter values' -ForEach @( @{ Rate = 48000 }, @{ Rate = 96000 } ) {
+      Write-WorkdayFixture -SourceHz $Rate
+      $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz $Rate
+      $result.SourceHz | Should -Be $Rate
+      $result.MixHz | Should -Be 44100
+      $result.LiveSwitches | Should -Be 4
+      $result.FallbackSamples | Should -Be 0
+      { & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz (144000 - $Rate) } | Should -Throw '*sample*'
+   }
+
+   It 'identifies earlier eclipse-only workdays without crediting live switches' {
+      Write-WorkdayFixture -Legacy
+      $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60
+      $result.SourceHz | Should -Be 96000
+      $result.LiveSwitches | Should -Be 0
+      { & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz 96000 } | Should -Throw '*header*'
+   }
+
+   It 'reports fallback separately from full-rate drawing' {
+      Write-WorkdayFixture -From ',60,270,' -To ',30,135,'
+      $result = & $script:check -Report $script:report -Binaries $TestDrive -Seconds 60 -SourceHz 96000
+      $result.FallbackSamples | Should -Be 6
+      $result.MinFps | Should -Be 30
+   }
+
+   It 'rejects an in-player surface using the wrong scaled dimensions' {
+      Write-WorkdayFixture -Seconds 120 -From '512,1352' -To '341,901'
+      { & $script:check -Report $script:report -Binaries $TestDrive -Seconds 120 -SourceHz 96000 } | Should -Throw '*graphics sample*'
    }
 
    It 'allows <Direction> to wait for its downbeat before acknowledgement' -ForEach @(
-      @{ Direction = 'Hold'; From = ',1,0,drawing'; To = ',0,1,drawing' }
-      @{ Direction = 'Move'; From = ',0,0,drawing'; To = ',1,3,drawing' }
+      @{ Direction = 'Hold'; From = ',1,0,spectrum'; To = ',0,1,spectrum' }
+      @{ Direction = 'Move'; From = ',0,0,spectrum'; To = ',1,3,spectrum' }
    ) {
       Write-WorkdayFixture -From $From -To $To
       (Get-Content -LiteralPath $script:trace -Raw) | Should -Match $To
@@ -89,6 +129,12 @@ Describe 'Windows workday report' {
    }
 
    It 'rejects <Fault> even if the workday receipt matches' -ForEach @(
+      @{ Fault = 'clock switched mid-session'; From = ',96000,139'; To = ',48000,139' }
+      @{ Fault = 'missing observed rate'; From = ',96000,148'; To = ',,148' }
+      @{ Fault = 'stale spectrum'; From = ',96000,148'; To = ',96000,0' }
+      @{ Fault = 'frozen needles'; From = ',96000,139'; To = ',96000,1' }
+      @{ Fault = 'missing live switch'; From = ',vu,'; To = ',spectrum,' }
+      @{ Fault = 'unexpected analysis after hiding'; From = ',96000,0'; To = ',96000,148' }
       @{ Fault = 'wrong ultrawide size'; From = ',5120,'; To = ',3840,' }
       @{ Fault = 'drawing while covered'; From = 'covered,3840,2160,60,0'; To = 'covered,3840,2160,60,1' }
       @{ Fault = 'graphics after close'; From = 'off,0,0,0,0'; To = 'off,0,0,0,1' }
@@ -104,8 +150,8 @@ Describe 'Windows workday report' {
       @{ Fault = 'missing covered frame count'; From = 'covered,3840,2160,60,0,'; To = 'covered,3840,2160,60,,' }
       @{ Fault = 'missing direction result'; From = ',0,0,0,off'; To = ',0,0,,off' }
       @{ Fault = 'impossible hold flag'; From = ',1,0,starting'; To = ',2,0,starting' }
-      @{ Fault = 'unexpected release'; From = ',1,0,drawing'; To = ',1,2,drawing' }
-      @{ Fault = 'move during a hold request'; From = ',1,0,drawing'; To = ',1,3,drawing' }
+      @{ Fault = 'unexpected release'; From = ',1,0,spectrum'; To = ',1,2,spectrum' }
+      @{ Fault = 'move during a hold request'; From = ',1,0,spectrum'; To = ',1,3,spectrum' }
       @{ Fault = 'extra column'; From = ',4.5000'; To = ',4.5000,0' }
       @{ Fault = 'exchanged counters'; From = ',underruns,late,'; To = ',late,underruns,' }
    ) {

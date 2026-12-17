@@ -32,6 +32,7 @@ $originalPlayer = $env:K22_UITEST_EXE
 $originalConfiguration = $env:Configuration
 $originalCapture = $env:UNDA22_CAPTURE_DIR
 $originalSeconds = $env:UNDA22_WORKDAY_SECONDS
+$originalSource = $env:UNDA22_WORKDAY_SOURCE_HZ
 if($Offscreen -and ($Desktop -or $Hardware)) { throw 'Use -Offscreen alone for the private UI fixtures.' }
 if($Player -and !$Desktop) { throw 'A staged player requires -Desktop.' }
 if($Pointer -and !($Desktop -and $Hardware)) { throw 'Pointer tests require -Desktop and -Hardware.' }
@@ -67,9 +68,10 @@ try
    {
       $env:UNDA22_CAPTURE_DIR = (Resolve-Path $run).Path
       $env:UNDA22_WORKDAY_SECONDS = '60'
+      $env:UNDA22_WORKDAY_SOURCE_HZ = '96000'
       dotnet test tests/Unda22.Graphics.Tests -c Release --no-build --filter 'Category=Hardware' --logger 'trx;LogFileName=gpu.trx' --results-directory $run
       Assert-UndaTestRun -Path "$run/gpu.trx" -Minimum 11
-      & "$PSScriptRoot/Test-Workday.ps1" -Report "$run/gpu.trx" -Seconds 60 -Binaries 'tests/Unda22.Graphics.Tests/bin/Release/net10.0-windows'
+      & "$PSScriptRoot/Test-Workday.ps1" -Report "$run/gpu.trx" -Seconds 60 -SourceHz 96000 -Binaries 'tests/Unda22.Graphics.Tests/bin/Release/net10.0-windows'
       $env:UNDA22_LIVE_TEST = '1'
    }
    if($Format)
@@ -123,6 +125,7 @@ finally
    $env:UNDA22_PROMPT_HOST = $originalHost
    $env:K22_UITEST_EXE = $originalPlayer
    $env:UNDA22_CAPTURE_DIR = $originalCapture
+   $env:UNDA22_WORKDAY_SOURCE_HZ = $originalSource
    $env:UNDA22_WORKDAY_SECONDS = $originalSeconds
    $env:UNDA22_LIVE_TEST = $originalLive
    $env:UNDA22_POINTER_TEST = $originalPointer

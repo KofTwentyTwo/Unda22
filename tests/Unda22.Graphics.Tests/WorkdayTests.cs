@@ -4,6 +4,7 @@
  */
 
 using System.Diagnostics;
+using System.Numerics;
 using System.Security.Cryptography;
 using Unda22.Core;
 using Xunit.Abstractions;
@@ -19,6 +20,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
    private ulong _first;
    private ulong _last;
    private uint _mix;
+   private uint _sourceHz;
 
 
 
@@ -32,14 +34,21 @@ public sealed class WorkdayTests(ITestOutputHelper output)
       int seconds = Environment.GetEnvironmentVariable("UNDA22_WORKDAY_SECONDS") switch
       {
          null or "" or "60" => 60,
+         "120" => 120,
          "28800" => 28800,
-         _ => throw new InvalidOperationException("Select a 60-second or 28800-second run."),
+         _ => throw new InvalidOperationException("Select a 60, 120 or 28800 second run."),
+      };
+      _sourceHz = Environment.GetEnvironmentVariable("UNDA22_WORKDAY_SOURCE_HZ") switch
+      {
+         null or "" or "96000" => 96000,
+         "48000" => 48000,
+         _ => throw new InvalidOperationException("Select a 48000 or 96000 Hz source."),
       };
       string path = Path.Combine(directory, "workday.csv");
       using(var log = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true })
-      using(var player = new PlayerViewModel(seed, 0, 96000))
+      using(var player = new PlayerViewModel(seed, 0, _sourceHz))
       {
-         log.WriteLine("elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed");
+         log.WriteLine("elapsed,frames,mixHz,underruns,late,held,pending,phase,width,height,target,draws,observed,sourceHz,changes");
          await StartAsync(player);
          for(int start = 0; start < seconds; start += 30)
          {
@@ -49,19 +58,18 @@ public sealed class WorkdayTests(ITestOutputHelper output)
             command.Execute(null);
             Assert.Equal(hold ? PhraseRequest.Hold : PhraseRequest.Move, player.Snapshot.Pending);
 
-            // Every ten minutes, create two fresh surfaces. Keep the rest audio only.
-            if(start % 600 < 60)
+            // Exercise full-screen and scaled player buffers on the same continuous audio clock.
+            if(start % 600 < 120)
             {
-               await ExerciseSurfaceAsync(player, log, start, hold ? 3840 : 5120);
+               await ExerciseSurfaceAsync(player, log, start);
             }
             else
             {
-               for(int offset = 5; offset <= 20; offset += 5)
+               for(int offset = 5; offset <= 25; offset += 5)
                {
                   await ObserveAsync(player, log, start + offset, "off");
                }
             }
-            await ObserveAsync(player, log, start + 25, "off");
             Assert.Equal(PhraseRequest.None, player.Snapshot.Pending);
             Assert.Equal(hold, player.Snapshot.Held != 0);
             await ObserveAsync(player, log, start + 30, "off");
@@ -103,20 +111,32 @@ public sealed class WorkdayTests(ITestOutputHelper output)
 
 
    /// <summary>Present into a composition swap chain. The desktop suite separately covers binding to a real WinUI panel.</summary>
-   private async Task ExerciseSurfaceAsync(PlayerViewModel player, StreamWriter log, int start, int width)
+   private async Task ExerciseSurfaceAsync(PlayerViewModel player, StreamWriter log, int start)
    {
+      (int panelWidth, int panelHeight, double scale) = (start % 600) switch
+      {
+         0 => (1920, 1080, 2.0),
+         30 => (4096, 1728, 1.25),
+         60 => (648, 280, 1.25),
+         90 => (341, 901, 1.5),
+         _ => throw new InvalidOperationException("Unexpected surface interval."),
+      };
+      int width = (int)Math.Round(panelWidth * scale);
+      int height = (int)Math.Round(panelHeight * scale);
       var feed = new SceneFeed();
+      feed.FitPanel(panelWidth, panelHeight);
       feed.Publish(player.Snapshot);
       using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-      var worker = Task.Run(() => BlueHour.Run(feed, width, 2160, false, surface => Assert.NotEqual(0, surface), stop.Token), stop.Token);
+      var worker = Task.Run(() => BlueHour.Run(feed, width, height, false, surface => Assert.NotEqual(0, surface), stop.Token), stop.Token);
       try
       {
-         await ObserveAsync(player, log, start + 5, "starting", feed, width);
-         await ObserveAsync(player, log, start + 10, "drawing", feed, width);
+         await ObserveAsync(player, log, start + 5, "starting", feed, width, height);
+         await ObserveAsync(player, log, start + 10, "spectrum", feed, width, height);
+         await ObserveAsync(player, log, start + 15, "vu", feed, width, height);
          feed.Covered = true;
-         await ObserveAsync(player, log, start + 15, "covered", feed, width);
+         await ObserveAsync(player, log, start + 20, "covered", feed, width, height);
          feed.Covered = false;
-         await ObserveAsync(player, log, start + 20, "resumed", feed, width);
+         await ObserveAsync(player, log, start + 25, "resumed", feed, width, height);
       }
       finally
       {
@@ -127,23 +147,71 @@ public sealed class WorkdayTests(ITestOutputHelper output)
 
 
 
-   /// <summary>Allow 500 ms for an in-flight frame to settle. Sample active chains at the player's 25 ms cadence.</summary>
-   private async Task ObserveAsync(PlayerViewModel player, StreamWriter log, int second, string phase, SceneFeed? feed = null, int width = 0)
+   /// <summary>Track actual changes in the pre-gain analysis published to one running swap chain.</summary>
+   private sealed class Observation(string phase, uint rate)
    {
-      await PublishUntilAsync(player, feed, second - 4.5);
+      private readonly SpectrumMeter? _spectrum = phase is "spectrum" ? new SpectrumMeter(rate, false) : null;
+      private readonly StereoVu? _vu = phase is "vu" ? new StereoVu(rate, false) : null;
+      private SpectrumLevels _levels;
+      private Vector2 _needles;
+
+      public int Changes { get; private set; }
+
+
+
+      public void Publish(PlayerViewModel player, SceneFeed feed)
+      {
+         PlaybackInfo info = player.Snapshot;
+         if(_spectrum is not null && player.ReadSamples(_spectrum.Samples))
+         {
+            SpectrumLevels levels = _spectrum.Analyze(info.Position);
+            if(levels != default && levels != _levels)
+            {
+               ++Changes;
+            }
+            _levels = levels;
+         }
+         else if(_vu is not null && player.ReadSamples(_vu.Samples))
+         {
+            Vector2 needles = _vu.Analyze(info.Position);
+            if(needles.X > 0 && needles.Y > 0 && needles != _needles)
+            {
+               ++Changes;
+            }
+            _needles = needles;
+         }
+         feed.Publish(info, _spectrum is null ? null : _levels, _vu is null ? null : _needles);
+      }
+   }
+
+
+
+   /// <summary>Allow 500 ms for an in-flight frame to settle. Sample active chains at the player's 25 ms cadence.</summary>
+   private async Task ObserveAsync(PlayerViewModel player, StreamWriter log, int second, string phase, SceneFeed? feed = null, int width = 0, int height = 0)
+   {
+      var observation = new Observation(phase, _sourceHz);
+      await PublishUntilAsync(player, feed, observation, second - 4.5);
+      int baseline = observation.Changes;
       double before = _clock.Elapsed.TotalSeconds;
       long previous = BlueHour.Presentations;
-      await PublishUntilAsync(player, feed, second);
+      long submitted = feed?.Draws ?? 0;
+      await PublishUntilAsync(player, feed, observation, second);
+      int changes = observation.Changes - baseline;
       double elapsed = _clock.Elapsed.TotalSeconds;
       double observed = elapsed - before;
       long draws = BlueHour.Presentations - previous;
       int rate = feed?.TargetRate ?? 0;
       PlaybackInfo info = player.Snapshot;
-      log.WriteLine(FormattableString.Invariant($"{elapsed:F4},{info.Position},{info.MixRate},{info.Underruns},{info.LateRenders},{info.Held},{(uint)info.Pending},{phase},{width},{(feed is null ? 0 : 2160)},{rate},{draws},{observed:F4}"));
+      log.WriteLine(FormattableString.Invariant($"{elapsed:F4},{info.Position},{info.MixRate},{info.Underruns},{info.LateRenders},{info.Held},{(uint)info.Pending},{phase},{width},{height},{rate},{draws},{observed:F4},{info.SourceRate},{changes}"));
+      if(phase is "spectrum" or "vu")
+      {
+         Assert.True(changes >= 2, $"No sustained {phase} activity at {second} seconds.");
+         Assert.True(feed!.Draws > submitted);
+      }
       Assert.InRange(elapsed, second, second + 0.25);
       Assert.InRange(observed, 4.25, 4.75);
-      Assert.InRange((info.Position - _last) / 96000.0 - (elapsed - _lastTime), -0.25, 0.25);
-      Assert.True(Math.Abs((info.Position - _first) / 96000.0 - elapsed) < 0.25 + elapsed * 0.0005);
+      Assert.InRange((info.Position - _last) / (double)_sourceHz - (elapsed - _lastTime), -0.25, 0.25);
+      Assert.True(Math.Abs((info.Position - _first) / (double)_sourceHz - elapsed) < 0.25 + elapsed * 0.0005);
       _lastTime = elapsed;
       _last = info.Position;
       if(phase is "off" or "covered")
@@ -163,7 +231,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
 
 
 
-   private async Task PublishUntilAsync(PlayerViewModel player, SceneFeed? feed, double end)
+   private async Task PublishUntilAsync(PlayerViewModel player, SceneFeed? feed, Observation observation, double end)
    {
       while(_clock.Elapsed.TotalSeconds < end)
       {
@@ -175,9 +243,12 @@ public sealed class WorkdayTests(ITestOutputHelper output)
          Assert.NotEqual(0u, info.Active);
          Assert.Equal(0, info.DeviceError);
          Assert.Equal(_mix, info.MixRate);
-         Assert.Equal(96000u, info.SourceRate);
+         Assert.Equal(_sourceHz, info.SourceRate);
          Assert.Equal(0UL, info.Underruns);
-         feed?.Publish(info);
+         if(feed is not null)
+         {
+            observation.Publish(player, feed);
+         }
       }
    }
 }
