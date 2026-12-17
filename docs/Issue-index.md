@@ -2,18 +2,31 @@
 
 [Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [All issues](https://git.kof22.com/KofTwentyTwo/Unda22/issues?state=all) · [Milestones](https://git.kof22.com/KofTwentyTwo/Unda22/milestones) · [Release roadmap](Unda22-roadmap.md) · [Windows delivery plan](Windows-delivery.md)
 
-Use this index to find the original work and its prerequisites. Gitea holds the current scope, dependencies, acceptance checklists and evidence. The [product design](Unda22-design.md) explains the musical and technical choices.
+Each numbered milestone has one release checklist. Open it for the listener stories, then use the tables below to see the prerequisites for each feature. Gitea holds the current scope, dependencies, acceptance checklists and evidence. The [product design](Unda22-design.md) explains the musical and technical choices.
+
+## Release checklists
+
+| Windows release | What listeners can do | Review |
+| --- | --- | --- |
+| 1.0 · Press Play | Hear a continuous set offline and choose a music-driven scene. | [#31](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) |
+| 1.1 · Keep that moment | Save and replay a passage and follow the pulse in the tray. | [#35](https://git.kof22.com/KofTwentyTwo/Unda22/issues/35) |
+| 1.2 · Fit the work | Match the session to the task, duration and desired intensity. | [#40](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) |
+| 1.3 · Cinema | Direct the scene and use another display for the controls. | [#45](https://git.kof22.com/KofTwentyTwo/Unda22/issues/45) |
+| 1.4 · My sound | Shape a sound and return to it in a fresh performance. | [#51](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) |
+| 1.5 · Hi-Fi Instruments | See stereo width, recent frequencies and a receiver display. | [#107](https://git.kof22.com/KofTwentyTwo/Unda22/issues/107) |
+| 2.0 · Ask in plain English | Review suggested settings and DJ notes from the bundled model. | [#55](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) |
+| 2.1 · Learn my taste | Compare alternatives and control private preference learning. | [#60](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) |
 
 ## Working from the board
 
 - **Ready** holds work whose prerequisites are met. The listening reference [#1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/1) and native harness [#2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2) start the first release. Run native checks locally. Reserve [#11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) for a requested alpha trial. The first listening decision is [#10](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10).
 - **1.0 · Planned** holds upcoming work for the first release. Follow the [Gitea issue workflow](../CONTRIBUTING.md#keep-the-gitea-issue-current) to record progress, commits and evidence. Move active work to **In progress**, then **Verification** for review. Use **Done** once the work has been accepted and merged.
 - **1.x · Follow-ups** and **2.x · Local intelligence** preserve later options. A milestone groups a releasable outcome. A dependency records a concrete prerequisite. Decide whether to start each milestone after using the previous build. Preference learning can proceed without the language model.
-- **Unscheduled** contains decisions with no release commitment. A missing prerequisite there is not a signal to start implementation.
+- **Unscheduled** contains decisions with no release commitment. Each ticket states when to revisit the idea and what evidence would justify a release.
 
 ## 1.0 · Press Play
 
-### First 30 minutes
+### Composition and listening
 
 | Issue | Requires |
 | --- | --- |
@@ -27,17 +40,17 @@ Use this index to find the original work and its prerequisites. Gitea holds the 
 | [#8 · Mix and master the performance for long listening](https://git.kof22.com/KofTwentyTwo/Unda22/issues/8) | [#4](https://git.kof22.com/KofTwentyTwo/Unda22/issues/4), [#5](https://git.kof22.com/KofTwentyTwo/Unda22/issues/5) |
 | [#9 · Render a repeatable 30-minute Blue Hour FLAC from the CLI](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9) | [#7](https://git.kof22.com/KofTwentyTwo/Unda22/issues/7), [#8](https://git.kof22.com/KofTwentyTwo/Unda22/issues/8) |
 | [#10 · Review the first 30 minutes of Blue Hour while coding](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) | [#9](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9) |
+| [#28 · Compare three hour-long performances during real coding](https://git.kof22.com/KofTwentyTwo/Unda22/issues/28) | [#8](https://git.kof22.com/KofTwentyTwo/Unda22/issues/8), [#18](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18), [#94](https://git.kof22.com/KofTwentyTwo/Unda22/issues/94) |
 
-### Continuous integration and live audio
+### Audio and device recovery
 
 | Issue | Requires |
 | --- | --- |
-| [#11 · Rehearse a Windows x64 alpha build on explicit request](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) | [#2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2) |
-| [#12 · Guard musical timing and the audio master in CI](https://git.kof22.com/KofTwentyTwo/Unda22/issues/12) | [#9](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9), [#11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) |
 | [#13 · Stream the same performance through shared WASAPI](https://git.kof22.com/KofTwentyTwo/Unda22/issues/13) | [#10](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) |
 | [#14 · Recover safely from device loss, suspend and resume](https://git.kof22.com/KofTwentyTwo/Unda22/issues/14) | [#13](https://git.kof22.com/KofTwentyTwo/Unda22/issues/13) |
+| [#96 · Generate Blue Hour natively at 96 kHz with a 48 kHz option](https://git.kof22.com/KofTwentyTwo/Unda22/issues/96) | [#12](https://git.kof22.com/KofTwentyTwo/Unda22/issues/12), [#14](https://git.kof22.com/KofTwentyTwo/Unda22/issues/14), [#92](https://git.kof22.com/KofTwentyTwo/Unda22/issues/92) |
 
-### Windows player and procedural visuals
+### Player and tray
 
 | Issue | Requires |
 | --- | --- |
@@ -45,43 +58,53 @@ Use this index to find the original work and its prerequisites. Gitea holds the 
 | [#16 · Make Play, Pause and volume immediate and accessible](https://git.kof22.com/KofTwentyTwo/Unda22/issues/16) | [#15](https://git.kof22.com/KofTwentyTwo/Unda22/issues/15) |
 | [#17 · Hold a groove with Stay here and leave it with Move on](https://git.kof22.com/KofTwentyTwo/Unda22/issues/17) | [#7](https://git.kof22.com/KofTwentyTwo/Unda22/issues/7), [#15](https://git.kof22.com/KofTwentyTwo/Unda22/issues/15) |
 | [#18 · Keep playback alive in the tray and support media keys](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18) | [#16](https://git.kof22.com/KofTwentyTwo/Unda22/issues/16), [#17](https://git.kof22.com/KofTwentyTwo/Unda22/issues/17) |
-| [#19 · Isolate Direct3D rendering from the audio clock](https://git.kof22.com/KofTwentyTwo/Unda22/issues/19) | [#15](https://git.kof22.com/KofTwentyTwo/Unda22/issues/15) |
-| [#20 · Bring the Blue Hour eclipse to life entirely in shaders](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20) | [#19](https://git.kof22.com/KofTwentyTwo/Unda22/issues/19) |
-| [#21 · Show visuals in the player or full screen on a chosen display](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21) | [#16](https://git.kof22.com/KofTwentyTwo/Unda22/issues/16), [#20](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20) |
+| [#92 · Keep the player steady while changing volume and improve wide and compact layouts](https://git.kof22.com/KofTwentyTwo/Unda22/issues/92) | [#15](https://git.kof22.com/KofTwentyTwo/Unda22/issues/15), [#16](https://git.kof22.com/KofTwentyTwo/Unda22/issues/16) |
+| [#94 · Show offline DJ notes for the current music and next phrase](https://git.kof22.com/KofTwentyTwo/Unda22/issues/94) | [#17](https://git.kof22.com/KofTwentyTwo/Unda22/issues/17), [#92](https://git.kof22.com/KofTwentyTwo/Unda22/issues/92) |
 
-### Delivery and release checks
+### Visuals and layout
 
 | Issue | Requires |
 | --- | --- |
+| [#19 · Isolate Direct3D rendering from the audio clock](https://git.kof22.com/KofTwentyTwo/Unda22/issues/19) | [#15](https://git.kof22.com/KofTwentyTwo/Unda22/issues/15) |
+| [#20 · Bring the Blue Hour eclipse to life entirely in shaders](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20) | [#19](https://git.kof22.com/KofTwentyTwo/Unda22/issues/19) |
+| [#21 · Show visuals in the player or full screen on a chosen display](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21) | [#16](https://git.kof22.com/KofTwentyTwo/Unda22/issues/16), [#20](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20) |
+| [#93 · Show the live shader in the player and make the music response unmistakable](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93) | [#19](https://git.kof22.com/KofTwentyTwo/Unda22/issues/19), [#20](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20), [#21](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21), [#92](https://git.kof22.com/KofTwentyTwo/Unda22/issues/92) |
+| [#95 · Add a 1970s and 1980s Hi-Fi Spectrum shader driven by the actual stereo mix](https://git.kof22.com/KofTwentyTwo/Unda22/issues/95) | [#19](https://git.kof22.com/KofTwentyTwo/Unda22/issues/19), [#20](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20), [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93) |
+| [#97 · Show independent analog stereo VU meters with illuminated faces and moving needles](https://git.kof22.com/KofTwentyTwo/Unda22/issues/97) | [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93), [#95](https://git.kof22.com/KofTwentyTwo/Unda22/issues/95), [#96](https://git.kof22.com/KofTwentyTwo/Unda22/issues/96) |
+| [#98 · Fit every visual and the player at scaled window sizes and switch scenes live](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98) | [#92](https://git.kof22.com/KofTwentyTwo/Unda22/issues/92), [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93), [#95](https://git.kof22.com/KofTwentyTwo/Unda22/issues/95), [#97](https://git.kof22.com/KofTwentyTwo/Unda22/issues/97) |
+
+### Startup, support and diagnostics
+
+| Issue | Requires |
+| --- | --- |
+| [#89 · Add AppKit About, support, issues and shared desktop controls](https://git.kof22.com/KofTwentyTwo/Unda22/issues/89) | [#15](https://git.kof22.com/KofTwentyTwo/Unda22/issues/15), [#16](https://git.kof22.com/KofTwentyTwo/Unda22/issues/16) |
+| [#99 · Show a branded Blue Hour startup with live component and audio device discovery](https://git.kof22.com/KofTwentyTwo/Unda22/issues/99) | [#89](https://git.kof22.com/KofTwentyTwo/Unda22/issues/89), [#98](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98) |
+| [#100 · Trace player activity, musical changes and recovery in the AppKit log](https://git.kof22.com/KofTwentyTwo/Unda22/issues/100) | [#89](https://git.kof22.com/KofTwentyTwo/Unda22/issues/89), [#99](https://git.kof22.com/KofTwentyTwo/Unda22/issues/99) |
+| [#101 · Show the live eclipse, creator and release details in About](https://git.kof22.com/KofTwentyTwo/Unda22/issues/101) | [#89](https://git.kof22.com/KofTwentyTwo/Unda22/issues/89), [#98](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98), [#99](https://git.kof22.com/KofTwentyTwo/Unda22/issues/99) |
+
+### Build, reliability and verification
+
+| Issue | Requires |
+| --- | --- |
+| [#11 · Rehearse a Windows x64 alpha build on explicit request](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) | [#2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2) |
+| [#12 · Guard musical timing and the audio master in CI](https://git.kof22.com/KofTwentyTwo/Unda22/issues/12) | [#9](https://git.kof22.com/KofTwentyTwo/Unda22/issues/9), [#11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) |
 | [#22 · Enforce Windows, native and shader checks before merge](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22) | [#11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11), [#12](https://git.kof22.com/KofTwentyTwo/Unda22/issues/12), [#16](https://git.kof22.com/KofTwentyTwo/Unda22/issues/16), [#17](https://git.kof22.com/KofTwentyTwo/Unda22/issues/17), [#21](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21) |
+| [#29 · Prove eight-hour continuity and 24-hour stability under load](https://git.kof22.com/KofTwentyTwo/Unda22/issues/29) | [#14](https://git.kof22.com/KofTwentyTwo/Unda22/issues/14), [#18](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18), [#21](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21), [#98](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98) |
+| [#30 · Test the signed candidate on a workstation and an ordinary laptop](https://git.kof22.com/KofTwentyTwo/Unda22/issues/30) | [#27](https://git.kof22.com/KofTwentyTwo/Unda22/issues/27), [#29](https://git.kof22.com/KofTwentyTwo/Unda22/issues/29), [#90](https://git.kof22.com/KofTwentyTwo/Unda22/issues/90), [#91](https://git.kof22.com/KofTwentyTwo/Unda22/issues/91), [#100](https://git.kof22.com/KofTwentyTwo/Unda22/issues/100), [#101](https://git.kof22.com/KofTwentyTwo/Unda22/issues/101) |
+
+### Install, update and release
+
+| Issue | Requires |
+| --- | --- |
 | [#23 · Package Windows x64 as MSI, Setup, portable ZIP and update assets](https://git.kof22.com/KofTwentyTwo/Unda22/issues/23) | [#14](https://git.kof22.com/KofTwentyTwo/Unda22/issues/14), [#18](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18), [#21](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21) |
 | [#24 · Sign the Windows binaries and verify the installer chain](https://git.kof22.com/KofTwentyTwo/Unda22/issues/24) | [#23](https://git.kof22.com/KofTwentyTwo/Unda22/issues/23) |
 | [#25 · Produce versioned release assets with checksums and provenance](https://git.kof22.com/KofTwentyTwo/Unda22/issues/25) | [#22](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22), [#24](https://git.kof22.com/KofTwentyTwo/Unda22/issues/24) |
 | [#26 · Automatically publish verified Gitea releases from protected version tags](https://git.kof22.com/KofTwentyTwo/Unda22/issues/26) | [#25](https://git.kof22.com/KofTwentyTwo/Unda22/issues/25) |
 | [#27 · Deliver safe channel updates and rehearse recovery](https://git.kof22.com/KofTwentyTwo/Unda22/issues/27) | [#26](https://git.kof22.com/KofTwentyTwo/Unda22/issues/26) |
-| [#28 · Compare three hour-long performances during real coding](https://git.kof22.com/KofTwentyTwo/Unda22/issues/28) | [#8](https://git.kof22.com/KofTwentyTwo/Unda22/issues/8), [#18](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18), [#94](https://git.kof22.com/KofTwentyTwo/Unda22/issues/94) |
-| [#29 · Prove eight-hour continuity and 24-hour stability under load](https://git.kof22.com/KofTwentyTwo/Unda22/issues/29) | [#14](https://git.kof22.com/KofTwentyTwo/Unda22/issues/14), [#18](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18), [#21](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21), [#98](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98) |
-| [#30 · Test the signed candidate on a workstation and an ordinary laptop](https://git.kof22.com/KofTwentyTwo/Unda22/issues/30) | [#27](https://git.kof22.com/KofTwentyTwo/Unda22/issues/27), [#29](https://git.kof22.com/KofTwentyTwo/Unda22/issues/29), [#90](https://git.kof22.com/KofTwentyTwo/Unda22/issues/90), [#91](https://git.kof22.com/KofTwentyTwo/Unda22/issues/91), [#100](https://git.kof22.com/KofTwentyTwo/Unda22/issues/100), [#101](https://git.kof22.com/KofTwentyTwo/Unda22/issues/101) |
-| [#31 · Release 1.0 · Press Play](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) | [#28](https://git.kof22.com/KofTwentyTwo/Unda22/issues/28), [#30](https://git.kof22.com/KofTwentyTwo/Unda22/issues/30), [#108](https://git.kof22.com/KofTwentyTwo/Unda22/issues/108) |
-
-### 1.0 player feedback and delivery
-
-| Issue | Requires |
-| --- | --- |
-| [#89 · Add AppKit About, support, issues and shared desktop controls](https://git.kof22.com/KofTwentyTwo/Unda22/issues/89) | [#15](https://git.kof22.com/KofTwentyTwo/Unda22/issues/15), [#16](https://git.kof22.com/KofTwentyTwo/Unda22/issues/16) |
 | [#90 · Include a full per-user MSI in the verified Windows release](https://git.kof22.com/KofTwentyTwo/Unda22/issues/90) | [#23](https://git.kof22.com/KofTwentyTwo/Unda22/issues/23), [#24](https://git.kof22.com/KofTwentyTwo/Unda22/issues/24), [#25](https://git.kof22.com/KofTwentyTwo/Unda22/issues/25), [#26](https://git.kof22.com/KofTwentyTwo/Unda22/issues/26), [#27](https://git.kof22.com/KofTwentyTwo/Unda22/issues/27) |
 | [#91 · Use AppKit for automatic update checks and consented installation](https://git.kof22.com/KofTwentyTwo/Unda22/issues/91) | [#27](https://git.kof22.com/KofTwentyTwo/Unda22/issues/27) |
-| [#92 · Keep the player steady while changing volume and improve wide and compact layouts](https://git.kof22.com/KofTwentyTwo/Unda22/issues/92) | [#15](https://git.kof22.com/KofTwentyTwo/Unda22/issues/15), [#16](https://git.kof22.com/KofTwentyTwo/Unda22/issues/16) |
-| [#93 · Show the live shader in the player and make the music response unmistakable](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93) | [#19](https://git.kof22.com/KofTwentyTwo/Unda22/issues/19), [#20](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20), [#21](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21), [#92](https://git.kof22.com/KofTwentyTwo/Unda22/issues/92) |
-| [#94 · Show offline DJ notes for the current music and next phrase](https://git.kof22.com/KofTwentyTwo/Unda22/issues/94) | [#17](https://git.kof22.com/KofTwentyTwo/Unda22/issues/17), [#92](https://git.kof22.com/KofTwentyTwo/Unda22/issues/92) |
-| [#95 · Add a 1970s and 1980s Hi-Fi Spectrum shader driven by the actual stereo mix](https://git.kof22.com/KofTwentyTwo/Unda22/issues/95) | [#19](https://git.kof22.com/KofTwentyTwo/Unda22/issues/19), [#20](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20), [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93) |
-| [#96 · Generate Blue Hour natively at 96 kHz with a 48 kHz option](https://git.kof22.com/KofTwentyTwo/Unda22/issues/96) | [#12](https://git.kof22.com/KofTwentyTwo/Unda22/issues/12), [#14](https://git.kof22.com/KofTwentyTwo/Unda22/issues/14), [#92](https://git.kof22.com/KofTwentyTwo/Unda22/issues/92) |
-| [#97 · Show independent analog stereo VU meters with illuminated faces and moving needles](https://git.kof22.com/KofTwentyTwo/Unda22/issues/97) | [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93), [#95](https://git.kof22.com/KofTwentyTwo/Unda22/issues/95), [#96](https://git.kof22.com/KofTwentyTwo/Unda22/issues/96) |
-| [#98 · Fit every visual and the player at scaled window sizes and switch scenes live](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98) | [#92](https://git.kof22.com/KofTwentyTwo/Unda22/issues/92), [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93), [#95](https://git.kof22.com/KofTwentyTwo/Unda22/issues/95), [#97](https://git.kof22.com/KofTwentyTwo/Unda22/issues/97) |
-| [#99 · Show a branded Blue Hour startup with live component and audio device discovery](https://git.kof22.com/KofTwentyTwo/Unda22/issues/99) | [#89](https://git.kof22.com/KofTwentyTwo/Unda22/issues/89), [#98](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98) |
-| [#100 · Trace player activity, musical changes and recovery in the AppKit log](https://git.kof22.com/KofTwentyTwo/Unda22/issues/100) | [#89](https://git.kof22.com/KofTwentyTwo/Unda22/issues/89), [#99](https://git.kof22.com/KofTwentyTwo/Unda22/issues/99) |
-| [#101 · Show the live eclipse, creator and release details in About](https://git.kof22.com/KofTwentyTwo/Unda22/issues/101) | [#89](https://git.kof22.com/KofTwentyTwo/Unda22/issues/89), [#98](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98), [#99](https://git.kof22.com/KofTwentyTwo/Unda22/issues/99) |
 | [#108 · Open Unda22 to listeners and prepare public stable releases](https://git.kof22.com/KofTwentyTwo/Unda22/issues/108) | — |
+| [#31 · Release 1.0 · Press Play](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) | [#28](https://git.kof22.com/KofTwentyTwo/Unda22/issues/28), [#30](https://git.kof22.com/KofTwentyTwo/Unda22/issues/30), [#108](https://git.kof22.com/KofTwentyTwo/Unda22/issues/108) |
 
 ## 1.1 · Keep that moment
 
@@ -90,7 +113,8 @@ Use this index to find the original work and its prerequisites. Gitea holds the 
 | [#32 · Keep recent audio in a bounded local history](https://git.kof22.com/KofTwentyTwo/Unda22/issues/32) | [#31](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) |
 | [#33 · Save the last five minutes as a lossless moment](https://git.kof22.com/KofTwentyTwo/Unda22/issues/33) | [#32](https://git.kof22.com/KofTwentyTwo/Unda22/issues/32) |
 | [#34 · Find, rename and replay saved moments in Library](https://git.kof22.com/KofTwentyTwo/Unda22/issues/34) | [#33](https://git.kof22.com/KofTwentyTwo/Unda22/issues/33) |
-| [#35 · Release 1.1 · Keep that moment](https://git.kof22.com/KofTwentyTwo/Unda22/issues/35) | [#34](https://git.kof22.com/KofTwentyTwo/Unda22/issues/34) |
+| [#110 · Animate the Windows tray eclipse with the music](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110) | [#18](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18), [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93), [#96](https://git.kof22.com/KofTwentyTwo/Unda22/issues/96) |
+| [#35 · Release 1.1 · Keep that moment](https://git.kof22.com/KofTwentyTwo/Unda22/issues/35) | [#34](https://git.kof22.com/KofTwentyTwo/Unda22/issues/34), [#110](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110) |
 
 ## 1.2 · Fit the work
 
