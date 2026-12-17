@@ -147,6 +147,32 @@ void play_music()
    CHECK(unda22_start(engine, 23) == UNDA22_OK);
    CHECK(unda22_render(engine, split.data(), split.size(), frames) == UNDA22_OK);
    CHECK(full != split);
+   for(const auto seed : {0ULL, 22ULL, 23ULL, UINT64_MAX})
+   {
+      CHECK(unda22_start(engine, seed) == UNDA22_OK);
+      CHECK(unda22_render(engine, full.data(), full.size(), frames) == UNDA22_OK);
+      CHECK(unda22_reset(engine) == UNDA22_OK);
+      uint32_t offset = 0;
+      bool audible = false;
+      while(offset < frames)
+      {
+         const auto count = std::min(offset % 2 == 0 ? 511u : 2401u, frames - offset);
+         CHECK(unda22_render(engine, split.data() + 2ULL * offset, 2ULL * count, count) == UNDA22_OK);
+         offset += count;
+      }
+      CHECK(full == split);
+      for(size_t i = 0; i < full.size(); ++i)
+      {
+         CHECK(std::isfinite(full[i]) && std::abs(full[i]) < 0.90f);
+         CHECK(i < 2 || std::abs(full[i] - full[i - 2]) < 0.35f);
+         audible = audible || std::abs(full[i]) > 0.25f;
+         if((i + 1) % 48000 == 0)
+         {
+            CHECK(audible);
+            audible = false;
+         }
+      }
+   }
    CHECK(unda22_destroy(&engine) == UNDA22_OK);
 }
 }

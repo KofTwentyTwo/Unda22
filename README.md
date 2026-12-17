@@ -51,6 +51,19 @@ ctest --preset windows-audio --output-junit endpoint.xml
 
 The opt-in run reports the negotiated Windows mix, time to first submission, pause drain, process CPU, fill level, underruns and late renders. It fails on missing audio, a stalled transport, underruns or unsafe recovery. Set the environment variable `UNDA22_TEST_MIX_RATE` to `44100` or `48000` to require that mix on a lab machine. A device mismatch fails the test. Leave it unset to accept any negotiated rate.
 
+## Test the listening reference
+
+Use the [render prerequisites](#render-a-listening-study) and Pester 5.7.1. The fast native suite checks partition independence across seeds and phrase boundaries. The study suite tests a real eight-second FLAC, one-sample drift, clipping, truncation, corrupt audio and export failures. The candidate suite renders the full 30 minutes. Both are opt-in.
+
+```powershell
+ctest --preset windows-study
+ctest --preset windows-candidate
+```
+
+The candidate run retains the render, build hashes, tool versions and measurements under `out/regression`. Inspect the opening, arrival, late passage and full performance. The [v2 reference](tests/references/blue-hour-v2.json) fixes sample identity for the pinned Release build. Meter readings allow 0.5 LU and 0.5 dB of variation. True peak must remain at or below −1 dBTP. To review an existing candidate, use `./tools/Test-BlueHour.ps1 -Full -Path <file.flac>`.
+
+A changed digest requires investigation. To adopt an intentional musical change, increment the content version, keep the prior fixture, compare both renders at matched volume and link the listening explanation, audio and measurements in the ticket and PR. Never regenerate the expected values automatically on failure.
+
 ## Render a listening study
 
 Use PowerShell 7.4 or newer and trusted local `ffmpeg.exe` and `ffprobe.exe` tools on PATH. The reference run used FFmpeg 9.1. Encoding and analysis are developer tools. They are outside the playback engine. Allow about 1.1 GB of free space for the 30-minute export.
