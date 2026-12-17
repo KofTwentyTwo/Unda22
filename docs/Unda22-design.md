@@ -90,6 +90,8 @@ Build first for personal use while keeping future distribution possible. Listeni
 
 **Session length.** Endless playback is the default. A listener can choose 25, 45, 60, 90 or 120 minutes, or specify a custom duration. Plan an introduction, a sustained middle, musical peaks and a gentle conclusion around the chosen length. Offer a seamless continuation without alarms or forced interruptions.
 
+**Tray mark.** Keep the 1.0 eclipse still. In [1.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110), offer subtle motion while the player is in the background. Draw the rim and reflection from vector geometry at the taskbar’s actual pixel size. Let the reflection respond to the playing bass without moving the silhouette or flashing the tile. Respect reduced motion, pause and a saved static choice. Keep the full scene renderer asleep when its surface is hidden.
+
 **Desktop integration.** Provide system tray, media key, Windows media playback, taskbar and configurable global shortcut controls. Offer launch at login, close to tray, automatic session recovery, optional call ducking and visual suspension. Preserve editor focus and avoid unsolicited notifications.
 
 **Appearance and accessibility.** Offer Obsidian, Graphite, Midnight and custom themes, adjustable accents, interface density, typography, visible metadata and motion settings. Remember size and position and support always-on-top windows. Preserve keyboard access, readability and high-DPI support across configurations.
@@ -137,7 +139,7 @@ The mastering engine anticipates transitions and controls spectral balance, kick
 
 ## Visuals on demand
 
-**Off, Ambient, Flow, Cinematic and Immersive** are independent of the music mode, with optional automatic synchronization. Audio only is the default. A scene on a chosen monitor joins the current passage. Controls disappear when idle. Stop rendering hidden surfaces. Give the listener independent controls to hold the visual environment and lock the camera.
+**Off, Ambient, Flow, Cinematic and Immersive** are independent of the music mode, with optional automatic synchronization. On first launch the in-player Blue Hour eclipse is selected. Remember Off or a selected style across launches. A scene on a chosen monitor joins the current passage. Controls disappear when idle. Stop rendering hidden surfaces. Give the listener independent controls to hold the visual environment and lock the camera.
 
 **All scene imagery is procedural GPU shader output.** Generate geometry, light, water, atmosphere, particles and motion in shaders. No source photos, prerecorded video, imported texture art or CPU-drawn backgrounds. Normal accessible player controls live outside the scene.
 

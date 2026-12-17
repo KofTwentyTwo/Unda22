@@ -2,9 +2,9 @@
 
 [Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Issue index](Issue-index.md) · [Milestones](https://git.kof22.com/KofTwentyTwo/Unda22/milestones) · [Windows delivery plan](Windows-delivery.md)
 
-**Build 1.0 only.** Press Play and hear original progressive house for an entire coding session. Turn on a music-driven eclipse when you want it. Close the window and keep listening.
+**Windows 1.0 is feature-frozen.** Press Play and hear original progressive house for an entire coding session. Watch the music-driven eclipse or turn visuals off. Close the window and keep listening.
 
-Only the 1.0 section defines the first Windows release. The [design notes](Unda22-design.md) preserve the longer-term ideas. After each release, use it for real work and decide whether the next improvement is worth building.
+The remaining work is listening review, usability, testing, fixes and signed release verification. Follow the [release review and feature stories](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) for the evidence behind each decision. The [design notes](Unda22-design.md) preserve the longer-term ideas. After each release, use it for real work and decide whether the next improvement is worth building.
 
 ## 1.0 · Press Play
 
@@ -15,21 +15,23 @@ Only the 1.0 section defines the first Windows release. The [design notes](Unda2
 - **Music.** Blue Hour, in Flow, around 120 BPM. Compose changing melodies and chords locally over a steady kick and bass. Give a short motif time to grow, resolve and return. Carry the pulse through transitions. Each new session takes a different route. Keep the [original listening study](aphelion-blue-hour-24bit.flac) as the quality reference.
 - **Sound.** Generate 32-bit float stereo at 96 kHz by default. Offer a 48 kHz option for lower CPU use and show the Windows mix rate separately. Preserve dynamics, control peaks and handle headphone removal safely. Same fidelity with the window closed.
 - **Player.** Play or pause, volume, Stay here, Move on and a live scene selector. Show optional DJ notes for the current phrase and next turn. Stay here keeps the groove alive with small variations. Move on requests a new direction at the next musical transition. Support media keys and tray playback. Quit stops the app.
-- **Visuals.** Choose the Blue Hour eclipse, 24-band Hi-Fi Spectrum or twin Stereo VU meters. Drive the shaders from the music. Switch scenes in the player or on a selected full-screen display. Fit both meters and all bands on narrow and ultrawide screens. Stop drawing when hidden. The [visual study](Unda22-shader-study.html) is a reference for the look.
-- **Startup and support.** Show the live eclipse during startup by default and in About. Include version, build and package publish date in both views. Credit James Maes directly in About. List available Windows inputs and outputs during startup. Provide the AppKit activity log, credits and support links through Settings.
+- **Visuals.** Open the player with the Blue Hour eclipse on first launch. Remember the eclipse, 24-band Hi-Fi Spectrum, twin Stereo VU meters or Off. Drive the shaders from the music. Switch scenes in the player or on a selected full-screen display. Fit both meters and all bands on narrow and ultrawide screens. Stop drawing when hidden. The [visual study](Unda22-shader-study.html) is a reference for the look.
+- **Startup and support.** Show the live eclipse during startup by default and in About. Include version, build and package publish date in both views. Credit James Maes directly in About. List Windows inputs and outputs with roles and formats in the local log, even when the splash is skipped. Record the music seed and phrases, stream transitions and queued audio. Provide the AppKit activity log, credits and support links through Settings.
 - **Delivery.** Ship signed, self-contained Windows 11 x64 Setup, MSI and portable packages. Offer optional AppKit updates for verified installations. No account, setup wizard, model, service or network connection required to listen. Ship only working controls.
 
 **Outside 1.0** — recording, Library, Studio, other listening modes and scenes, AI, accounts and platform ports. Remove unfinished controls entirely.
 
-### Internal work, in order
+### Verification sequence
 
-1. Render 30 original minutes from a repeatable seed with at least five polished instrument voices. Listen while coding. If the music feels thin or predictable, improve it before building the window.
-2. Sustain live playback across a full workday. Add the small Windows player and test it during builds, device changes and sleep recovery.
-3. Connect the three shader visuals, verify that graphics cannot stall audio, then package and test a clean install and upgrade.
+1. Render 30 original minutes from a repeatable seed with at least five polished instrument voices. Listen while coding. Record any distracting passages and repeat the listening check after musical fixes.
+2. Sustain playback across a full workday. Test the Windows player during builds, device changes and sleep recovery.
+3. Switch between the three shader visuals and verify uninterrupted playback. Test a clean installation and an upgrade.
 
 ### 1.0 release checks
 
 - **Worth hearing again.** Compare three different hour-long sessions with a favorite mix at matched volume. No obvious arrangement loop or jarring transitions. You choose Unda22 again the next morning.
+- **Comfortable to use.** Review every [layout and DPI boundary](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98), keyboard controls, Narrator, reduced motion and the visibility of Settings and Visuals. Verify a stable volume drag with the player both wide and narrow.
+- **Engineering quality.** Link the reviewed code, architecture decisions, native and managed coverage, analysis and regression results to [the Windows checks](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22). Repeat affected checks after fixes.
 - **Fits a workday.** Play eight hours without gaps while coding and compiling. Check memory over 24 hours. Enabling, hiding or losing the display never interrupts the beat.
 - **Works out of the box.** Install and play offline on the workstation and an ordinary Windows laptop. Check headphone removal and sleep recovery. Measure the [performance targets](Unda22-design.md#how-we-will-know) for the features that ship.
 
@@ -37,11 +39,11 @@ The [public project](https://git.kof22.com/KofTwentyTwo/Unda22) includes the lis
 
 ## Proposed follow-ups
 
-Each version keeps the earlier experience intact and adds one complete reason to upgrade. The version links open the corresponding release checklists. Ship fixes and musical improvements as patches whenever needed.
+Each version keeps the earlier experience intact and adds one complete reason to upgrade. Each version opens its Gitea checklist with listener stories, individual work items and release criteria. The [issue index](Issue-index.md) lists their prerequisites. Ship fixes and musical improvements as patches whenever needed.
 
 | Version | What becomes possible | Ready to release when |
 | --- | --- | --- |
-| [**1.1 · Keep that moment**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/35) | Save the last five minutes as lossless FLAC. Find, name and replay it in a small local Library. | One action captures what just played without interrupting the stream. It works after restart, handles a short session and keeps unsaved history bounded. |
+| [**1.1 · Keep that moment**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/35) | Save the last five minutes as lossless FLAC. Find, name and replay it in a small local Library. Optionally watch the [Windows tray eclipse](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110) follow the music while coding. | One action captures what just played without interrupting the stream. It works after restart, handles a short session and keeps unsaved history bounded. The tray mark stays crisp across display scales and respects reduced motion. |
 | [**1.2 · Fit the work**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) | Choose Deep Focus, Flow or Immersion. Use Less melody, resume a session, or start a new one. Choose endless playback or a timed musical arc. | A listener can soften a lead while debugging, queue or cancel a change during Stay here and finish a timed session gracefully, without a volume jump or alarm. |
 | [**1.3 · Cinema**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/45) | Add Silk, Vault 22 and [Orbital Eclipse](https://git.kof22.com/KofTwentyTwo/Unda22/issues/103), where the moon crosses a glowing rim over a musical phrase. Set visual intensity independently, hold a scene, lock the camera and use a mini player on another monitor. | The new scenes feel distinct over a long session. Switching scenes, changing monitors or turning visuals off leaves playback uninterrupted. |
 | [**1.4 · My sound**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) | Shape a performance in Studio, save the result as a preset and recall it from a local profile. Bring the full eight-part palette and curated presets into everyday use. | Reopening a preset reliably restores its character while producing fresh music. A new listener can still ignore Studio and press Play. |
@@ -65,9 +67,11 @@ The music engine works independently of AI in every release. Its own composition
 
 ## Beyond the numbered releases
 
-Keep these options in the [design notes](Unda22-design.md#future-options). They do not hold up any numbered release.
+The [design notes](Unda22-design.md#future-options) explain these choices. Each link below opens a group of decision tickets with criteria and evidence to collect. No numbered release depends on them.
 
-- **Replay and branch** if listeners want to change a saved performance. Preserve `.unda22` sessions, versioned content and audiovisual state. FLAC remains the permanent listening copy.
-- **Advanced audio and visuals** if listening or display tests justify them. Consider exclusive output, headphone correction, more shader collections, HDR panoramas and wallpaper individually.
-- **Authoring and research** if the composer reaches a clear limit. Keep reference analysis, custom model training, neural synthesis, developer tools and video export outside the everyday player.
-- **Future platforms** are macOS, Linux, iOS and Android. Each needs its own release decision. Phase 1 is Windows only.
+- [Capture, replay and content](Issue-index.md#capture-replay-and-content) cover bookmarks, longer history, portable performances, branching, installable collections and export. FLAC remains the permanent listening copy.
+- [Audio and instruments](Issue-index.md#audio-and-instruments) cover exclusive output, DAC profiles, headphone correction, mastering and additional synthesis.
+- [Workspace and preferences](Issue-index.md#workspace-and-preferences) cover shortcuts, launch options, call handling, themes and private listening insights.
+- [Visuals and tools](Issue-index.md#visuals-and-tools) cover further shader collections, HDR, multi-display layouts, wallpaper, authoring and offline video export.
+- [Research](Issue-index.md#research) covers permission-based reference analysis, local training and neural synthesis.
+- [Future platforms](Issue-index.md#future-platforms) have separate decisions for macOS, Linux, iOS and Android. Windows is the only 1.0 target.
