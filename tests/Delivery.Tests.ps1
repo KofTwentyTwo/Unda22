@@ -248,10 +248,11 @@ ABOUT UNDA22  `u{00b7}  DEV | $label</StdOut></Output></UnitTestResult></Results
       }
       $order = 'Transport Mute Volume Stay Move Visuals Settings Quit'
       $receipt = "Keyboard normal - $order`r`nKeyboard compact - $order`r`nTray registration - present, removed, restored, released on Quit"
+      $activation = 'Tray activation - single and double from hidden and minimized, one Open per gesture'
       $size = 'Compact save - 425x450 pixels at 120 DPI'
       $restart = 'Restart - compact bounds and volume restored, ready without playback'
       $log = 'Activity log - two requests, one live window, released on Quit'
-      $receipt += "`r`n$size`r`n$restart`r`n$log"
+      $receipt += "`r`n$activation`r`n$size`r`n$restart`r`n$log"
       $receipt += "`r`n" + ($hashes -join "`r`n")
       $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='1' executed='1' passed='1'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$(Get-GraphicsFixture)</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
@@ -268,21 +269,20 @@ ABOUT UNDA22  `u{00b7}  DEV | $label</StdOut></Output></UnitTestResult></Results
          Set-Content -LiteralPath $report -Value $xml.Replace($hashes[1], $replacement)
          { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*player binary*'
       }
+      foreach($line in $activation, $restart, $log)
+      {
+         $label = ($line -split ' - ')[0]
+         foreach($replacement in '', "$line`n$line", "$label - incomplete")
+         {
+            Set-Content -LiteralPath $report -Value $xml.Replace($line, $replacement)
+            { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw "*$label*"
+         }
+      }
       foreach($replacement in '', "$size`n$size", 'Compact save - 531x563 pixels at 120 DPI', 'Compact save - 425x487 pixels at 120 DPI',
          'Compact save - 425x450 pixels at 96 DPI', 'Compact save - 0x0 pixels at 0 DPI')
       {
          Set-Content -LiteralPath $report -Value $xml.Replace($size, $replacement)
          { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*compact*'
-      }
-      foreach($replacement in '', "$restart`n$restart", 'Restart - started playing')
-      {
-         Set-Content -LiteralPath $report -Value $xml.Replace($restart, $replacement)
-         { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*restart*'
-      }
-      foreach($replacement in '', "$log`n$log", 'Activity log - opened twice')
-      {
-         Set-Content -LiteralPath $report -Value $xml.Replace($log, $replacement)
-         { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*activity log*'
       }
       Set-Content -LiteralPath $report -Value $xml.Replace('Keyboard compact', 'Keyboard normal')
       { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*keyboard*'

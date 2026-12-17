@@ -178,6 +178,39 @@ internal sealed partial class WindowsLifecycle
 
 
 
+   /// <summary>Test both complete gestures and an isolated double-click that cannot be masked by an earlier single click.</summary>
+   internal enum TrayGesture
+   {
+      SingleClick,
+      DoubleClick,
+      DoubleClickNotification,
+   }
+
+
+
+   /// <summary>Send H.NotifyIcon 2.4.1 the shell callback without moving the desktop pointer.</summary>
+   internal void ClickTray(TrayGesture gesture)
+   {
+      const uint CallbackMessage = 0x0400;
+      const int LeftDown = 0x0201;
+      const int LeftUp = 0x0202;
+      const int LeftDoubleClick = 0x0203;
+      WaitForIcon(present: true);
+      nint callback = FindWindow("H.NotifyIcon_");
+      if(gesture is not TrayGesture.DoubleClickNotification)
+      {
+         Send(callback, CallbackMessage, 0, LeftDown);
+         Send(callback, CallbackMessage, 0, LeftUp);
+      }
+      if(gesture is not TrayGesture.SingleClick)
+      {
+         Send(callback, CallbackMessage, 0, LeftDoubleClick);
+         Send(callback, CallbackMessage, 0, LeftUp);
+      }
+   }
+
+
+
    /// <summary>Emulate Explorer losing the single test icon. Verify recovery using the shell itself.</summary>
    internal void RecreateTaskbar()
    {

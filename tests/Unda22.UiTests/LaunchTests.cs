@@ -9,10 +9,13 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Patterns;
 using FlaUI.Core.Tools;
 using FlaUI.UIA3;
 using Windows.Media.Control;
 using Xunit.Abstractions;
+using TrayGesture = Unda22.UiTests.WindowsLifecycle.TrayGesture;
+using WindowVisualState = FlaUI.Core.Definitions.WindowVisualState;
 
 
 namespace Unda22.UiTests;
@@ -680,6 +683,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
             if(missing is null)
             {
                await CheckLockedSaveAsync(file, () => Reopen(process, start, window, null));
+               CheckTrayActivation(process, window, file);
                Assert.Equal("Move queued", Find(window, "Move").Name);
             }
             if(missing is "unda22_player.dll")
@@ -723,30 +727,33 @@ public sealed class LaunchTests(ITestOutputHelper output)
    /// <summary>Keep the previous settings intact and count warnings without exporting device names.</summary>
    private static async Task CheckLockedSaveAsync(string file, Func<Task> close)
    {
-      string profile = Path.GetDirectoryName(file)!;
+      const string Warning = "[WARN] Settings · Could not save preferences.";
       using FileStream locked = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read);
       byte[] previous = File.ReadAllBytes(file);
-      int before = Warnings();
+      int before = CountEvents(file, Warning);
       await close();
       Assert.Equal(previous, File.ReadAllBytes(file));
-      Assert.Equal(before + 1, Warnings());
+      Assert.Equal(before + 1, CountEvents(file, Warning));
+   }
 
-      int Warnings()
+
+
+   /// <summary>Count only the requested event in the isolated profile. Keep all device data private.</summary>
+   private static int CountEvents(string settings, string message)
+   {
+      int count = 0;
+      foreach(string path in Directory.EnumerateFiles(Path.GetDirectoryName(settings)!, "unda22-*.log", SearchOption.AllDirectories))
       {
-         int count = 0;
-         foreach(string path in Directory.EnumerateFiles(profile, "unda22-*.log", SearchOption.AllDirectories))
+         using var log = new StreamReader(File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+         while(log.ReadLine() is { } line)
          {
-            using var log = new StreamReader(File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-            while(log.ReadLine() is { } line)
+            if(line.Contains(message, StringComparison.Ordinal))
             {
-               if(line.Contains("[WARN] Settings · Could not save preferences.", StringComparison.Ordinal))
-               {
-                  count++;
-               }
+               count++;
             }
          }
-         return count;
       }
+      return count;
    }
 
 
@@ -875,23 +882,77 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Require one activation per gesture, including a double-click without a preceding single click.</summary>
+   private void CheckTrayActivation(Process process, Window window, string file)
+   {
+      const string Showing = "Window · Showing the player.";
+      nint handle = window.Properties.NativeWindowHandle.Value;
+      var signals = new WindowsLifecycle(process);
+      IWindowPattern pattern = window.Patterns.Window.Pattern;
+      int expected = CountEvents(file, Showing);
+      foreach(TrayGesture gesture in new[] { TrayGesture.DoubleClickNotification, TrayGesture.DoubleClick, TrayGesture.SingleClick })
+      {
+         HidePlayer(process, window);
+         signals.ClickTray(gesture);
+         ExpectPlayer(process, handle, gesture.ToString());
+         Assert.Equal(++expected, CountEvents(file, Showing));
+         if(gesture is TrayGesture.DoubleClickNotification)
+         {
+            continue;
+         }
+
+         pattern.SetWindowVisualState(WindowVisualState.Minimized);
+         Assert.True(Retry.WhileFalse(() => pattern.WindowVisualState.Value == WindowVisualState.Minimized, TimeSpan.FromSeconds(3)).Success);
+         signals.ClickTray(gesture);
+         Assert.True(Retry.WhileFalse(() => pattern.WindowVisualState.Value == WindowVisualState.Normal
+            && VisibleHandle(process) == handle, TimeSpan.FromSeconds(6)).Success, $"{gesture} did not restore the minimized player.");
+         Assert.Equal(++expected, CountEvents(file, Showing));
+      }
+      output.WriteLine("Tray activation - single and double from hidden and minimized, one Open per gesture");
+   }
+
+
+
+   /// <summary>Closing must hide the window and leave the same process running.</summary>
+   private static void HidePlayer(Process process, Window window)
+   {
+      window.Patterns.Window.Pattern.Close();
+      Assert.True(Retry.WhileFalse(() => VisibleHandle(process) == 0, TimeSpan.FromSeconds(3)).Success);
+      Assert.False(process.HasExited);
+   }
+
+
+
+   /// <summary>Allow for the Windows double-click interval before a single click is delivered.</summary>
+   private static void ExpectPlayer(Process process, nint handle, string action)
+   {
+      Assert.NotEqual(0, handle);
+      Assert.True(Retry.WhileFalse(() => VisibleHandle(process) == handle, TimeSpan.FromSeconds(6)).Success,
+         $"{action} did not reopen the original player.");
+   }
+
+
+
    /// <summary>Validate close to tray and prove reopening reuses the original player.</summary>
    private static async Task Reopen(Process process, ProcessStartInfo start, Window window, PresentationProbe? probe)
    {
       nint handle = process.MainWindowHandle;
       TimeSpan beforeTray = probe is null ? TimeSpan.Zero : ListeningTime(window);
-      window.Patterns.Window.Pattern.Close();
-      Assert.True(Retry.WhileFalse(() => VisibleHandle(process) == 0, TimeSpan.FromSeconds(3)).Success);
-      Assert.False(process.HasExited);
-      new WindowsLifecycle(process).RecreateTaskbar();
+      HidePlayer(process, window);
+      var signals = new WindowsLifecycle(process);
+      signals.RecreateTaskbar();
       if(probe is not null)
       {
          await probe.VerifyTray();
+         signals.ClickTray(TrayGesture.DoubleClickNotification);
       }
-      using Process reopen = Process.Start(start) ?? throw new InvalidOperationException("Reactivation failed.");
-      Assert.True(reopen.WaitForExit(10000));
-      Assert.Equal(0, reopen.ExitCode);
-      Assert.True(Retry.WhileFalse(() => VisibleHandle(process) == handle, TimeSpan.FromSeconds(3)).Success);
+      else
+      {
+         using Process reopen = Process.Start(start) ?? throw new InvalidOperationException("Reactivation failed.");
+         Assert.True(reopen.WaitForExit(10000));
+         Assert.Equal(0, reopen.ExitCode);
+      }
+      ExpectPlayer(process, handle, probe is null ? "Second launch" : "Tray double-click");
       if(probe is not null)
       {
          await probe.VerifyAudioOnly();

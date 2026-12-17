@@ -40,7 +40,7 @@ internal sealed class PlayerTray : IDisposable
          ToolTipText = Program.Product.DisplayName + " · Blue Hour",
          ContextFlyout = _menu,
          LeftClickCommand = open,
-         NoLeftClickDelay = true,
+         DoubleClickCommand = open,
       };
       _tray.ForceCreate(false);
       model.PropertyChanged += Update;

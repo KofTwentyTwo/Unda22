@@ -414,22 +414,25 @@ function Assert-UndaTestRun
             throw "Missing or mismatched player binary evidence in $Path."
          }
          $lines = $output.InnerText -split '\r?\n'
+         $required = @{
+            'Tray activation' = 'single and double from hidden and minimized, one Open per gesture'
+            'Restart'         = 'compact bounds and volume restored, ready without playback'
+            'Activity log'    = 'two requests, one live window, released on Quit'
+         }
+         foreach($label in $required.Keys)
+         {
+            $entry = @($lines -cmatch "^$label\b")
+            if($entry.Count -ne 1 -or $entry[0] -cne "$label - $($required[$label])")
+            {
+               throw "Missing or incorrect $label evidence in $Path."
+            }
+         }
          $saved = @($lines -cmatch '^Compact save\b')
          if($saved.Count -ne 1 -or $saved[0] -cnotmatch '^Compact save - ([1-9][0-9]*)x([1-9][0-9]*) pixels at ([1-9][0-9]*) DPI$' -or
             [Math]::Abs([double]$Matches[1] - 340 * [double]$Matches[3] / 96) -gt 1 -or
             [Math]::Abs([double]$Matches[2] - 360 * [double]$Matches[3] / 96) -gt 1)
          {
             throw "Missing or inconsistent compact window size in $Path."
-         }
-         $restart = @($lines -cmatch '^Restart\b')
-         if($restart.Count -ne 1 -or $restart[0] -cne 'Restart - compact bounds and volume restored, ready without playback')
-         {
-            throw "Missing or incorrect player restart evidence in $Path."
-         }
-         $log = @($lines -cmatch '^Activity log\b')
-         if($log.Count -ne 1 -or $log[0] -cne 'Activity log - two requests, one live window, released on Quit')
-         {
-            throw "Missing or incorrect activity log evidence in $Path."
          }
          $order = 'Transport Mute Volume Stay Move Visuals Settings Quit'
          $layouts = foreach($entry in [regex]::Matches($output.InnerText, "(?m)^Keyboard ([a-z]+) - $order\r?$"))

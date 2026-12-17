@@ -9,7 +9,7 @@ For current availability, see the [project page](https://git.kof22.com/KofTwenty
 1. Select your headphones or speakers in Windows and set a comfortable volume. Open Unda22 and press **Play**.
 2. Leave **Flow** running to hear the full build. **Stay here** holds the groove at the next phrase. Use **Release** to let it develop again. **Move on** requests a change at a musical boundary.
 3. Choose **Visuals** to change the scene or select **Off** for audio only. You can switch while the music plays.
-4. Close the player to keep listening in the notification area. Launch it again to reopen the controls. Use **Quit** to stop the performance and exit.
+4. Close the player to keep listening in the notification area. Click or double-click the Unda22 icon there to reopen the player. Right-click for the playback menu. Use **Quit** to stop the performance and exit.
 
 Unda22 remembers your window size and position when you quit. It reopens paused. If a display is disconnected, the window returns to an available work area.
 
