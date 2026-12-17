@@ -901,8 +901,12 @@ public sealed class LaunchTests(ITestOutputHelper output)
             continue;
          }
 
-         pattern.SetWindowVisualState(WindowVisualState.Minimized);
-         Assert.True(Retry.WhileFalse(() => pattern.WindowVisualState.Value == WindowVisualState.Minimized, TimeSpan.FromSeconds(3)).Success);
+         signals.RecreateTaskbar(() =>
+         {
+            pattern.Close();
+            Assert.True(Retry.WhileFalse(() => pattern.WindowVisualState.Value == WindowVisualState.Minimized
+               && VisibleHandle(process) == handle, TimeSpan.FromSeconds(3)).Success, "Closing without an icon must leave a taskbar window.");
+         });
          signals.ClickTray(gesture);
          Assert.True(Retry.WhileFalse(() => pattern.WindowVisualState.Value == WindowVisualState.Normal
             && VisibleHandle(process) == handle && WindowsLifecycle.GetForegroundWindow() == handle, TimeSpan.FromSeconds(6)).Success, $"{gesture} did not restore the minimized player.");

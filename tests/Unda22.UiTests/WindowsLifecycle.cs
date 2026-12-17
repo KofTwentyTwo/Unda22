@@ -212,7 +212,7 @@ internal sealed partial class WindowsLifecycle
 
 
    /// <summary>Emulate Explorer losing the single test icon. Verify recovery using the shell itself.</summary>
-   internal void RecreateTaskbar()
+   internal void RecreateTaskbar(Action? whileMissing = null)
    {
       const uint DeleteIcon = 2;
       const uint UseGuid = 0x20;
@@ -223,6 +223,7 @@ internal sealed partial class WindowsLifecycle
       Assert.NotEqual(0u, notification);
       Assert.NotEqual(0, Shell_NotifyIconW(DeleteIcon, in data));
       WaitForIcon(present: false);
+      whileMissing?.Invoke();
       Send(callback, notification, 0, 0);
       WaitForIcon(present: true);
    }

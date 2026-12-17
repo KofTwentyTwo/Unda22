@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.Drawing;
 using CommunityToolkit.Mvvm.Input;
 using H.NotifyIcon;
+using KofTwentyTwo.AppKit.Logging;
 using Microsoft.UI.Xaml.Controls;
 
 
@@ -24,7 +25,7 @@ internal sealed class PlayerTray : IDisposable
 
 
    /// <summary>Use the same commands as the window. Keep audio at ordinary priority while hidden.</summary>
-   internal PlayerTray(PlayerViewModel model, Action<Guid> mini, Action show, Action quit)
+   internal PlayerTray(PlayerViewModel model, Action<Guid> mini, Action show, Action quit, IActivityLog log)
    {
       _model = model;
       var open = new RelayCommand(show);
@@ -42,7 +43,16 @@ internal sealed class PlayerTray : IDisposable
          LeftClickCommand = new RelayCommand(() => mini(IconId)),
          DoubleClickCommand = open,
       };
-      _tray.ForceCreate(false);
+      try
+      {
+         _tray.ForceCreate(false);
+         log.Info("Shell · Tray icon registered.");
+      }
+      catch(InvalidOperationException error) when(!_tray.IsCreated)
+      {
+         // Keep the callback alive. The provider retries when Explorer broadcasts TaskbarCreated.
+         log.Error("Shell · Tray unavailable. Close will minimize to the taskbar.", error);
+      }
       model.PropertyChanged += Update;
    }
 
@@ -50,6 +60,11 @@ internal sealed class PlayerTray : IDisposable
 
    /// <summary>Use the live identifier after the tray provider registers its icon.</summary>
    private Guid IconId => _tray.TrayIcon.Id;
+
+
+
+   /// <summary>Explorer can lose the icon before the provider receives a restart notification.</summary>
+   internal bool IsAvailable => _tray.IsCreated && PlayerActivation.TrayPosition(IconId) is not null;
 
 
 

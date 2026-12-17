@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: MIT
  */
 
-using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
@@ -34,12 +33,19 @@ public sealed partial class MiniPlayer : Window
       InitializeComponent();
       Bindings.Update();
       Title = "Unda22 · Mini player";
-      AppWindow.IsShownInSwitchers = false;
       var presenter = OverlappedPresenter.CreateForToolWindow();
       presenter.SetBorderAndTitleBar(false, false);
       presenter.IsResizable = false;
       presenter.IsAlwaysOnTop = true;
       AppWindow.SetPresenter(presenter);
+      try
+      {
+         AppWindow.IsShownInSwitchers = false;
+      }
+      catch(NotImplementedException)
+      {
+         // A desktop without Explorer has no switcher. The tool window can still control playback.
+      }
       Deck.SizeChanged += OnDeckChanged;
       Activated += OnActivation;
       AppWindow.Closing += OnClosing;
@@ -48,7 +54,7 @@ public sealed partial class MiniPlayer : Window
 
 
    /// <summary>Bind directly to the original transport and settings.</summary>
-   private PlayerViewModel Model { get; }
+   internal PlayerViewModel Model { get; }
 
 
 
@@ -56,11 +62,8 @@ public sealed partial class MiniPlayer : Window
    internal void ShowAt(Guid icon, ElementTheme theme)
    {
       Root.RequestedTheme = theme;
-      var item = new IconIdentifier { Size = (uint)Marshal.SizeOf<IconIdentifier>(), Id = icon };
       RectInt32 area = DisplayArea.Primary.WorkArea;
-      PointInt32 anchor = Shell_NotifyIconGetRect(in item, out IconBounds rect) >= 0
-         ? new PointInt32(rect.Left + ((rect.Right - rect.Left) / 2), rect.Top)
-         : new PointInt32(area.X + area.Width - 1, area.Y + area.Height - 1);
+      PointInt32 anchor = PlayerActivation.TrayPosition(icon) ?? new PointInt32(area.X + area.Width - 1, area.Y + area.Height - 1);
       Place(DisplayArea.GetFromPoint(anchor, DisplayAreaFallback.Nearest).WorkArea, anchor);
       PlayerActivation.Raise(this);
       Transport.Focus(FocusState.Programmatic);
@@ -156,7 +159,7 @@ public sealed partial class MiniPlayer : Window
 
 
    /// <summary>Return to the desktop on Escape.</summary>
-   private void OnKeyDown(object _, KeyRoutedEventArgs args)
+   internal void OnKeyDown(object _, KeyRoutedEventArgs args)
    {
       if(args.Key == VirtualKey.Escape)
       {
@@ -168,67 +171,10 @@ public sealed partial class MiniPlayer : Window
 
 
    /// <summary>Hide only this panel.</summary>
-   private void OnDismiss(object _, RoutedEventArgs __) => AppWindow.Hide();
+   internal void OnDismiss(object _, RoutedEventArgs __) => AppWindow.Hide();
 
 
 
    /// <summary>Return to the same full player.</summary>
-   private void OnOpen(object _, RoutedEventArgs __) => _open();
-
-
-
-   /// <summary>Identify the registered Explorer icon by GUID.</summary>
-   [StructLayout(LayoutKind.Sequential)]
-   private struct IconIdentifier
-   {
-      /// <summary>Native structure size.</summary>
-      internal uint Size;
-
-
-
-      /// <summary>Unused window identifier for GUID lookup.</summary>
-      internal nint Window;
-
-
-
-      /// <summary>Unused numeric identifier for GUID lookup.</summary>
-      internal uint Index;
-
-
-
-      /// <summary>GUID registered by the tray provider.</summary>
-      internal Guid Id;
-   }
-
-
-
-   /// <summary>Physical pixel edges of the notification icon.</summary>
-   [StructLayout(LayoutKind.Sequential)]
-   private struct IconBounds
-   {
-      /// <summary>Left edge.</summary>
-      internal int Left;
-
-
-
-      /// <summary>Top edge.</summary>
-      internal int Top;
-
-
-
-      /// <summary>Right edge.</summary>
-      internal int Right;
-
-
-
-      /// <summary>Bottom edge.</summary>
-      internal int Bottom;
-   }
-
-
-
-   /// <summary>Locate this icon across monitors and the overflow panel.</summary>
-   [LibraryImport("shell32.dll")]
-   [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-   private static partial int Shell_NotifyIconGetRect(in IconIdentifier identifier, out IconBounds rect);
+   internal void OnOpen(object _, RoutedEventArgs __) => _open();
 }

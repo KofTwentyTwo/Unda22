@@ -63,9 +63,8 @@ public sealed partial class MainWindow : Window, IDisposable
       VisualsButton.Flyout = CreatePicker();
       if(Model.HasEngine)
       {
-         _tray = new PlayerTray(Model, ShowMini, ShowPlayer, Quit);
+         _tray = new PlayerTray(Model, ShowMini, ShowPlayer, Quit, Activity);
          AppWindow.Closing += OnClosing;
-         Activity.Info("Shell · Tray icon registered.");
          try
          {
             _media = new MediaControls(WinRT.Interop.WindowNative.GetWindowHandle(this), Model, DispatcherQueue);
@@ -313,8 +312,16 @@ public sealed partial class MainWindow : Window, IDisposable
          _updateOptions?.Hide();
          _scene?.Close();
          _embedded?.Stop();
-         sender.Hide();
-         Activity.Info("Window · Minimized to the tray.");
+         if(_tray is { IsAvailable: true })
+         {
+            sender.Hide();
+            Activity.Info("Window · Minimized to the tray.");
+         }
+         else if(sender.Presenter is OverlappedPresenter presenter)
+         {
+            presenter.Minimize();
+            Activity.Info("Window · Tray unavailable. Minimized to the taskbar.");
+         }
          SavePreferences();
       }
    }
