@@ -39,6 +39,12 @@ public sealed partial class MainWindow : Window, IDisposable
          Model.Play();
       }
       InitializeComponent();
+      if(_args[^1] is "staged")
+      {
+         ExplainPlayer();
+         _trayMenu = new PlayerTrayMenu("Unda22 Nightly", Model,
+            static () => throw new InvalidOperationException("The update menu invoked Open."), Quit);
+      }
       Bindings.Update();
       ObserveLayout();
       PlayerRoot.Width = int.Parse(_args[1], System.Globalization.CultureInfo.InvariantCulture);

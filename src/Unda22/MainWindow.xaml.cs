@@ -61,7 +61,8 @@ public sealed partial class MainWindow : Window, IDisposable
       VisualsButton.Flyout = CreatePicker();
       if(Model.HasEngine)
       {
-         _tray = new PlayerTray(Model, ShowMini, ShowPlayer, Quit, Activity);
+         _trayMenu = new PlayerTrayMenu(Program.Product.DisplayName, Model, ShowPlayer, Quit);
+         _tray = new PlayerTray(Model, ShowMini, _trayMenu, Activity);
          AppWindow.Closing += OnClosing;
          try
          {
@@ -344,7 +345,6 @@ public sealed partial class MainWindow : Window, IDisposable
       StopEmbedded();
       QuitButton.Click -= OnQuit;
       PlayerRoot.ActualThemeChanged -= OnThemeChanged;
-      _updatesItem.Click -= OnUpdates;
       _automaticItem.Click -= OnAutomaticUpdates;
       KofTwentyTwo.AppKit.WinUI.LogWindow.CloseCurrent();
       _tray?.Dispose();

@@ -67,7 +67,7 @@ In a signed installation, choose **Check for updates** from Settings or the noti
 
 New signed installations check their channel at launch. Unda22 downloads a newer signed installer in the background, verifies its publisher and prepares the update. Choose **Quit** to finish installing. Closing to the tray keeps your session running. To disable automatic downloads, choose **Settings → Automatic update checks → Turn off**. You can always listen offline.
 
-When an automatic download is ready, **Settings → Install now** shows the version and asks before restarting. Choose **Later** to keep listening and install when you quit. Choosing **Restart and install** rechecks the release and uses the verified download.
+When a download is ready, open **Settings** or right-click the tray icon. Both menus show the version beside **Install now**. Select it to review the update. **Later** keeps the music playing and saves the verified download for when you quit. **Restart and install** rechecks the release, installs it and reopens the player. To finish for the day, choose **Quit**. The tray menu tells you when quitting will also install an update. The player stays closed.
 
 For a manual check, choose **Download** to verify a release while you listen. Choose **Later** to discard the manual download, or **Restart and install** to end the session and apply it.
 

@@ -29,7 +29,6 @@ public sealed partial class MainWindow
    private void SetUpShell()
    {
       ExplainPlayer();
-      _updatesItem.Click += OnUpdates;
       _automaticItem.Click += OnAutomaticUpdates;
       SettingsButton.Flyout = SettingsMenu(Program.Product.RepositoryUrl!,
          LaunchBrowserAsync, ShowLog, ShowAboutAsync);

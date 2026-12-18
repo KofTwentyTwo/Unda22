@@ -6,7 +6,6 @@
 using KofTwentyTwo.AppKit.Logging;
 using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Velopack;
 using Velopack.Locators;
@@ -43,8 +42,7 @@ public sealed partial class MainWindow
          {
             Activity.Info("Updates · Installed application verified. Update controls enabled.");
             _updatePreferences = CreateUpdatePreferences();
-            _updatesItem.Visibility = _automaticItem.Visibility = Visibility.Visible;
-            _tray?.EnableUpdates(CheckUpdatesAsync);
+            EnableUpdateActions(CheckUpdatesAsync);
             _automaticCheck = CheckQuietlyAsync(_updatePreferences);
             await _automaticCheck;
          }
@@ -88,21 +86,6 @@ public sealed partial class MainWindow
          _startupCheck = null;
       }
    }
-
-
-
-   private void ShowUpdateNotice(string? version)
-   {
-      _updatesItem.Text = version is null ? "Check for updates…" : $"Install {version} now…";
-      Gear.Glyph = version is null ? "\uE713" : "\uE896";
-      AutomationProperties.SetName(SettingsButton, version is null ? "Settings" : "Settings, update available");
-      Explain(SettingsButton, version is null ? "Personalize the player, read the listening guide or get help." :
-         $"Unda22 {version} is available. It will install when you quit.");
-   }
-
-
-
-   private async void OnUpdates(object sender, RoutedEventArgs args) => await CheckUpdatesAsync();
 
 
 

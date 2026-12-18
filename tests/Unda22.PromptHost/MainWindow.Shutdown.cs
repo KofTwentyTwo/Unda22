@@ -45,8 +45,8 @@ public sealed partial class MainWindow
       Closed += (_, _) => ClosePlayer();
       if(staged)
       {
-         _pendingUpdate = new PendingUpdate(new UpdateOffer(1, "1.0.0", "", "", "", Guid.Empty, 1, "", 1, ""));
-         await _pendingUpdate.RestartAsync((_, _) => Task.FromResult(false), default);
+         _pendingUpdate = new PendingUpdate(new UpdateOffer(1, "1.0.0-nightly.20261218", "", "", "", Guid.Empty, 1, "", 1, ""));
+         await CheckUpdateMenusAsync(_pendingUpdate);
       }
       const uint WindowClose = 0x0010;
       nint window = WinRT.Interop.WindowNative.GetWindowHandle(this);

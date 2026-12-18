@@ -23,9 +23,36 @@ public sealed partial class MainWindow
    private const string KeyHelp = "F sharp minor is the home key. The chords move away from it and return as the set develops.";
    private const string MixHelp = "Source is the native 32-bit float stereo render. 96 kHz uses more CPU than 48 kHz. Windows mixes apps at the rate set for this output. If the rates differ, Windows resamples the music. A higher mix rate adds no detail to the source.";
    private readonly MenuFlyoutItem _automaticItem = new() { Text = "Automatic update checks…", Visibility = Visibility.Collapsed };
-   private readonly MenuFlyoutItem _updatesItem = new() { Text = "Check for updates…", Visibility = Visibility.Collapsed };
+   private readonly MenuFlyoutItem _updatesItem = new() { Visibility = Visibility.Collapsed };
+   private readonly PlayerTrayMenu? _trayMenu;
    private ContentDialog? _helpDialog;
    private int _helpVersion;
+
+
+
+   /// <summary>Use one command so opening a prompt from either menu disables a second request.</summary>
+   private void EnableUpdateActions(Func<Task> check)
+   {
+      _updatesItem.Command = new AsyncRelayCommand(check);
+      _updatesItem.Visibility = _automaticItem.Visibility = Visibility.Visible;
+      _trayMenu?.EnableUpdates(_updatesItem);
+   }
+
+
+
+   /// <summary>Keep tray, keyboard and pointer users informed before either exit action.</summary>
+   private void ShowUpdateNotice(string? version)
+   {
+      _updatesItem.Text = version is null ? "Check for updates…" : $"Install {version} now…";
+      _trayMenu?.SetUpdateNotice(_updatesItem.Text, version is not null);
+      Gear.Glyph = version is null ? "\uE713" : "\uE896";
+      AutomationProperties.SetName(SettingsButton, version is null ? "Settings" : "Settings, update available");
+      AutomationProperties.SetName(QuitButton, version is null ? "Quit Unda22" : "Quit and update Unda22");
+      Explain(SettingsButton, version is null ? "Personalize the player, read the listening guide or get help." :
+         $"Unda22 {version} is ready. Restart now or install when you quit.");
+      string quit = Model.HasEngine ? "Quit stops the music. Closing the window keeps it playing in the tray." : "Close Unda22.";
+      Explain(QuitButton, version is null ? quit : $"Quit and install Unda22 {version} without restarting the player.");
+   }
 
 
 
@@ -44,8 +71,7 @@ public sealed partial class MainWindow
       Explain(Transport, "Play or pause this set. Pausing keeps your place.");
       Explain(VolumeSlider, "Adjust this player from silence to full volume. Use the arrow keys for one percent steps.");
       Explain(VisualsButton, "Show Blue Hour, Hi-Fi Spectrum or Stereo VU in the player or full screen. Both meters follow the music before volume control.");
-      Explain(SettingsButton, "Personalize the player, read the listening guide or get help.");
-      Explain(QuitButton, Model.HasEngine ? "Quit stops the music. Closing the window keeps it playing in the tray." : "Close Unda22.");
+      ShowUpdateNotice(null);
    }
 
 
