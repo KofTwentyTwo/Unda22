@@ -9,7 +9,8 @@ Run the Windows acceptance suite locally or on an explicitly dispatched trusted 
 With no switches this needs neither a screen nor an endpoint. Hardware uses the default
 output at zero gain. The desktop tests temporarily open a real window. The candidate
 switch adds the reference performance. Combining Hardware and Candidate requires active
-44.1 and 48 kHz outputs. Packaging produces an unsigned local dev build.
+44.1 and 48 kHz outputs at both source rates. Use windows-mix for all three outputs.
+Packaging produces an unsigned local dev build.
 Combining Package and Candidate also checks two independent publishes.
 .EXAMPLE
 ./tools/Test-Windows.ps1 -Desktop -Hardware -Package -Candidate
@@ -53,8 +54,8 @@ try
       ctest --preset windows-audio --output-junit "$evidence/endpoint.xml"
       if($Candidate)
       {
-         ctest --preset windows-mix --output-junit "$evidence/mix.xml"
-         Assert-UndaMix -Report "$evidence/mix.xml"
+         ctest --preset windows-mix -R '^mix\.(44100|48000)\.' --output-junit "$evidence/mix.xml"
+         Assert-UndaMix -Report "$evidence/mix.xml" -MixHz 44100, 48000
       }
       ctest --preset windows-continuity --output-junit "$evidence/continuity.xml"
       $options = @{}

@@ -59,31 +59,50 @@ Describe 'Listener release notes' {
    }
 }
 
-Describe 'Two-rate endpoint comparison' {
+Describe 'Native source and Windows endpoint comparison' {
    BeforeEach {
       $script:MixReport = Join-Path $TestDrive 'mix.xml'
-      $cases = foreach($rate in 48000, 44100)
+      $script:MixCases = foreach($mix in 48000, 96000, 44100)
       {
-         "<testcase name='mix.$rate' status='run'><system-out>mix $rate Hz, 96000 frames, 198 packets, 2.000 s, first refill 1.100 ms, reported latency 0.00 ms, process CPU 0.010%, queue underruns 0</system-out></testcase>"
+         foreach($source in 96000, 48000)
+         {
+            "<testcase name='mix.$mix.$source' status='run'><system-out>source $source Hz, mix $mix Hz, $($source * 2) frames, 198 packets, 2.000 s, first refill 1.100 ms, reported latency 0.00 ms, process CPU 0.010%, queue underruns 0</system-out></testcase>"
+         }
       }
-      $script:MixXml = "<testsuite tests='2' failures='0' skipped='0'>$($cases -join '')</testsuite>"
+      $script:MixXml = "<testsuite tests='6' failures='0' skipped='0'>$($MixCases -join '')</testsuite>"
    }
 
-   It 'accepts both verified rates in either order' {
+   It 'accepts all six combinations in any order' {
       Set-Content -LiteralPath $MixReport -Value $MixXml
       { Assert-UndaMix -Report $MixReport } | Should -Not -Throw
    }
 
-   It 'rejects <Case> in a two-rate result' -ForEach @(
-      @{ Case = 'a missing case'; Old = "name='mix.44100'"; New = "name='other'" }
-      @{ Case = 'a duplicated case'; Old = 'mix.48000'; New = 'mix.44100' }
+   It 'distinguishes a targeted host check from complete hardware coverage' {
+      $partial = "<testsuite tests='4' failures='0' skipped='0'>$($MixCases[0..3] -join '')</testsuite>"
+      Set-Content -LiteralPath $MixReport -Value $partial
+      { Assert-UndaMix -Report $MixReport -MixHz 48000, 96000 } | Should -Not -Throw
+      { Assert-UndaMix -Report $MixReport -MixHz 44100, 48000 } | Should -Throw '*mix result*'
+      { Assert-UndaMix -Report $MixReport -MixHz 48000, 48000 } | Should -Throw '*mix result*'
+      { Assert-UndaMix -Report $MixReport } | Should -Throw '*mix result*'
+   }
+
+   It 'rejects <Case> in a source and mix report' -ForEach @(
+      @{ Case = 'a missing case'; Old = "name='mix.44100.96000'"; New = "name='other'" }
+      @{ Case = 'a duplicated case'; Old = 'mix.48000.48000'; New = 'mix.48000.96000' }
       @{ Case = 'a skipped test'; Old = "status='run'"; New = "status='notrun'" }
       @{ Case = 'a hidden failure'; Old = '</testcase>'; New = '<failure/></testcase>' }
-      @{ Case = 'a disabled result'; Old = "tests='2'"; New = "tests='2' disabled='1'" }
+      @{ Case = 'a disabled result'; Old = "tests='6'"; New = "tests='6' disabled='1'" }
       @{ Case = 'a summary error'; Old = "failures='0'"; New = "failures='1'" }
-      @{ Case = 'a different endpoint rate'; Old = '44100 Hz'; New = '48000 Hz' }
+      @{ Case = 'a different endpoint rate'; Old = 'mix 44100 Hz'; New = 'mix 48000 Hz' }
+      @{ Case = 'a different source'; Old = 'source 96000 Hz'; New = 'source 48000 Hz' }
+      @{ Case = 'a truncated Reference run'; Old = '192000 frames'; New = '96000 frames' }
       @{ Case = 'a short render'; Old = '96000 frames'; New = '95999 frames' }
       @{ Case = 'a missing timing'; Old = '2.000 s, '; New = '' }
+      @{ Case = 'an impossible duration'; Old = '2.000 s'; New = '0.010 s' }
+      @{ Case = 'a missing refill'; Old = '198 packets'; New = '1 packets' }
+      @{ Case = 'more packets than frames'; Old = '198 packets'; New = '192001 packets' }
+      @{ Case = 'an impossible refill time'; Old = '1.100 ms'; New = '3000.000 ms' }
+      @{ Case = 'impossible CPU'; Old = '0.010%'; New = '101.000%' }
       @{ Case = 'an empty stream'; Old = '198 packets'; New = '0 packets' }
       @{ Case = 'an underrun'; Old = 'underruns 0'; New = 'underruns 1' }
       @{ Case = 'a missing measurement'; Old = 'system-out'; New = 'system-err' }

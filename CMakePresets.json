@@ -110,7 +110,7 @@
       },
       {
          "name": "windows-mix",
-         "displayName": "Silent packet comparison on 44.1 and 48 kHz endpoints",
+         "displayName": "Both native synthesis rates on 44.1, 48 and 96 kHz endpoints",
          "configurePreset": "windows-x64",
          "configuration": "Release",
          "filter": {

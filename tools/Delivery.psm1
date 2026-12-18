@@ -80,23 +80,38 @@ function Get-UndaPayload
 
 <#
 .SYNOPSIS
-Require one complete, underrun-free shared-mode comparison at each Windows mix rate.
+Require both native synthesis rates at every requested Windows mix rate.
 #>
 function Assert-UndaMix
 {
    [CmdletBinding()]
-   param([Parameter(Mandatory)] [string]$Report)
+   param(
+      [Parameter(Mandatory)] [string]$Report,
+      [ValidateSet(44100, 48000, 96000)] [ValidateCount(1, 3)] [int[]]$MixHz = @(44100, 48000, 96000)
+   )
 
    [xml]$data = Get-Content -LiteralPath $Report -Raw
-   $suite = $data.SelectSingleNode("/testsuite[@tests='2' and @failures='0' and @skipped='0' and not(@errors != '0') and not(@disabled != '0') and count(testcase)=2]")
-   if(!$suite) { throw 'Expected two successful Windows mix results.' }
-   $decimal = '[0-9]+\.[0-9]+'
-   foreach($rate in 44100, 48000)
+   $count = 2 * $MixHz.Count
+   $suite = $data.SelectSingleNode("/testsuite[@tests='$count' and @failures='0' and @skipped='0' and not(@errors != '0') and not(@disabled != '0') and count(testcase)=$count]")
+   if(!$suite -or @($MixHz | Sort-Object -Unique).Count -ne $MixHz.Count)
    {
-      $output = $suite.SelectSingleNode("testcase[@name='mix.$rate' and @status='run' and not(failure or error or skipped) and count(system-out)=1]/system-out")
-      if(!$output -or $output.InnerText.Trim() -cnotmatch "\Amix $rate Hz, 96000 frames, [1-9][0-9]* packets, $decimal s, first refill $decimal ms, reported latency $decimal ms, process CPU $decimal%, queue underruns 0\z")
+      throw 'Expected two successful mix results per distinct endpoint rate.'
+   }
+   $decimal = '[0-9]+\.[0-9]+'
+   foreach($mix in $MixHz)
+   {
+      foreach($source in 48000, 96000)
       {
-         throw "Missing or invalid mix result for $rate Hz."
+         $output = $suite.SelectSingleNode("testcase[@name='mix.$mix.$source' and @status='run' and not(failure or error or skipped) and count(system-out)=1]/system-out")
+         $frames = 2 * $source
+         $pattern = "\Asource $source Hz, mix $mix Hz, $frames frames, (?<packets>[1-9][0-9]{0,5}) packets, (?<seconds>$decimal) s, "
+         $pattern += "first refill (?<refill>$decimal) ms, reported latency $decimal ms, process CPU (?<cpu>$decimal)%, queue underruns 0\z"
+         if(!$output -or $output.InnerText.Trim() -cnotmatch $pattern -or [int]$Matches.packets -lt 2 -or [int]$Matches.packets -gt $frames -or
+            [double]$Matches.seconds -lt 1.8 -or [double]$Matches.seconds -gt 2.25 -or
+            [double]$Matches.refill -ge (1000 * [double]$Matches.seconds) -or [double]$Matches.cpu -gt 100)
+         {
+            throw "Missing or invalid mix result for $source Hz source and $mix Hz endpoint."
+         }
       }
    }
 }

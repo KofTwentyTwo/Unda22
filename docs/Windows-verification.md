@@ -43,8 +43,8 @@ Run `ctest --preset windows-study` for Pester including the short master, negati
 
 | Physical test | Duration | Evidence |
 | --- | --- | --- |
-| `ctest --preset windows-mix --output-junit mix.xml` | Two seconds per rate | Requires active 44.1 and 48 kHz stereo outputs. Compare the engine and player queue at real WASAPI packet sizes and submit only silence. |
-| `ctest --preset windows-audio --output-junit endpoint.xml` | Seconds | Start, drain, muted interruption, deliberate retry and negotiated device format. Use `UNDA22_TEST_MIX_RATE` to require 44100 or 48000. |
+| `ctest --preset windows-mix --output-junit "$PWD/out/windows-x64/mix.xml"` | Two seconds per combination | Compare both native source rates on active 44.1, 48 and 96 kHz Windows stereo mixes. Submit only silence. |
+| `ctest --preset windows-audio --output-junit endpoint.xml` | Seconds | Start, drain, muted interruption, deliberate retry and negotiated device format. Use `UNDA22_TEST_MIX_RATE` to require a specific default mix such as 44100, 48000 or 96000. |
 | `ctest --preset windows-continuity --output-junit continuity.xml` | 65 seconds | Exercises the actual hold and move path at musical boundaries. |
 | `ctest --preset windows-workday --output-junit workday.xml` | 8 hours | Repeats musical controls under normal workload. Record the build, calls and user actions alongside the test log. |
 | `ctest --preset windows-stability --output-junit stability.xml` | 24 hours | Records five-second samples of frame count, clock error, CPU, private memory, handles, queue state, late renders and underruns. |
@@ -53,9 +53,19 @@ The continuity presets monitor the native player process. A lost route ends the 
 
 The fast playback lifecycle test also simulates headphones being replaced by speakers while the client is closed. The same-device media command must reject that replacement, a missing default and a stale Play after a loss. The muted endpoint case resumes on the original device, interrupts, rejects the subsequent media command and recovers only after explicit Play. For a physical check, pause on headphones, disconnect them and send media Play after Windows selects speakers. Require a paused status and no speaker output. Check the current destination before pressing Play in Unda22. Repeat during playback and after reconnecting.
 
-Combining `-Hardware` with `-Candidate` runs `windows-mix` and checks `mix.xml` under `out/acceptance`. Each rate needs its own successful case with 96,000 source frames and zero underruns. On a machine with just one rate, run `-Hardware` and `-Candidate` separately. Use the combined run on the workstation with both rates for release evidence.
+The full `windows-mix` preset checks six combinations. Run it during compilation and retain the build interval alongside the report. Import `./tools/Delivery.psm1` and run `Assert-UndaMix -Report ./out/windows-x64/mix.xml` to require all six. The combined `Test-Windows.ps1 -Hardware -Candidate` check retains its 44.1 and 48 kHz endpoint requirements and now verifies both sources on each. Its four results are under `out/acceptance`.
 
-The two-rate test opens a matching endpoint directly without changing the Windows default. For each rate it prepares a two-second reference from seed 22, streams matching audio on a worker in 1,024-frame blocks with only 8,192 frames of initial buffering and compares every sample after the intentional 240-frame gain ramp with the one-shot reference. Only a silent buffer is released to the endpoint. The report records the interval from Start to the first refill, the driver's reported stream latency, queue underruns and test process CPU during playback. The CPU timer can round to zero on a short run. Use longer traces for a CPU budget decision. A zero driver value does not prove zero acoustic latency. Run during compilation and retain the build interval alongside the report. Use the separate default-device test for the complete player, interruption and deliberate restart.
+On a workstation with only 48 and 96 kHz mixes, run this subset and keep the 44.1 kHz checks open. The test names list the Windows mix first and the synthesis rate second. Missing outputs fail the requested cases. The check leaves the Windows default and device settings alone.
+
+```powershell
+Import-Module ./tools/Delivery.psm1
+ctest --preset windows-mix -R '^mix\.(48000|96000)\.' --output-junit "$PWD/out/windows-x64/available.xml"
+Assert-UndaMix -Report ./out/windows-x64/available.xml -MixHz 48000, 96000
+```
+
+For each combination the worker streams seed 22 through the production queue using real WASAPI packet sizes. At 48 kHz it starts with eight blocks of 1,024 frames and submits 96,000 frames. At 96 kHz it starts with eight blocks of 2,048 frames and submits 192,000 frames. After the five-millisecond gain ramp, every sample before Windows conversion must match an independent one-shot render at the same rate. Only silent buffers reach the endpoint.
+
+The report records the interval from Start to the first refill, the driver's reported stream latency, queue underruns and test process CPU during playback. The CPU timer can round to zero on a short run. Use longer traces for a CPU budget decision. A zero driver value does not prove zero acoustic latency. Use the separate default-device test for the complete player, interruption and deliberate restart.
 
 [The trace check](../tools/Test-Continuity.ps1) requires the exact case, a successful exit and one observation within 250 ms of every five-second mark. It checks a consistent mix, reconciles the frame count with the stated drift and checks Hold and Move at 25 and 55 seconds in each minute. It also compares the source frames between adjacent samples with the actual elapsed interval. Both the cumulative clock and each interval must stay within 250 ms plus 500 parts per million of the measured time. This catches a short stall late in a long session while allowing gradual device clock drift. For the long runs it flags quarter averages rising in every quarter after warm-up by a total of at least 1 MiB or two handles. Review smaller trends and single jumps as well. A completed short test cannot substitute for a longer one. An isolated process trace requires its original binaries, start record, empty error log and a matching exit receipt with the CSV digest.
 
