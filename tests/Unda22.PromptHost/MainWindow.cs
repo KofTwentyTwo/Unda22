@@ -155,6 +155,9 @@ public sealed partial class MainWindow : Window, IDisposable
          case "help":
             await CheckHelpAsync(report);
             break;
+         case "hover":
+            await CheckHoverAsync(report);
+            break;
          case "overlay":
             await CheckOverlayAsync(report);
             break;

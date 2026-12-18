@@ -160,6 +160,26 @@ The [Settings test](../tests/Unda22.PromptHost/MainWindow.Help.cs) links the pla
 
 At 340 × 360 the same test compares six tooltips with their accessible help and the Listening guide. It checks the accessible labels for tempo, key and pitches, initial focus and vertical scrolling at normal and double paragraph size. It verifies that the guide respects the DJ notes preference and keeps the passage displayed at opening while the player moves on. Inspect `guide-compact.png`, `guide-end.png`, `guide-large-end.png` and their `guide-notes-` counterparts.
 
+For [pointer placement](../tests/Unda22.PromptHost/MainWindow.Hover.cs), use an unlocked, idle Windows test desktop after building the Release test projects. Park the pointer on the target display. This opt-in check raises a temporary foreground window, moves the pointer inside it without clicking, and returns the pointer if the test still controls it. Leave the mouse and keyboard alone until the window closes. The linked host uses a simulated music clock and opens no audio stream.
+
+```powershell
+$previousHost = $env:UNDA22_PROMPT_HOST
+$previousHover = $env:UNDA22_HOVER_TEST
+try
+{
+   $env:UNDA22_PROMPT_HOST = (Get-Item 'tests/Unda22.PromptHost/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.PromptHost.exe').FullName
+   $env:UNDA22_HOVER_TEST = '1'
+   dotnet test tests/Unda22.UiTests -c Release --no-build --filter 'FullyQualifiedName~KeepsHelpAndUpdatesSeparate' --logger trx
+}
+finally
+{
+   $env:UNDA22_HOVER_TEST = $previousHover
+   $env:UNDA22_PROMPT_HOST = $previousHost
+}
+```
+
+Keep the twelve pointer measurements from the report. At 560 × 470 and 340 × 360, require pointer entry and exit, readable help matching the accessibility text, a popup inside the display work area clear of the pointer and dismissal on leaving. Repeat at each physical display scale. The simulated font changes in the offscreen test cover reflow separately.
+
 The desktop and portable suites require `ReadsListeningGuideWithKeyboard`. It opens the guide in normal and compact windows, sends Page Down, Tab and Enter to the test player's focused input window and checks that focus returns to Settings. It uses a muted, paused player with a temporary profile. With a physical keyboard and Narrator, repeat at 200% Windows text size. Confirm that the arrow keys scroll, Tab reaches **Done** and Narrator reads the tempo, key and sharp notes without announcing the separators.
 
 The desktop and portable suites also require `DismissesAboutAndRestoresFocus`. It opens About twice in the player and repeats with a temporary copy missing the graphics library. The test waits for the eclipse or fallback, sends Escape to the test window on the first visit and invokes Close on the second. Both paths must return focus to Settings without starting music. The report must identify both render paths.

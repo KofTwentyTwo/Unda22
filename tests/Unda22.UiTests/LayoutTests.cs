@@ -175,6 +175,17 @@ public sealed class LayoutTests(ITestOutputHelper output)
       string[] expected = [Support, Repository + "/issues", Repository + "/issues/new", "saved", "guide", Support, Repository + "/issues",
          Repository + "/issues/new", "update owns dialog", Support, "released"];
       Assert.Equal(expected, Measure(560, 100, "help"));
+      if(Environment.GetEnvironmentVariable("UNDA22_HOVER_TEST") is "1")
+      {
+         string[] measurements = Measure(560, 100, "hover");
+         string[] labels = ["Heading", "Flow", "Tempo", "KeyLabel", "ElapsedTime", "QualityLabel"];
+         Assert.Equal(new[] { 560, 340 }.SelectMany(width => labels.Select(label => $"{width} {label}")),
+            measurements.Select(line => line.Split(" · ", StringSplitOptions.None)[0]), StringComparer.Ordinal);
+         foreach(string result in measurements)
+         {
+            output.WriteLine($"Pointer at {result}");
+         }
+      }
    }
 
 
