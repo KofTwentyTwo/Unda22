@@ -34,8 +34,10 @@ public sealed partial class MainWindow
       Check(PlaybackState.Paused, 0, PhraseRequest.None, "Play", "Play");
       Check(PlaybackState.Playing, 0, PhraseRequest.None, "echo", "two to four seconds");
       Check(PlaybackState.Playing, 0, PhraseRequest.Hold, "Cancel", "bass");
+      Check(PlaybackState.Paused, 0, PhraseRequest.Hold, "buffer", "Play");
       Check(PlaybackState.Playing, 1, PhraseRequest.None, "build", "bass");
       Check(PlaybackState.Playing, 1, PhraseRequest.Flow, "release", "bass");
+      Check(PlaybackState.Paused, 1, PhraseRequest.Flow, "buffer", "Play");
       Check(PlaybackState.Playing, 1, PhraseRequest.Move, "queued", "queued");
       Check(PlaybackState.Paused, 1, PhraseRequest.Move, "Play", "Play");
       _sample.Snapshot = original;

@@ -20,10 +20,12 @@ public sealed partial class MainWindow
       [
          Cue(0, 0) with { Position = 0, State = PlaybackState.Paused },
          Cue(0, 0x2d003926), Cue(1, 0x2d000026) with { Pending = PhraseRequest.Hold },
+         Cue(1, 0x2d000026) with { Pending = PhraseRequest.Flow, State = PlaybackState.Paused },
          held with { CurrentMusic = 0, UpcomingMusic = 0 },
          held, held with { State = PlaybackState.Paused },
          held with { CurrentMusic = 0x20157a23, UpcomingMusic = 0x01000035 },
          Cue(17, 0x2d000026) with { Held = 1, Pending = PhraseRequest.Flow },
+         held with { Pending = PhraseRequest.Hold }, held with { Pending = PhraseRequest.Hold, State = PlaybackState.Paused },
          Cue(33, 0x32000026), Cue(47, 0x3600001c) with { Pending = PhraseRequest.Move },
          Cue(49, 0x36000026), Cue(572, 0xef453926), Cue(752, 0x44003d23), Cue(800, 0x55004026), Cue(896, 0xa9454026),
          Cue(0, 0x2d003926) with { CurrentMusic = 0x20175a23, UpcomingMusic = 0x20195a57 },

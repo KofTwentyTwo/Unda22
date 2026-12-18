@@ -106,12 +106,11 @@ internal sealed class PlaybackActivity(IActivityLog log)
       {
          log.Info(info.Pending == PhraseRequest.None ? $"Score · {previous.Pending} request cleared." : $"Score · Queued {info.Pending}.");
       }
-      ulong phrase = ListeningNotes.Bar(info) / 8;
-      if(info.Held != previous.Held || info.Answering != previous.Answering || info.PhraseOrigin != previous.PhraseOrigin
-         || ListeningNotes.Bar(info) / 4 != ListeningNotes.Bar(previous) / 4 || (previous.Position == 0 && info.Position > 0))
+      if(ListeningNotes.Changed(previous, info) || (previous.Position == 0 && info.Position > 0))
       {
          var notes = ListeningNotes.From(info);
-         log.Info($"Score · Phrase {1 + phrase} · {notes.Now}. Next · {notes.Next}.");
+         string location = info.Held != 0 ? $"Frame {info.Position}" : $"Phrase {1 + ListeningNotes.Bar(info) / 8}";
+         log.Info($"Score · {location} · {notes.Now}. Next · {notes.Next}.");
       }
    }
 

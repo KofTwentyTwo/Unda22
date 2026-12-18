@@ -113,6 +113,37 @@ public sealed class PlaybackActivityTests
 
 
 
+   /// <summary>The hold echoes bar one, so the next complete passage starts at ten seconds, not eight.</summary>
+   [Theory]
+   [InlineData(48000u)]
+   [InlineData(96000u)]
+   public void FollowsTheHeldScoreAcrossTheEcho(uint rate)
+   {
+      var log = new Journal();
+      var activity = new PlaybackActivity(log);
+      var echo = new PlaybackInfo { SourceRate = rate, Position = 2 * rate + 1, Held = 1, State = PlaybackState.Playing };
+      activity.Observe(echo, 20, 2000);
+      int count = log.Entries.Count;
+      PlaybackInfo held = echo with { Position = 10 * rate + 1, CurrentMusic = 0x20159a57, UpcomingMusic = 0x20157a23 };
+      activity.Observe(echo with { Position = 10 * rate }, 20, 9999);
+      activity.Observe(held, 20, 10000);
+      Assert.Contains("Holding · F♯ to E", log.Entries[^1], StringComparison.Ordinal);
+      Assert.Contains("Pluck on A · F♯ · E", log.Entries[^1], StringComparison.Ordinal);
+      Assert.Equal(count + 1, log.Entries.Count);
+      PlaybackInfo last = held with { Position = 18 * rate };
+      activity.Observe(last, 20, 17999);
+      Assert.Equal(count + 1, log.Entries.Count);
+      PlaybackInfo repeat = last with { Position = last.Position + 1, CurrentMusic = held.UpcomingMusic, UpcomingMusic = 0x20195a57 };
+      activity.Observe(repeat, 20, 18000);
+      Assert.Contains("Pluck on A · E · G♯", log.Entries[^1], StringComparison.Ordinal);
+      Assert.Equal(count + 2, log.Entries.Count);
+      activity.Observe(repeat with { State = PlaybackState.Paused }, 20, 18001);
+      activity.Observe(repeat with { State = PlaybackState.Paused }, 20, 25000);
+      Assert.Equal(3, log.Entries.Count(line => line.StartsWith("Score ·", StringComparison.Ordinal)));
+   }
+
+
+
    [Fact]
    public void ReportsChangesWithoutWritingEveryRefresh()
    {

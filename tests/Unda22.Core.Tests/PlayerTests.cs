@@ -289,6 +289,8 @@ public sealed class PlayerTests
       Assert.Contains("Cancel", model.HoldHelp, StringComparison.Ordinal);
       model.StayCommand.Execute(null);
       Assert.Equal(PhraseRequest.Flow, audio.Pending);
+      Assert.Equal("Keep the set moving", model.Notes.Next);
+      Assert.Contains("buffer", model.Notes.Detail, StringComparison.Ordinal);
       audio.Pending = PhraseRequest.None;
       audio.Held = true;
       model.Refresh();
@@ -299,6 +301,8 @@ public sealed class PlayerTests
       Assert.Contains("release", model.HoldHelp, StringComparison.Ordinal);
       model.StayCommand.Execute(null);
       Assert.Equal(PhraseRequest.Hold, audio.Pending);
+      Assert.Equal("Stay with this groove", model.Notes.Next);
+      Assert.DoesNotContain("echo", model.Notes.Detail, StringComparison.Ordinal);
       model.MoveCommand.Execute(null);
       model.Pause();
       Assert.False(model.MoveCommand.CanExecute(null));

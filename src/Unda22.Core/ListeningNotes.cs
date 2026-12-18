@@ -27,11 +27,11 @@ public readonly record struct ListeningNotes(string Now, string Next, string Det
 
 
 
-   /// <summary>Keep the current text through refreshes, individual notes and pauses.</summary>
+   /// <summary>The one-bar echo shifts held passages off the original clock. Follow their submitted cues.</summary>
    internal static bool Changed(PlaybackInfo before, PlaybackInfo after) =>
       before.CurrentMusic != after.CurrentMusic || before.UpcomingMusic != after.UpcomingMusic ||
       before.Pending != after.Pending || before.Held != after.Held || before.Answering != after.Answering ||
-      before.PhraseOrigin != after.PhraseOrigin || Bar(before) / 4 != Bar(after) / 4;
+      before.PhraseOrigin != after.PhraseOrigin || (after.Held == 0 && Bar(before) / 4 != Bar(after) / 4);
 
 
 
@@ -45,6 +45,8 @@ public readonly record struct ListeningNotes(string Now, string Next, string Det
          !here.Present ? "The opening pulse" : Describe(here, section, info.PhraseOrigin == 0);
       return info.Pending switch
       {
+         PhraseRequest.Hold when info.Held != 0 => new(now, "Stay with this groove", "I’ll keep this groove going. If the release is already buffered, I’ll hold the next groove instead."),
+         PhraseRequest.Flow when info.Held == 0 => new(now, "Keep the set moving", "I’ll keep the set moving. If the echo is already buffered, you’ll hear it first."),
          PhraseRequest.Hold => new(now, "I’ll echo this groove", "On the next available bar I’ll echo the last chord, then circle this phrase with small changes."),
          PhraseRequest.Flow => new(now, "Back to the build", "I’ll let the written music carry on at the next available bar."),
          PhraseRequest.Move => new(now, "A new bass and a high reply", "On the next available bar I’ll change the bass and answer it with a higher, offbeat figure."),

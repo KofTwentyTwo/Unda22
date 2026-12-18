@@ -344,8 +344,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       bool moving = Snapshot.Pending == PhraseRequest.Move;
       (string label, string help) = Snapshot.Pending switch
       {
-         PhraseRequest.Hold when Snapshot.Held == 0 => ("Cancel hold", "Cancel the hold before it starts and let the music develop."),
-         PhraseRequest.Flow when Snapshot.Held != 0 => (KeepHoldingText, "Cancel the release and keep this groove repeating."),
+         PhraseRequest.Hold when Snapshot.Held == 0 => ("Cancel hold", "Cancel the hold. An echo already in the buffer will still play."),
+         PhraseRequest.Flow when Snapshot.Held != 0 => (KeepHoldingText, "Cancel the release. If it’s already buffered, hold the next groove instead."),
          _ when Snapshot.Held != 0 => ("Release", playing
             ? "Return to the build on the next available bar."
             : "Leave this groove and return to the build after you press Play."),
