@@ -242,7 +242,9 @@ For an upgrade between two signed releases, use the verified target folder as `$
 
 The [Windows tests](../tests/Unda22.UiTests/PublishedUpdateTests.cs) contact the anonymous Gitea feed. The target version must see no update. The earlier client must select the expected version, revision, checksums, installer and full package. Without an earlier folder the test uses a simulated older identity and labels it in the report.
 
-Each case downloads Setup once. Manual installation requires download consent followed by restart consent. Automatic installation waits for Quit. Clients with the Install now option also exercise Later first. Alpha 6 and Nightly 20261218 use the original Quit callback. Both contracts allow six seconds for final verification. Each test must hand off exactly one matching package to a test callback. Keep the client and package SHA-256 values from `published.trx`. A successful handoff still requires a separate [installed upgrade](Windows-release-review.md#public-update-verification).
+The manual check first cancels a partial Setup download. The test reads the open file's length at the first positive progress report. Check `published.trx` for a nonzero byte count below the installer size. The test requires no partial file, staged package or installer handoff, and rejects a retry without another check. It then checks again, approves a fresh download and consents to restart. Temporary files stay in the test run's private `transfer` directory.
+
+Automatic installation waits for Quit. Clients with the Install now option also exercise Later first. Alpha 6 and Nightly 20261218 use the original Quit callback. Both contracts allow six seconds for final verification. Each test must hand off exactly one matching package to a test callback. Keep the client and package SHA-256 values from `published.trx`. A successful handoff still requires a separate [installed upgrade](Windows-release-review.md#public-update-verification).
 
 ### Isolated update and recovery
 

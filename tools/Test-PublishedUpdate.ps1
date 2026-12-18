@@ -148,7 +148,10 @@ try
    elseif($ApplyWithPreviousZipHash) { $cases += 'Unda22.UiTests.PublishedUpdateTests.RehearsePrivateApply' }
    elseif(!$ManualOnly) { $cases += 'Unda22.UiTests.PublishedUpdateTests.AutomaticQuit' }
    $filter = ($cases | ForEach-Object { "FullyQualifiedName=$_" }) -join '|'
-   dotnet test "$bin/Unda22.UiTests.dll" --filter $filter --logger 'trx;LogFileName=published.trx' --results-directory $run
+   # Confine inspection of interrupted downloads to this test process, away from the listener's temp files.
+   $transfer = (New-Item -ItemType Directory -Path "$run/transfer").FullName
+   dotnet test "$bin/Unda22.UiTests.dll" --filter $filter --logger 'trx;LogFileName=published.trx' --results-directory $run `
+      --environment "TMP=$transfer" --environment "TEMP=$transfer"
    $report = Assert-UndaTestRun -Path "$run/published.trx" -Minimum $cases.Count -PassThru
    if(Compare-Object $cases @($report.TestRun.Results.UnitTestResult.testName) -CaseSensitive)
    {

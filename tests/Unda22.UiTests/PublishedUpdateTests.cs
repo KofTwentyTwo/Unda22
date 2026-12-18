@@ -23,7 +23,7 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
 
 
 
-   /// <summary>Require the two separate AppKit decisions before accepting one restart handoff.</summary>
+   /// <summary>Interrupt a public download, then require fresh consent and one verified restart handoff.</summary>
    [Fact]
    public Task ManualRestart() => CheckAsync(async (client, feed, log, offer, intercept, token) =>
    {
@@ -35,15 +35,62 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
          return Task.FromResult(true);
       }
 
+      int launches = 0;
       var session = new UpdateSession(client, feed, log, Approve, asset =>
       {
-         Assert.Equal([UpdateStep.Download, UpdateStep.Restart], steps);
+         launches++;
+         Assert.Equal([UpdateStep.Download, UpdateStep.Download, UpdateStep.Restart], steps);
          intercept(asset);
       });
+      string transfers = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "transfer"));
+      Assert.Equal(transfers, Path.TrimEndingDirectorySeparator(Path.GetTempPath()), ignoreCase: true);
+      using var interrupted = CancellationTokenSource.CreateLinkedTokenSource(token);
+      var progress = new InterruptDownload(transfers, interrupted);
+      Assert.Equal(offer.Version, (await session.CheckAsync(token)).AvailableVersion);
+      Assert.NotNull(await session.DownloadAndApplyAsync(progress, interrupted.Token));
+      token.ThrowIfCancellationRequested();
+      Assert.True(interrupted.IsCancellationRequested);
+      Assert.InRange(progress.BytesWritten, 1, offer.SetupSize - 1);
+      Assert.Empty(Directory.EnumerateFiles(transfers, "*.part", SearchOption.AllDirectories));
+      Assert.Empty(Directory.EnumerateFiles(transfers, "*.nupkg", SearchOption.AllDirectories));
+      IReadOnlyList<string> activity = LogTail.Read(log.CurrentLogFilePath).Lines;
+      Assert.EndsWith("[INFO] Updates · Update canceled.", activity[^1], StringComparison.Ordinal);
+      Assert.Empty(LogTail.ErrorsOnly(activity));
+
+      // The canceled offer cannot be replayed, even with a fresh token.
+      Assert.NotNull(await session.DownloadAndApplyAsync(cancellationToken: token));
+      Assert.Equal([UpdateStep.Download], steps);
+      Assert.Equal(0, launches);
+      output.WriteLine($"Canceled after {progress.BytesWritten} of {offer.SetupSize} bytes. No partial file, package or handoff.");
+
       Assert.Equal(offer.Version, (await session.CheckAsync(token)).AvailableVersion);
       Assert.Null(await session.DownloadAndApplyAsync(cancellationToken: token));
       Assert.Equal(UpdateResult.Restarting, session.Outcome);
+      Assert.Equal(1, launches);
+      Assert.Empty(Directory.EnumerateFiles(transfers, "*.part", SearchOption.AllDirectories));
    });
+
+
+
+   /// <summary>Cancel synchronously on the first positive progress report, while the installer is still open.</summary>
+   private sealed class InterruptDownload(string directory, CancellationTokenSource cancellation) : IProgress<int>
+   {
+      public long BytesWritten { get; private set; }
+
+
+
+      public void Report(int value)
+      {
+         if(value is > 0 and < 100 && !cancellation.IsCancellationRequested)
+         {
+            // Windows can report the original length in a directory listing until the writer closes.
+            string file = Assert.Single(Directory.EnumerateFiles(directory, "Unda22-*.part"));
+            using var probe = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            BytesWritten = probe.Length;
+            cancellation.Cancel();
+         }
+      }
+   }
 
 
 
