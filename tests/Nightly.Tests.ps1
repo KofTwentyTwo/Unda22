@@ -7,10 +7,11 @@ Describe 'Maintainer nightly trigger' {
       $script:daily = Join-Path $TestDrive 'Invoke-Nightly.ps1'
       $source = Get-Content -LiteralPath "$PSScriptRoot/../tools/Invoke-Nightly.ps1" -Raw
       # Never open a real credentials provider or a remote in this suite.
+      $source = $source.Replace('GiteaRelease.psm1', 'NightlyFixture.psm1')
       $source = $source.Replace("git ", "Invoke-FixtureGit ").Replace("[Environment]::GetFolderPath('LocalApplicationData')", "'$TestDrive'")
       $source | Set-Content -LiteralPath $daily
       'function Get-UndaReleasePolicy { param($Revision, $Token) @{ RequiredChecks = 12 } }' |
-         Set-Content -LiteralPath "$TestDrive/GiteaRelease.psm1"
+         Set-Content -LiteralPath "$TestDrive/NightlyFixture.psm1"
       $null = New-Item -ItemType Directory -Path "$TestDrive/Unda22/Nightly"
       $script:sha = '1' * 40
       $script:today = [DateTime]::UtcNow.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
