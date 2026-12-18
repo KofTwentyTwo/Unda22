@@ -232,7 +232,9 @@ function Assert-ForgeApproval
       [Parameter(Mandatory)] [psobject]$Approval
    )
 
-   if($Run.repository_id -ne 204 -or $Run.event -cne 'push' -or $Run.head_sha -cne $Revision -or
+   # Gitea returns repository_id = 0 on workflow runs. The nested repository carries the real identity.
+   if($Run.repository.id -ne 204 -or $Run.repository.full_name -cne 'KofTwentyTwo/Unda22' -or
+      $Run.event -cne 'push' -or $Run.head_sha -cne $Revision -or
       $Run.path -cne "release.yaml@refs/tags/$Tag" -or $Run.status -cne 'in_progress' -or
       $Run.actor.id -ne 6 -or $Run.actor.login -cne 'james.maes' -or
       $Run.trigger_actor.id -ne 6 -or $Run.trigger_actor.login -cne 'james.maes')
