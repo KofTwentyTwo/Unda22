@@ -23,29 +23,40 @@ namespace Unda22.UiTests;
 [Collection("Player desktop")]
 public sealed class InstalledPlayerTests(ITestOutputHelper output)
 {
+   private enum Check { Offline, Manual, Startup, Recovery, Reinstall }
+
+
+
    /// <summary>Use an independent release record for both labels. Never initiate a download or play music.</summary>
    [Fact]
    [Trait("Category", "Installed")]
-   public void MatchesReleaseAcrossColdStartAndOptOut() => CheckInstallation(null);
+   public Task MatchesReleaseAcrossColdStartAndOptOut() => CheckInstallationAsync(Check.Offline);
 
 
 
    /// <summary>Opt into the real channel check only on a verified, current installation.</summary>
    [Fact]
    [Trait("Category", "InstalledFeed")]
-   public void ManualCheckPreservesStartupOptOut() => CheckInstallation(null, checkFeed: true);
+   public Task ManualCheckPreservesStartupOptOut() => CheckInstallationAsync(Check.Manual);
+
+
+
+   /// <summary>Start with real defaults, opt out, then restore automatic checks through the player.</summary>
+   [Fact]
+   [Trait("Category", "InstalledStartup")]
+   public Task AutomaticChecksFollowSavedConsent() => CheckInstallationAsync(Check.Startup);
 
 
 
    /// <summary>Use an unused channel on a test account. The operator uninstalls and reinstalls between invocations.</summary>
    [Fact]
    [Trait("Category", "Reinstall")]
-   public void RetainsPreferencesAcrossReinstall()
+   public Task RetainsPreferencesAcrossReinstall()
    {
       string expected = Environment.GetEnvironmentVariable("UNDA22_REINSTALL_PROFILE")
          ?? throw new InvalidOperationException("Specify new or the original test settings SHA-256.");
       Assert.Matches("\\A(new|[0-9A-F]{64})\\z", expected);
-      CheckInstallation(expected);
+      return CheckInstallationAsync(Check.Reinstall, expected);
    }
 
 
@@ -53,11 +64,11 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
    /// <summary>Observe a disposable signed installation prepared by the operator. Never move or alter installed files.</summary>
    [Fact]
    [Trait("Category", "InstalledRecovery")]
-   public void ExplainsMissingAdapterInSignedInstallation() => CheckInstallation(null, missingAdapter: true);
+   public Task ExplainsMissingAdapterInSignedInstallation() => CheckInstallationAsync(Check.Recovery);
 
 
 
-   private void CheckInstallation(string? retention, bool checkFeed = false, bool missingAdapter = false)
+   private async Task CheckInstallationAsync(Check check, string? retention = null)
    {
       string exe = RequiredPath("UNDA22_INSTALLED_PLAYER");
       using var document = JsonDocument.Parse(File.ReadAllBytes(RequiredPath("UNDA22_BUILD_RECORD")));
@@ -75,40 +86,120 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-installed-");
       try
       {
-         VerifyInstallation(exe, record, profile, missingAdapter);
-         if(missingAdapter)
+         VerifyInstallation(exe, record, profile, check == Check.Recovery);
+         if(check == Check.Recovery)
          {
             InspectRecovery(exe, version, title, profile);
             return;
          }
-         if(retention is not null)
+         if(check == Check.Reinstall)
          {
+            Assert.NotNull(retention);
             CheckRetainedProfile(exe, version, channel, label, profile, retention);
             return;
          }
-         string file = Path.Combine(profile.FullName, "settings.json");
-         File.WriteAllText(file, """{"Volume":17,"CheckForUpdatesOnStartup":false}""");
-         ProcessStartInfo start = IsolatedLaunch(exe, profile);
-         RunQuietPlayer(start, version, title, window => CheckFirstLaunch(window, channel, label, profile));
-         CheckPreferences(file);
-         RunQuietPlayer(start, version, title, window =>
+         if(check == Check.Startup)
          {
-            CheckSecondLaunch(window, profile);
-            if(checkFeed)
-            {
-               CheckCurrentRelease(window, profile);
-            }
-         });
-         CheckPreferences(file);
-         CheckActivity(profile, checkFeed);
+            await CheckStartupAsync(exe, version, title, release, label, profile);
+            Assert.Equal($"{version}+{revision}", FileVersionInfo.GetVersionInfo(exe).ProductVersion);
+            return;
+         }
+         CheckColdStart(exe, version, title, channel, label, profile, check == Check.Manual);
          Assert.Equal($"{version}+{revision}", FileVersionInfo.GetVersionInfo(exe).ProductVersion);
-         output.WriteLine($"Signed installation · {channel} · {label} · Splash and About matched. Both eclipse frames presented.");
-         output.WriteLine("Two quiet launches. Device scans completed. Update and splash opt-outs and volume persisted.");
       }
       finally
       {
          Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
       }
+   }
+
+
+
+   /// <summary>Start offline with a known volume. The manual feed trial checks only on the second launch.</summary>
+   private void CheckColdStart(string exe, string version, string title, string channel, string label, DirectoryInfo profile, bool checkFeed)
+   {
+      string file = Path.Combine(profile.FullName, "settings.json");
+      File.WriteAllText(file, """{"Volume":17,"CheckForUpdatesOnStartup":false}""");
+      ProcessStartInfo start = IsolatedLaunch(exe, profile);
+      RunQuietPlayer(start, version, title, window => CheckFirstLaunch(window, channel, label, profile));
+      CheckPreferences(file);
+      RunQuietPlayer(start, version, title, window =>
+      {
+         CheckSecondLaunch(window, profile);
+         if(checkFeed)
+         {
+            CheckCurrentRelease(window, profile);
+         }
+      });
+      CheckPreferences(file);
+      CheckActivity(profile, checkFeed);
+      output.WriteLine($"Signed installation · {channel} · {label} · Splash and About matched. Both eclipse frames presented.");
+      output.WriteLine("Two quiet launches. Device scans completed. Update and splash opt-outs and volume persisted.");
+   }
+
+
+
+   /// <summary>Refuse a pending upgrade before launch. Never quit into a newly discovered automatic update.</summary>
+   private async Task CheckStartupAsync(string exe, string version, string title, JsonElement release, string label, DirectoryInfo profile)
+   {
+      var channel = UpdateChannel.Installed(release.GetProperty("Id").GetString(), release.GetProperty("Channel").GetString(), version,
+         portable: false, trusted: true);
+      Assert.NotNull(channel);
+      using var feed = new UpdateFeed();
+      string file = Path.Combine(profile.FullName, "settings.json");
+      Assert.False(Path.Exists(file));
+      ProcessStartInfo start = IsolatedLaunch(exe, profile);
+      for(int launch = 1; launch <= 3; launch++)
+      {
+         bool enabled = launch != 2;
+         if(enabled)
+         {
+            Assert.Null(await feed.FindAsync(channel, CancellationToken.None));
+         }
+         RunQuietPlayer(start, version, title, window =>
+         {
+            SkipVerifiedSplash(window, label, profile, launch);
+            WaitForActivity(profile, "Updates · Installed application verified.", launch);
+            if(enabled)
+            {
+               WaitForActivity(profile, "Updates · Startup check found no newer release.", launch == 1 ? 1 : 2, seconds: 15);
+            }
+            else
+            {
+               WaitForActivity(profile, "Updates · Automatic checks disabled.");
+            }
+            if(launch < 3)
+            {
+               using var automation = new UIA3Automation();
+               using var app = Application.Attach(window.Properties.ProcessId.Value);
+               ChooseUpdatePreference(window, app, automation, enabled ? "Turn off" : "Turn on");
+               WaitForActivity(profile, enabled ? "Updates · Startup checks disabled." : "Updates · Startup checks enabled.");
+            }
+         });
+         using var saved = JsonDocument.Parse(File.ReadAllBytes(file));
+         Assert.Equal(launch != 1, saved.RootElement.GetProperty("CheckForUpdatesOnStartup").GetBoolean());
+         CheckStartupActivity(profile, launch);
+      }
+      output.WriteLine($"Signed {version} · Startup checked once, skipped after opt-out and checked once after re-enabling.");
+   }
+
+
+
+   /// <summary>Count fixed messages after each complete exit so a later launch cannot mask a duplicate or missing check.</summary>
+   private static void CheckStartupActivity(DirectoryInfo profile, int launch)
+   {
+      string[] entries = profile.EnumerateFiles("*.log", SearchOption.AllDirectories).SelectMany(file => File.ReadLines(file.FullName)).ToArray();
+      int Count(string text) => entries.Count(line => line.Contains(text, StringComparison.Ordinal));
+      int checks = launch == 3 ? 2 : 1;
+      Assert.Equal(launch, Count("Updates · Installed application verified."));
+      Assert.Equal(checks, Count("Updates · Evaluating startup check."));
+      Assert.Equal(checks, Count("Updates · Startup check found no newer release."));
+      Assert.Equal(launch == 1 ? 0 : 1, Count("Updates · Automatic checks disabled."));
+      Assert.Equal(0, Count("Updates · Opened manual check."));
+      Assert.Equal(0, Count("Updates · Startup check found a newer release"));
+      Assert.Equal(0, Count("Updates · Downloading"));
+      Assert.Equal(0, Count("Updates · Restart approved"));
+      Assert.Equal(0, Count("Transport · Starting"));
    }
 
 
@@ -339,14 +430,14 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
    /// <summary>Observe only fixed application messages. Do not copy device names into test failures.</summary>
-   private static void WaitForActivity(DirectoryInfo profile, string text, int count = 1)
+   private static void WaitForActivity(DirectoryInfo profile, string text, int count = 1, int seconds = 4)
    {
       string[] entries = [];
       bool seen = Retry.WhileFalse(() =>
       {
          entries = profile.EnumerateFiles("*.log", SearchOption.AllDirectories).SelectMany(file => LogTail.Read(file.FullName).Lines).ToArray();
          return entries.Count(line => line.Contains(text, StringComparison.Ordinal)) >= count;
-      }, TimeSpan.FromSeconds(4), ignoreException: true).Success;
+      }, TimeSpan.FromSeconds(seconds), ignoreException: true).Success;
       int visuals = entries.Count(line => line.Contains("] Visuals · ", StringComparison.Ordinal));
       Assert.True(seen, $"Missing player activity {text} ({entries.Length} entries, {visuals} graphics events).");
    }

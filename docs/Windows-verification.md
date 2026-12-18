@@ -360,6 +360,28 @@ Import-Module ./tools/Delivery.psm1 -Force
 Assert-UndaTestRun -Path "$($run.FullName)/manual.trx" -Minimum 1
 ```
 
+### Check automatic updates on a fresh profile
+
+Run this online check separately on current signed Setup and MSI installations. Use an idle test channel and the [signed installation](#signed-installation) paths for `$player` and `$record`. The test provides its own empty profile. Leave the desktop unlocked. Run the matching package inventory check before and after the test.
+
+```powershell
+$run = New-Item -ItemType Directory -Path "out/installed-tests/$([guid]::NewGuid().ToString('N'))"
+dotnet test tests/Unda22.UiTests -c Release --no-restore --filter 'Category=InstalledStartup' `
+   --environment "UNDA22_INSTALLED_PLAYER=$player" --environment "UNDA22_BUILD_RECORD=$record" `
+   --logger 'trx;LogFileName=startup.trx' --results-directory $run.FullName
+if($LASTEXITCODE) { throw 'Automatic startup check failed.' }
+Import-Module ./tools/Delivery.psm1 -Force
+Assert-UndaTestRun -Path "$($run.FullName)/startup.trx" -Minimum 1
+```
+
+| Launch | Expected player activity | Action before Quit |
+| --- | --- | --- |
+| Fresh profile | One automatic check finds no newer version | Turn automatic checks off in Settings |
+| Opted out | Automatic checks disabled, no new check | Turn automatic checks back on |
+| Re-enabled | One additional automatic check finds no newer version | Leave checks on |
+
+The test checks the anonymous feed independently before each enabled launch and stops if a newer version is available. Only player log entries count toward the results. Each exit must preserve the selected setting. No manual check, download, restart or playback should occur. Keep the TRX private. Use the [installed upgrade matrix](Windows-release-review.md#public-update-verification) to test a real upgrade.
+
 ### Verify a Windows Installer upgrade
 
 Use a standard Windows test account with no existing registration, installation directory or shortcuts for this channel. Use two signed releases of the same channel with increasing MSI versions. For each release, verify the MSI, portable ZIP and build record against the trusted release inventory before using them. Save installer logs privately. Run the entire sequence before opening the installed player so the test can detect extra files left behind by an upgrade.

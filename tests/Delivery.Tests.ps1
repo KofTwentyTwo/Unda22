@@ -461,8 +461,8 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
    }
 
    It 'keeps public updates and dedicated package tests out of desktop and coverage runs' {
-      Get-UndaDesktopFilter -Hardware | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=InstalledRecovery&Category!=Reinstall&Category!=Published'
-      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=InstalledRecovery&Category!=Reinstall&Category!=Published&Category!=Composition&Category!=TrayPlayback&Category!=FullScreen'
+      Get-UndaDesktopFilter -Hardware | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=InstalledStartup&Category!=InstalledRecovery&Category!=Reinstall&Category!=Published'
+      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=InstalledStartup&Category!=InstalledRecovery&Category!=Reinstall&Category!=Published&Category!=Composition&Category!=TrayPlayback&Category!=FullScreen'
       Get-UndaDesktopFilter -Portable | Should -BeExactly 'FullyQualifiedName~Unda22.UiTests.LaunchTests&Category!=Composition&Category!=TrayPlayback&Category!=FullScreen'
       Get-UndaDesktopFilter -Portable -Hardware | Should -BeExactly 'FullyQualifiedName~Unda22.UiTests.LaunchTests'
    }
