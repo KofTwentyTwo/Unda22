@@ -14,15 +14,15 @@ Our goal is music that learns what keeps you in flow. The [plan for 2.1](https:/
 
 ## Install Unda22 on Windows 11 x64
 
-**[Download Alpha 7 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.7/Unda22.dev-dev.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.7/Unda22.dev-dev-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.7/Unda22.dev-dev-Portable.zip)
+**[Download 1.0 RC2 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-rc.2/Unda22.dev-dev.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-rc.2/Unda22.dev-dev-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-rc.2/Unda22.dev-dev-Portable.zip)
 
-For everyday listening, choose one signed installer, **MSI** or **Setup**. Both install **Unda22 Dev** for your Windows account. [Read the Alpha 7 changes and upgrade notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0-alpha.7).
+RC2 is the first public release candidate for Windows. Choose one signed installer, **MSI** or **Setup**. Both install **Unda22 Dev** for your Windows account. [Read the RC2 changes and upgrade notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0-rc.2).
 
 The player works offline. When you're online, an installed copy checks for numbered previews at startup unless you [turn off automatic downloads](docs/Windows-player.md#installation-and-updates). Choose **Quit** to install a ready update. Closing the window keeps the music playing in the tray.
 
-Already on **Alpha 6**? You can also choose **Settings → Check for updates**. If you have **Alpha 4**, choose **Quit** and run the new installer manually once. Use the same installer format as before.
+Already using **Unda22 Dev**? Choose **Settings → Check for updates**. If you have **Alpha 4**, choose **Quit** and run the new installer manually once. Use the same installer format as before.
 
-For a portable copy, extract the whole ZIP and open the launcher. Download a fresh ZIP to update.
+For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22 Dev.exe**. Download a fresh ZIP to update.
 
 ### Other builds
 
