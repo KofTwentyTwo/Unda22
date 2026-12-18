@@ -192,6 +192,12 @@ The first command checks the source client. To check the shipped client, obtain 
 ./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified -PublishedCoreHash $digest -ExpectedSubject $publisher
 ```
 
+For a client with **Install now** (Alpha 7 or later), exercise the ready download separately. The check chooses **Later**, then approves a restart on the same offer. It requires one handoff matching the public package, rejects a second restart or Quit claim, and stops before launching the helper. The test supplies the decisions. With a single release it simulates an older installed version. Record the client and version pair from `published.trx`. Confirm an actual application restart separately on the [installed update matrix](Windows-release-review.md#public-update-verification).
+
+```powershell
+./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified -PublishedCoreHash $digest -ExpectedSubject $publisher -PreparedRestartOnly
+```
+
 For an upgrade between two signed releases, use the verified target folder as `$verified` and supply the earlier folder as `$previous`. Pass the trusted Core digest from the **earlier** archive. The previous player, helper and client library must match the earlier release. Equal versions, downgrades and channel changes fail before loading the client.
 
 ```powershell
@@ -236,6 +242,20 @@ Assert-UndaTestRun -Path "$($run.FullName)/installed.trx" -Minimum 1
 The [installed player test](../tests/Unda22.UiTests/InstalledPlayerTests.cs) compares the player revision, package identity and native library hashes with the build record. It checks the player and updater publishers, then opens the signed player twice with one temporary profile. Keep the desktop unlocked. The test raises its own window so the renderer can present a frame on both the splash and About screen. It checks Skip, both labels, creator credit, support controls, audio device discovery and two quiet exits.
 
 Automatic checks start disabled in the test profile. The test turns them on and back off in Settings, disables the splash and changes volume. A second launch verifies all three preferences. The test removes its temporary profile. Keep the TRX private and share only the result and version labels. Repeat with the other installer on a clean profile. Use the [upgrade matrix](Windows-release-review.md#public-update-verification) for live downloads, installation on Quit, recovery and preservation of an existing profile.
+
+### Check the current signed player online
+
+Use a current installation with access to the public feed and the same verified `$player` and `$record` paths. The ordinary installed test stays offline. This separate test repeats both quiet launches and chooses **Settings → Check for updates** on the second launch. It expects **You’re up to date**, one completed manual check, no startup check, no download or restart prompt and a saved opt-out after Quit. A newer release makes the current-version test fail without approving a download.
+
+```powershell
+$run = New-Item -ItemType Directory -Path "out/installed-tests/$([guid]::NewGuid().ToString('N'))"
+dotnet test tests/Unda22.UiTests -c Release --no-restore --filter 'Category=InstalledFeed' `
+   --environment "UNDA22_INSTALLED_PLAYER=$player" --environment "UNDA22_BUILD_RECORD=$record" `
+   --logger 'trx;LogFileName=manual.trx' --results-directory $run.FullName
+if($LASTEXITCODE) { throw 'Manual channel check failed.' }
+Import-Module ./tools/Delivery.psm1 -Force
+Assert-UndaTestRun -Path "$($run.FullName)/manual.trx" -Minimum 1
+```
 
 ### Verify a Windows Installer upgrade
 

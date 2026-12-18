@@ -53,6 +53,12 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
 
 
 
+   /// <summary>After Later, approve a restart of the same verified download. Intercept the helper launch.</summary>
+   [Fact]
+   public Task PreparedRestart() => CheckAsync(PendingExercise(approveRestart: true));
+
+
+
    /// <summary>After Quit, test recovery and replacement against an independently pinned private copy.</summary>
    [Fact]
    public Task RehearsePrivateApply()
@@ -67,7 +73,7 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
 
 
    private static UpdateExercise StartupExercise => typeof(UpdatePreferences).Assembly.GetType("Unda22.Core.PendingUpdate") is null
-      ? OriginalQuitAsync : PendingQuitAsync;
+      ? OriginalQuitAsync : PendingExercise(approveRestart: false);
 
 
 
@@ -114,18 +120,17 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
 
 
 
-   /// <summary>Keep the verified download after Later. Only Quit may hand it off, without a restart.</summary>
-   private static async Task PendingQuitAsync(InstalledUpdates client, UpdateFeed feed, FileActivityLog log, UpdateOffer offer,
-      Action<VelopackAsset> intercept, CancellationToken token)
+   /// <summary>Both choices must leave one handoff, with the exact published offer and correct restart flag.</summary>
+   private static UpdateExercise PendingExercise(bool approveRestart) => async (client, feed, log, offer, intercept, token) =>
    {
       var preferences = new UpdatePreferences(new PlayerSettings(), () => true);
       var ready = new TaskCompletionSource<PendingUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
       using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
-      bool quit = false;
+      bool decided = false;
       Task<string?> check = preferences.CheckAtStartupAsync(client, feed, log, lifetime.Token, ready.SetResult, (asset, restart) =>
       {
-         Assert.True(quit);
-         Assert.False(restart);
+         Assert.True(decided);
+         Assert.Equal(approveRestart, restart);
          intercept(asset);
       });
       try
@@ -133,20 +138,32 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
          Assert.Same(ready.Task, await Task.WhenAny(ready.Task, check));
          PendingUpdate update = await ready.Task;
          Assert.Equal(offer.Version, update.Version);
-         bool prompted = false;
-         Assert.Equal(UpdateResult.Deferred, await update.RestartAsync((received, step) =>
+         int prompts = 0;
+         Task<bool> Decide(UpdateOffer received, UpdateStep step)
          {
-            Assert.False(prompted);
-            prompted = true;
+            Assert.False(decided);
             Assert.Equal(offer, received);
             Assert.Equal(UpdateStep.Restart, step);
-            return Task.FromResult(false);
-         }, token));
-         Assert.True(prompted);
+            prompts++;
+            decided = prompts == 2 && approveRestart;
+            return Task.FromResult(decided);
+         }
+
+         Assert.Equal(UpdateResult.Deferred, await update.RestartAsync(Decide, token));
+         Assert.Equal(1, prompts);
          Assert.False(check.IsCompleted);
          lifetime.CancelAfter(TimeSpan.FromSeconds(6));
-         quit = true;
-         Assert.True(update.TryInstallOnQuit());
+         if(approveRestart)
+         {
+            Assert.Equal(UpdateResult.Restarting, await update.RestartAsync(Decide, token));
+            Assert.Equal(2, prompts);
+            Assert.Equal(UpdateResult.Deferred, await update.RestartAsync(Decide, token));
+         }
+         else
+         {
+            decided = true;
+            Assert.True(update.TryInstallOnQuit());
+         }
          Assert.Null(await check);
          Assert.False(update.TryInstallOnQuit());
       }
@@ -155,7 +172,7 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
          await lifetime.CancelAsync();
          await check;
       }
-   }
+   };
 
 
 

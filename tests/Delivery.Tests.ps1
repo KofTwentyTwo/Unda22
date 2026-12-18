@@ -380,8 +380,8 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
    }
 
    It 'keeps public updates and dedicated package tests out of desktop and coverage runs' {
-      Get-UndaDesktopFilter -Hardware | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=Reinstall&Category!=Published'
-      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=Reinstall&Category!=Published&Category!=Composition'
+      Get-UndaDesktopFilter -Hardware | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published'
+      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published&Category!=Composition'
    }
 
    It 'rejects a <Case> public client before loading any release code' -Skip:(!$IsWindows) -ForEach @(
@@ -440,6 +440,18 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw '*requires PreviousReleaseRoot and the automatic Quit test*'
       $options.PreviousReleaseRoot = $TestDrive
       { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options -ManualOnly } | Should -Throw '*requires PreviousReleaseRoot and the automatic Quit test*'
+   }
+
+   It 'keeps prepared restart verification separate from a manual-only check or applying an update' {
+      $options = @{
+         ReleaseRoot         = $TestDrive
+         PublishedCoreHash   = 'A' * 64
+         ExpectedSubject     = 'CN=Fixture'
+         PreparedRestartOnly = $true
+      }
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options -ManualOnly } | Should -Throw '*intercepted startup check*'
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options -VerifyOverlays } | Should -Throw '*intercepted startup check*'
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options -ApplyWithPreviousZipHash ('B' * 64) } | Should -Throw '*intercepted startup check*'
    }
 
    It 'refuses <Case> before loading an updater and restores the caller environment' -ForEach @(

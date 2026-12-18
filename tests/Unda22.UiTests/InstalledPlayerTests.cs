@@ -30,6 +30,13 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Opt into the real channel check only on a verified, current installation.</summary>
+   [Fact]
+   [Trait("Category", "InstalledFeed")]
+   public void ManualCheckPreservesStartupOptOut() => CheckInstallation(null, checkFeed: true);
+
+
+
    /// <summary>Use an unused channel on a test account. The operator uninstalls and reinstalls between invocations.</summary>
    [Fact]
    [Trait("Category", "Reinstall")]
@@ -43,7 +50,7 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
 
-   private void CheckInstallation(string? retention)
+   private void CheckInstallation(string? retention, bool checkFeed = false)
    {
       string exe = RequiredPath("UNDA22_INSTALLED_PLAYER");
       using var document = JsonDocument.Parse(File.ReadAllBytes(RequiredPath("UNDA22_BUILD_RECORD")));
@@ -72,9 +79,17 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
          ProcessStartInfo start = IsolatedLaunch(exe, profile);
          RunQuietPlayer(start, version, title, window => CheckFirstLaunch(window, channel, label, profile));
          CheckPreferences(file);
-         RunQuietPlayer(start, version, title, window => CheckSecondLaunch(window, profile));
+         RunQuietPlayer(start, version, title, window =>
+         {
+            CheckSecondLaunch(window, profile);
+            if(checkFeed)
+            {
+               CheckCurrentRelease(window, profile);
+            }
+         });
          CheckPreferences(file);
-         CheckActivity(profile);
+         CheckActivity(profile, checkFeed);
+         Assert.Equal($"{version}+{revision}", FileVersionInfo.GetVersionInfo(exe).ProductVersion);
          output.WriteLine($"Signed installation · {channel} · {label} · Splash and About matched. Both eclipse frames presented.");
          output.WriteLine("Two quiet launches. Device scans completed. Update and splash opt-outs and volume persisted.");
       }
@@ -82,6 +97,27 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       {
          Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
       }
+   }
+
+
+
+   /// <summary>Accept only the current-version result. Never press a download or restart button.</summary>
+   private static void CheckCurrentRelease(Window window, DirectoryInfo profile)
+   {
+      using var automation = new UIA3Automation();
+      using var app = Application.Attach(window.Properties.ProcessId.Value);
+      Find(window, "Settings").AsButton().Invoke();
+      FindInPlayer(app, automation, "CheckUpdates").AsMenuItem().Invoke();
+      WaitForActivity(profile, "Updates · Opened manual check.");
+      AutomationElement done = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName("Done")),
+         TimeSpan.FromSeconds(15), ignoreException: true).Result ?? throw new InvalidOperationException("No manual update result.");
+      Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("You’re up to date")));
+      Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("There’s no newer release for this channel.")));
+      Assert.Null(window.FindFirstDescendant(cf => cf.ByName("Download")));
+      Assert.Null(window.FindFirstDescendant(cf => cf.ByName("Restart and install")));
+      done.AsButton().Invoke();
+      Assert.True(Retry.WhileFalse(() => window.FindFirstDescendant(cf => cf.ByName("Done")) is null,
+         TimeSpan.FromSeconds(4), ignoreException: true).Success);
    }
 
 
@@ -263,7 +299,7 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
    /// <summary>Keep device details local. Assert only counts of known lifecycle events.</summary>
-   private static void CheckActivity(DirectoryInfo profile)
+   private static void CheckActivity(DirectoryInfo profile, bool checkFeed)
    {
       string[] entries = profile.EnumerateFiles("*.log", SearchOption.AllDirectories).SelectMany(file => File.ReadLines(file.FullName)).ToArray();
       int Count(string text) => entries.Count(line => line.Contains(text, StringComparison.Ordinal));
@@ -275,6 +311,10 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       Assert.Equal(2, Count("Updates · Installed application verified."));
       Assert.Equal(2, Count("Updates · Automatic checks disabled."));
       Assert.Equal(0, Count("Updates · Evaluating startup check."));
+      Assert.Equal(checkFeed ? 1 : 0, Count("Updates · Opened manual check."));
+      Assert.Equal(checkFeed ? 1 : 0, Count("Updates · Manual check found no newer release."));
+      Assert.Equal(0, Count("Updates · Download approved."));
+      Assert.Equal(0, Count("Updates · Restart approved"));
       Assert.Equal(0, Count("Transport · Starting"));
    }
 }

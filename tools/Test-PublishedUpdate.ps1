@@ -14,6 +14,8 @@ By default all handoffs are intercepted. ApplyWithPreviousZipHash opts into runn
 previous release's updater in a disposable portable directory without restarting the player.
 Use the independently verified SHA-256 of the previous portable ZIP.
 VerifyOverlays adds private WinUI checks of Splash and About before and after that replacement.
+PreparedRestartOnly checks Later followed by restart approval on a client with Install now.
+It intercepts the handoff and cannot run the updater.
 .EXAMPLE
 ./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified
 .EXAMPLE
@@ -24,6 +26,7 @@ VerifyOverlays adds private WinUI checks of Splash and About before and after th
 [CmdletBinding(DefaultParameterSetName = 'Source')]
 param(
    [Parameter(Mandatory)] [string]$ReleaseRoot,
+   [switch]$PreparedRestartOnly,
    [Parameter(ParameterSetName = 'Published')] [ValidateNotNullOrEmpty()] [string]$PreviousReleaseRoot,
    [Parameter(ParameterSetName = 'Published')] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string]$ApplyWithPreviousZipHash,
    [Parameter(ParameterSetName = 'Published')] [switch]$VerifyOverlays,
@@ -74,6 +77,10 @@ try
    $env:UNDA22_PREVIOUS_RELEASE = $null
    $env:UNDA22_PREVIOUS_ZIP_HASH = $null
    $env:UNDA22_PROMPT_HOST = $null
+   if($PreparedRestartOnly -and ($ManualOnly -or $ApplyWithPreviousZipHash -or $VerifyOverlays))
+   {
+      throw 'PreparedRestartOnly requires an intercepted startup check without other exercises.'
+   }
    if($VerifyOverlays -and !$ApplyWithPreviousZipHash)
    {
       throw 'VerifyOverlays requires ApplyWithPreviousZipHash.'
@@ -137,7 +144,8 @@ try
    $env:UNDA22_UPDATE_CLIENT = $client
    $env:UNDA22_VERIFIED_RELEASE = $root
    $cases = @('Unda22.UiTests.PublishedUpdateTests.ManualRestart')
-   if($ApplyWithPreviousZipHash) { $cases += 'Unda22.UiTests.PublishedUpdateTests.RehearsePrivateApply' }
+   if($PreparedRestartOnly) { $cases = @('Unda22.UiTests.PublishedUpdateTests.PreparedRestart') }
+   elseif($ApplyWithPreviousZipHash) { $cases += 'Unda22.UiTests.PublishedUpdateTests.RehearsePrivateApply' }
    elseif(!$ManualOnly) { $cases += 'Unda22.UiTests.PublishedUpdateTests.AutomaticQuit' }
    $filter = ($cases | ForEach-Object { "FullyQualifiedName=$_" }) -join '|'
    dotnet test "$bin/Unda22.UiTests.dll" --filter $filter --logger 'trx;LogFileName=published.trx' --results-directory $run
@@ -147,6 +155,7 @@ try
       throw 'Unexpected public update test results.'
    }
    $scope = $ManualOnly ? 'intercepted manual restart' : 'intercepted manual restart and automatic Quit'
+   if($PreparedRestartOnly) { $scope = 'intercepted restart after Later on a prepared update' }
    if($ApplyWithPreviousZipHash)
    {
       # Read the old settings with the actual replacement library in a fresh test process.
