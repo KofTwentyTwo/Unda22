@@ -25,6 +25,42 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Check the tooltip and accessible help after changing the same command in both windows.</summary>
+   private void CheckDirectionHelp(MiniPlayer mini)
+   {
+      ExplainPlayer();
+      (Button trayStay, Button trayMove) = mini.Directions;
+      Check(PlaybackState.Paused, 0, PhraseRequest.None, "Play", "Play");
+      Check(PlaybackState.Playing, 0, PhraseRequest.None, "echo", "two to four seconds");
+      Check(PlaybackState.Playing, 0, PhraseRequest.Hold, "Cancel", "bass");
+      Check(PlaybackState.Playing, 1, PhraseRequest.None, "build", "bass");
+      Check(PlaybackState.Playing, 1, PhraseRequest.Flow, "release", "bass");
+      Check(PlaybackState.Playing, 1, PhraseRequest.Move, "queued", "queued");
+      Check(PlaybackState.Paused, 1, PhraseRequest.Move, "Play", "Play");
+
+      void Check(PlaybackState state, uint held, PhraseRequest request, string holdHint, string moveHint)
+      {
+         _sample.Snapshot = _sample.Snapshot with { State = state, Held = held, Pending = request };
+         Model.Refresh();
+         Verify(StayButton, holdHint);
+         Verify(trayStay, holdHint);
+         Verify(MoveButton, moveHint);
+         Verify(trayMove, moveHint);
+      }
+
+      static void Verify(Button button, string hint)
+      {
+         AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(button);
+         if(ToolTipService.GetToolTip(button) is not ToolTip { Content: TextBlock { TextWrapping: TextWrapping.Wrap } tip } ||
+            !tip.Text.Contains(hint, StringComparison.Ordinal) || !string.Equals(peer.GetHelpText(), tip.Text, StringComparison.Ordinal))
+         {
+            throw new InvalidOperationException($"Expected {peer.GetName()} help about {hint}. Found '{peer.GetHelpText()}'.");
+         }
+      }
+   }
+
+
+
    /// <summary>Use the linked menu with a local settings file and a browser that never leaves this process.</summary>
    private async Task CheckHelpAsync(string report)
    {

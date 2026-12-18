@@ -53,11 +53,23 @@
             </Grid>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                <Button x:Name="Stay" Command="{x:Bind Model.StayCommand}" CornerRadius="18" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                       AutomationProperties.AutomationId="MiniStay" AutomationProperties.Name="{x:Bind Model.HoldLabel, Mode=OneWay}">
+                       AutomationProperties.AutomationId="MiniStay" AutomationProperties.Name="{x:Bind Model.HoldLabel, Mode=OneWay}"
+                       AutomationProperties.HelpText="{x:Bind Model.HoldHelp, Mode=OneWay}">
+                  <ToolTipService.ToolTip>
+                     <ToolTip>
+                        <TextBlock Text="{x:Bind Model.HoldHelp, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
+                     </ToolTip>
+                  </ToolTipService.ToolTip>
                   <TextBlock Text="{x:Bind Model.HoldLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
                </Button>
                <Button x:Name="MoveButton" Grid.Column="1" Command="{x:Bind Model.MoveCommand}" CornerRadius="18" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                       AutomationProperties.AutomationId="MiniMove" AutomationProperties.Name="{x:Bind Model.MoveLabel, Mode=OneWay}">
+                       AutomationProperties.AutomationId="MiniMove" AutomationProperties.Name="{x:Bind Model.MoveLabel, Mode=OneWay}"
+                       AutomationProperties.HelpText="{x:Bind Model.MoveHelp, Mode=OneWay}">
+                  <ToolTipService.ToolTip>
+                     <ToolTip>
+                        <TextBlock Text="{x:Bind Model.MoveHelp, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
+                     </ToolTip>
+                  </ToolTipService.ToolTip>
                   <TextBlock Text="{x:Bind Model.MoveLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
                </Button>
             </Grid>

@@ -171,6 +171,7 @@ public sealed partial class MainWindow : Window, IDisposable
       try
       {
          await mini.CheckDeckAsync(CaptureAsync);
+         CheckDirectionHelp(mini);
       }
       finally
       {

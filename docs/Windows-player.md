@@ -19,6 +19,8 @@ With larger text, controls can move onto a second row. Scroll down to reach volu
 
 Hover over **Blue Hour**, **Flow**, the clock, tempo, key or output line for an explanation. To read the same tips with a keyboard, open **Settings → Listening guide**. Use the arrow keys or Page Up and Page Down to scroll. Press Tab to reach **Done**, then Enter to return to the player.
 
+In the player or mini player, hover over **Stay here** or **Move on** to learn what to listen for. The tips and screen reader help change with the buttons. **Cancel hold** stops a hold before it starts. If you choose **Release** and change your mind, select **Keep holding** before the next change. **Move queued** takes priority and locks both buttons until the music changes. If you pause, press **Play** to hear the change.
+
 **DJ notes** follows the music in four-bar passages, about eight seconds each. **Now** draws your ear to a part. **Next** tells you what to listen for as the set moves on. Hover over the two lines to see the notes and the bass underneath. Try this just before two minutes to catch the first lead entrance.
 
 For more time to read, open **Settings → Listening guide**. When DJ notes are on, the guide keeps the current passage at the top while the music continues. Reopen it for fresh notes. This also works in a short window where the two lines are hidden.

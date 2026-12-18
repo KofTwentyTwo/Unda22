@@ -206,6 +206,18 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Describe the current hold action to both pointer and screen-reader users.</summary>
+   [ObservableProperty]
+   public partial string HoldHelp { get; private set; } = string.Empty;
+
+
+
+   /// <summary>Give a timing estimate only while the output is running.</summary>
+   [ObservableProperty]
+   public partial string MoveHelp { get; private set; } = string.Empty;
+
+
+
    /// <summary>Return the last submitted musical position and counters.</summary>
    public PlaybackInfo Snapshot { get; private set; }
 
@@ -328,13 +340,30 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
    /// <summary>Resolve a request from the last submitted frame independently of transport.</summary>
    private void UpdateDirection(PhraseRequest previous)
    {
-      HoldLabel = Snapshot.Pending switch
+      bool playing = Snapshot.State == PlaybackState.Playing;
+      bool moving = Snapshot.Pending == PhraseRequest.Move;
+      (string label, string help) = Snapshot.Pending switch
       {
-         PhraseRequest.Hold when Snapshot.Held == 0 => "Cancel hold",
-         PhraseRequest.Flow when Snapshot.Held != 0 => KeepHoldingText,
-         _ => Snapshot.Held != 0 ? "Release" : "Stay here",
+         PhraseRequest.Hold when Snapshot.Held == 0 => ("Cancel hold", "Cancel the hold before it starts and let the music develop."),
+         PhraseRequest.Flow when Snapshot.Held != 0 => (KeepHoldingText, "Cancel the release and keep this groove repeating."),
+         _ when Snapshot.Held != 0 => ("Release", playing
+            ? "Return to the build on the next available bar."
+            : "Leave this groove and return to the build after you press Play."),
+         _ => ("Stay here", playing
+            ? "Listen for a descending echo, then this groove repeats with small variations."
+            : "Queue a hold. Press Play to hear a descending echo, then variations on this groove."),
       };
-      MoveLabel = Snapshot.Pending == PhraseRequest.Move ? MoveQueuedText : "Move on";
+      HoldLabel = label;
+      MoveLabel = moving ? MoveQueuedText : "Move on";
+      MoveHelp = (moving, playing) switch
+      {
+         (true, false) => "Move queued. Press Play to hear the new bass line and higher melody.",
+         (true, true) => "Move queued. Listen for a new bass line and a higher melody on the next available bar.",
+         (false, false) => "Queue a new bass line and a higher, offbeat melody. Press Play to hear the change.",
+         _ when Snapshot.Active == 0 => "Change the bass and melody on the next available bar once playback starts.",
+         _ => "A new bass line and higher melody enter on the next available bar, usually in two to four seconds.",
+      };
+      HoldHelp = moving ? MoveHelp : help;
       if(previous != Snapshot.Pending)
       {
          StayCommand.NotifyCanExecuteChanged();

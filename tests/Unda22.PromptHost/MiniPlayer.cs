@@ -5,6 +5,7 @@
 
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
 
@@ -14,6 +15,11 @@ namespace Unda22;
 /// <summary>Use the production placement and bindings on an offscreen window with a simulated output.</summary>
 public sealed partial class MiniPlayer
 {
+   /// <summary>Inspect the tray controls while both windows follow the same simulated endpoint.</summary>
+   internal (Button Stay, Button Move) Directions => (Stay, MoveButton);
+
+
+
    /// <summary>Verify control layout and both directions of the shared volume binding.</summary>
    internal async Task CheckDeckAsync(Func<RenderTargetBitmap, string, Task> capture)
    {

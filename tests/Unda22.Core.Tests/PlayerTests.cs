@@ -286,14 +286,17 @@ public sealed class PlayerTests
       model.StayCommand.Execute(null);
       Assert.Equal(PhraseRequest.Hold, audio.Pending);
       Assert.Equal("Cancel hold", model.HoldLabel);
+      Assert.Contains("Cancel", model.HoldHelp, StringComparison.Ordinal);
       model.StayCommand.Execute(null);
       Assert.Equal(PhraseRequest.Flow, audio.Pending);
       audio.Pending = PhraseRequest.None;
       audio.Held = true;
       model.Refresh();
       Assert.Equal("Release", model.HoldLabel);
+      Assert.Contains("Play", model.HoldHelp, StringComparison.Ordinal);
       model.StayCommand.Execute(null);
       Assert.Equal("Keep holding", model.HoldLabel);
+      Assert.Contains("release", model.HoldHelp, StringComparison.Ordinal);
       model.StayCommand.Execute(null);
       Assert.Equal(PhraseRequest.Hold, audio.Pending);
       model.MoveCommand.Execute(null);
@@ -301,13 +304,46 @@ public sealed class PlayerTests
       Assert.False(model.MoveCommand.CanExecute(null));
       Assert.False(model.StayCommand.CanExecute(null));
       Assert.Equal("Move queued", model.MoveLabel);
+      Assert.Equal(model.MoveHelp, model.HoldHelp);
+      Assert.Contains("Play", model.MoveHelp, StringComparison.Ordinal);
       model.Play();
       Assert.Equal(PhraseRequest.Move, model.Snapshot.Pending);
+      Assert.Contains("queued", model.MoveHelp, StringComparison.Ordinal);
+      Assert.DoesNotContain("Play", model.MoveHelp, StringComparison.Ordinal);
       audio.Held = false;
       audio.Pending = PhraseRequest.None;
       model.Refresh();
       Assert.Equal("Move on", model.MoveLabel);
       Assert.True(model.StayCommand.CanExecute(null));
+   }
+
+
+
+   /// <summary>Only estimate the wait when the endpoint is playing. Keep a request through an interruption.</summary>
+   [Fact]
+   public void DirectionHelpFollowsPlayback()
+   {
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, 10);
+      Assert.Contains("Play", model.HoldHelp, StringComparison.Ordinal);
+      Assert.Contains("Play", model.MoveHelp, StringComparison.Ordinal);
+      model.Play();
+      Assert.DoesNotContain("seconds", model.MoveHelp, StringComparison.Ordinal);
+      audio.Connected = true;
+      model.Refresh();
+      Assert.Contains("two to four seconds", model.MoveHelp, StringComparison.Ordinal);
+      Assert.Contains("echo", model.HoldHelp, StringComparison.Ordinal);
+      audio.Held = true;
+      model.Refresh();
+      Assert.Contains("build", model.HoldHelp, StringComparison.Ordinal);
+      model.MoveCommand.Execute(null);
+      model.SuspendOutput();
+      model.Refresh();
+      Assert.True(model.NeedsOutputCheck);
+      Assert.Equal("Move queued", model.MoveLabel);
+      Assert.Equal(model.HoldHelp, model.MoveHelp);
+      Assert.Contains("Play", model.MoveHelp, StringComparison.Ordinal);
+      Assert.DoesNotContain("seconds", model.MoveHelp, StringComparison.Ordinal);
    }
 
 

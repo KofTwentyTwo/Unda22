@@ -81,7 +81,12 @@
                      <Button x:Name="StayButton" Command="{x:Bind Model.StayCommand}" MinWidth="0" CornerRadius="16" MinHeight="30"
                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Stay"
                              AutomationProperties.Name="{x:Bind Model.HoldLabel, Mode=OneWay}"
-                             ToolTipService.ToolTip="Keep the current groove on the next available bar">
+                             AutomationProperties.HelpText="{x:Bind Model.HoldHelp, Mode=OneWay}">
+                        <ToolTipService.ToolTip>
+                           <ToolTip>
+                              <TextBlock Text="{x:Bind Model.HoldHelp, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
+                           </ToolTip>
+                        </ToolTipService.ToolTip>
                         <Grid>
                            <TextBlock Text="{x:Bind core:PlayerViewModel.KeepHoldingText}" TextWrapping="Wrap" Style="{StaticResource MeasureLabel}" />
                            <TextBlock Text="{x:Bind Model.HoldLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
@@ -90,7 +95,12 @@
                      <Button x:Name="MoveButton" Grid.Column="1" Command="{x:Bind Model.MoveCommand}" MinWidth="0" CornerRadius="16" MinHeight="30"
                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Move"
                              AutomationProperties.Name="{x:Bind Model.MoveLabel, Mode=OneWay}"
-                             ToolTipService.ToolTip="Change direction on the next available bar">
+                             AutomationProperties.HelpText="{x:Bind Model.MoveHelp, Mode=OneWay}">
+                        <ToolTipService.ToolTip>
+                           <ToolTip>
+                              <TextBlock Text="{x:Bind Model.MoveHelp, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
+                           </ToolTip>
+                        </ToolTipService.ToolTip>
                         <Grid>
                            <TextBlock Text="{x:Bind core:PlayerViewModel.MoveQueuedText}" TextWrapping="Wrap" Style="{StaticResource MeasureLabel}" />
                            <TextBlock Text="{x:Bind Model.MoveLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
