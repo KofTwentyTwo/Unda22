@@ -24,6 +24,11 @@ public sealed partial class MainWindow
       CheckVisualRecovery();
       int changes = 0;
       Flyout picker = VisualPicker.Create(() => (PlayerScene.Spectrum, DisplayArea.Primary), (_, _) => ++changes);
+      // Opened can fire while the popup is still transparent. Only freeze the transition for stills.
+      if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 })
+      {
+         picker.AreOpenCloseAnimationsEnabled = false;
+      }
       VisualsButton.Flyout = picker;
       var results = new List<string>();
       foreach(string sample in new[] { "tall", "compact", "large", "restored" })
@@ -277,6 +282,8 @@ public sealed partial class MainWindow
    {
       if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 })
       {
+         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+         await WaitForPresentationAsync(timeout.Token);
          using Windows.Graphics.Imaging.SoftwareBitmap image = await WindowFrame.ReadAsync(this);
          await SaveAsync(image, "visuals-" + name);
       }
