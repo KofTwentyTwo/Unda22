@@ -842,12 +842,122 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
-   [Fact]
-   public async Task ExistingConflictingPackageIsNeverOverwritten()
+   /// <summary>A damaged destination must not trigger a new installer download on every launch.</summary>
+   [Theory]
+   [InlineData(true)]
+   [InlineData(false)]
+   public async Task ConflictingPackageStopsBeforeDownload(bool automatic)
    {
       string file = Path.Combine(Directory.CreateDirectory(_local.Packages).FullName, "Unda22-1.1.0-stable-full.nupkg");
       await File.WriteAllTextAsync(file, "changed");
-      await Assert.ThrowsAsync<InvalidDataException>(() => Run(Open()));
+      if(automatic)
+      {
+         bool announced = false;
+         void Ready(PendingUpdate update)
+         {
+            announced = true;
+            update.TryInstallOnQuit();
+         }
+         Assert.Null(await StartupChecks().CheckAtStartupAsync(Open(), _feed, _log, default, Ready, (asset, _) => _launches.Add(asset)));
+         Assert.False(announced);
+      }
+      else
+      {
+         UpdateSession session = ManualCheck();
+         Assert.False((await session.CheckAsync()).IsUpdateAvailable);
+         Assert.Equal(UpdateResult.PackageConflict, session.Outcome);
+         Assert.Null(session.Offer);
+         Assert.NotNull(await session.DownloadAndApplyAsync());
+      }
+
+      Assert.Equal(2, _server.Requests);
+      Assert.Empty(_prompts);
+      Assert.Empty(_launches);
+      Assert.Equal("changed", await File.ReadAllTextAsync(file));
+      Assert.Empty(_root.EnumerateFiles("*.part", SearchOption.AllDirectories));
+      Assert.Contains("signed installer", Assert.Single(LogTail.ErrorsOnly(Activity)), StringComparison.Ordinal);
+      Assert.DoesNotContain(Activity, line => line.Contains(_root.FullName, StringComparison.Ordinal));
+   }
+
+
+
+   /// <summary>Detect a same-size change to a previously verified file before offering a retry.</summary>
+   [Fact]
+   public async Task DamagedRetryFailsUntilTheVerifiedPackageIsRestored()
+   {
+      Assert.Equal(UpdateResult.Restarting, await Run(Open()));
+      string file = Path.Combine(_local.Packages, Assert.Single(_launches).FileName);
+      byte[] bytes = await File.ReadAllBytesAsync(file);
+      bytes[^1] ^= 1;
+      await File.WriteAllBytesAsync(file, bytes);
+      _launches.Clear();
+      _prompts.Clear();
+      UpdateSession session = ManualCheck();
+      Assert.False((await session.CheckAsync()).IsUpdateAvailable);
+      Assert.Equal(UpdateResult.PackageConflict, session.Outcome);
+      Assert.Equal(bytes, await File.ReadAllBytesAsync(file));
+      Assert.Empty(_prompts);
+      Assert.Empty(_launches);
+
+      bytes[^1] ^= 1;
+      await File.WriteAllBytesAsync(file, bytes);
+      Assert.True((await session.CheckAsync()).IsUpdateAvailable);
+      Assert.Null(await session.DownloadAndApplyAsync());
+      Assert.Equal(UpdateResult.Restarting, session.Outcome);
+      Assert.Equal([UpdateStep.Download, UpdateStep.Restart], _prompts);
+      Assert.Single(_launches);
+   }
+
+
+
+   /// <summary>A non-file at the expected package name is never a usable download destination.</summary>
+   [Fact]
+   public async Task DirectoryAtPackagePathIsPreserved()
+   {
+      DirectoryInfo existing = Directory.CreateDirectory(Path.Combine(_local.Packages, "Unda22-1.1.0-stable-full.nupkg"));
+      UpdateSession session = ManualCheck();
+      Assert.False((await session.CheckAsync()).IsUpdateAvailable);
+      Assert.Equal(UpdateResult.PackageConflict, session.Outcome);
+      Assert.True(existing.Exists);
+      Assert.Empty(existing.EnumerateFileSystemInfos());
+      Assert.Empty(_launches);
+   }
+
+
+
+   /// <summary>Hold the final check even when the path was clear during discovery.</summary>
+   [Theory]
+   [InlineData(false)]
+   [InlineData(true)]
+   public async Task ExistingConflictingPackageIsNeverOverwritten(bool automatic)
+   {
+      string file = Path.Combine(_local.Packages, "Unda22-1.1.0-stable-full.nupkg");
+      async Task<bool> Approve(UpdateOffer offer, UpdateStep step)
+      {
+         if(step == UpdateStep.Restart)
+         {
+            Directory.CreateDirectory(_local.Packages);
+            await File.WriteAllTextAsync(file, "changed");
+         }
+         return await Accept(offer, step);
+      }
+
+      if(automatic)
+      {
+         var ready = new TaskCompletionSource<PendingUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
+         Task<string?> check = StartupChecks().CheckAtStartupAsync(Open(), _feed, _log, default, ready.SetResult, (asset, _) => _launches.Add(asset));
+         PendingUpdate pending = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+         Assert.Equal(UpdateResult.PackageConflict, await pending.RestartAsync(Approve, default));
+         Assert.Null(await check);
+      }
+      else
+      {
+         var session = new UpdateSession(Open(), _feed, _log, Approve, _launches.Add);
+         Assert.True((await session.CheckAsync()).IsUpdateAvailable);
+         Assert.NotNull(await session.DownloadAndApplyAsync());
+         Assert.Equal(UpdateResult.PackageConflict, session.Outcome);
+      }
+      Assert.Contains("signed installer", Assert.Single(LogTail.ErrorsOnly(Activity)), StringComparison.Ordinal);
       Assert.Equal("changed", await File.ReadAllTextAsync(file));
       Assert.Empty(_launches);
       Assert.Empty(_root.EnumerateFiles("*.part", SearchOption.AllDirectories));

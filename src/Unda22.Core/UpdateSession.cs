@@ -64,6 +64,12 @@ public sealed class UpdateSession(InstalledUpdates? installed, UpdateFeed feed, 
          _offer = offer;
          return UpdateCheckResult.Available(offer.Version);
       }
+      catch(UpdatePackageConflictException)
+      {
+         log.Error(UpdatePackageConflictException.Recovery);
+         Outcome = UpdateResult.PackageConflict;
+         return UpdateCheckResult.Failed(Unavailable);
+      }
       catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
       {
          log.Info(startup ? "Updates · Startup check canceled." : "Updates · Manual check canceled.");
@@ -130,6 +136,12 @@ public sealed class UpdateSession(InstalledUpdates? installed, UpdateFeed feed, 
             return "Updater couldn’t start.";
          }
          return "Update postponed.";
+      }
+      catch(UpdatePackageConflictException)
+      {
+         log.Error(UpdatePackageConflictException.Recovery);
+         Outcome = UpdateResult.PackageConflict;
+         return Unavailable;
       }
       catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
       {

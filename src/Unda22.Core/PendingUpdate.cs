@@ -89,6 +89,11 @@ public sealed class PendingUpdate
             log.Info($"Updates · Verified {Version} handed to the updater {(restart ? "for restart" : "on Quit")}.");
          }
       }
+      catch(UpdatePackageConflictException)
+      {
+         log.Error(UpdatePackageConflictException.Recovery);
+         outcome = UpdateResult.PackageConflict;
+      }
       catch(OperationCanceledException) when(lifetime.IsCancellationRequested)
       {
          outcome = UpdateResult.Deferred;

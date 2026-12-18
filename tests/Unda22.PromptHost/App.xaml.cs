@@ -100,6 +100,12 @@ public sealed partial class PromptApp : Application
          return UpdateResult.Unavailable;
       }
 
+      if(_scenario is "conflict")
+      {
+         _outcome = _scenario;
+         return UpdateResult.PackageConflict;
+      }
+
       if(_scenario is "current")
       {
          _outcome = _scenario;

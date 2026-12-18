@@ -67,6 +67,8 @@ For a manual check, choose **Download** to verify a release while you listen. Ch
 
 If **Updater couldn’t start** appears, your session stays open. Select **Done** and choose **Check for updates** again to retry. Unda22 repeats the checks and asks before downloading and restarting. You can also quit when convenient and use a verified offline installer.
 
+If you see **Update needs a manual install** or **Local package conflict** in the activity log, a saved file is blocking this update. Unda22 leaves it untouched. Keep listening until you’re ready to quit. Open [Releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases) and download the latest signed installer for the same channel. Choose the same format you used before, MSI or Setup. **Unda22 Dev** uses numbered previews, **Unda22 Nightly** uses dated builds and **Unda22** uses stable releases. Select **Quit** before running the installer. Never run the conflicting file.
+
 Portable, unsigned and unverified copies use manual updates. Extract a new portable release to a fresh folder. If you prefer to update offline, use a verified installer for the same channel.
 
 Keep a verified previous installer and a backup of your settings. If an update fails, quit the player and use the last compatible installer. Remove an installed copy through Windows Settings. To remove a portable copy, quit and delete its extracted folder.

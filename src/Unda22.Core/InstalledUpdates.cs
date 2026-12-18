@@ -81,7 +81,17 @@ public sealed class InstalledUpdates
       {
          using FileStream player = File.OpenRead(_local.Player);
          CheckPublisher(player);
-         return await feed.FindAsync(_channel, cancellationToken);
+         UpdateOffer? offer = await feed.FindAsync(_channel, cancellationToken);
+         if(offer is not null)
+         {
+            string path = Path.Combine(_local.Packages, PackageName(offer));
+            if(Path.Exists(path))
+            {
+               await using FileStream cached = OpenPackage(path);
+               await VerifyAsync(cached, offer, cancellationToken);
+            }
+         }
+         return offer;
       }, cancellationToken);
    }
 
@@ -145,14 +155,19 @@ public sealed class InstalledUpdates
 
 
 
+   /// <summary>Check exactly the file that the installed channel will hand to Velopack.</summary>
+   private string PackageName(UpdateOffer offer) => $"{_channel.Package}-{offer.Version}-{_channel.Channel}-full.nupkg";
+
+
+
    /// <summary>Never replace an existing package. Hold a read lock through the helper launch.</summary>
    private async Task<UpdateResult> HandOffAsync(Stream package, UpdateOffer offer, Action<VelopackAsset> launch, CancellationToken cancellationToken)
    {
       cancellationToken.ThrowIfCancellationRequested();
       Directory.CreateDirectory(_local.Packages);
-      string name = $"{_channel.Package}-{offer.Version}-{_channel.Channel}-full.nupkg";
+      string name = PackageName(offer);
       string path = Path.Combine(_local.Packages, name);
-      if(!File.Exists(path))
+      if(!Path.Exists(path))
       {
          string temporary = path + $".{Guid.NewGuid():N}.part";
          var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true);
@@ -162,7 +177,7 @@ public sealed class InstalledUpdates
             {
                await package.CopyToAsync(output, cancellationToken);
             }
-            await using(FileStream staged = File.OpenRead(temporary))
+            await using(FileStream staged = OpenPackage(temporary))
             {
                await VerifyAsync(staged, offer, cancellationToken);
             }
@@ -174,7 +189,7 @@ public sealed class InstalledUpdates
          }
       }
 
-      await using FileStream published = File.OpenRead(path);
+      await using FileStream published = OpenPackage(path);
       await VerifyAsync(published, offer, cancellationToken);
       cancellationToken.ThrowIfCancellationRequested();
       var asset = new VelopackAsset
@@ -199,12 +214,25 @@ public sealed class InstalledUpdates
 
 
 
+   /// <summary>Do not follow a redirect when inspecting a package left by an earlier attempt.</summary>
+   private static FileStream OpenPackage(string path)
+   {
+      FileAttributes attributes = File.GetAttributes(path);
+      if(attributes.HasFlag(FileAttributes.ReparsePoint) || attributes.HasFlag(FileAttributes.Directory))
+      {
+         throw new UpdatePackageConflictException();
+      }
+      return File.OpenRead(path);
+   }
+
+
+
    private static async Task VerifyAsync(FileStream package, UpdateOffer offer, CancellationToken cancellationToken)
    {
       if(File.GetAttributes(package.Name).HasFlag(FileAttributes.ReparsePoint) || package.Length != offer.PackageSize ||
          !string.Equals(Convert.ToHexString(await SHA256.HashDataAsync(package, cancellationToken)), offer.PackageHash, StringComparison.Ordinal))
       {
-         throw new InvalidDataException("The local update package differs from the accepted release.");
+         throw new UpdatePackageConflictException();
       }
    }
 }

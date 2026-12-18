@@ -120,6 +120,10 @@ internal sealed class UpdatePrompt : IDisposable
       {
          Finish("Updater couldn’t start", "Your session is still open. Choose Check for updates to try again, or use the signed offline installer.");
       }
+      else if(result == UpdateResult.PackageConflict)
+      {
+         Finish("Update needs a manual install", "A saved update doesn’t match this release. You can keep listening. Open Settings → Support for installer links, then quit Unda22 before installing.");
+      }
    }
 
 

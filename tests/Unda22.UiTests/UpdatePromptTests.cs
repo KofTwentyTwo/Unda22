@@ -21,6 +21,7 @@ public sealed class UpdatePromptTests
    [InlineData("cancel")]
    [InlineData("failure")]
    [InlineData("unavailable")]
+   [InlineData("conflict")]
    [InlineData("current")]
    [InlineData("decline")]
    [InlineData("interrupt")]
@@ -79,6 +80,15 @@ public sealed class UpdatePromptTests
    {
       if(scenario is "close")
       {
+         return;
+      }
+      if(scenario is "conflict")
+      {
+         _ = Named(window, "Update needs a manual install");
+         _ = Named(window, "A saved update doesn’t match this release. You can keep listening. Open Settings → Support for installer links, then quit Unda22 before installing.");
+         Assert.Null(window.FindFirstDescendant(cf => cf.ByName("Download")));
+         Assert.Null(window.FindFirstDescendant(cf => cf.ByName("Restart and install")));
+         Named(window, "Done").AsButton().Invoke();
          return;
       }
       if(scenario is "failure" or "unavailable" or "current")

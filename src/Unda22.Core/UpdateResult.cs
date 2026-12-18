@@ -14,4 +14,6 @@ public enum UpdateResult
    LaunchFailed,
    /// <summary>Display a safe failure message without requesting a restart.</summary>
    Unavailable,
+   /// <summary>A conflicting local package requires a manual install.</summary>
+   PackageConflict,
 }

@@ -260,12 +260,12 @@ function Get-UndaSuiteMinimum
    param()
 
    return @{
-      Core            = 196
+      Core            = 201
       Warp            = 53
       Hardware        = 11
-      Offscreen       = 32
-      Desktop         = 33
-      DesktopHardware = 35
+      Offscreen       = 33
+      Desktop         = 34
+      DesktopHardware = 36
    }
 }
 
@@ -359,7 +359,7 @@ function Assert-UndaTestRun
    if($UpdateDialogs)
    {
       $cases = $report.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Passed']")
-      foreach($scenario in 'cancel', 'failure', 'unavailable', 'current', 'decline', 'interrupt', 'later', 'restart', 'readyRestart', 'readyLater', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
+      foreach($scenario in 'cancel', 'failure', 'unavailable', 'conflict', 'current', 'decline', 'interrupt', 'later', 'restart', 'readyRestart', 'readyLater', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
       {
          $name = 'Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: "' + $scenario + '")'
          if(@($cases.Where({ $_.testName -ceq $name })).Count -ne 1)
