@@ -41,8 +41,7 @@ $attempt = $identity.WorkflowAttempt
 $null = Get-UndaReleasePolicy -Revision $origin.revision -Token $token -Tag $tag
 $pin = '4c573dbaceb9c699e9367fd18c866f759cfdd1b5'
 $builder = "https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/$pin/.gitea/workflows/release-windows.yaml"
-$transfer = Get-UndaExchangeDirectory -WorkflowRun $runId -WorkflowAttempt $attempt -Create:($Phase -eq 'Build') `
-   -RequireShare:($product.Channel -ceq 'stable') -Verbose
+$transfer = Get-UndaExchangeDirectory -WorkflowRun $runId -WorkflowAttempt $attempt -Create:($Phase -eq 'Build') -Verbose
 $sharedApplication = Join-Path $transfer 'application.zip'
 $sharedDistribution = Join-Path $transfer 'distribution.zip'
 $work = (New-Item -ItemType Directory -Path "$PSScriptRoot/../out/release" -Force).FullName

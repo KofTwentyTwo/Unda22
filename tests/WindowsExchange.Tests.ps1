@@ -49,9 +49,18 @@ Describe 'Private Windows release exchange' {
       }
    }
 
-   It 'stops a stable job before using local storage' {
+   It 'shares only the current attempt across clean checkouts on the standard runner' {
       Mock -ModuleName WindowsExchange Get-ExchangeShare {}
-      { Get-UndaExchangeDirectory -WorkflowRun 42 -WorkflowAttempt 1 -Create -RequireShare } | Should -Throw '*Stable releases*'
+      $root = [IO.Path]::Combine([Environment]::GetFolderPath('LocalApplicationData'), 'KofTwentyTwo', 'Unda22-transfers')
+      $run = [Random]::Shared.NextInt64(1000000000000, 2000000000000)
+      $directory = Get-UndaExchangeDirectory -WorkflowRun $run -WorkflowAttempt 1 -Create
+      try
+      {
+         $directory | Should -BeExactly (Join-Path $root "$run-1")
+         Get-UndaExchangeDirectory -WorkflowRun $run -WorkflowAttempt 1 | Should -BeExactly $directory
+         { Get-UndaExchangeDirectory -WorkflowRun $run -WorkflowAttempt 2 } | Should -Throw '*ordinary*'
+      }
+      finally { [IO.Directory]::Delete($directory) }
    }
 
    It 'ignores a share supplied through the workflow process' {

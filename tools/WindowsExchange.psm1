@@ -74,7 +74,7 @@ function Get-ExchangeRoot
 {
    [CmdletBinding()]
    [OutputType([string])]
-   param([switch]$Create, [switch]$RequireShare)
+   param([switch]$Create)
 
    $share = Get-ExchangeShare
    if($null -ne $share)
@@ -83,7 +83,6 @@ function Get-ExchangeRoot
       Write-Verbose 'Using the private Windows release share.'
       return $share
    }
-   if($RequireShare) { throw 'Stable releases need private transfer storage for isolated Windows jobs.' }
    Write-Verbose 'Using the single-runner Windows profile.'
    $localData = [Environment]::GetFolderPath('LocalApplicationData')
    if(!$localData) { throw 'Missing Windows profile for the release exchange.' }
@@ -105,11 +104,10 @@ function Get-UndaExchangeDirectory
    param(
       [Parameter(Mandatory)] [ValidateRange(1, [long]::MaxValue)] [long]$WorkflowRun,
       [Parameter(Mandatory)] [ValidateRange(1, [long]::MaxValue)] [long]$WorkflowAttempt,
-      [switch]$Create,
-      [switch]$RequireShare
+      [switch]$Create
    )
 
-   $root = Get-ExchangeRoot -Create:$Create -RequireShare:$RequireShare
+   $root = Get-ExchangeRoot -Create:$Create
    $directory = [IO.Path]::Combine($root, "$WorkflowRun-$WorkflowAttempt")
    foreach($path in $root, $directory)
    {
