@@ -14,9 +14,11 @@ Our goal is music that learns what keeps you in flow. The [plan for 2.1](https:/
 
 ## Install Unda22
 
-The first signed release for **Windows 11 x64** is in development. You can listen to the original Blue Hour study above today. The screenshot shows the Windows preview. The full player generates a continuous performance that works offline without an account or a music subscription.
+[Download Unda22 for Windows 11 x64](https://git.kof22.com/KofTwentyTwo/Unda22/releases). Choose the newest **Unda22 Dev** release for a numbered alpha. Install either the signed **MSI** or **Setup**. For portable use, extract the whole **Portable** ZIP and open the launcher. The player works offline without an account or subscription.
 
-When 1.0 is ready, [Releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases) will have the signed Windows installer, a portable ZIP, release notes and checksums. Choose **MSI** or **Setup** for an installed copy with optional update checks. Choose **Portable** to run from an extracted folder and replace it manually.
+**Alpha 4 needs a manual upgrade.** Its installer is signed, but the player cannot validate a downloaded update. Quit Alpha 4 and run a newer signed installer when one is available.
+
+Numbered previews, nightlies and stable releases each have their own settings and updates. Automatic updates are designed to install when you choose **Quit**. Closing to the tray keeps the music playing. You can [disable automatic downloads](docs/Windows-player.md#installation-and-updates). Portable copies always update manually.
 
 ## How to use Unda22
 
