@@ -303,6 +303,11 @@ public sealed partial class MainWindow : Window, IDisposable
    /// <summary>Keep the original HWND, transport and view state when closing to the tray.</summary>
    private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
    {
+      if(_quitting && _pendingUpdate is not null && !_automaticCheck.IsCompleted)
+      {
+         args.Cancel = true;
+         return;
+      }
       if(!_quitting)
       {
          args.Cancel = true;
@@ -345,8 +350,9 @@ public sealed partial class MainWindow : Window, IDisposable
          return;
       }
       _quitting = true;
-      if(_startupCheck is { IsCancellationRequested: false } pending && _installOnQuit?.TrySetResult(true) == true)
+      if(_startupCheck is { IsCancellationRequested: false } pending && _pendingUpdate is { } update)
       {
+         update.TryInstallOnQuit();
          pending.CancelAfter(TimeSpan.FromSeconds(6));
          await _automaticCheck;
       }

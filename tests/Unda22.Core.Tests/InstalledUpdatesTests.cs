@@ -108,6 +108,112 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>A ready installer needs a restart decision, never a second transfer.</summary>
+   [Fact]
+   public async Task InstallNowReusesVerifiedDownloadAndRestartsOnce()
+   {
+      var ready = new TaskCompletionSource<PendingUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
+      var restarts = new List<bool>();
+      Task<string?> check = StartupChecks().CheckAtStartupAsync(Open(), _feed, _log, default, ready.SetResult,
+         (asset, restart) =>
+         {
+            restarts.Add(restart);
+            _launches.Add(asset);
+         });
+      PendingUpdate update = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+      Assert.Equal("1.1.0", update.Version);
+      _server.Interrupt = true;
+      Assert.Equal(UpdateResult.Restarting, await update.RestartAsync(Accept, default));
+      Assert.Null(await check);
+      Assert.Equal([UpdateStep.Restart], _prompts);
+      Assert.True(Assert.Single(restarts));
+      Assert.Equal("1.1.0", Assert.Single(_launches).Version.ToFullString());
+      Assert.False(update.TryInstallOnQuit());
+      Assert.Empty(_root.EnumerateFiles("*.part"));
+   }
+
+
+
+   /// <summary>Closing the dialog without approving a restart leaves the download ready for Quit.</summary>
+   [Theory]
+   [InlineData(true)]
+   [InlineData(false)]
+   public async Task LaterOrDismissalPreservesInstallationOnQuit(bool dismiss)
+   {
+      var ready = new TaskCompletionSource<PendingUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
+      bool? relaunched = null;
+      Task<string?> check = StartupChecks().CheckAtStartupAsync(Open(), _feed, _log, default, ready.SetResult, (asset, restart) =>
+      {
+         relaunched = restart;
+         _launches.Add(asset);
+      });
+      PendingUpdate update = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+      using var dialog = new CancellationTokenSource();
+      int requests = _server.Requests;
+      Task<bool> Decide(UpdateOffer _, UpdateStep step)
+      {
+         Assert.Equal(UpdateStep.Restart, step);
+         if(dismiss)
+         {
+            dialog.Cancel();
+         }
+         return Task.FromResult(dismiss);
+      }
+      Assert.Equal(UpdateResult.Deferred, await update.RestartAsync(Decide, dialog.Token));
+      Assert.Equal(requests, _server.Requests);
+      Assert.False(check.IsCompleted);
+      Assert.Empty(_launches);
+      Assert.Single(_root.EnumerateFiles("*.part"));
+      Assert.True(update.TryInstallOnQuit());
+      Assert.Null(await check);
+      Assert.False(relaunched);
+      Assert.Single(_launches);
+      Assert.Empty(_root.EnumerateFiles("*.part"));
+   }
+
+
+
+   /// <summary>Do not leave the player after a failed, canceled or withdrawn restart.</summary>
+   [Theory]
+   [InlineData("withdrawn", UpdateResult.Unavailable)]
+   [InlineData("failed", UpdateResult.LaunchFailed)]
+   [InlineData("canceled", UpdateResult.Deferred)]
+   public async Task ReadyRestartReturnsFinalHandoffResult(string scenario, UpdateResult expected)
+   {
+      using var dialog = new CancellationTokenSource();
+      var ready = new TaskCompletionSource<PendingUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
+      Task<string?> check = StartupChecks().CheckAtStartupAsync(Open(), _feed, _log, default, ready.SetResult, (asset, _) =>
+      {
+         _launches.Add(asset);
+         throw new IOException("private-path");
+      });
+      PendingUpdate update = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+      if(scenario is "withdrawn")
+      {
+         _server.Release["draft"] = true;
+      }
+      if(scenario is "canceled")
+      {
+         _server.OnRequest = dialog.Cancel;
+      }
+
+      Assert.Equal(expected, await update.RestartAsync(Accept, dialog.Token).WaitAsync(TimeSpan.FromSeconds(5)));
+      Assert.Null(await check);
+      Assert.Empty(_root.EnumerateFiles("*.part"));
+      if(scenario is "failed")
+      {
+         Assert.Single(_launches);
+         Assert.EndsWith("[ERROR] Updates · Updater could not start for restart. Check again to retry.",
+            Assert.Single(LogTail.ErrorsOnly(Activity)), StringComparison.Ordinal);
+      }
+      else
+      {
+         Unchanged();
+      }
+   }
+
+
+
    [Theory]
    [InlineData(true)]
    [InlineData(false)]
@@ -115,28 +221,39 @@ public sealed class InstalledUpdatesTests : IDisposable
    {
       var settings = new PlayerSettings();
       var access = new UpdatePreferences(settings, () => true);
-      var ready = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-      var exit = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-      Task<bool> WaitForQuit(string version)
+      using var cancel = new CancellationTokenSource();
+      var ready = new TaskCompletionSource<PendingUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
+      bool? relaunched = null;
+      Task<string?> check = access.CheckAtStartupAsync(Open(), _feed, _log, cancel.Token, ready.SetResult, (asset, restart) =>
       {
-         ready.SetResult(version);
-         return exit.Task;
-      }
-
-      Task<string?> check = access.CheckAtStartupAsync(Open(), _feed, _log, default, WaitForQuit, _launches.Add);
-      Assert.Equal("1.1.0", await ready.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+         relaunched = restart;
+         _launches.Add(asset);
+      });
+      PendingUpdate update = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+      Assert.Equal("1.1.0", update.Version);
       Assert.False(check.IsCompleted);
       Assert.Empty(_launches);
       Assert.False(Directory.Exists(_local.Packages));
       Assert.Single(_root.EnumerateFiles("*.part"));
-      exit.SetResult(quit);
+      if(quit)
+      {
+         Assert.True(update.TryInstallOnQuit());
+      }
+      else
+      {
+         cancel.Cancel();
+      }
       Assert.Null(await check);
       if(quit)
       {
+         Assert.False(relaunched);
          Assert.Equal("Unda22", Assert.Single(_launches).PackageId);
       }
       else
       {
+         Assert.False(update.TryInstallOnQuit());
+         Assert.Equal(UpdateResult.Deferred, await update.RestartAsync(Accept, default));
+         Assert.Empty(_prompts);
          Unchanged();
       }
    }
@@ -148,12 +265,12 @@ public sealed class InstalledUpdatesTests : IDisposable
    public async Task AutomaticLaunchFailureCanBeRetriedOnNextQuit()
    {
       UpdatePreferences access = StartupChecks();
-      Task<bool> Quit(string _) => Task.FromResult(true);
-      await access.CheckAtStartupAsync(Open(), _feed, _log, default, Quit, _ => throw new IOException("private-path"));
+      static void Quit(PendingUpdate update) => update.TryInstallOnQuit();
+      await access.CheckAtStartupAsync(Open(), _feed, _log, default, Quit, (_, _) => throw new IOException("private-path"));
       Assert.EndsWith("[ERROR] Updates · Updater could not start on Quit. Check again to retry.",
          Assert.Single(LogTail.ErrorsOnly(Activity)), StringComparison.Ordinal);
 
-      await access.CheckAtStartupAsync(Open(), _feed, _log, default, Quit, _launches.Add);
+      await access.CheckAtStartupAsync(Open(), _feed, _log, default, Quit, (asset, _) => _launches.Add(asset));
       Assert.Equal("1.1.0", Assert.Single(_launches).Version.ToFullString());
       Assert.Single(LogTail.ErrorsOnly(Activity));
       Assert.DoesNotContain(Activity, entry => entry.Contains("private-path", StringComparison.Ordinal));
@@ -171,16 +288,16 @@ public sealed class InstalledUpdatesTests : IDisposable
       var app = InstalledUpdates.Open(_local, (file, offline) =>
          !offline && !withdrawn && string.Equals(file.Name, _local.Helper, StringComparison.Ordinal) ? "unexpected-publisher" : "publisher");
       Assert.NotNull(app);
-      Task<bool> Quit(string _)
+      void Quit(PendingUpdate update)
       {
          if(withdrawn)
          {
             _server.Release["draft"] = true;
          }
-         return Task.FromResult(true);
+         update.TryInstallOnQuit();
       }
 
-      Assert.Null(await StartupChecks().CheckAtStartupAsync(app, _feed, _log, default, Quit, _launches.Add));
+      Assert.Null(await StartupChecks().CheckAtStartupAsync(app, _feed, _log, default, Quit, (asset, _) => _launches.Add(asset)));
       Assert.EndsWith("[ERROR] Updates · Could not verify or prepare the automatic update. The installed version is unchanged.",
          Assert.Single(LogTail.ErrorsOnly(Activity)), StringComparison.Ordinal);
       Unchanged();
@@ -198,14 +315,8 @@ public sealed class InstalledUpdatesTests : IDisposable
       var store = new KofTwentyTwo.AppKit.Settings.SettingsStore<PlayerSettings>(path, PlayerJsonContext.Default.PlayerSettings);
       var access = new UpdatePreferences(settings, () => store.Save(settings));
       var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      var exit = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-      Task<bool> WaitForQuit(string _)
-      {
-         ready.SetResult();
-         return exit.Task;
-      }
-
-      Task<string?> pending = access.CheckAtStartupAsync(Open(), _feed, _log, cancel.Token, WaitForQuit, _launches.Add);
+      void Ready(PendingUpdate _) => ready.SetResult();
+      Task<string?> pending = access.CheckAtStartupAsync(Open(), _feed, _log, cancel.Token, Ready, (asset, _) => _launches.Add(asset));
       await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
       Assert.Single(_root.EnumerateFiles("*.part"));
       cancel.Cancel();
@@ -217,7 +328,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
       int requests = _server.Requests;
       var next = new UpdatePreferences(store.Load(), () => true);
-      Assert.Null(await next.CheckAtStartupAsync(Open(), _feed, _log, default, WaitForQuit, _launches.Add));
+      Assert.Null(await next.CheckAtStartupAsync(Open(), _feed, _log, default, Ready, (asset, _) => _launches.Add(asset)));
       Assert.Equal(requests, _server.Requests);
    }
 
@@ -227,13 +338,13 @@ public sealed class InstalledUpdatesTests : IDisposable
    [Fact]
    public async Task OfflineAtQuitDiscardsDownloadAndWarns()
    {
-      Task<bool> Quit(string _)
+      void Quit(PendingUpdate update)
       {
          _server.Status = System.Net.HttpStatusCode.ServiceUnavailable;
-         return Task.FromResult(true);
+         update.TryInstallOnQuit();
       }
 
-      Assert.Null(await StartupChecks().CheckAtStartupAsync(Open(), _feed, _log, default, Quit, _launches.Add));
+      Assert.Null(await StartupChecks().CheckAtStartupAsync(Open(), _feed, _log, default, Quit, (asset, _) => _launches.Add(asset)));
       Assert.EndsWith("[WARN] Updates · Could not reach the release service. The installed version is unchanged.",
          Activity[^1], StringComparison.Ordinal);
       Assert.Empty(LogTail.ErrorsOnly(Activity));

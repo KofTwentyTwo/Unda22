@@ -62,12 +62,13 @@ public sealed partial class PromptApp : Application
       var log = new TestActivityLog();
       using var prompt = new UpdatePrompt(root.XamlRoot, log);
       _prompt = prompt;
-      bool restart = await prompt.ShowAsync(SimulateAsync);
+      bool restart = await prompt.ShowAsync(SimulateAsync, prepared: _scenario is "readyRestart" or "readyLater");
       _prompt = null;
       bool logged = _scenario is "failure"
          ? log.Errors is { Count: 1 } && log.Errors.Single() is "Updates · Manual check ended unexpectedly. Try again or use a signed offline installer."
          : log.Errors.IsEmpty;
-      Environment.ExitCode = logged && string.Equals(_scenario, _outcome, StringComparison.Ordinal) && restart == (_scenario is "restart") ? 0 : 1;
+      bool expectedRestart = _scenario is "restart" or "readyRestart";
+      Environment.ExitCode = logged && string.Equals(_scenario, _outcome, StringComparison.Ordinal) && restart == expectedRestart ? 0 : 1;
       _window!.Close();
    }
 
@@ -105,7 +106,21 @@ public sealed partial class PromptApp : Application
          return UpdateResult.Current;
       }
 
+      return await DecisionsAsync(confirm, cancellationToken);
+   }
+
+
+
+   /// <summary>Simulate a ready package or an interactive transfer, without launching the updater.</summary>
+   private async Task<UpdateResult> DecisionsAsync(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken cancellationToken)
+   {
       var offer = new UpdateOffer(1, "1.1.0", "", "", "", Guid.Empty, 104857600, "", 0, "");
+      if(_scenario is "readyRestart" or "readyLater")
+      {
+         bool approved = await confirm(offer, UpdateStep.Restart);
+         _outcome = approved ? "readyRestart" : "readyLater";
+         return approved ? UpdateResult.Restarting : UpdateResult.Deferred;
+      }
       _outcome = "decline";
       if(!await confirm(offer, UpdateStep.Download))
       {

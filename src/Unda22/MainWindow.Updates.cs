@@ -22,7 +22,7 @@ public sealed partial class MainWindow
    private UpdatePreferences? _updatePreferences;
    private ContentDialog? _updateOptions;
    private CancellationTokenSource? _startupCheck;
-   private TaskCompletionSource<bool>? _installOnQuit;
+   private PendingUpdate? _pendingUpdate;
    private Task _automaticCheck = Task.CompletedTask;
 
 
@@ -61,7 +61,7 @@ public sealed partial class MainWindow
 
 
 
-   /// <summary>Hold the verified download until an intentional Quit. A tray dismissal leaves playback alone.</summary>
+   /// <summary>Hold the download until Quit or an approved restart. A tray dismissal leaves playback alone.</summary>
    private async Task CheckQuietlyAsync(UpdatePreferences access)
    {
       using var cancellation = new CancellationTokenSource();
@@ -70,16 +70,13 @@ public sealed partial class MainWindow
       {
          using var feed = new UpdateFeed();
          Activity.Info(_settings.CheckForUpdatesOnStartup ? "Updates · Evaluating startup check." : "Updates · Automatic checks disabled.");
-         Task<bool> WaitForQuit(string version)
+         void Ready(PendingUpdate update)
          {
-            cancellation.Token.ThrowIfCancellationRequested();
-            _installOnQuit = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            Activity.Info($"Updates · {version} verified. Waiting for Quit.");
-            ShowUpdateNotice(version);
-            return _installOnQuit.Task;
+            _pendingUpdate = update;
+            Activity.Info($"Updates · {update.Version} verified. Waiting for Quit or restart.");
+            ShowUpdateNotice(update.Version);
          }
-         await access.CheckAtStartupAsync(_updates, feed, Activity, cancellation.Token, WaitForQuit,
-            asset => LaunchUpdate(asset, restart: false));
+         await access.CheckAtStartupAsync(_updates, feed, Activity, cancellation.Token, Ready, LaunchUpdate);
       }
       catch(Exception)
       {
@@ -87,7 +84,11 @@ public sealed partial class MainWindow
       }
       finally
       {
-         _installOnQuit = null;
+         if(_pendingUpdate is not null && !_closed && !_quitting)
+         {
+            ShowUpdateNotice(null);
+         }
+         _pendingUpdate = null;
          _startupCheck = null;
       }
    }
@@ -112,7 +113,7 @@ public sealed partial class MainWindow
    /// <summary>A single shared dialog owns the listener's decision, including when invoked from the tray.</summary>
    private async Task CheckUpdatesAsync()
    {
-      if(_closed || _updates is null || _updatePreferences is null)
+      if(_closed || _quitting || _updates is null || _updatePreferences is null)
       {
          return;
       }
@@ -123,13 +124,21 @@ public sealed partial class MainWindow
          return;
       }
 
-      _startupCheck?.Cancel();
-      ShowUpdateNotice(null);
-      Activity.Info("Updates · Opened manual check.");
       using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
       _updatePrompt = prompt;
       try
       {
+         if(_pendingUpdate is { } update)
+         {
+            Activity.Info("Updates · Opened restart options for the verified download.");
+            if(await prompt.ShowAsync(update.RestartAsync, prepared: true) && !_closed)
+            {
+               Quit();
+            }
+            return;
+         }
+         _startupCheck?.Cancel();
+         Activity.Info("Updates · Opened manual check.");
          using var feed = new UpdateFeed();
          async Task<UpdateResult> RunAsync(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken ct)
          {
@@ -152,7 +161,7 @@ public sealed partial class MainWindow
       }
       finally
       {
-         Activity.Info("Updates · Closed manual check.");
+         Activity.Info("Updates · Closed update dialog.");
          _updatePrompt = null;
       }
    }
@@ -162,7 +171,7 @@ public sealed partial class MainWindow
    /// <summary>Checking once leaves the startup preference unchanged.</summary>
    private async void OnAutomaticUpdates(object sender, RoutedEventArgs args)
    {
-      if(_closed || _updatePreferences is null || _updatePrompt is not null || DialogGuard.IsDialogOpen)
+      if(_closed || _quitting || _updatePreferences is null || _updatePrompt is not null || DialogGuard.IsDialogOpen)
       {
          return;
       }
@@ -171,12 +180,13 @@ public sealed partial class MainWindow
       try
       {
          ContentDialogResult? result = await DialogGuard.ShowAsync(_updateOptions);
-         if(_closed || result != ContentDialogResult.Primary)
+         if(_closed || _quitting || result != ContentDialogResult.Primary)
          {
             return;
          }
 
          _startupCheck?.Cancel();
+         _pendingUpdate = null;
          ShowUpdateNotice(null);
          bool saved = _updatePreferences.SetEnabled(!_settings.CheckForUpdatesOnStartup);
          if(saved)

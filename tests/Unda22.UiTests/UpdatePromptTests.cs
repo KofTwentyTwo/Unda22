@@ -28,6 +28,8 @@ public sealed class UpdatePromptTests
    [InlineData("close")]
    [InlineData("launchFailure")]
    [InlineData("restart")]
+   [InlineData("readyRestart")]
+   [InlineData("readyLater")]
    [InlineData("enable")]
    [InlineData("disable")]
    [InlineData("cancelOptions")]
@@ -89,6 +91,13 @@ public sealed class UpdatePromptTests
       }
 
       _ = Named(window, "Unda22 1.1.0");
+      if(scenario is "readyRestart" or "readyLater")
+      {
+         Assert.Null(window.FindFirstDescendant(cf => cf.ByName("Download")));
+         _ = Named(window, "Your update is ready. Restarting ends this session and saves your settings. Choose Later to install when you quit.");
+         Named(window, scenario is "readyLater" ? "Later" : "Restart and install").AsButton().Invoke();
+         return;
+      }
       if(scenario is "decline")
       {
          Named(window, "Later").AsButton().Invoke();

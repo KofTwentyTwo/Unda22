@@ -60,10 +60,10 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
-   /// <summary>Check the public release listing. Download and restart each require a separate decision.</summary>
-   internal async Task<bool> ShowAsync(Check run)
+   /// <summary>A prepared download needs only the restart decision. A manual check also asks before download.</summary>
+   internal async Task<bool> ShowAsync(Check run, bool prepared = false)
    {
-      Busy("Checking for updates…");
+      Busy(prepared ? "Your update is ready." : "Checking for updates…");
       var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       _dialog.Opened += (_, _) => opened.TrySetResult();
       Task<ContentDialogResult?> visible = DialogGuard.ShowAsync(_dialog);
@@ -81,7 +81,7 @@ internal sealed class UpdatePrompt : IDisposable
       bool restart = false;
       try
       {
-         UpdateResult result = await run(ConfirmAsync, _lifetime.Token);
+         UpdateResult result = await run((offer, step) => ConfirmAsync(offer, step, prepared), _lifetime.Token);
          restart = result == UpdateResult.Restarting;
          ShowOutcome(result);
       }
@@ -124,15 +124,18 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
-   private async Task<bool> ConfirmAsync(UpdateOffer offer, UpdateStep step)
+   private async Task<bool> ConfirmAsync(UpdateOffer offer, UpdateStep step, bool prepared)
    {
       _downloading = false;
       bool download = step == UpdateStep.Download;
       _dialog.Title = $"Unda22 {offer.Version}";
       _dialog.CloseButtonText = "Later";
-      string message = download
-         ? $"Download and verify the {offer.SetupSize / 1048576.0:F1} MiB installer? Music keeps playing until you choose to restart."
-         : "Windows verified the publisher and Unda22 checked the package. Restarting ends this session and saves your player settings.";
+      string message = step switch
+      {
+         UpdateStep.Download => $"Download and verify the {offer.SetupSize / 1048576.0:F1} MiB installer? Music keeps playing until you choose to restart.",
+         _ when prepared => "Your update is ready. Restarting ends this session and saves your settings. Choose Later to install when you quit.",
+         _ => "Windows verified the publisher and Unda22 checked the package. Restarting ends this session and saves your player settings.",
+      };
       bool accepted = await AskAsync(message, download ? "Download" : "Restart and install");
       if(accepted)
       {

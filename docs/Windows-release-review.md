@@ -40,6 +40,7 @@ Start with an earlier signed build that supports the current update format on th
 | --- | --- |
 | Launch an eligible signed installation with fresh settings | The player checks its own channel once, anonymously. A newer package downloads and verifies in the background. Playback and the installed version stay unchanged. |
 | Close to the tray once the update is ready | Music keeps playing. The helper stays idle. Choose **Quit** and confirm one installation with no relaunch. Open the app yourself and verify version, signature, volume and bounds. |
+| Select **Install now** after a background download | Confirm the version and choose **Later**. Playback and the ready indicator stay active. Open the dialog again and approve restart. Expect one installer download in total, a final verification and exactly one restart. Verify version and settings. |
 | Turn automatic checks off while an update is ready | The pending download is discarded. Quit and reopen. Confirm the original version and no automatic feed request. Enable checks again and verify the preference on the next launch. |
 | Check manually while automatic checks are off | Download requires approval. **Later** drops the temporary package. Check again, approve download and choose **Restart and install**. Confirm one restart with settings preserved and automatic checks still off. |
 | Cancel a transfer or go offline before Quit | The player leaves no partial download, applies nothing and remains usable offline. Retry online and verify the installed version after the next handoff. |
