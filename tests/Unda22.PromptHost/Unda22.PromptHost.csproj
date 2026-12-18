@@ -42,6 +42,7 @@
       <Compile Include="../../src/Unda22/PlayerTrayMenu.cs" Link="PlayerTrayMenu.cs" />
       <Compile Include="../../src/Unda22/MainWindow.Layout.cs" Link="MainWindow.Layout.cs" />
       <Compile Include="../../src/Unda22/VisualPicker.cs" Link="VisualPicker.cs" />
+      <Compile Include="../../src/Unda22/FullScreenControls.cs" Link="FullScreenControls.cs" />
       <Compile Include="../../src/Unda22/PlayerSceneNames.cs" Link="PlayerSceneNames.cs" />
       <Content Include="$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_engine.dll;$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_player.dll"
                Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

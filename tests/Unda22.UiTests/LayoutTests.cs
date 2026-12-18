@@ -39,12 +39,13 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
-   /// <summary>Reopen one real flyout across placement changes and check every focused option.</summary>
+   /// <summary>Reopen one real flyout from the player and full-screen controls across text and size changes.</summary>
    [Fact]
    [Trait("Category", "Prompt")]
    public void FitsVisualChooser()
    {
-      Assert.Equal(["tall", "compact", "large", "restored"], Measure(320, 200, "picker"));
+      Assert.Equal(["tall", "compact", "large", "restored", "controls-normal", "controls-large", "controls-wide", "controls-restored"],
+         Measure(320, 200, "picker"));
    }
 
 

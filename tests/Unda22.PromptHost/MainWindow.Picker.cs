@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 
 
 namespace Unda22;
@@ -28,7 +29,7 @@ public sealed partial class MainWindow
          bool compact = sample is "compact" or "large";
          ResizeOverlay(compact ? 320 : 740, compact ? 340 : 850);
          await Task.Delay(150);
-         await SetChooserOpenAsync(picker, true);
+         await SetChooserOpenAsync(VisualsButton, picker, true);
          var list = (StackPanel)picker.Content;
          ComboBox location = list.Children.OfType<ComboBox>().Single();
          if(sample is "large")
@@ -53,20 +54,111 @@ public sealed partial class MainWindow
             await CheckChooserFocusAsync(host, choice);
          }
          await CaptureChooserAsync(sample + "-end");
-         await SetChooserOpenAsync(picker, false);
+         await SetChooserOpenAsync(VisualsButton, picker, false);
          if(changes != 0 || !ReferenceEquals(FocusManager.GetFocusedElement(PlayerRoot.XamlRoot), VisualsButton))
          {
             throw new InvalidOperationException("Dismissal must preserve the scene and return focus to Visuals.");
          }
          results.Add(sample);
       }
+      VisualsButton.Flyout = null;
+      await CheckFullScreenControlsAsync(picker, results);
+      if(changes != 0)
+      {
+         throw new InvalidOperationException("Resizing the full-screen controls changed the scene.");
+      }
       File.WriteAllLines(report, results);
    }
 
 
 
+   /// <summary>Use the actual scene controls in one window as both text and available space change.</summary>
+   private async Task CheckFullScreenControlsAsync(Flyout picker, List<string> results)
+   {
+      var controls = new FullScreenControls(picker);
+      var scene = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Black), RequestedTheme = ElementTheme.Dark };
+      Grid.SetRowSpan(scene, 2);
+      scene.Children.Add(controls);
+      PlayerRoot.Children.Add(scene);
+      double normal = controls.Exit.FontSize;
+      foreach(string sample in new[] { "normal", "large", "wide", "restored" })
+      {
+         bool large = sample is "large" or "wide";
+         controls.Visuals.FontSize = controls.Exit.FontSize = normal * (large ? 2 : 1);
+         ResizeOverlay(sample is "wide" ? 740 : 320, 340);
+         if(!controls.Exit.Focus(FocusState.Keyboard) || AutomationProperties.GetAcceleratorKey(controls.Exit) is not "Esc")
+         {
+            throw new InvalidOperationException("Exit full screen must be focusable and advertise Escape.");
+         }
+         await Task.Delay(150);
+         await CaptureChooserAsync("controls-" + sample);
+         CheckActionLayout(scene, controls, stacked: sample is "large");
+         if(sample is "large")
+         {
+            await SetChooserOpenAsync(controls.Visuals, picker, true);
+            CheckChooserBounds(PickerHost((StackPanel)picker.Content), compact: true);
+            await SetChooserOpenAsync(controls.Visuals, picker, false);
+            if(!ReferenceEquals(FocusManager.GetFocusedElement(scene.XamlRoot), controls.Visuals))
+            {
+               throw new InvalidOperationException("The full-screen picker did not return focus to Visuals.");
+            }
+         }
+         if(sample is "wide")
+         {
+            CheckActionThreshold(scene, controls);
+         }
+         results.Add("controls-" + sample);
+      }
+   }
+
+
+
+   /// <summary>Resize while hidden, reveal just below the measured row width, then widen past it.</summary>
+   private void CheckActionThreshold(Grid scene, FullScreenControls controls)
+   {
+      int threshold = (int)Math.Ceiling(controls.ActualWidth + controls.Margin.Left + controls.Margin.Right);
+      controls.Visibility = Visibility.Collapsed;
+      ResizeOverlay(threshold - 2, 340);
+      controls.Visibility = Visibility.Visible;
+      PlayerRoot.UpdateLayout();
+      CheckActionLayout(scene, controls, stacked: true);
+      ResizeOverlay(threshold + 2, 340);
+      CheckActionLayout(scene, controls, stacked: false);
+   }
+
+
+
+   private static void CheckActionLayout(Grid scene, FullScreenControls controls, bool stacked)
+   {
+      Rect visuals = CheckActionBounds(scene, controls.Visuals);
+      Rect exit = CheckActionBounds(scene, controls.Exit);
+      bool aligned = stacked
+         ? visuals.Bottom + 6 <= exit.Top && Math.Abs(visuals.Right - exit.Right) <= 1
+         : visuals.Right + 6 <= exit.Left && Math.Abs(visuals.Top - exit.Top) <= 1;
+      if(!aligned)
+      {
+         throw new InvalidOperationException($"Unexpected layout at {scene.ActualWidth}. Expected stacked {stacked}. Visuals {visuals}, Exit {exit}.");
+      }
+   }
+
+
+
+   private static Rect CheckActionBounds(Grid scene, Button action)
+   {
+      Rect bounds = action.TransformToVisual(scene).TransformBounds(new Rect(0, 0, action.ActualWidth, action.ActualHeight));
+      if(!action.IsTabStop || bounds.Width <= 0 || bounds.Height <= 0 || bounds.Left < 4 || bounds.Top < 4 ||
+         bounds.Right > scene.ActualWidth - 4 || bounds.Bottom > scene.ActualHeight - 4 ||
+         Descendants(action).OfType<TextBlock>().Any(text => text.IsTextTrimmed))
+      {
+         throw new InvalidOperationException($"{AutomationProperties.GetAutomationId(action)} clipped at {bounds} in {scene.ActualWidth} × {scene.ActualHeight}.");
+      }
+      return bounds;
+   }
+
+
+
    /// <summary>Wait for the actual popup transition even when Windows animations are disabled.</summary>
-   private async Task SetChooserOpenAsync(Flyout picker, bool open)
+   private static async Task SetChooserOpenAsync(Button anchor, Flyout picker, bool open)
    {
       var transition = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       void Completed(object? sender, object args) => transition.TrySetResult();
@@ -75,8 +167,8 @@ public sealed partial class MainWindow
          if(open)
          {
             picker.Opened += Completed;
-            VisualsButton.Focus(FocusState.Keyboard);
-            picker.ShowAt(VisualsButton);
+            anchor.Focus(FocusState.Keyboard);
+            picker.ShowAt(anchor);
          }
          else
          {

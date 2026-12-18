@@ -19,9 +19,8 @@ internal sealed class EclipseWindow : Window, IDisposable
 {
    private readonly Microsoft.UI.Dispatching.DispatcherQueue _queue;
    private readonly SwapChainPanel _panel = new();
-   private readonly Button _exit = new();
    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _idle;
-   private readonly StackPanel _overlay = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+   private readonly FullScreenControls _overlay;
    private readonly Flyout _picker;
    private readonly PresentationSurface _surface;
    private string _name;
@@ -45,19 +44,9 @@ internal sealed class EclipseWindow : Window, IDisposable
       var root = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Black), IsTabStop = true, UseSystemFocusVisuals = false };
       // Do not show the automatic Esc tooltip over the scene when the pointer comes to rest.
       root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
-      AutomationProperties.SetAcceleratorKey(_exit, "Esc");
       AutomationProperties.SetName(root, _name + ". Press Escape to exit full screen.");
       root.Children.Add(_panel);
-      _exit.Content = "Exit full screen   Esc";
-      _overlay.HorizontalAlignment = HorizontalAlignment.Right;
-      _overlay.VerticalAlignment = VerticalAlignment.Top;
-      _overlay.Margin = new Thickness(24);
-      var visuals = new Button { Content = "Visuals  ⌄", Flyout = picker };
-      AutomationProperties.SetAutomationId(visuals, "FullScreenVisuals");
-      AutomationProperties.SetName(visuals, "Visuals");
-      _overlay.Children.Add(visuals);
-      AutomationProperties.SetAutomationId(_exit, "ExitVisuals");
-      _overlay.Children.Add(_exit);
+      _overlay = new FullScreenControls(picker);
       root.Children.Add(_overlay);
       Content = root;
       _idle = _queue.CreateTimer();
@@ -68,7 +57,7 @@ internal sealed class EclipseWindow : Window, IDisposable
       picker.Closed += (_, _) => Reveal();
       root.PointerMoved += RevealOnMotion;
       root.KeyDown += OnKey;
-      _exit.Click += OnExit;
+      _overlay.Exit.Click += OnExit;
       var escape = new KeyboardAccelerator { Key = VirtualKey.Escape };
       escape.Invoked += OnEscape;
       root.KeyboardAccelerators.Add(escape);
@@ -102,7 +91,7 @@ internal sealed class EclipseWindow : Window, IDisposable
       _name = choice.Label();
       Title = _name + " · Unda22";
       AutomationProperties.SetName(Content, _name + ". Press Escape to exit full screen.");
-      AutomationProperties.SetHelpText(_exit, "Rendering " + _name);
+      AutomationProperties.SetHelpText(_overlay.Exit, "Rendering " + _name);
    }
 
 
@@ -120,7 +109,7 @@ internal sealed class EclipseWindow : Window, IDisposable
       {
          _announced = true;
          ((App)Application.Current).Activity.Info("The first " + _name + " frame was presented.");
-         AutomationProperties.SetHelpText(_exit, "Rendering " + _name);
+         AutomationProperties.SetHelpText(_overlay.Exit, "Rendering " + _name);
          Reveal();
       }
    }
@@ -154,7 +143,7 @@ internal sealed class EclipseWindow : Window, IDisposable
       Reveal();
       if(hidden)
       {
-         _exit.Focus(FocusState.Keyboard);
+         _overlay.Exit.Focus(FocusState.Keyboard);
          args.Handled = true;
       }
    }
