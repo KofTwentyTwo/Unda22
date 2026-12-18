@@ -14,12 +14,12 @@ namespace Unda22;
 internal static partial class PlayerActivation
 {
    /// <summary>Restore visibility and request foreground access from Windows.</summary>
-   internal static void Raise(Window window)
+   internal static bool Raise(Window window)
    {
       window.AppWindow.Show();
       window.AppWindow.MoveInZOrderAtTop();
       window.Activate();
-      _ = SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+      return SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window)) != 0;
    }
 
 

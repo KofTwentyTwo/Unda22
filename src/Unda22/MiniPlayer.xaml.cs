@@ -20,6 +20,11 @@ public sealed partial class MiniPlayer : Window
 
 
 
+   /// <summary>A declined foreground request can still send an activation followed by a deactivation.</summary>
+   private bool _dismissOnDeactivate;
+
+
+
    /// <summary>Working area and icon position for the current invocation.</summary>
    private (RectInt32 Work, PointInt32 Anchor) _placement;
 
@@ -65,7 +70,7 @@ public sealed partial class MiniPlayer : Window
       RectInt32 area = DisplayArea.Primary.WorkArea;
       PointInt32 anchor = PlayerActivation.TrayPosition(icon) ?? new PointInt32(area.X + area.Width - 1, area.Y + area.Height - 1);
       Place(DisplayArea.GetFromPoint(anchor, DisplayAreaFallback.Nearest).WorkArea, anchor);
-      PlayerActivation.Raise(this);
+      _dismissOnDeactivate = PlayerActivation.Raise(this);
       Transport.Focus(FocusState.Programmatic);
    }
 
@@ -138,11 +143,21 @@ public sealed partial class MiniPlayer : Window
 
 
 
-   /// <summary>Dismiss when another window receives focus.</summary>
-   private void OnActivation(object sender, WindowActivatedEventArgs args)
+   /// <summary>Follow focus changes from the tray window.</summary>
+   private void OnActivation(object sender, WindowActivatedEventArgs args) => UpdateActivation(args.WindowActivationState);
+
+
+
+   /// <summary>Dismiss on focus loss after a successful raise or a subsequent user activation.</summary>
+   private void UpdateActivation(WindowActivationState state)
    {
-      if(args.WindowActivationState == WindowActivationState.Deactivated)
+      if(state != WindowActivationState.Deactivated)
       {
+         _dismissOnDeactivate = true;
+      }
+      else if(_dismissOnDeactivate)
+      {
+         _dismissOnDeactivate = false;
          AppWindow.Hide();
       }
    }

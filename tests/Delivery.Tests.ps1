@@ -312,6 +312,12 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       $receipt += "`r`n$activation`r`n$size`r`n$restart`r`n$log"
       $receipt += "`r`n" + ($hashes -join "`r`n")
       $guide = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.ReadsListeningGuideWithKeyboard' outcome='Passed'/>"
+      $gestures = @(
+         'Tray callback - single opens mini, double restores original window, one transport'
+         'Tray dismissal - Escape, Dismiss and Close reuse one mini player'
+         'Tray exit - icon removed, volume saved, no playback'
+      )
+      $tray = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.RestoresOneQuietPlayerFromTray' outcome='Passed'><Output><StdOut>$(($hashes + $gestures) -join "`r`n")</StdOut></Output></UnitTestResult>"
       $eclipse = 'About eclipse - Escape and Close returned focus to Settings'
       $fallback = 'About fallback - Escape and Close returned focus to Settings'
       $about = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.DismissesAboutAndRestoresFocus' outcome='Passed'><Output><StdOut>$eclipse`r`n$fallback</StdOut></Output></UnitTestResult>"
@@ -323,9 +329,15 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
          'Startup direct - Off'
       )
       $startup = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.RestoresVisualsInPlayerOnStartup' outcome='Passed'><Output><StdOut>$($launches -join "`r`n")</StdOut></Output></UnitTestResult>"
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='4' executed='4' passed='4'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$guide$about$startup$(Get-GraphicsFixture)</Results></TestRun>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='5' executed='5' passed='5'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$guide$tray$about$startup$(Get-GraphicsFixture)</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
       { Assert-UndaTestRun $report 1 -Player $player } | Should -Not -Throw
+      foreach($replacement in '', "$tray$tray", $tray.Replace('Passed', 'Failed'), $tray.Replace($hashes[0], $hashes[1]),
+         $tray.Replace($gestures[0], $activation), $tray.Replace($gestures[1], ''), $tray.Replace($gestures[2], $gestures[1]))
+      {
+         Set-Content -LiteralPath $report -Value $xml.Replace($tray, $replacement)
+         { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '* tray *'
+      }
       foreach($replacement in '', "$guide$guide", $guide.Replace('Passed', 'Failed'))
       {
          Set-Content -LiteralPath $report -Value $xml.Replace($guide, $replacement)

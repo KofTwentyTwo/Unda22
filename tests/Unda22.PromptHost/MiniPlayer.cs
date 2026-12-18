@@ -57,6 +57,27 @@ public sealed partial class MiniPlayer
          Model.Volume = saved;
          AppWindow.Hide();
       }
+      CheckDismissal(WindowActivationState.PointerActivated);
+      CheckDismissal(WindowActivationState.CodeActivated);
+   }
+
+
+
+   /// <summary>Replay a denied raise and then a real focus transfer without taking over the desktop.</summary>
+   private void CheckDismissal(WindowActivationState activation)
+   {
+      AppWindow.Show(activateWindow: false);
+      UpdateActivation(WindowActivationState.Deactivated);
+      if(!AppWindow.IsVisible)
+      {
+         throw new InvalidOperationException("A deactivation without foreground focus dismissed the mini player.");
+      }
+      UpdateActivation(activation);
+      UpdateActivation(WindowActivationState.Deactivated);
+      if(AppWindow.IsVisible)
+      {
+         throw new InvalidOperationException($"Mini player stayed open after losing {activation} focus.");
+      }
    }
 
 

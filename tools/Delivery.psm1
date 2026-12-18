@@ -281,9 +281,9 @@ function Get-UndaSuiteMinimum
       Warp            = 53
       Hardware        = 11
       Offscreen       = 35
-      Desktop         = 40
-      DesktopHardware = 42
-      Portable        = 11
+      Desktop         = 41
+      DesktopHardware = 43
+      Portable        = 12
    }
 }
 
@@ -534,6 +534,12 @@ function Assert-UndaTestRun
             throw "Missing keyboard traversal in both player layouts in $Path."
          }
          Assert-UndaLaunchResult -Report $report -Path $Path -Name ReadsListeningGuideWithKeyboard -Description 'Listening guide keyboard'
+         Assert-UndaLaunchResult -Report $report -Path $Path -Name RestoresOneQuietPlayerFromTray -Description 'tray player binary' -Expected $expected
+         Assert-UndaLaunchResult -Report $report -Path $Path -Name RestoresOneQuietPlayerFromTray -Description 'tray dismissal' -Expected @(
+            'Tray callback - single opens mini, double restores original window, one transport'
+            'Tray dismissal - Escape, Dismiss and Close reuse one mini player'
+            'Tray exit - icon removed, volume saved, no playback'
+         )
          Assert-UndaLaunchResult -Report $report -Path $Path -Name DismissesAboutAndRestoresFocus -Description 'About dismissal' -Expected @(
             'About eclipse - Escape and Close returned focus to Settings'
             'About fallback - Escape and Close returned focus to Settings'
