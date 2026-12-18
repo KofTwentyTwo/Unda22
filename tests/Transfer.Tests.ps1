@@ -5,6 +5,7 @@
 BeforeAll {
    Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force
    Import-Module (Join-Path $PSScriptRoot '../tools/WindowsTransfer.psm1') -Force
+   Import-Module (Join-Path $PSScriptRoot '../tools/WindowsExchange.psm1') -Force
 }
 
 Describe 'Private package transfer' {
@@ -309,14 +310,28 @@ exit 17
          Test-Path $folder | Should -BeFalse
       }
 
-      It 'returns the original digest after verifying the same attempt in a different folder' {
+      It 'verifies and imports independent copies after the build archive is gone' {
          $identity = Get-UndaTransferIdentity @job -JobAttempt '2'
          $hash = Export-UndaTransfer @identity -Archive $archive -Run $source -StageHash $build.StageHash
+         $shared = Join-Path $TestDrive 'exchange.zip'
+         $verify = Join-Path $TestDrive 'verification.zip'
+         $sign = Join-Path $TestDrive 'signing.zip'
+         Copy-UndaExchangeArchive -Source $archive -Destination $shared -Digest $hash
+         Remove-Item -LiteralPath $archive
+         Copy-UndaExchangeArchive -Source $shared -Destination $verify -Digest $hash
          Mock -ModuleName WindowsTransfer Invoke-StageSuite {
             @{ engine = 1; content = 2; engineSHA256 = (Get-FileHash -LiteralPath "$Run/app/unda22_engine.dll").Hash }
          }
-         Test-UndaTransfer @identity -Archive $archive -Digest $hash -Destination $folder | Should -BeExactly $hash
+         $verified = Test-UndaTransfer @identity -Archive $verify -Digest $hash -Destination $folder
+         $verified | Should -BeExactly $hash
          Should -Invoke -ModuleName WindowsTransfer Invoke-StageSuite -Exactly -Times 1 -ParameterFilter { $Run -eq $folder }
+         Remove-Item -LiteralPath $verify
+         Copy-UndaExchangeArchive -Source $shared -Destination $sign -Digest $verified
+         Add-Content -LiteralPath $shared -Value 'changed after Prepare'
+         $stage = Import-UndaTransfer @identity -Archive $sign -Digest $verified -Destination "$TestDrive/signer"
+         Test-Path -LiteralPath "$($stage.Run)/app/Unda22.exe" | Should -BeTrue
+         Add-Content -LiteralPath $sign -Value 'changed before Sign'
+         { Import-UndaTransfer @identity -Archive $sign -Digest $verified -Destination "$TestDrive/changed" } | Should -Throw '*digest*'
       }
 
       Context 'Signing to publication' {
@@ -348,7 +363,12 @@ exit 17
             $hash = Export-UndaTransfer @seal
             $expected = @{}
             foreach($name in $proofs + 'key.pub') { $expected[$name] = (Get-FileHash "$folder/$name").Hash }
+            $shared = Join-Path $TestDrive 'distribution.zip'
+            Copy-UndaExchangeArchive -Source $bundle -Destination $shared -Digest $hash
+            Remove-Item -LiteralPath $bundle
             Rename-Item -LiteralPath $folder -NewName 'offline'
+            $open.Archive = Join-Path $TestDrive 'publisher.zip'
+            Copy-UndaExchangeArchive -Source $shared -Destination $open.Archive -Digest $hash
             $stage = Import-UndaTransfer @open -Digest $hash -WorkflowAttempt 2
             foreach($name in $expected.Keys)
             {

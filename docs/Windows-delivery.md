@@ -45,7 +45,7 @@ Gitea independently verifies the Forge signature, declared version, repository, 
 | Approved stable tag such as `v1.0.0` | Repeat required checks on the exact tagged commit, sign and verify the stable artifacts, then publish the complete Gitea release automatically. Smoke-test its downloaded bytes. | [Release decision](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) |
 | Failed verification, interrupted upload or duplicate run | Keep failed drafts out of the feed. Resume only a matching draft. Leave a published release intact. Rehearse recovery with a known-good package or a higher fixed version. | [Updates and recovery](https://git.kof22.com/KofTwentyTwo/Unda22/issues/27) |
 
-The hosted build, verification, signing and publication jobs have separate checkouts on the organization's Windows runner. Job outputs carry the archive digests and attestation key fingerprint. Only the protected signing step receives the Azure credential. An independent job verifies the package and the complete draft before publication. It then fetches the public attachments anonymously. If any step fails, inspect the job and the actual release state before retrying.
+Build, verification, signing and publication each start with a clean checkout. Configure the [private Windows exchange](Windows-release-review.md#private-windows-exchange) before running these jobs on separate VMs. Job outputs carry the archive digests and attestation key fingerprint. Only the protected signing step receives the Azure credential. An independent job verifies the package and the complete draft before publication. It then fetches the public attachments anonymously. If any step fails, inspect the job and the actual release state before retrying.
 
 ## What should leave the runner
 
