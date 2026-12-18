@@ -17,10 +17,11 @@ namespace Unda22;
 /// <summary>Exercise WinUI hit testing and popup placement on a dedicated input desktop.</summary>
 public sealed partial class MainWindow
 {
-   /// <summary>Leave the normal, offscreen help checks independent of the system pointer.</summary>
-   private async Task CheckHoverAsync(string report)
+   /// <summary>Leave the normal, offscreen checks independent of the system pointer.</summary>
+   private async Task CheckPointerAsync(string report, bool drag)
    {
-      if(Environment.GetEnvironmentVariable("UNDA22_HOVER_TEST") is not "1" || GetCursorPos(out PointerPoint start) == 0)
+      string optIn = drag ? "UNDA22_VOLUME_DRAG_TEST" : "UNDA22_HOVER_TEST";
+      if(Environment.GetEnvironmentVariable(optIn) is not "1" || GetCursorPos(out PointerPoint start) == 0)
       {
          throw new InvalidOperationException("Pointer checks require an explicit opt-in and an unlocked test desktop.");
       }
@@ -32,16 +33,30 @@ public sealed partial class MainWindow
       AppWindow.Move(new PointInt32(work.X, work.Y));
       await Task.Delay(100);
       var results = new List<string>();
-      foreach(int width in new[] { 560, 340 })
+      double scale = PlayerRoot.XamlRoot.RasterizationScale;
+      int wide = Math.Min(1440, (int)(work.Width / scale));
+      if(wide < (drag ? 1200 : 560) || work.Height < 470 * scale)
       {
-         PlaceForHover(work, start, width);
+         throw new InvalidOperationException("The test display cannot fit the required player layouts.");
+      }
+      int[] widths = drag ? [560, 340, wide] : [560, 340];
+      foreach(int width in widths)
+      {
+         PlaceForPointer(work, start, width);
          if(results.Count == 0)
          {
             presenter.IsAlwaysOnTop = true;
             _ = PlayerActivation.Raise(this);
          }
          await Task.Delay(200);
-         await CheckHoverSizeAsync(work, start, results);
+         if(drag)
+         {
+            results.Add(await CheckVolumeDragAsync(start));
+         }
+         else
+         {
+            await CheckHoverSizeAsync(work, start, results);
+         }
       }
       File.WriteAllLines(report, results);
    }
@@ -131,7 +146,7 @@ public sealed partial class MainWindow
 
 
    /// <summary>Keep the player inside the work area. Let the test surface also cover the initial pointer position at the edge.</summary>
-   private void PlaceForHover(RectInt32 work, PointerPoint start, int width)
+   private void PlaceForPointer(RectInt32 work, PointerPoint start, int width)
    {
       PlayerRoot.Margin = default;
       ResizeOverlay(width, width == 340 ? 360 : 470);
@@ -214,15 +229,20 @@ public sealed partial class MainWindow
 
 
 
-   /// <summary>Never cross windows, move during a drag or undo someone else's pointer movement.</summary>
+   /// <summary>Never cross windows, interrupt an existing drag or undo someone else's pointer movement.</summary>
    private bool CanMove(PointerPoint expected, PointerPoint next) => PointerState(expected, next) is null;
 
 
 
-   private string? PointerState(PointerPoint expected, PointerPoint next)
+   private string? PointerState(PointerPoint expected, PointerPoint next) =>
+      PointerState(WinRT.Interop.WindowNative.GetWindowHandle(this), expected, next, dragging: false);
+
+
+
+   /// <summary>Check ownership and input state from either the UI thread or the bounded drag worker.</summary>
+   private static string? PointerState(nint window, PointerPoint expected, PointerPoint next, bool dragging)
    {
       const uint Root = 2;
-      nint window = WinRT.Interop.WindowNative.GetWindowHandle(this);
       if(GetCursorPos(out PointerPoint current) == 0 || !current.Equals(expected))
       {
          return "pointer moved";
@@ -239,7 +259,7 @@ public sealed partial class MainWindow
       {
          return "target outside test window";
       }
-      return GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0 || GetAsyncKeyState(4) < 0 ? "button pressed" : null;
+      return (GetAsyncKeyState(1) < 0) != dragging || GetAsyncKeyState(2) < 0 || GetAsyncKeyState(4) < 0 ? "unexpected button state" : null;
    }
 
 
@@ -268,7 +288,7 @@ public sealed partial class MainWindow
 
 
 
-   // Windows x64 INPUT with type INPUT_MOUSE (zero). All button, wheel and time fields remain zero.
+   // Windows x64 INPUT with type INPUT_MOUSE (zero). Wheel and time fields remain zero.
    [StructLayout(LayoutKind.Explicit, Size = 40)]
    private struct MouseInput
    {

@@ -155,8 +155,8 @@ public sealed partial class MainWindow : Window, IDisposable
          case "help":
             await CheckHelpAsync(report);
             break;
-         case "hover":
-            await CheckHoverAsync(report);
+         case "hover" or "drag":
+            await CheckPointerAsync(report, drag: _args[^1] is "drag");
             break;
          case "overlay":
             await CheckOverlayAsync(report);
@@ -407,7 +407,7 @@ public sealed partial class MainWindow : Window, IDisposable
          {
             Rect box = Bounds(anchors[i]);
             Rect start = positions[i];
-            if(Math.Abs(box.X - start.X) > 1 || Math.Abs(box.Y - start.Y) > 1 || Math.Abs(box.Width - start.Width) > 1 || Math.Abs(box.Height - start.Height) > 1)
+            if(BoundsChanged(start, box))
             {
                throw new InvalidOperationException($"At {value}% {anchors[i].Name} moved from {start} to {box}.");
             }
@@ -416,6 +416,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
       Rect Bounds(FrameworkElement item) => item.TransformToVisual(root).TransformBounds(new Rect(0, 0, item.ActualWidth, item.ActualHeight));
    }
+
+
+
+   private static bool BoundsChanged(Rect start, Rect box) =>
+      Math.Abs(box.X - start.X) > 1 || Math.Abs(box.Y - start.Y) > 1 || Math.Abs(box.Width - start.Width) > 1 || Math.Abs(box.Height - start.Height) > 1;
 
 
 

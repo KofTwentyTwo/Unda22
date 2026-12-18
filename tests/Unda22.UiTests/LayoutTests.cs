@@ -35,7 +35,22 @@ public sealed class LayoutTests(ITestOutputHelper output)
    /// <summary>Resize one live visual tree through tall, narrow, short, wide and full display bounds.</summary>
    [Fact]
    [Trait("Category", "Prompt")]
-   public void ResizePlayerContinuously() => Run(560, 100, "resize");
+   public void ResizePlayerContinuously()
+   {
+      Run(560, 100, "resize");
+      if(Environment.GetEnvironmentVariable("UNDA22_VOLUME_DRAG_TEST") is "1")
+      {
+         string[] measurements = Measure(560, 100, "drag");
+         Assert.Equal(3, measurements.Length);
+         Assert.StartsWith("560 ", measurements[0], StringComparison.Ordinal);
+         Assert.StartsWith("340 ", measurements[1], StringComparison.Ordinal);
+         Assert.InRange(int.Parse(measurements[2].Split(' ')[0], CultureInfo.InvariantCulture), 1200, 1440);
+         foreach(string line in measurements)
+         {
+            output.WriteLine($"Volume drag at {line}");
+         }
+      }
+   }
 
 
 

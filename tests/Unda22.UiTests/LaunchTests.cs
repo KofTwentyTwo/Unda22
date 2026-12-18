@@ -16,6 +16,7 @@ using KofTwentyTwo.AppKit;
 using Windows.Media.Control;
 using Xunit.Abstractions;
 using TrayGesture = Unda22.UiTests.WindowsLifecycle.TrayGesture;
+using VirtualKey = Windows.System.VirtualKey;
 using WindowVisualState = FlaUI.Core.Definitions.WindowVisualState;
 
 
@@ -87,10 +88,13 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
          RunQuietPlayer(IsolatedLaunch(exe, profile), version, Distribution.Identity(version).DisplayName, window =>
          {
             Assert.False(Find(window, "Now").IsOffscreen);
+            Slider volume = Find(window, "Volume").AsSlider();
+            CheckKeyboard(window, volume, "normal");
             ReadGuide(window, "normal");
-            CheckCompactOutput(window, Find(window, "Volume").AsSlider(), live: false);
+            CheckCompactOutput(window, volume, live: false);
             Assert.True(Retry.WhileFalse(() => window.FindFirstDescendant(cf => cf.ByAutomationId("Now")) is null or { IsOffscreen: true },
                TimeSpan.FromSeconds(3)).Success);
+            CheckKeyboard(window, volume, "compact");
             ReadGuide(window, "compact");
          });
       }
@@ -274,7 +278,7 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
       {
          if(!ReferenceEquals(control, controls[0]))
          {
-            signals.Press(handle, Windows.System.VirtualKey.Tab);
+            signals.Press(handle, VirtualKey.Tab);
          }
          bool focused = Retry.WhileFalse(() => control.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(2)).Success;
          string? actual = controls.FirstOrDefault(item => item.Properties.HasKeyboardFocus.ValueOrDefault)?.AutomationId;
@@ -285,10 +289,33 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
          {
             Assert.Equal("Play", controls[0].Name);
             Assert.Equal(0, volume.Value);
-            signals.Press(handle, Windows.System.VirtualKey.Right);
-            Assert.True(Retry.WhileFalse(() => volume.Value == 1, TimeSpan.FromSeconds(2)).Success);
-            signals.Press(handle, Windows.System.VirtualKey.Left);
-            Assert.True(Retry.WhileFalse(() => volume.Value == 0, TimeSpan.FromSeconds(2)).Success);
+            AutomationElement label = Find(window, "VolumeReadout");
+            // The slider's UIA rectangle follows thumb overhang. The WinUI drag test measures the fixed track directly.
+            AutomationElement[] anchors = [Find(window, "Performance"), .. controls.Where(item => !ReferenceEquals(item, control))];
+            System.Drawing.Rectangle[] original = [.. anchors.Select(item => item.BoundingRectangle)];
+            Adjust(1);
+            Adjust(0);
+            Adjust(25);
+            Adjust(74);
+            Adjust(100);
+            Adjust(0);
+            Assert.Equal("Unmute", controls[1].Name);
+            output.WriteLine($"Keyboard volume {layout} - 0%, 25%, 74%, 100%, muted");
+
+            void Adjust(int expected)
+            {
+               int change = expected - (int)volume.Value;
+               VirtualKey key = change > 0 ? VirtualKey.Right : VirtualKey.Left;
+               for(int i = 0; i < Math.Abs(change); ++i)
+               {
+                  signals.Press(handle, key);
+               }
+               string text = FormattableString.Invariant($"{expected}%");
+               Assert.True(Retry.WhileFalse(() => volume.Value == expected && string.Equals(label.Name, text, StringComparison.Ordinal),
+                  TimeSpan.FromSeconds(2)).Success, $"{layout} after {key} expected {text}, found {volume.Value} and {label.Name}.");
+               Assert.True(volume.Properties.HasKeyboardFocus.ValueOrDefault);
+               Assert.Equal(original, anchors.Select(item => item.BoundingRectangle));
+            }
          }
       }
       controls[0].Focus();

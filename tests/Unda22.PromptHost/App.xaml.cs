@@ -29,7 +29,7 @@ public sealed partial class PromptApp : Application
 
    protected override void OnLaunched(LaunchActivatedEventArgs args)
    {
-      if(_scenario is "layout" or "resize" or "picker" or "composition" or "overlay" or "audio" or "help" or "hover" or "preferences" or "staged" or "downloading" or "consent")
+      if(_scenario is "layout" or "resize" or "picker" or "composition" or "overlay" or "audio" or "help" or "hover" or "drag" or "preferences" or "staged" or "downloading" or "consent")
       {
          _window = new MainWindow();
          _window.AppWindow.Move(new Windows.Graphics.PointInt32(-12000, -12000));

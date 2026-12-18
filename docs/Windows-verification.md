@@ -180,6 +180,26 @@ finally
 
 Keep the twelve pointer measurements from the report. At 560 × 470 and 340 × 360, require pointer entry and exit, readable help matching the accessibility text, a popup inside the display work area clear of the pointer and dismissal on leaving. Start at the left edge of the work area to reproduce the Blue Hour border clipping at 125%. Repeat at each physical display scale. The simulated font changes in the offscreen test cover reflow separately.
 
+For the [volume drag](../tests/Unda22.PromptHost/MainWindow.VolumeDrag.cs), use the same idle test desktop with the left mouse button set as primary. The target work area must fit at least 1200 × 470 effective pixels. This separate opt-in raises the silent player and presses, moves and releases the mouse on its slider. Keep the desktop free until the test window closes. The test stops if it loses focus or the pointer leaves its control. The ordinary resize test runs offscreen without mouse input.
+
+```powershell
+$previousHost = $env:UNDA22_PROMPT_HOST
+$previousDrag = $env:UNDA22_VOLUME_DRAG_TEST
+try
+{
+   $env:UNDA22_PROMPT_HOST = (Get-Item 'tests/Unda22.PromptHost/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.PromptHost.exe').FullName
+   $env:UNDA22_VOLUME_DRAG_TEST = '1'
+   dotnet test tests/Unda22.UiTests -c Release --no-build --filter 'FullyQualifiedName~ResizePlayerContinuously' --logger trx
+}
+finally
+{
+   $env:UNDA22_VOLUME_DRAG_TEST = $previousDrag
+   $env:UNDA22_PROMPT_HOST = $previousHost
+}
+```
+
+Keep the three measurements for 560 × 470, 340 × 360 and the widest player that fits up to 1440 × 470. Each run drags from 0% to 25%, then to 74%, 100% and back to mute. Require intermediate changes, a stationary title, track and controls, and agreement between the pointer, thumb, percentage and player volume at each stop. The host restores the pointer only while it retains control. In `ReadsListeningGuideWithKeyboard` and `OpensOneQuietPlayer`, check the keyboard reports for the same stops using the arrow keys, steady focus and a return to mute in normal and compact layouts.
+
 The desktop and portable suites require `ReadsListeningGuideWithKeyboard`. It opens the guide in normal and compact windows, sends Page Down, Tab and Enter to the test player's focused input window and checks that focus returns to Settings. It uses a muted, paused player with a temporary profile. With a physical keyboard and Narrator, repeat at 200% Windows text size. Confirm that the arrow keys scroll, Tab reaches **Done** and Narrator reads the tempo, key and sharp notes without announcing the separators.
 
 The desktop and portable suites also require `DismissesAboutAndRestoresFocus`. It opens About twice in the player and repeats with a temporary copy missing the graphics library. The test waits for the eclipse or fallback, sends Escape to the test window on the first visit and invokes Close on the second. Both paths must return focus to Settings without starting music. The report must identify both render paths.
