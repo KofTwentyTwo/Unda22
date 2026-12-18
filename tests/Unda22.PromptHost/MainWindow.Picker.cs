@@ -6,6 +6,7 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -20,6 +21,7 @@ public sealed partial class MainWindow
    private async Task CheckFlyoutAsync(string report)
    {
       ((OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
+      CheckVisualRecovery();
       int changes = 0;
       Flyout picker = VisualPicker.Create(() => (PlayerScene.Spectrum, DisplayArea.Primary), (_, _) => ++changes);
       VisualsButton.Flyout = picker;
@@ -68,6 +70,34 @@ public sealed partial class MainWindow
          throw new InvalidOperationException("Resizing the full-screen controls changed the scene.");
       }
       File.WriteAllLines(report, results);
+   }
+
+
+
+   /// <summary>A failed scene has already stopped when the listener chooses Off.</summary>
+   private void CheckVisualRecovery()
+   {
+      ExplainPlayer();
+      AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(VisualsButton);
+      string original = peer.GetHelpText();
+      const string Warning = "Display unavailable. Select a display to retry.";
+      ReportSceneFailure(Warning);
+      string advice = peer.GetHelpText();
+      string hover = VisualHint();
+      if(SceneNotice.Visibility != Visibility.Visible || SceneNotice.Text is not Warning)
+      {
+         throw new InvalidOperationException("Missing visual recovery notice.");
+      }
+      ClearSceneFailure();
+      if(advice is not Warning || hover is not Warning || SceneNotice.Visibility != Visibility.Collapsed || SceneNotice.Text.Length != 0 ||
+         string.IsNullOrWhiteSpace(original) || !string.Equals(peer.GetHelpText(), original, StringComparison.Ordinal) ||
+         !string.Equals(VisualHint(), original, StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException($"Visuals help on failure '{advice}', hover '{hover}'. After Off '{peer.GetHelpText()}', hover '{VisualHint()}'.");
+      }
+
+      string VisualHint() => ToolTipService.GetToolTip(VisualsButton) is
+         ToolTip { Content: TextBlock { TextWrapping: TextWrapping.Wrap } text } ? text.Text : string.Empty;
    }
 
 

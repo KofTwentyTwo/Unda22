@@ -10,7 +10,6 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Win32;
 using Windows.Graphics;
@@ -197,17 +196,6 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
 
-   /// <summary>Keep display failures visible without replacing the audio status or stealing focus.</summary>
-   private void ReportSceneFailure(string message)
-   {
-      SceneNotice.Text = message;
-      SceneNotice.Visibility = Visibility.Visible;
-      ToolTipService.SetToolTip(VisualsButton, message);
-      Announce(SceneNotice);
-   }
-
-
-
    /// <summary>The full announcement changes even when the visible state stays Paused after a wake.</summary>
    private static void OnFeedbackChanged(DependencyObject sender, DependencyProperty property)
    {
@@ -216,18 +204,6 @@ public sealed partial class MainWindow : Window, IDisposable
          && !string.Equals(name, "Ready", StringComparison.Ordinal) && !string.Equals(name, "Starting", StringComparison.Ordinal))
       {
          Announce(text);
-      }
-   }
-
-
-
-   /// <summary>Notify a listening screen reader without moving focus from the user's current control.</summary>
-   private static void Announce(TextBlock region)
-   {
-      if(AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
-      {
-         AutomationPeer? peer = FrameworkElementAutomationPeer.CreatePeerForElement(region);
-         peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
       }
    }
 

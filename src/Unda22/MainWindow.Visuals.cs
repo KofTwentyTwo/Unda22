@@ -113,7 +113,7 @@ public sealed partial class MainWindow
       }
       try
       {
-         SceneNotice.Visibility = Visibility.Collapsed;
+         ClearSceneFailure();
          if(choice is not { } style)
          {
             StopVisuals();
@@ -203,6 +203,6 @@ public sealed partial class MainWindow
       _timer.Interval = TimeSpan.FromMilliseconds(200);
       Eye.Glyph = "\uE7B3";
       AutomationProperties.SetItemStatus(VisualsButton, string.Empty);
-      Explain(VisualsButton, "Choose a visual and where to show it.");
+      Explain(VisualsButton, VisualsHelp);
    }
 }

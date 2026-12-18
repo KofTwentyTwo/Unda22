@@ -806,7 +806,13 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
             announcements.Expect(notice);
             output.WriteLine("Live region - visuals unavailable");
             Assert.Equal("Visuals", visuals.Name);
+            Assert.Equal(notice.Name, visuals.Properties.HelpText.ValueOrDefault);
             Assert.DoesNotContain(process.GetAllTopLevelWindows(automation), candidate => candidate.Title is "Blue Hour · Unda22");
+            Choose(process, automation, visuals, "Off");
+            ExpectVisual(visuals, null);
+            Assert.True(Retry.WhileFalse(() => visuals.Properties.HelpText.ValueOrDefault?.Contains("Stereo VU", StringComparison.Ordinal) == true &&
+               window.FindFirstDescendant(cf => cf.ByAutomationId("SceneNotice")) is null or { IsOffscreen: true },
+               TimeSpan.FromSeconds(4)).Success, "Off left stale graphics recovery advice.");
          }
 
          if(string.Equals(Environment.GetEnvironmentVariable("UNDA22_LIVE_TEST"), "1", StringComparison.Ordinal))

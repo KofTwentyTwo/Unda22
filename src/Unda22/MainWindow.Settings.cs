@@ -21,6 +21,7 @@ public sealed partial class MainWindow
    private const string FlowHelp = "Flow lets the music develop on its own. Stay here holds the groove. Move on asks for a new musical answer.";
    private const string PulseHelp = "120 beats per minute is two beats a second. Four beats make a bar and eight bars make a phrase.";
    private const string KeyHelp = "F sharp minor is the home key. The chords move away from it and return as the set develops.";
+   private const string VisualsHelp = "Show Blue Hour, Hi-Fi Spectrum or Stereo VU in the player or full screen. Both meters follow the music before volume control.";
    private const string MixHelp = "Source is the native 32-bit float stereo render. 96 kHz uses more CPU than 48 kHz. Windows mixes apps at the rate set for this output. If the rates differ, Windows resamples the music. A higher mix rate adds no detail to the source.";
    private readonly MenuFlyoutItem _automaticItem = new() { Text = "Automatic update checks…", Visibility = Visibility.Collapsed };
    private readonly MenuFlyoutItem _updatesItem = new() { Visibility = Visibility.Collapsed };
@@ -70,7 +71,7 @@ public sealed partial class MainWindow
       Explain(QualityLabel, Model.HasEngine ? MixHelp : Model.Status);
       Explain(Transport, "Play or pause this set. Pausing keeps your place.");
       Explain(VolumeSlider, "Adjust this player from silence to full volume. Use the arrow keys for one percent steps.");
-      Explain(VisualsButton, "Show Blue Hour, Hi-Fi Spectrum or Stereo VU in the player or full screen. Both meters follow the music before volume control.");
+      Explain(VisualsButton, VisualsHelp);
       ShowUpdateNotice(null);
    }
 

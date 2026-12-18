@@ -38,6 +38,7 @@
       <Page Include="../../src/Unda22/PlayerTheme.xaml" Link="PlayerTheme.xaml" />
       <Page Include="../../src/Unda22/MainWindow.xaml" Link="MainWindow.xaml" />
       <Compile Include="../../src/Unda22/MainWindow.Exit.cs" Link="MainWindow.Exit.cs" />
+      <Compile Include="../../src/Unda22/MainWindow.Feedback.cs" Link="MainWindow.Feedback.cs" />
       <Compile Include="../../src/Unda22/MainWindow.Settings.cs" Link="MainWindow.Settings.cs" />
       <Compile Include="../../src/Unda22/PlayerTrayMenu.cs" Link="PlayerTrayMenu.cs" />
       <Compile Include="../../src/Unda22/MainWindow.Layout.cs" Link="MainWindow.Layout.cs" />
