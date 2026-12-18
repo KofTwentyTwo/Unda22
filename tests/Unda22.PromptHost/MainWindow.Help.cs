@@ -295,7 +295,7 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("Another command displaced the guide.");
       }
-      await CheckGuideScrollAsync(scroll, body, prefix + "-end");
+      await CheckReadingScrollAsync(scroll, body, prefix + "-end", "Ctrl+Q");
       double originalHeight = scroll.ScrollableHeight;
       foreach(TextBlock text in body.Children.OfType<TextBlock>())
       {
@@ -306,7 +306,7 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("Doubling the text did not reflow the guide.");
       }
-      await CheckGuideScrollAsync(scroll, body, prefix + "-large-end");
+      await CheckReadingScrollAsync(scroll, body, prefix + "-large-end", "Ctrl+Q");
       CloseGuide(dialog);
       await guide.WaitAsync(TimeSpan.FromSeconds(2));
    }
@@ -385,19 +385,19 @@ public sealed partial class MainWindow
 
 
    /// <summary>Require initial focus, a named scroll pattern and a reachable final line at both text sizes.</summary>
-   private async Task CheckGuideScrollAsync(ScrollViewer scroll, StackPanel body, string capture)
+   private async Task CheckReadingScrollAsync(ScrollViewer scroll, StackPanel body, string capture, string finalText)
    {
       AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(scroll);
       if(!ReferenceEquals(FocusManager.GetFocusedElement(scroll.XamlRoot), scroll) || !scroll.IsTabStop ||
          !scroll.UseSystemFocusVisuals || string.IsNullOrWhiteSpace(peer.GetName()) || string.IsNullOrWhiteSpace(peer.GetHelpText()) ||
          peer.GetPattern(PatternInterface.Scroll) is not IScrollProvider { VerticallyScrollable: true, HorizontallyScrollable: false } provider)
       {
-         throw new InvalidOperationException($"Check guide focus, name and scrolling. Focus {scroll.FocusState}, name {peer.GetName()}.");
+         throw new InvalidOperationException($"Check reading area focus, name and scrolling. Focus {scroll.FocusState}, name {peer.GetName()}.");
       }
       if(body.Children.OfType<TextBlock>().Any(text => text.IsTextTrimmed || text.TextWrapping != TextWrapping.Wrap ||
          text.ActualWidth > scroll.ActualWidth || text.ActualWidth <= 0))
       {
-         throw new InvalidOperationException("Guide paragraphs must wrap within the reading area.");
+         throw new InvalidOperationException("Text must wrap within the reading area.");
       }
       const double NoHorizontalChange = -1;
       provider.SetScrollPercent(NoHorizontalChange, 100);
@@ -408,9 +408,9 @@ public sealed partial class MainWindow
       }
       var last = (TextBlock)body.Children.Last();
       double bottom = last.TransformToVisual(scroll).TransformPoint(new Windows.Foundation.Point(0, last.ActualHeight)).Y;
-      if(!last.Text.Contains("Ctrl+Q", StringComparison.Ordinal) || bottom <= 0 || bottom > scroll.ActualHeight + 1)
+      if(!last.Text.Contains(finalText, StringComparison.Ordinal) || bottom <= 0 || bottom > scroll.ActualHeight + 1)
       {
-         throw new InvalidOperationException("The final listening guide paragraph was not reachable.");
+         throw new InvalidOperationException($"The final text containing {finalText} was not reachable.");
       }
       using SoftwareBitmap end = await WindowFrame.ReadAsync(this);
       await SaveAsync(end, capture);

@@ -63,7 +63,7 @@ public sealed partial class MainWindow
       }, clock);
       int duration = pending ? ShellSettings.MinSplashMilliseconds : ShellSettings.DefaultSplashMilliseconds;
       var info = new PlaybackInfo { SourceRate = 96000 };
-      using var view = new BlueHourOverlay(OverlayBuild, duration, () => info, () => true, log, OpenCreatorAsync)
+      using var view = new BlueHourOverlay(OverlayBuild, duration, () => info, () => true, log, OpenAboutLinkAsync)
       {
          Clock = clock,
          Discovery = scan,
@@ -131,7 +131,7 @@ public sealed partial class MainWindow
       var clock = new FakeTimeProvider();
       var devices = new AudioDiscovery(["Desk", "Headset"], ["Mic"]);
       using var view = new BlueHourOverlay(OverlayBuild, ShellSettings.MinSplashMilliseconds,
-         () => default, () => true, new TestActivityLog(), OpenCreatorAsync)
+         () => default, () => true, new TestActivityLog(), OpenAboutLinkAsync)
       {
          Clock = clock,
          Discovery = Task.FromResult(devices),

@@ -8,6 +8,7 @@ using KofTwentyTwo.AppKit.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -112,26 +113,68 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       links.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
       links.ColumnDefinitions.Add(new ColumnDefinition());
       var gold = (Brush)Sky.Resources["Gold"];
-      links.Children.Add(new HyperlinkButton { Content = "Project  ↗", NavigateUri = app.RepositoryUrl, Padding = default, Foreground = gold });
-      var credits = new StackPanel { Spacing = 8, RequestedTheme = ElementTheme.Dark, MaxWidth = 260 };
-      credits.Children.Add(Caption(app.Copyright + "  ·  " + app.License));
-      credits.Children.Add(Caption("Open source components"));
-      foreach(Attribution credit in app.Attributions)
-      {
-         credits.Children.Add(Caption(credit.Name + "  ·  " + credit.License));
-      }
+      var project = new HyperlinkButton { Content = "Project  ↗", Padding = default, Foreground = gold };
+      AutomationProperties.SetName(project, "Project");
+      AutomationProperties.SetHelpText(project, app.RepositoryUrl!.AbsoluteUri);
+      project.Click += async (_, _) => await openLink(app.RepositoryUrl);
+      links.Children.Add(project);
       var licenses = new Button
       {
          Content = new TextBlock { Text = "Credits and licenses", TextWrapping = TextWrapping.Wrap },
          Style = DismissButton.Style,
          Foreground = gold,
          Padding = default,
-         Flyout = new Flyout { Content = new ScrollViewer { Content = credits, MaxHeight = 225, RequestedTheme = ElementTheme.Dark } },
+         Flyout = LicenseFlyout(app),
       };
       AutomationProperties.SetAutomationId(licenses, "Credits");
       Grid.SetColumn(licenses, 1);
       links.Children.Add(licenses);
       Rows.Children.Add(links);
+   }
+
+
+
+   /// <summary>Keep the license list in a single keyboard viewport, including in compact About windows.</summary>
+   private Flyout LicenseFlyout(AppInfo app)
+   {
+      var credits = new StackPanel { Spacing = 8 };
+      credits.Children.Add(Caption(app.Copyright + "\n" + app.License));
+      TextBlock heading = Caption("Open source components");
+      heading.Margin = new Thickness(0, 6, 0, 0);
+      heading.Foreground = (Brush)Sky.Resources["Gold"];
+      heading.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+      credits.Children.Add(heading);
+      foreach(Attribution credit in app.Attributions)
+      {
+         credits.Children.Add(Caption(credit.Name + "  ·\u00A0" + credit.License));
+      }
+      // The presenter has its own scroll viewer. Constrain the inner sheet before it measures the text.
+      var scroll = new ScrollViewer
+      {
+         Content = credits,
+         IsTabStop = true,
+         UseSystemFocusVisuals = true,
+         HorizontalScrollMode = ScrollMode.Disabled,
+         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+         CornerRadius = new CornerRadius(6),
+         Padding = new Thickness(10, 6, 16, 6),
+         Width = 256,
+         MaxHeight = 244,
+      };
+      AutomationProperties.SetName(scroll, "Credits and licenses");
+      AutomationProperties.SetHelpText(scroll, "Use the arrow keys or Page Up and Page Down to scroll. Press Escape to return to About.");
+      var style = new Style(typeof(FlyoutPresenter));
+      style.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 292.0));
+      style.Setters.Add(new Setter(FrameworkElement.MaxHeightProperty, 280.0));
+      style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(10)));
+      style.Setters.Add(new Setter(Control.BackgroundProperty, Sky.Background));
+      style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12)));
+      var flyout = new Flyout { Content = scroll, FlyoutPresenterStyle = style };
+      flyout.Opening += (_, _) =>
+      {
+         flyout.Placement = ActualWidth < 450 || ActualHeight < 560 ? FlyoutPlacementMode.Full : FlyoutPlacementMode.Top;
+      };
+      return flyout;
    }
 
 

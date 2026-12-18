@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
 using Windows.Devices.Enumeration;
 using Windows.Foundation;
 using Windows.Graphics.Imaging;
@@ -28,14 +29,14 @@ public sealed partial class MainWindow
 
 
 
-   private readonly List<string> _creatorLinks = [];
+   private readonly List<string> _aboutLinks = [];
 
 
 
-   /// <summary>Capture requests locally and make the brand request exercise the browser fallback.</summary>
-   private Task OpenCreatorAsync(Uri address) => OpenLinkAsync(address, uri =>
+   /// <summary>Capture requests locally. Only the creator profile simulates a successful browser launch.</summary>
+   private Task OpenAboutLinkAsync(Uri address) => OpenLinkAsync(address, uri =>
    {
-      _creatorLinks.Add(uri.AbsoluteUri);
+      _aboutLinks.Add(uri.AbsoluteUri);
       return Task.FromResult(uri.AbsolutePath is "/about");
    });
 
@@ -57,7 +58,7 @@ public sealed partial class MainWindow
       {
          var info = new PlaybackInfo { SourceRate = 96000 };
          using var view = new BlueHourOverlay(OverlayBuild, about ? 0 : 30000,
-            () => info, () => true, NullActivityLog.Instance, OpenCreatorAsync)
+            () => info, () => true, NullActivityLog.Instance, OpenAboutLinkAsync)
          {
             Discovery = AudioDiscovery.ScanAsync(NullActivityLog.Instance, (kind, _) => Task.FromResult(kind == DeviceClass.AudioRender
                ? new[] { "Studio headphones  ·  Default", "USB audio interface", "Display audio" }
@@ -164,7 +165,7 @@ public sealed partial class MainWindow
    {
       TextBlock credit = Descendants(view).OfType<TextBlock>().Single(text => text.Name is "Creator");
       Hyperlink[] inline = [.. credit.Inlines.OfType<Hyperlink>()];
-      if(_creatorLinks.Count != 0 || inline.Length != 2 || inline.Any(link => !link.IsTabStop || link.NavigateUri is not null))
+      if(_aboutLinks.Count != 0 || inline.Length != 2 || inline.Any(link => !link.IsTabStop || link.NavigateUri is not null))
       {
          throw new InvalidOperationException("About must start offline with two focusable creator links.");
       }
@@ -178,19 +179,27 @@ public sealed partial class MainWindow
       for(int i = 0; i < links.Length; ++i)
       {
          ((IInvokeProvider)links[i].GetPattern(PatternInterface.Invoke)).Invoke();
-         while(_creatorLinks.Count <= i)
+         while(_aboutLinks.Count <= i)
          {
             await Task.Delay(16, timeout.Token);
          }
       }
+      await CheckAddressAsync("https://kof22.com/");
+   }
+
+
+
+   private async Task CheckAddressAsync(string address)
+   {
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
       while(_helpDialog is not { IsLoaded: true })
       {
          await Task.Delay(16, timeout.Token);
       }
-      if(!_creatorLinks.SequenceEqual(["https://kof22.com/about", "https://kof22.com/"], StringComparer.Ordinal)
-         || _helpDialog?.Content is not TextBlock { IsTextSelectionEnabled: true, Text: "https://kof22.com/" })
+      if(_helpDialog.Content is not TextBlock { IsTextSelectionEnabled: true, IsTextTrimmed: false } text ||
+         !string.Equals(text.Text, address, StringComparison.Ordinal))
       {
-         throw new InvalidOperationException("Expected the creator profile, brand homepage and a copyable fallback.");
+         throw new InvalidOperationException($"Missing copyable address for {address}.");
       }
       DismissHelp();
       while(_helpDialog is not null)
@@ -211,10 +220,6 @@ public sealed partial class MainWindow
       await SaveAsync(image, capture);
       HyperlinkButton project = Descendants(view).OfType<HyperlinkButton>().Single();
       Button credits = Descendants(view).OfType<Button>().Single(item => item.Flyout is Flyout);
-      if(project.NavigateUri?.AbsoluteUri is not "https://git.kof22.com/KofTwentyTwo/Unda22")
-      {
-         throw new InvalidOperationException("Incorrect project link.");
-      }
       foreach(Control action in new Control[] { project, credits })
       {
          Rect box = action.TransformToVisual(body).TransformBounds(new Rect(0, 0, action.ActualWidth, action.ActualHeight));
@@ -223,6 +228,68 @@ public sealed partial class MainWindow
          {
             throw new InvalidOperationException($"Inaccessible About link {box} in {body.ActualWidth} x {body.ActualHeight}.");
          }
+      }
+      await CheckCreditsAsync(credits, capture);
+      const string Repository = "https://git.kof22.com/KofTwentyTwo/Unda22";
+      if(project.NavigateUri is not null || !project.Focus(FocusState.Keyboard))
+      {
+         throw new InvalidOperationException("Project must use the player launcher and accept keyboard focus.");
+      }
+      AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(project);
+      ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+      await CheckAddressAsync(Repository);
+      if(!_aboutLinks.SequenceEqual(["https://kof22.com/about", "https://kof22.com/", Repository], StringComparer.Ordinal))
+      {
+         throw new InvalidOperationException("Unexpected About navigation.");
+      }
+   }
+
+
+
+   /// <summary>Read the actual licenses through a compact flyout, including its last component.</summary>
+   private async Task CheckCreditsAsync(Button credits, string capture)
+   {
+      var flyout = (Flyout)credits.Flyout;
+      var scroll = (ScrollViewer)flyout.Content;
+      await SetFlyoutOpenAsync(credits, flyout, true);
+      var body = (StackPanel)scroll.Content;
+      // Opened precedes the first composed frame when Windows animates the popup.
+      await Task.Delay(250);
+      VerifyCreditBounds(scroll);
+      using SoftwareBitmap normal = await WindowFrame.ReadAsync(this);
+      await SaveAsync(normal, capture + "-licenses-standard");
+      foreach(TextBlock label in body.Children.OfType<TextBlock>())
+      {
+         label.FontSize *= 2;
+      }
+      await Task.Delay(180);
+      using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
+      await SaveAsync(image, capture + "-licenses");
+      VerifyCreditBounds(scroll);
+      await CheckReadingScrollAsync(scroll, body, capture + "-licenses-end", "Vortice.Windows");
+      await SetFlyoutOpenAsync(credits, flyout, false);
+      if(!ReferenceEquals(FocusManager.GetFocusedElement(credits.XamlRoot), credits))
+      {
+         throw new InvalidOperationException("Focus did not return to Credits and licenses.");
+      }
+   }
+
+
+
+   /// <summary>A correctly sized popup can still clip its inner viewport if the presenter scrolls.</summary>
+   private static void VerifyCreditBounds(ScrollViewer scroll)
+   {
+      FlyoutPresenter host = GetFlyoutPresenter(scroll);
+      Point origin = host.TransformToVisual(null).TransformPoint(default);
+      if(origin.X < 4 || origin.Y < 4 || origin.X + host.ActualWidth > host.XamlRoot.Size.Width - 4 ||
+         origin.Y + host.ActualHeight > host.XamlRoot.Size.Height - 4)
+      {
+         throw new InvalidOperationException($"Credits at {origin} measure {host.ActualWidth} × {host.ActualHeight} in {host.XamlRoot.Size}.");
+      }
+      if(Descendants(host).OfType<ScrollViewer>().Any(viewer => viewer.ScrollableWidth > 1 ||
+         (!ReferenceEquals(viewer, scroll) && viewer.ScrollableHeight > 1)))
+      {
+         throw new InvalidOperationException("Credits must fit the presenter with one vertical scroll region.");
       }
    }
 
@@ -257,7 +324,7 @@ public sealed partial class MainWindow
    private async Task CheckMissingRendererAsync()
    {
       ResizeOverlay(560, 470);
-      using var view = new BlueHourOverlay(OverlayBuild, 2000, () => default, () => true, NullActivityLog.Instance, OpenCreatorAsync)
+      using var view = new BlueHourOverlay(OverlayBuild, 2000, () => default, () => true, NullActivityLog.Instance, OpenAboutLinkAsync)
       {
          Discovery = Task.FromResult(new AudioDiscovery([], [])),
       };
@@ -271,7 +338,7 @@ public sealed partial class MainWindow
       view.Dispose();
       PlayerRoot.Children.Remove(view);
 
-      using var about = new BlueHourOverlay(OverlayBuild, 0, () => default, () => true, NullActivityLog.Instance, OpenCreatorAsync);
+      using var about = new BlueHourOverlay(OverlayBuild, 0, () => default, () => true, NullActivityLog.Instance, OpenAboutLinkAsync);
       Grid.SetRowSpan(about, 2);
       PlayerRoot.Children.Add(about);
       await Task.Delay(350);
@@ -291,7 +358,7 @@ public sealed partial class MainWindow
    private async Task CheckDismissalAsync(bool skip)
    {
       var pending = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
-      using var view = new BlueHourOverlay(OverlayBuild, 1000, () => default, () => true, NullActivityLog.Instance, OpenCreatorAsync)
+      using var view = new BlueHourOverlay(OverlayBuild, 1000, () => default, () => true, NullActivityLog.Instance, OpenAboutLinkAsync)
       {
          Discovery = AudioDiscovery.ScanAsync(NullActivityLog.Instance, (kind, _) => skip ? pending.Task :
             kind == DeviceClass.AudioRender ? Task.FromResult(Array.Empty<string>()) : throw new UnauthorizedAccessException()),

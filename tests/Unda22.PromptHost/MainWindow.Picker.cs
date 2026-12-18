@@ -29,7 +29,7 @@ public sealed partial class MainWindow
          bool compact = sample is "compact" or "large";
          ResizeOverlay(compact ? 320 : 740, compact ? 340 : 850);
          await Task.Delay(150);
-         await SetChooserOpenAsync(VisualsButton, picker, true);
+         await SetFlyoutOpenAsync(VisualsButton, picker, true);
          var list = (StackPanel)picker.Content;
          ComboBox location = list.Children.OfType<ComboBox>().Single();
          if(sample is "large")
@@ -37,7 +37,7 @@ public sealed partial class MainWindow
             EnlargePicker(list, location);
             await Task.Delay(120);
          }
-         FlyoutPresenter host = PickerHost(list);
+         FlyoutPresenter host = GetFlyoutPresenter(list);
          CheckChooserBounds(host, compact);
          if(location.SelectedIndex <= 0 || !ReferenceEquals(FocusManager.GetFocusedElement(PlayerRoot.XamlRoot), location))
          {
@@ -54,7 +54,7 @@ public sealed partial class MainWindow
             await CheckChooserFocusAsync(host, choice);
          }
          await CaptureChooserAsync(sample + "-end");
-         await SetChooserOpenAsync(VisualsButton, picker, false);
+         await SetFlyoutOpenAsync(VisualsButton, picker, false);
          if(changes != 0 || !ReferenceEquals(FocusManager.GetFocusedElement(PlayerRoot.XamlRoot), VisualsButton))
          {
             throw new InvalidOperationException("Dismissal must preserve the scene and return focus to Visuals.");
@@ -95,9 +95,9 @@ public sealed partial class MainWindow
          CheckActionLayout(scene, controls, stacked: sample is "large");
          if(sample is "large")
          {
-            await SetChooserOpenAsync(controls.Visuals, picker, true);
-            CheckChooserBounds(PickerHost((StackPanel)picker.Content), compact: true);
-            await SetChooserOpenAsync(controls.Visuals, picker, false);
+            await SetFlyoutOpenAsync(controls.Visuals, picker, true);
+            CheckChooserBounds(GetFlyoutPresenter((StackPanel)picker.Content), compact: true);
+            await SetFlyoutOpenAsync(controls.Visuals, picker, false);
             if(!ReferenceEquals(FocusManager.GetFocusedElement(scene.XamlRoot), controls.Visuals))
             {
                throw new InvalidOperationException("The full-screen picker did not return focus to Visuals.");
@@ -158,7 +158,7 @@ public sealed partial class MainWindow
 
 
    /// <summary>Wait for the actual popup transition even when Windows animations are disabled.</summary>
-   private static async Task SetChooserOpenAsync(Button anchor, Flyout picker, bool open)
+   private static async Task SetFlyoutOpenAsync(Button anchor, Flyout picker, bool open)
    {
       var transition = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       void Completed(object? sender, object args) => transition.TrySetResult();
@@ -254,7 +254,7 @@ public sealed partial class MainWindow
 
 
 
-   private static FlyoutPresenter PickerHost(DependencyObject parent)
+   private static FlyoutPresenter GetFlyoutPresenter(DependencyObject parent)
    {
       while(parent is not FlyoutPresenter)
       {
