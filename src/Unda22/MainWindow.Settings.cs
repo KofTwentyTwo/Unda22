@@ -281,15 +281,27 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Give the guide the first tab stop so the scroll keys work as soon as it opens.</summary>
    private Task ShowGuideAsync()
    {
       var body = new StackPanel { Spacing = 14 };
       foreach(string text in new[] { BlueHourHelp, FlowHelp, PulseHelp, KeyHelp, ClockHelp, MixHelp,
          "Open Visuals to change scenes while you listen. Use “Show in” to choose the player or a full-screen display. Choose Off for audio only. In full screen, move the pointer or press a key to reveal the controls.",
-         "Choose 48 or 96 kHz in Settings. Use Ctrl+Q to quit and reopen for a new set at that rate. Closing the window keeps playing in the tray." })
+         "Choose 48 or 96 kHz in Settings. The new rate takes effect when you restart Unda22. Closing the window keeps the music playing in the tray. Press Ctrl+Q to quit." })
       {
          body.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
       }
-      return ShowHelpAsync("Listening guide", new ScrollViewer { Content = body, MaxHeight = 420 });
+      var guide = new ScrollViewer
+      {
+         Content = body,
+         MaxHeight = 420,
+         IsTabStop = true,
+         UseSystemFocusVisuals = true,
+         Padding = new Thickness(10, 6, 16, 6),
+         CornerRadius = new CornerRadius(4),
+      };
+      AutomationProperties.SetName(guide, "Music and player controls");
+      AutomationProperties.SetHelpText(guide, "Use the arrow keys or Page Up and Page Down to scroll. Press Tab for Done.");
+      return ShowHelpAsync("Listening guide", guide);
    }
 }

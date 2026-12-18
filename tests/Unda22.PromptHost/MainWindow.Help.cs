@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Windows.Graphics.Imaging;
 
 
@@ -208,13 +209,14 @@ public sealed partial class MainWindow
       Task guide = Command(menu, "Guide");
       await Task.Delay(500);
       if(!DialogGuard.IsDialogOpen || _helpDialog is not { Content: ScrollViewer { Content: StackPanel body } scroll } dialog ||
-         dialog.ActualTheme != PlayerRoot.ActualTheme || body.Children.Count != 8 || scroll.ScrollableHeight <= 0 ||
+         dialog.ActualTheme != PlayerRoot.ActualTheme || body.Children.Count != 8 || scroll.ScrollableHeight <= 0 || scroll.VerticalOffset > 1 ||
          !body.Children.OfType<TextBlock>().Any(text => text.Text.Contains("listening time", StringComparison.Ordinal)))
       {
          throw new InvalidOperationException("Guide missing, incorrectly themed or not scrollable.");
       }
       using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
       await SaveAsync(image, "guide-compact");
+      CheckGuideHelp(body);
       bool attempted = false;
       using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
       await prompt.ShowAsync((_, _) =>
@@ -228,21 +230,90 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("Another command displaced the guide.");
       }
-      scroll.ChangeView(null, scroll.ScrollableHeight, null, disableAnimation: true);
+      await CheckGuideScrollAsync(scroll, body, "guide-end");
+      double originalHeight = scroll.ScrollableHeight;
+      foreach(TextBlock text in body.Children.OfType<TextBlock>())
+      {
+         text.FontSize *= 2;
+      }
+      dialog.UpdateLayout();
+      if(scroll.ScrollableHeight <= originalHeight)
+      {
+         throw new InvalidOperationException("Doubling the text did not reflow the guide.");
+      }
+      await CheckGuideScrollAsync(scroll, body, "guide-large-end");
+      CloseGuide(dialog);
+      await guide.WaitAsync(TimeSpan.FromSeconds(2));
+   }
+
+
+
+   /// <summary>Verify the last tab stop accepts keyboard focus and dismisses the guide.</summary>
+   private static void CloseGuide(ContentDialog dialog)
+   {
+      if(FocusManager.FindLastFocusableElement(dialog) is not Button { Content: "Done" } close || !close.Focus(FocusState.Keyboard))
+      {
+         throw new InvalidOperationException("Done must accept keyboard focus at the end of the guide.");
+      }
+      AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(close);
+      ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+   }
+
+
+
+   /// <summary>Check that pointer, assistive technology and guide readers get the same explanations.</summary>
+   private void CheckGuideHelp(StackPanel body)
+   {
+      if(FrameworkElementAutomationPeer.CreatePeerForElement(Tempo).GetName() is not "120 beats per minute" ||
+         FrameworkElementAutomationPeer.CreatePeerForElement(KeyLabel).GetName() is not "F sharp minor")
+      {
+         throw new InvalidOperationException("The accessible tempo and key must spell out BPM and the sharp sign.");
+      }
+      TextBlock[] labels = [Heading, Flow, Tempo, KeyLabel, ElapsedTime, QualityLabel];
+      foreach(TextBlock element in labels)
+      {
+         AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(element);
+         if(ToolTipService.GetToolTip(element) is not ToolTip { Content: TextBlock { TextWrapping: TextWrapping.Wrap } tip } ||
+            string.IsNullOrWhiteSpace(tip.Text) || !string.Equals(peer.GetHelpText(), tip.Text, StringComparison.Ordinal) ||
+            !body.Children.OfType<TextBlock>().Any(text => string.Equals(text.Text, tip.Text, StringComparison.Ordinal)))
+         {
+            throw new InvalidOperationException($"The guide and contextual help disagree for {element.Name}.");
+         }
+      }
+   }
+
+
+
+   /// <summary>Require initial focus, a named scroll pattern and a reachable final line at both text sizes.</summary>
+   private async Task CheckGuideScrollAsync(ScrollViewer scroll, StackPanel body, string capture)
+   {
+      AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(scroll);
+      if(!ReferenceEquals(FocusManager.GetFocusedElement(scroll.XamlRoot), scroll) || !scroll.IsTabStop ||
+         !scroll.UseSystemFocusVisuals || string.IsNullOrWhiteSpace(peer.GetName()) || string.IsNullOrWhiteSpace(peer.GetHelpText()) ||
+         peer.GetPattern(PatternInterface.Scroll) is not IScrollProvider { VerticallyScrollable: true, HorizontallyScrollable: false } provider)
+      {
+         throw new InvalidOperationException($"Check guide focus, name and scrolling. Focus {scroll.FocusState}, name {peer.GetName()}.");
+      }
+      if(body.Children.OfType<TextBlock>().Any(text => text.IsTextTrimmed || text.TextWrapping != TextWrapping.Wrap ||
+         text.ActualWidth > scroll.ActualWidth || text.ActualWidth <= 0))
+      {
+         throw new InvalidOperationException("Guide paragraphs must wrap within the reading area.");
+      }
+      const double NoHorizontalChange = -1;
+      provider.SetScrollPercent(NoHorizontalChange, 100);
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
       while(Math.Abs(scroll.VerticalOffset - scroll.ScrollableHeight) > 1)
       {
          await Task.Delay(16, timeout.Token);
       }
-      if(body.Children.Last() is not TextBlock { IsTextTrimmed: false } last || !last.Text.Contains("Ctrl+Q", StringComparison.Ordinal)
-         || last.TransformToVisual(scroll).TransformPoint(new Windows.Foundation.Point(0, last.ActualHeight)).Y > scroll.ActualHeight + 1)
+      var last = (TextBlock)body.Children.Last();
+      double bottom = last.TransformToVisual(scroll).TransformPoint(new Windows.Foundation.Point(0, last.ActualHeight)).Y;
+      if(!last.Text.Contains("Ctrl+Q", StringComparison.Ordinal) || bottom <= 0 || bottom > scroll.ActualHeight + 1)
       {
          throw new InvalidOperationException("The final listening guide paragraph was not reachable.");
       }
       using SoftwareBitmap end = await WindowFrame.ReadAsync(this);
-      await SaveAsync(end, "guide-end");
-      DismissHelp();
-      await guide.WaitAsync(TimeSpan.FromSeconds(2));
+      await SaveAsync(end, capture);
    }
 
 

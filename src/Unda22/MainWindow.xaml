@@ -36,9 +36,11 @@
                   <TextBlock x:Name="Heading" Grid.Row="1" Grid.ColumnSpan="2" Text="Blue Hour" Foreground="{ThemeResource PlayerText}" TextWrapping="Wrap" FontFamily="Segoe UI Variable Display" FontWeight="SemiBold"
                              CharacterSpacing="-32" FontSize="51" AutomationProperties.AutomationId="Performance" />
                   <StackPanel x:Name="MetadataRow" Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="14" Margin="0,3,0,0">
-                     <TextBlock x:Name="Tempo" Text="120 BPM" Foreground="{ThemeResource Metadata}" FontSize="15" />
-                     <TextBlock Text="·" Foreground="{ThemeResource Separator}" />
-                     <TextBlock x:Name="KeyLabel" Text="F♯ minor" Foreground="{ThemeResource Metadata}" FontSize="15" />
+                     <TextBlock x:Name="Tempo" Text="120 BPM" Foreground="{ThemeResource Metadata}" FontSize="15"
+                                AutomationProperties.Name="120 beats per minute" />
+                     <TextBlock Text="·" Foreground="{ThemeResource Separator}" AutomationProperties.AccessibilityView="Raw" />
+                     <TextBlock x:Name="KeyLabel" Text="F♯ minor" Foreground="{ThemeResource Metadata}" FontSize="15"
+                                AutomationProperties.Name="F sharp minor" />
                   </StackPanel>
                   <Grid x:Name="StatusRow" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,13,0,0" HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
                      <TextBlock x:Name="Feedback" Text="{x:Bind Model.StatusLabel, Mode=OneWay}" Foreground="{ThemeResource StatusText}"

@@ -17,9 +17,11 @@ With larger text, controls can move onto a second row. Scroll down to reach volu
 
 **Blue Hour** names the complete set. The title stays the same as the music changes. The clock next to **Playing** shows hours, minutes and seconds of music in this session. It stops on pause, keeps counting in the tray and starts over when you quit and reopen Unda22.
 
-Hover over **Blue Hour**, the clock, tempo, key or output line for an explanation. The **Listening guide** in **Settings** also covers these controls. **DJ notes** follows the music in four-bar passages, about eight seconds each. **Now** draws your ear to a part. **Next** tells you what to listen for as the set moves on. Hover over the two lines to see the actual notes and the bass underneath. Try this just before two minutes to catch the first lead entrance.
+Hover over **Blue Hour**, **Flow**, the clock, tempo, key or output line for an explanation. To read the same tips with a keyboard, open **Settings → Listening guide**. Use the arrow keys or Page Up and Page Down to scroll. Press Tab to reach **Done**, then Enter to return to the player.
 
-**Stay here** and **Move on** take priority over the written continuation. While you hold a passage, the DJ stays with that groove. Pausing keeps your place. The guide works offline and you can hide it in **Settings**.
+**DJ notes** follows the music in four-bar passages, about eight seconds each. **Now** draws your ear to a part. **Next** tells you what to listen for as the set moves on. Hover over the two lines to see the actual notes and the bass underneath. Try this just before two minutes to catch the first lead entrance.
+
+**Stay here** and **Move on** take priority over the written continuation. While you hold a passage, the DJ stays with that groove. Pausing keeps your place. DJ notes work offline and you can hide them in **Settings**.
 
 ### Choose a visual
 
