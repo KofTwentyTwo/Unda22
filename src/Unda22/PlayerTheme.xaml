@@ -66,6 +66,10 @@
          <SolidColorBrush x:Key="PlayText" Color="{ThemeResource SystemColorHighlightTextColor}" />
       </ResourceDictionary>
    </ResourceDictionary.ThemeDictionaries>
+   <!-- Keep menu labels readable over the player when the desktop acrylic backdrop is unavailable. -->
+   <Style x:Key="SettingsPresenter" TargetType="MenuFlyoutPresenter">
+      <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" />
+   </Style>
    <!-- Size changing labels with WinUI's own text metrics, outside the control and content automation views. -->
    <Style x:Key="MeasureLabel" TargetType="TextBlock">
       <Setter Property="Opacity" Value="0" />

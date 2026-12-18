@@ -51,7 +51,7 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Visuals must open on the active full-screen destination.");
          }
          await CheckChooserFocusAsync(host, location);
-         await CaptureChooserAsync(sample);
+         await CaptureFlyoutAsync("visuals-" + sample);
          foreach(Button choice in list.Children.OfType<Button>())
          {
             if(!choice.IsTabStop || !choice.Focus(FocusState.Keyboard))
@@ -60,7 +60,7 @@ public sealed partial class MainWindow
             }
             await CheckChooserFocusAsync(host, choice);
          }
-         await CaptureChooserAsync(sample + "-end");
+         await CaptureFlyoutAsync("visuals-" + sample + "-end");
          await SetFlyoutOpenAsync(VisualsButton, picker, false);
          if(changes != 0 || !ReferenceEquals(FocusManager.GetFocusedElement(PlayerRoot.XamlRoot), VisualsButton))
          {
@@ -126,7 +126,7 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Exit full screen must be focusable and advertise Escape.");
          }
          await Task.Delay(150);
-         await CaptureChooserAsync("controls-" + sample);
+         await CaptureFlyoutAsync("visuals-controls-" + sample);
          CheckActionLayout(scene, controls, stacked: sample is "large");
          if(sample is "large")
          {
@@ -193,7 +193,7 @@ public sealed partial class MainWindow
 
 
    /// <summary>Wait for the actual popup transition even when Windows animations are disabled.</summary>
-   private static async Task SetFlyoutOpenAsync(Button anchor, Flyout picker, bool open)
+   private static async Task SetFlyoutOpenAsync(Button anchor, Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase picker, bool open)
    {
       var transition = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       void Completed(object? sender, object args) => transition.TrySetResult();
@@ -278,14 +278,14 @@ public sealed partial class MainWindow
 
 
 
-   private async Task CaptureChooserAsync(string name)
+   private async Task CaptureFlyoutAsync(string name)
    {
       if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 })
       {
          using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
          await WaitForPresentationAsync(timeout.Token);
          using Windows.Graphics.Imaging.SoftwareBitmap image = await WindowFrame.ReadAsync(this);
-         await SaveAsync(image, "visuals-" + name);
+         await SaveAsync(image, name);
       }
    }
 

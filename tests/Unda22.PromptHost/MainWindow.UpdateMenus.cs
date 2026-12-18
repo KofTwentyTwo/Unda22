@@ -6,7 +6,11 @@
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 
 
 namespace Unda22;
@@ -34,8 +38,10 @@ public sealed partial class MainWindow
          throw new InvalidOperationException("Expected a single shared update command in the two menus.");
       }
       Verify(false);
+      await CheckSettingsLayoutAsync(settings, large: false);
       ShowUpdateNotice(pending.Version);
       Verify(true);
+      await CheckSettingsLayoutAsync(settings, large: true);
       ShowUpdateNotice(null);
       Verify(false);
       ShowUpdateNotice(pending.Version);
@@ -72,5 +78,83 @@ public sealed partial class MainWindow
             }
          }
       }
+   }
+
+
+
+   /// <summary>Keep the native popup inside an offscreen work area while checking the real menu templates.</summary>
+   private async Task CheckSettingsLayoutAsync(MenuFlyout menu, bool large)
+   {
+      ((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
+      PlayerRoot.RequestedTheme = large ? ElementTheme.Light : ElementTheme.Dark;
+      ResizeOverlay(large ? 540 : 340, large ? 720 : 360);
+      await Task.Delay(160);
+      menu.ShouldConstrainToRootBounds = true;
+      menu.AreOpenCloseAnimationsEnabled = false;
+      await SetFlyoutOpenAsync(SettingsButton, menu, true);
+      DependencyObject parent = _updatesItem;
+      while(parent is not MenuFlyoutPresenter)
+      {
+         parent = VisualTreeHelper.GetParent(parent) ?? throw new InvalidOperationException("Settings menu presenter missing.");
+      }
+      var presenter = (MenuFlyoutPresenter)parent;
+      if(large)
+      {
+         foreach(TextBlock text in Descendants(presenter).OfType<TextBlock>())
+         {
+            if(VisualTreeHelper.GetParent(text) is not FontIcon)
+            {
+               text.FontSize *= 2;
+            }
+         }
+         presenter.UpdateLayout();
+      }
+      await Task.Delay(180);
+      string size = large ? "large" : "compact";
+      await CaptureFlyoutAsync("settings-" + size);
+      if(presenter.Background is not SolidColorBrush { Color.A: 255, Opacity: 1 })
+      {
+         throw new InvalidOperationException("Settings needs an opaque surface when the desktop backdrop is unavailable.");
+      }
+      if(presenter.ActualTheme != PlayerRoot.ActualTheme || !ReferenceEquals(menu.Items[0], FocusManager.GetFocusedElement(PlayerRoot.XamlRoot)))
+      {
+         throw new InvalidOperationException($"Incorrect theme or initial Settings focus at {size}.");
+      }
+      foreach(MenuFlyoutItemBase item in menu.Items.Where(i => i is not MenuFlyoutSeparator))
+      {
+         await CheckSettingsItemAsync(item, presenter);
+      }
+      await CaptureFlyoutAsync("settings-" + size + "-end");
+      await SetFlyoutOpenAsync(SettingsButton, menu, false);
+      if(!ReferenceEquals(SettingsButton, FocusManager.GetFocusedElement(PlayerRoot.XamlRoot)))
+      {
+         throw new InvalidOperationException("Settings did not regain focus after dismissal.");
+      }
+   }
+
+
+
+   /// <summary>The complete focused label must scroll into view and agree with the screen reader name.</summary>
+   private static async Task CheckSettingsItemAsync(MenuFlyoutItemBase item, MenuFlyoutPresenter presenter)
+   {
+      string name = FrameworkElementAutomationPeer.CreatePeerForElement(item).GetName();
+      if(string.IsNullOrWhiteSpace(name) || !item.Focus(FocusState.Keyboard))
+      {
+         throw new InvalidOperationException($"Settings command missing a name or keyboard focus: {AutomationProperties.GetAutomationId(item)}.");
+      }
+      TextBlock label = Descendants(item).OfType<TextBlock>().Single(text => string.Equals(text.Text, name, StringComparison.Ordinal));
+      Rect bounds = default;
+      for(int i = 0; i < 50; ++i)
+      {
+         await Task.Delay(16);
+         bounds = label.TransformToVisual(presenter).TransformBounds(new Rect(0, 0, label.ActualWidth, label.ActualHeight));
+         if(ReferenceEquals(FocusManager.GetFocusedElement(item.XamlRoot), item) && !label.IsTextTrimmed &&
+            bounds.Width > 0 && bounds.Height > 0 && bounds.Left >= 0 && bounds.Top >= 0 &&
+            bounds.Right <= presenter.ActualWidth && bounds.Bottom <= presenter.ActualHeight)
+         {
+            return;
+         }
+      }
+      throw new InvalidOperationException($"Settings label {name} missing or clipped at {bounds} in {presenter.ActualWidth} × {presenter.ActualHeight}.");
    }
 }
