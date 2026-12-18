@@ -302,9 +302,9 @@ function Get-UndaSuiteMinimum
       Core             = 244
       Warp             = 57
       Hardware         = 13
-      Offscreen        = 35
-      Desktop          = 41
-      DesktopHardware  = 44
+      Offscreen        = 36
+      Desktop          = 42
+      DesktopHardware  = 45
       Portable         = 12
       PortableHardware = 13
    }
@@ -460,6 +460,10 @@ function Assert-UndaTestRun
    if($UpdateDialogs)
    {
       $cases = $report.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Passed']")
+      if(@($cases.Where({ $_.testName -ceq 'Unda22.UiTests.LayoutTests.FitsUpdateConsent' })).Count -ne 1)
+      {
+         throw "Missing or duplicate compact update consent test in $Path."
+      }
       foreach($scenario in 'cancel', 'failure', 'unavailable', 'conflict', 'current', 'decline', 'interrupt', 'later', 'restart', 'readyRestart', 'readyLater', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
       {
          $name = 'Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: "' + $scenario + '")'

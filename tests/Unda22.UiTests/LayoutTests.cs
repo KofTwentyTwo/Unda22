@@ -50,6 +50,16 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Later must remain a readable keyboard choice for a long Nightly build number.</summary>
+   [Fact]
+   [Trait("Category", "Prompt")]
+   public void FitsUpdateConsent()
+   {
+      Assert.Equal(["download", "restart", "prepared"], Measure(340, 200, "consent"));
+   }
+
+
+
    /// <summary>Require every scene in the final composed window after changing placement, size and style.</summary>
    [Fact]
    [Trait("Category", "Composition")]

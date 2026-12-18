@@ -206,15 +206,22 @@ Describe 'Test evidence' {
          '<UnitTestResult testName="Unda22.UiTests.UpdatePromptTests.RequiresEachExplicitDecision(scenario: &quot;' + $scenario + '&quot;)" outcome="Passed"/>'
       }
       $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.KeepsHelpAndUpdatesSeparate" outcome="Passed"/>'
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='17' executed='17' passed='17'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
+      $compact = '<UnitTestResult testName="Unda22.UiTests.LayoutTests.FitsUpdateConsent" outcome="Passed"/>'
+      $cases += $compact
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='18' executed='18' passed='18'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
-      { Assert-UndaTestRun $report 17 -UpdateDialogs } | Should -Not -Throw
+      { Assert-UndaTestRun $report 18 -UpdateDialogs } | Should -Not -Throw
+      foreach($bad in $xml.Replace('FitsUpdateConsent', 'Unrelated'), $xml.Replace($compact, $compact + $compact))
+      {
+         Set-Content -LiteralPath $report -Value $bad
+         { Assert-UndaTestRun $report 18 -UpdateDialogs } | Should -Throw '*compact update consent*'
+      }
       Set-Content -LiteralPath $report -Value $xml.Replace('KeepsHelpAndUpdatesSeparate', 'Unrelated')
-      { Assert-UndaTestRun $report 17 -UpdateDialogs } | Should -Throw '*help and update dialog*'
+      { Assert-UndaTestRun $report 18 -UpdateDialogs } | Should -Throw '*help and update dialog*'
       foreach($missing in 'unavailable', 'conflict', 'interrupt', 'readyRestart', 'readyLater', 'close', 'launchFailure', 'enable', 'disable', 'cancelOptions')
       {
          Set-Content -LiteralPath $report -Value $xml.Replace($missing, 'unrelated')
-         { Assert-UndaTestRun $report 17 -UpdateDialogs } | Should -Throw '*update dialog case*'
+         { Assert-UndaTestRun $report 18 -UpdateDialogs } | Should -Throw '*update dialog case*'
       }
    }
 

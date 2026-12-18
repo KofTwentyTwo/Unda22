@@ -21,7 +21,7 @@ internal sealed class UpdatePrompt : IDisposable
    private readonly CancellationTokenSource _lifetime = new();
    /// <summary>Report exceptional dialog failures without logging untrusted content.</summary>
    private readonly IActivityLog _log;
-   private readonly ContentDialog _dialog;
+   private readonly UpdateDialog _dialog;
    private TaskCompletionSource<bool>? _answer;
    private bool _downloading;
 
@@ -31,32 +31,32 @@ internal sealed class UpdatePrompt : IDisposable
    internal UpdatePrompt(XamlRoot root, IActivityLog log)
    {
       _log = log;
-      _dialog = new ContentDialog
+      _dialog = new UpdateDialog
       {
          XamlRoot = root,
-         Title = "Check for updates",
-         CloseButtonText = "Cancel",
-         DefaultButton = ContentDialogButton.Close,
          RequestedTheme = root.Content is FrameworkElement content ? content.ActualTheme : ElementTheme.Default,
       };
+      _dialog.SetHeading("Check for updates");
       _dialog.PrimaryButtonClick += OnConfirm;
       _dialog.Closing += OnClosing;
    }
 
 
 
-   internal static ContentDialog Options(FrameworkElement root, bool enabled) => new()
+   internal static ContentDialog Options(FrameworkElement root, bool enabled)
    {
-      XamlRoot = root.XamlRoot,
-      RequestedTheme = root.ActualTheme,
-      Title = "Automatic update checks",
-      Content = (enabled ? "On. " : "Off. ") +
+      var dialog = new UpdateDialog
+      {
+         XamlRoot = root.XamlRoot,
+         RequestedTheme = root.ActualTheme,
+         PrimaryButtonText = enabled ? "Turn off" : "Turn on",
+      };
+      dialog.SetHeading("Automatic update checks");
+      dialog.SetMessage((enabled ? "On. " : "Off. ") +
          "Check git.kof22.com for updates when Unda22 starts. No account is needed. " +
-         "Download signed updates for this channel and install when you choose Quit. Music keeps playing until then.",
-      PrimaryButtonText = enabled ? "Turn off" : "Turn on",
-      CloseButtonText = "Cancel",
-      DefaultButton = ContentDialogButton.Close,
-   };
+         "Download signed updates for this channel and install when you choose Quit. Music keeps playing until then.");
+      return dialog;
+   }
 
 
 
@@ -132,7 +132,7 @@ internal sealed class UpdatePrompt : IDisposable
    {
       _downloading = false;
       bool download = step == UpdateStep.Download;
-      _dialog.Title = $"Unda22 {offer.Version}";
+      _dialog.SetHeading($"Unda22 {offer.Version}");
       _dialog.CloseButtonText = "Later";
       string message = step switch
       {
@@ -156,16 +156,16 @@ internal sealed class UpdatePrompt : IDisposable
    {
       if(_downloading && !_lifetime.IsCancellationRequested)
       {
-         _dialog.Content = percent < 100 ? $"Downloading update… {percent}%" : "Verifying the publisher and package…";
+         _dialog.SetMessage(percent < 100 ? $"Downloading update… {percent}%" : "Verifying the publisher and package…");
       }
    }
 
 
 
-   private Task<bool> AskAsync(object content, string action)
+   private Task<bool> AskAsync(string content, string action)
    {
       _lifetime.Token.ThrowIfCancellationRequested();
-      _dialog.Content = content;
+      _dialog.SetMessage(content);
       _dialog.PrimaryButtonText = action;
       _dialog.IsPrimaryButtonEnabled = true;
       _answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -187,7 +187,7 @@ internal sealed class UpdatePrompt : IDisposable
    private void Busy(string message)
    {
       _dialog.PrimaryButtonText = "";
-      _dialog.Content = message;
+      _dialog.SetMessage(message);
       _dialog.CloseButtonText = "Cancel";
    }
 
@@ -198,9 +198,9 @@ internal sealed class UpdatePrompt : IDisposable
       _downloading = false;
       if(!_lifetime.IsCancellationRequested)
       {
-         _dialog.Title = title;
+         _dialog.SetHeading(title);
          _dialog.PrimaryButtonText = "";
-         _dialog.Content = message;
+         _dialog.SetMessage(message);
          _dialog.CloseButtonText = "Done";
       }
    }

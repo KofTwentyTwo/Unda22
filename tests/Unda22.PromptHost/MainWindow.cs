@@ -140,6 +140,9 @@ public sealed partial class MainWindow : Window, IDisposable
          case "picker":
             await CheckFlyoutAsync(report);
             break;
+         case "consent":
+            await CheckUpdateConsentAsync(report);
+            break;
          case "staged" or "downloading":
             await CheckShutdownAsync(report, _args[^1] is "staged");
             break;
