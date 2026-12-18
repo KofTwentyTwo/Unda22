@@ -13,6 +13,35 @@ Describe 'Protected Windows release' {
       Get-UndaTestFilter -SessionId 1 | Should -BeExactly 'Category!=Hardware'
    }
 
+   It 'restricts Forge authorizations to the declared preview or the correct UTC nightly' {
+      Import-Module "$tools/GiteaRelease.psm1" -Force
+      InModuleScope GiteaRelease {
+         $approval = @{ preview = 'v1.0.0-alpha.5'; nightly = 'v1.0.0-nightly' }
+         $run = @{
+            repository_id = 204; event = 'push'; head_sha = 'a' * 40; status = 'in_progress'
+            actor = @{ id = 6; login = 'james.maes' }; trigger_actor = @{ id = 6; login = 'james.maes' }
+            created_at = '2026-12-17T19:00:00-06:00'
+         }
+         foreach($tag in 'v1.0.0-alpha.5', 'v1.0.0-nightly.20261218')
+         {
+            $run.path = "release.yaml@refs/tags/$tag"
+            Assert-ForgeApproval -Run $run -Approval $approval -Tag $tag -Revision $run.head_sha
+         }
+         foreach($tag in 'v1.0.0', 'v1.0.0-alpha.6', 'v1.0.0-nightly.20261217')
+         {
+            $run.path = "release.yaml@refs/tags/$tag"
+            { Assert-ForgeApproval -Run $run -Approval $approval -Tag $tag -Revision $run.head_sha } | Should -Throw '*outside*'
+         }
+         $run.path = "release.yaml@refs/tags/$($approval.preview)"
+         foreach($field in 'actor', 'trigger_actor')
+         {
+            $run[$field].id = 7
+            { Assert-ForgeApproval -Run $run -Approval $approval -Tag $approval.preview -Revision $run.head_sha } | Should -Throw '*maintainer*'
+            $run[$field].id = 6
+         }
+      }
+   }
+
    It 'uses the same pinned builder for release execution and provenance' {
       $caller = Get-Content -LiteralPath "$PSScriptRoot/../.gitea/workflows/release.yaml" -Raw
       $caller | Should -Match "(?m)^    tags: \['v\*'\]$"

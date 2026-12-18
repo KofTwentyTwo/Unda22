@@ -29,7 +29,7 @@ Describe 'Maintainer nightly trigger' {
             '^credential fill' { 'password=fixture' }
             '^ls-remote' { $fixture.existingTags }
             'rev-parse FETCH_HEAD' { $fixture.tip }
-            'rev-parse v' { $sha }
+            ' show ' { '{"nightly":"v1.0.0-nightly","preview":"v1.0.0-alpha.5"}' }
          }
       }
    }
@@ -45,12 +45,17 @@ Describe 'Maintainer nightly trigger' {
       }
    }
 
-   It 'signs and verifies the dated tag on the checked revision before its only push' {
+   It 'verifies the signed approval before its only push of the exact reviewed main revision' {
       & $daily
-      $fixture.calls[-4] | Should -Match "tag -s .*v1.0.0-nightly.$today on protected main.*$sha$"
-      $fixture.calls[-3] | Should -Match 'verify-tag'
-      $fixture.calls[-1] | Should -Match "push https://git.kof22.com/KofTwentyTwo/Unda22.git refs/tags/v1.0.0-nightly.$today$"
+      $fixture.calls[-3] | Should -Match "verify-commit $sha"
+      $fixture.calls[-2] | Should -Match 'tools/ReleaseChannels.json'
+      $fixture.calls[-1] | Should -Match "push https://git.kof22.com/KofTwentyTwo/Unda22.git $($sha):refs/tags/v1.0.0-nightly.$today$"
       @($fixture.calls | Where-Object { $_ -match ' push ' }).Count | Should -Be 1
+   }
+
+   It 'refuses a numbered release outside the signed declaration' {
+      { & $daily -Preview 'v1.0.0-alpha.6' } | Should -Throw '*does not approve*'
+      @($fixture.calls | Where-Object { $_ -match ' push ' }).Count | Should -Be 0
    }
 
    It 'skips a second tag on the same day' {
