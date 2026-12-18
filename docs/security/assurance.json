@@ -14,8 +14,8 @@
          "src/Unda22.Core/UpdateInventory.cs",
          "tools/Assert-PackageBytes.ps1"
       ],
-      "command": "pwsh -NoProfile -NonInteractive -File ./tools/Test-Windows.ps1",
-      "workflow": ".gitea/workflows/build.yaml",
+      "command": "pwsh -NoProfile -NonInteractive -File ./tools/Test-UpdateParsers.ps1 -FetchPester",
+      "workflow": ".gitea/workflows/checks.yaml",
       "evidence": "docs/security/fuzzing.md"
    }
 }

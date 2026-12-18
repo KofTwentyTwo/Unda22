@@ -10,6 +10,8 @@ BeforeAll `
    $script:ProductXml = '<package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd"><metadata><id>Unda22</id><version>1.0.0</version><channel>stable</channel><rid>win-x64</rid><mainExe>Unda22.exe</mainExe></metadata></package>'
    $script:PackageByteGate = Join-Path $PSScriptRoot '../tools/Assert-PackageBytes.ps1'
    $script:BrandSource = Join-Path $PSScriptRoot '../src/Unda22/Assets/Brand'
+   # Framework-dependent PowerShell uses the shared .NET runtime outside PSHOME.
+   $script:RuntimeAssembly = [Reflection.Assembly]::Load('System.Runtime').Location
 }
 
 Describe 'Final package byte preservation' `
@@ -23,13 +25,13 @@ Describe 'Final package byte preservation' `
          $null = New-Item -ItemType Directory -Path "$script:ByteFixture/$directory/Assets"
          Copy-Item -LiteralPath $script:BrandSource -Destination "$script:ByteFixture/$directory/Assets/Brand" -Recurse
          Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../LICENSE') -Destination "$script:ByteFixture/$directory/LICENSE.txt"
-         Copy-Item -LiteralPath (Join-Path $PSHOME 'System.Runtime.dll') -Destination "$script:ByteFixture/$directory/Runtime.dll"
+         Copy-Item -LiteralPath $script:RuntimeAssembly -Destination "$script:ByteFixture/$directory/Runtime.dll"
       }
       $null = New-Item -ItemType Directory -Path "$script:ByteFixture/full/_rels"
       $null = New-Item -ItemType File -Path "$script:ByteFixture/portable/.portable"
       foreach($fixtureName in 'portable/Unda22.exe', 'portable/Update.exe', 'full/lib/app/Squirrel.exe', 'full/lib/app/Unda22_ExecutionStub.exe')
       {
-         Copy-Item -LiteralPath (Join-Path $PSHOME 'System.Runtime.dll') -Destination "$script:ByteFixture/$fixtureName"
+         Copy-Item -LiteralPath $script:RuntimeAssembly -Destination "$script:ByteFixture/$fixtureName"
       }
       Copy-Item -LiteralPath "$script:BrandSource/app.ico" -Destination "$script:ByteFixture/full/setup.ico"
       foreach($fixtureName in 'full/[Content_Types].xml', 'full/_rels/.rels')
@@ -124,7 +126,8 @@ Describe 'Final package byte preservation' `
       @{ File = 'full/lib/app/Unda22_ExecutionStub.exe' }
       @{ File = 'full/Unda22.nuspec' }
    ) {
-      Remove-Item -LiteralPath "$script:ByteFixture/$File"
+      # PowerShell treats the .portable fixture as hidden on Unix.
+      Remove-Item -LiteralPath "$script:ByteFixture/$File" -Force
       [IO.Compression.ZipFile]::CreateFromDirectory("$script:ByteFixture/portable", "$script:ByteFixture/portable.zip")
       [IO.Compression.ZipFile]::CreateFromDirectory("$script:ByteFixture/full", "$script:ByteFixture/full.nupkg")
       { & $script:PackageByteGate -Version '1.0.0' -PublishDirectory "$script:ByteFixture/source" -PortableArchive "$script:ByteFixture/portable.zip" -FullPackage "$script:ByteFixture/full.nupkg" } | Should -Throw '*missing package entry*'

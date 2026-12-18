@@ -51,6 +51,10 @@ Describe 'Gitea publishing protocol' {
                conclusion  = 'success'
             }
          }
+         if($runId -eq 401)
+         {
+            $results += @{ id = 490; name = 'parsers'; run_id = 401; run_attempt = 2; head_sha = $script:revision; status = 'completed'; conclusion = 'success' }
+         }
          $runs["jobs-$runId"] = @{ jobs = @($results); total_count = $results.Count }
       }
       $script:fixture = @{
@@ -654,6 +658,8 @@ Describe 'Gitea publishing protocol' {
       @{ Fault = 'different job attempt'; Modify = { $fixture.runs['jobs-402'].jobs[0].run_attempt = 1 } }
       @{ Fault = 'job from another commit'; Modify = { $fixture.runs['jobs-401'].jobs[0].head_sha = 'e' * 40 } }
       @{ Fault = 'skipped security job'; Modify = { $fixture.runs['jobs-402'].jobs[1].conclusion = 'skipped' } }
+      @{ Fault = 'skipped parser checks'; Modify = { $fixture.runs['jobs-401'].jobs[-1].conclusion = 'skipped' } }
+      @{ Fault = 'missing parser checks'; Modify = { $fixture.runs['jobs-401'].jobs[-1].name = 'unrelated' } }
       @{ Fault = 'no protected tags'; Modify = { $fixture.change = 'tag' } }
       @{ Fault = 'private repository'; Modify = { $fixture.private = $true } }
       @{ Fault = 'unprotected main'; Modify = { $fixture.protect = $false } }

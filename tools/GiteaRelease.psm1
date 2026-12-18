@@ -200,6 +200,8 @@ function Get-VerifiedPushRun
          $runId = [long]$Matches[1]
          $jobs.Add(($context -split ' / ')[1], [long]$Matches[2])
       }
+      # Require the parser prerequisite on this main attempt even if the workflow dependencies change.
+      if($workflow -ceq 'checks') { $jobs.Add('parsers', 0) }
       $run = Invoke-ReleaseRequest $Token "/actions/runs/$runId"
       if($run.id -ne $runId -or $run.event -cne 'push' -or $run.head_sha -cne $Revision -or
          $run.path -cne "$workflow.yaml@refs/heads/main" -or [long]$run.run_attempt -lt 1 -or

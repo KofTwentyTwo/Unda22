@@ -17,6 +17,19 @@ Describe 'Manual Windows alpha' {
       $workflow | Should -Not -Match '(?i)secrets:|artifacts:|publish|signing|dotnet-version:'
    }
 
+   It 'requires the declared parser checks before the protected gates on each branch' {
+      $record = (Get-Content -LiteralPath "$PSScriptRoot/../docs/security/assurance.json" -Raw | ConvertFrom-Json).fuzzing
+      $record.workflow | Should -BeExactly '.gitea/workflows/checks.yaml'
+      $record.command | Should -BeExactly 'pwsh -NoProfile -NonInteractive -File ./tools/Test-UpdateParsers.ps1 -FetchPester'
+      $workflow = Get-Content -LiteralPath "$PSScriptRoot/../$($record.workflow)" -Raw
+      $workflow | Should -Match ('(?m)^        run: ' + [regex]::Escape($record.command) + '\r?$')
+      $workflow | Should -Match '(?m)^  gates:\s+needs: parsers\s+uses: self:KofTwentyTwo/ci-workflows/'
+      foreach($target in $record.targets)
+      {
+         Test-Path -LiteralPath "$PSScriptRoot/../$target" -PathType Leaf | Should -BeTrue
+      }
+   }
+
    Context 'Isolated build tools' {
       BeforeAll {
          $script:tools = (New-Item -ItemType Directory -Path "$TestDrive/tools").FullName

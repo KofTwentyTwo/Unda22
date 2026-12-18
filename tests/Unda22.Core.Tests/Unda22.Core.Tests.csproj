@@ -21,7 +21,7 @@
    </ItemGroup>
 
 
-   <ItemGroup>
+   <ItemGroup Condition="'$(UndaParserTests)' != 'true'">
       <Content Include="$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_engine.dll;$(MSBuildThisFileDirectory)..\..\out\windows-x64\Release\unda22_player.dll"
                Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
    </ItemGroup>

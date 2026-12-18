@@ -5,7 +5,25 @@ on:
 permissions:
   contents: read
 jobs:
+  parsers:
+    runs-on: container-build
+    timeout-minutes: 5
+    container:
+      image: mcr.microsoft.com/dotnet/sdk:10.0.403@sha256:212fe4cb74627d5adf9817a4088906ae3edff1bd853bb27565d4b46731efe61e
+      volumes:
+        - /var/lib/gitea-job-workspace:${{ github.workspace }}
+    env:
+      HOME: /tmp
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      CI: 'true'
+    steps:
+      - uses: builtin:checkout
+        with:
+          persist-credentials: false
+      - name: Check release names, checksums and archive paths
+        run: pwsh -NoProfile -NonInteractive -File ./tools/Test-UpdateParsers.ps1 -FetchPester
   gates:
+    needs: parsers
     uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/pr-gates.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
     with:
       assurance: true

@@ -378,21 +378,39 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
 
 
 
-   /// <summary>Mutate every allowed attachment name. Generated paths must never cause a download.</summary>
-   [Fact]
-   public async Task RejectsMutatedReleaseNames()
+   /// <summary>Reject every altered name before fetching a payload, even with a valid manifest digest.</summary>
+   [Theory]
+   [InlineData(false)]
+   [InlineData(true)]
+   public async Task RejectsMutatedReleaseNames(bool checksum)
    {
       var generator = new Random(22);
+      using var reference = new TestRelease();
       string[] insertions = ["../", "\\", "/", "\n", "%2F", " ", "\0", ":", ".", "é"];
-      for(int i = 0; i < 90; ++i)
+      foreach(string insertion in insertions)
       {
-         using var server = new TestRelease();
-         JsonNode asset = server.Assets[i % 9]!;
-         string name = asset["name"]!.GetValue<string>();
-         asset["name"] = name.Insert(generator.Next(name.Length + 1), insertions[i / 9]);
-         using var feed = new UpdateFeed(server);
-         await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
-         Assert.Equal(1, server.Requests);
+         for(int index = 0; index < reference.Assets.Count; ++index)
+         {
+            string name = reference.Assets[index]!["name"]!.GetValue<string>();
+            string changed = name.Insert(generator.Next(name.Length + 1), insertion);
+            using var server = new TestRelease();
+            if(checksum)
+            {
+               // The manifest never lists its own hash. Recompute its length and digest after mutation.
+               if(name is "SHA256SUMS")
+               {
+                  continue;
+               }
+               server.Seal(rewrite: lines => lines.Replace($"  {name}\n", $"  {changed}\n", StringComparison.Ordinal));
+            }
+            else
+            {
+               server.Assets[index]!["name"] = changed;
+            }
+            using var feed = new UpdateFeed(server);
+            await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
+            Assert.Equal(checksum ? 2 : 1, server.Requests);
+         }
       }
    }
 

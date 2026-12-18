@@ -71,7 +71,7 @@ Check the returned revision and workflow run IDs. Gitea must verify the commit s
 | checks.yaml | gates, docs, lint, dco, assurance, binaries, conventional-commits |
 | security.yaml | security, workflows, malware, secrets, sca |
 
-The publisher requires these twelve checks and verifies any additional required status. For each job in the table, it parses the local run and job IDs from the status, reads the current workflow attempt from the fixed Gitea origin and matches its event, ref, job name, result and commit. A missing context, incomplete list, duplicate result, stale attempt or changed job stops publication. Review the mapping after workflow or server changes.
+The publisher requires these twelve checks and verifies any additional required status. For each job in the table, it parses the local run and job IDs from the status, reads the current workflow attempt from the fixed Gitea origin and matches its event, ref, job name, result and commit. It also requires the [parser tests](security/fuzzing.md) to pass in the same `checks.yaml` attempt as `gates`. A missing context, incomplete list, duplicate result, stale attempt or changed job stops publication. Review the mapping after workflow or server changes.
 
 Enable a dedicated tag workflow only once signing and the release review are ready. Verify the following contract on the target server before enabling writes.
 

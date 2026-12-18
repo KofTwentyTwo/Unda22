@@ -95,17 +95,18 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
-   public void Seal(string extra = "", int skip = 0)
+   public void Seal(string extra = "", int skip = 0, Func<string, string>? rewrite = null)
    {
       const string Manifest = "SHA256SUMS";
       string lines = string.Concat(Assets.Select(asset => asset!["name"]!.GetValue<string>())
          .Where(name => !string.Equals(name, Manifest, StringComparison.Ordinal))
          .Skip(skip)
          .Select(name => $"{Digest(_files[Id(name)])}  {name}\n"));
-      byte[] bytes = Encoding.UTF8.GetBytes(lines + extra);
+      string content = (rewrite?.Invoke(lines) ?? lines) + extra;
+      byte[] bytes = Encoding.UTF8.GetBytes(content);
       if(Assets.Any(asset => string.Equals(asset!["name"]!.GetValue<string>(), Manifest, StringComparison.Ordinal)))
       {
-         Replace(Manifest, lines + extra);
+         Replace(Manifest, content);
          Assets.Last()!["size"] = bytes.Length;
       }
       else
