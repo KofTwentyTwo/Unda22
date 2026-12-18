@@ -143,6 +143,105 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>A failed automatic launch stays visible in Errors only, even when the next Quit succeeds.</summary>
+   [Fact]
+   public async Task AutomaticLaunchFailureCanBeRetriedOnNextQuit()
+   {
+      UpdatePreferences access = StartupChecks();
+      Task<bool> Quit(string _) => Task.FromResult(true);
+      await access.CheckAtStartupAsync(Open(), _feed, _log, default, Quit, _ => throw new IOException("private-path"));
+      Assert.EndsWith("[ERROR] Updates · Updater could not start on Quit. Check again to retry.",
+         Assert.Single(LogTail.ErrorsOnly(Activity)), StringComparison.Ordinal);
+
+      await access.CheckAtStartupAsync(Open(), _feed, _log, default, Quit, _launches.Add);
+      Assert.Equal("1.1.0", Assert.Single(_launches).Version.ToFullString());
+      Assert.Single(LogTail.ErrorsOnly(Activity));
+      Assert.DoesNotContain(Activity, entry => entry.Contains("private-path", StringComparison.Ordinal));
+      Assert.Empty(_root.EnumerateFiles("*.part"));
+   }
+
+
+
+   /// <summary>Recheck after a long session. Neither a withdrawn build nor a different updater may install.</summary>
+   [Theory]
+   [InlineData(true)]
+   [InlineData(false)]
+   public async Task RejectedAutomaticUpdateIsReportedAndDiscardedOnQuit(bool withdrawn)
+   {
+      var app = InstalledUpdates.Open(_local, (file, offline) =>
+         !offline && !withdrawn && string.Equals(file.Name, _local.Helper, StringComparison.Ordinal) ? "unexpected-publisher" : "publisher");
+      Assert.NotNull(app);
+      Task<bool> Quit(string _)
+      {
+         if(withdrawn)
+         {
+            _server.Release["draft"] = true;
+         }
+         return Task.FromResult(true);
+      }
+
+      Assert.Null(await StartupChecks().CheckAtStartupAsync(app, _feed, _log, default, Quit, _launches.Add));
+      Assert.EndsWith("[ERROR] Updates · Could not verify or prepare the automatic update. The installed version is unchanged.",
+         Assert.Single(LogTail.ErrorsOnly(Activity)), StringComparison.Ordinal);
+      Unchanged();
+   }
+
+
+
+   /// <summary>Opting out releases a verified download even when the listener never chooses Quit.</summary>
+   [Fact]
+   public async Task OptOutDiscardsWaitingPackageWithoutAnError()
+   {
+      using var cancel = new CancellationTokenSource();
+      var settings = new PlayerSettings();
+      string path = Path.Combine(_root.FullName, "settings.json");
+      var store = new KofTwentyTwo.AppKit.Settings.SettingsStore<PlayerSettings>(path, PlayerJsonContext.Default.PlayerSettings);
+      var access = new UpdatePreferences(settings, () => store.Save(settings));
+      var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      var exit = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+      Task<bool> WaitForQuit(string _)
+      {
+         ready.SetResult();
+         return exit.Task;
+      }
+
+      Task<string?> pending = access.CheckAtStartupAsync(Open(), _feed, _log, cancel.Token, WaitForQuit, _launches.Add);
+      await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+      Assert.Single(_root.EnumerateFiles("*.part"));
+      cancel.Cancel();
+      Assert.True(access.SetEnabled(false));
+      Assert.Null(await pending.WaitAsync(TimeSpan.FromSeconds(5)));
+      Assert.EndsWith("Updates · Automatic installation canceled.", Activity[^1], StringComparison.Ordinal);
+      Assert.Empty(LogTail.ErrorsOnly(Activity));
+      Unchanged();
+
+      int requests = _server.Requests;
+      var next = new UpdatePreferences(store.Load(), () => true);
+      Assert.Null(await next.CheckAtStartupAsync(Open(), _feed, _log, default, WaitForQuit, _launches.Add));
+      Assert.Equal(requests, _server.Requests);
+   }
+
+
+
+   /// <summary>A network outage at Quit is recoverable and must not be mistaken for a rejected signature.</summary>
+   [Fact]
+   public async Task OfflineAtQuitDiscardsDownloadAndWarns()
+   {
+      Task<bool> Quit(string _)
+      {
+         _server.Status = System.Net.HttpStatusCode.ServiceUnavailable;
+         return Task.FromResult(true);
+      }
+
+      Assert.Null(await StartupChecks().CheckAtStartupAsync(Open(), _feed, _log, default, Quit, _launches.Add));
+      Assert.EndsWith("[WARN] Updates · Could not reach the release service. The installed version is unchanged.",
+         Activity[^1], StringComparison.Ordinal);
+      Assert.Empty(LogTail.ErrorsOnly(Activity));
+      Unchanged();
+   }
+
+
+
    [Fact]
    public async Task AdvisoryChecksRespectOptOutAndNeverDownload()
    {

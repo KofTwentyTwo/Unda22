@@ -15,32 +15,39 @@ Keep one copy per candidate on [the release issue](https://git.kof22.com/KofTwen
 | Hot-unplug, USB and Bluetooth, sleep, default device change, deliberate resume | Pending | Pending |
 | Chosen display, Escape, rate, occlusion, removal, unavailable graphics and restart | Pending | Pending |
 | Eight-hour session under load, 24-hour resources, defects and retests | Pending | Pending |
-| Signed earlier build to candidate, interrupted update, downgrade rejection, saved volume and placement | Pending | Pending |
+| MSI and Setup separately, automatic check, close to tray, install on Quit without relaunch | Pending | Pending |
+| Persisted opt-out, manual download, Later, approved restart and channel isolation | Pending | Pending |
+| Interrupted update, retry, downgrade rejection, saved volume and placement | Pending | Pending |
 | Uninstall, verify settings retention, reinstall and offline restart | Pending | Pending |
 
 Use [the host-specific procedures](Windows-verification.md) for the automated portion. Record human listening outcomes separately. Keep the device log free of account names, device IDs, secrets and unrelated window content.
 
-## Private promotion and recovery
+## Promotion and recovery
 
 1. Confirm the release job can validate its issuer and trust scope. Check tag protection, resolved commit, main revision and results on that exact revision. Do not send an untrusted job any signing or publishing credentials.
 2. Validate the owned binary catalog, dependency hashes, certificate chain, SHA-256 timestamps, packaged launchers, MSI and Setup payload using the pinned standards helper. Recompute the inventory and sums after all signing has finished. Verify from a fresh folder against a separately trusted checksum file.
 3. Keep the release in draft until every downloaded asset matches. The local reconciliation tests cover missing, extra, changed, interrupted and already-published inventories. A retry may fill missing names in an identical draft. A published mismatch stops promotion. Preserve it for investigation.
-4. Restrict a development update to the development identity. Keep portable upgrades manual. The installed player must continue offline if the feed is unavailable. Never distribute a maintainer credential. Require listener consent to restart after checking the downloaded bytes and expected publisher.
+4. Keep Dev, Nightly and stable releases on their own feeds. Keep portable upgrades manual. The installed player must continue offline if the feed is unavailable. Never distribute a maintainer credential.
 5. On a bad update, halt new promotion, retain the incident hashes and identify the last verified compatible release. Close the player and back up that channel's settings before any reinstall. Use the verified offline installer in an isolated account or issue a higher fixed version through the same checks. Keep production data intact. Recheck offline playback and settings before resuming promotion.
 
-The current development package is an unsigned rehearsal. The [publisher](../tools/GiteaRelease.psm1) has been exercised against an in-memory Gitea transport. The repository has branch and tag protections. The publisher has only read production data. Production trust, signing, public update discovery from a signed installation, real draft publication and signed device rehearsals remain outstanding.
+[Alpha 6](https://git.kof22.com/KofTwentyTwo/Unda22/actions/runs/9537) and [Nightly 20261218](https://git.kof22.com/KofTwentyTwo/Unda22/actions/runs/9545) exercised production signing and publication. The signed installation and upgrade matrix above still needs evidence for each candidate.
 
 ## Public update verification
 
-The [client](../src/Unda22.Core/UpdateFeed.cs) checks on request and optionally once at startup. [Discovery](../src/Unda22.Core/InstalledUpdates.cs) compares the running version with the installation, checks the channel and uses cache-only Windows trust on the player and its updater. Portable, unsigned and loose builds have no update action. [Automatic checks](../src/Unda22.Core/UpdatePreferences.cs) default to off. Exercise both choices in Settings and verify that only an explicit opt-in enables network access during startup. A quiet [AppKit session](../src/Unda22.Core/UpdateSession.cs) can only report a version in Settings. Test cancellation on quit, failed preference writes and offline startup from both MSI and Setup. Confirm that the other channel remains unaffected.
+Start with an earlier signed build that supports the current update format on the same channel. Alpha 4 requires a manual upgrade. Use separate clean profiles for MSI and Setup on each machine. Record both release IDs, hashes, channel, publisher, installed version, volume and window bounds. Confirm offline playback before and after each test.
 
-The client reads the public Gitea release listing anonymously on the fixed origin, with cookies and redirects disabled. It checks pagination, publication and the installed channel. It selects the highest eligible semantic version, requires the exact asset names and unique attachment IDs, and verifies the manifest hash in the release footer. Before staging Setup it reads the listing and manifest again. A new offer, withdrawn release, changed record, cancellation, size mismatch or checksum failure prevents staging. The temporary file is outside the Velopack package directory. Automatic application on startup is disabled.
+| Exercise | Expected result |
+| --- | --- |
+| Launch an eligible signed installation with fresh settings | The player checks its own channel once, anonymously. A newer package downloads and verifies in the background. Playback and the installed version stay unchanged. |
+| Close to the tray once the update is ready | Music keeps playing. The helper stays idle. Choose **Quit** and confirm one installation with no relaunch. Open the app yourself and verify version, signature, volume and bounds. |
+| Turn automatic checks off while an update is ready | The pending download is discarded. Quit and reopen. Confirm the original version and no automatic feed request. Enable checks again and verify the preference on the next launch. |
+| Check manually while automatic checks are off | Download requires approval. **Later** drops the temporary package. Check again, approve download and choose **Restart and install**. Confirm one restart with settings preserved and automatic checks still off. |
+| Cancel a transfer or go offline before Quit | The player leaves no partial download, applies nothing and remains usable offline. Retry online and verify the installed version after the next handoff. |
+| Try a different channel, portable copy or unsigned build | Other channels keep their own versions and settings. Portable and unsigned builds perform no installed update checks. |
 
-An explicit request checks the installed player again with online Windows trust. After download consent, verify the staged installer on its open handle. Match the primary verified signer's encoded subject to the installed publisher, independent of certificate serial number. Extract only the embedded full package and check its size, digest and both metadata copies. The installer is never executed. Declining restart discards the temporary package.
+Inspect **Activity log** and **Errors only**. A network outage produces a warning. User cancellation and deferral are informational. A rejected package, changed publisher or failed updater launch produces an error with no paths, exception text or credentials. The [installed update tests](../tests/Unda22.Core.Tests/InstalledUpdatesTests.cs) rehearse withdrawal, corruption and failed launches against an isolated feed. Leave published releases intact.
 
-After restart consent the player fetches the offer again, verifies the local updater and hands Velopack the exact full package under its expected name. A conflicting existing file stops the operation. A verified existing file can be reused after a failed handoff. The helper waits for a normal exit, including settings save. These checks assume a trusted per-user installation and Windows trust store.
-
-For a signed rehearsal, retain the two release IDs and digests, installed build versions, channel and publisher identity. Verify access without an account and confirm that the player sends no cookies or authorization headers. Interrupt a download, retry, withdraw the release at the restart prompt and check for cleanup. Republish a valid higher build, consent and verify one quiet restart with unchanged volume and bounds. Test offline playback before and after recovery in an isolated profile. The [package rehearsal](Windows-verification.md#portable-rehearsal) covers the unsigned path. The signed rehearsal is still required.
+[Discovery](../src/Unda22.Core/InstalledUpdates.cs) checks local identity and cached Windows trust. The [client](../src/Unda22.Core/UpdateFeed.cs) sends no credentials or cookies and follows no redirects. Verify that it selects the highest eligible version and rechecks the offer before downloading and before installation. Check the manifest digest, Setup publisher, embedded package and local helper. A changed offer or conflicting local package stops the update. An existing verified package may be reused after a failed handoff. A successful handoff alone cannot establish that the installed version changed.
 
 ## Gitea publisher contract
 
