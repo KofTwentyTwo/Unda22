@@ -282,7 +282,7 @@ function Get-UndaDesktopFilter
    {
       'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published'
    }
-   if(!$Hardware) { $filter += '&Category!=Composition&Category!=TrayPlayback' }
+   if(!$Hardware) { $filter += '&Category!=Composition&Category!=TrayPlayback&Category!=FullScreen' }
    return $filter
 }
 
@@ -304,9 +304,9 @@ function Get-UndaSuiteMinimum
       Hardware         = 13
       Offscreen        = 36
       Desktop          = 42
-      DesktopHardware  = 45
+      DesktopHardware  = 46
       Portable         = 12
-      PortableHardware = 13
+      PortableHardware = 14
    }
 }
 
@@ -576,6 +576,7 @@ function Assert-UndaTestRun
          if($Live)
          {
             Assert-UndaLaunchResult -Report $report -Path $Path -Name KeepsListeningTimeThroughTrayPlayback -Description 'tray clock binaries' -Expected ($expected + $expected)
+            Assert-UndaLaunchResult -Report $report -Path $Path -Name ReleasesFullScreenWindowAfterExit -Description 'full-screen exit binaries' -Expected $expected
          }
          Assert-UndaLaunchResult -Report $report -Path $Path -Name RestoresOneQuietPlayerFromTray -Description 'tray dismissal' -Expected @(
             'Tray callback - single opens mini, double restores original window, one transport'
@@ -597,6 +598,9 @@ function Assert-UndaTestRun
    }
    if($Live)
    {
+      Assert-UndaLaunchResult -Report $report -Path $Path -Name ReleasesFullScreenWindowAfterExit -Description 'full-screen exit' -Expected @(
+         'Full screen - Blue Hour frame, original window, quiet exit'
+      )
       Assert-UndaLaunchResult -Report $report -Path $Path -Name KeepsListeningTimeThroughTrayPlayback -Description 'tray clock' -Expected @(
          'Clock 48000 Hz - held, paused, interrupted, restored, resumed, no clock announcements'
          'Clock 96000 Hz - held, paused, interrupted, restored, resumed, no clock announcements'

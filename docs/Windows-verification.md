@@ -120,6 +120,12 @@ The desktop and portable runs resize the real player below its minimum, change t
 
 The desktop and portable tests omit one assembly at a time from isolated player copies. One case omits `Unda22.Graphics.dll` and another omits `Vortice.Direct3D11.dll`. Selecting a display must leave the player usable with a visible explanation and no full-screen window. With hardware enabled, each case starts at zero gain and checks the audio clock before, across and after the failed request. Require zero presents, zero underruns, zero late renders, a working Pause button and a normal exit. This does not simulate a driver reset or physical unplug.
 
+Check the native window count before requesting full screen and again after the error. A failed WinUI constructor can leave an invisible, untitled window that UI Automation cannot find. The player must own only its original WinUI window and exit normally within eight seconds of Quit.
+
+Run `Test-Desktop.ps1 -Desktop -Hardware` on an interactive desktop to include `ReleasesFullScreenWindowAfterExit`. It waits for a rendered Blue Hour frame, invokes **Exit full screen** and checks the same window count without starting playback. The report identifies the tested player binaries. Offscreen fixtures never open a full-screen player.
+
+The missing-library checks require the target release channel to be idle. They use temporary profiles, disable startup update checks and attach to the newly launched process by ID. The full media-key and lifecycle test still requires all Unda22 players to be closed.
+
 The [live region probe](../tests/Unda22.UiTests/LiveRegionProbe.cs) listens for Windows UI Automation events only within the test window. For each missing renderer, require an event from the polite visual notice with the complete visible message. Check that the Visuals tooltip and accessible help match the notice. Choose **Off** and verify that the warning disappears and both forms of help describe the available scenes again. The private chooser test checks the same controls with a simulated display failure.
 
 In the live playback tests, require the output warning and Playing events in order for each recovery, then Paused and the warning on wake from pause. Keep the [screen reader check](https://learn.microsoft.com/en-us/accessibility-tools-docs/items/uwpxaml/text_livesetting) separate. With Narrator, confirm that the message is understandable, the keyboard focus stays on the current control and a single action produces no repeated speech.

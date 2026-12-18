@@ -295,6 +295,19 @@ internal sealed partial class WindowsLifecycle
 
 
 
+   /// <summary>Include hidden WinUI windows that failed before receiving a title or an automation peer.</summary>
+   internal unsafe void RequireOnlyPlayerWindow(nint player)
+   {
+      Assert.NotEqual(0u, GetWindowThreadProcessId(player, out uint owner));
+      Assert.Equal((uint)_player.Id, owner);
+      char* name = stackalloc char[256];
+      int length = GetClassNameW(player, name, 256);
+      Assert.True(length > 0);
+      Assert.Equal(player, FindWindow(new string(name, 0, length)));
+   }
+
+
+
    /// <summary>Enumerate only top-level windows, reading class names after verifying the owner.</summary>
    private unsafe nint FindWindow(string prefix)
    {
@@ -312,7 +325,7 @@ internal sealed partial class WindowsLifecycle
          int length = GetClassNameW(current, name, 256);
          if(length > 0 && new ReadOnlySpan<char>(name, length).StartsWith(prefix, StringComparison.Ordinal))
          {
-            Assert.Equal(0, found);
+            Assert.True(found == 0, $"More than one {prefix} window belongs to the test player.");
             found = current;
          }
       }

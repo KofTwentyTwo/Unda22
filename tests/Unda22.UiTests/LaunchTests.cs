@@ -795,6 +795,10 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
          Button play = Find(window, "Transport").AsButton();
          using var automation = new UIA3Automation();
          using var process = Application.Attach(window.Properties.ProcessId.Value);
+         using var player = Process.GetProcessById(window.Properties.ProcessId.Value);
+         var windows = new WindowsLifecycle(player);
+         nint handle = window.Properties.NativeWindowHandle.Value;
+         windows.RequireOnlyPlayerWindow(handle);
          void TryVisuals()
          {
             using var announcements = new LiveRegionProbe(window);
@@ -808,6 +812,7 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
             Assert.Equal("Visuals", visuals.Name);
             Assert.Equal(notice.Name, visuals.Properties.HelpText.ValueOrDefault);
             Assert.DoesNotContain(process.GetAllTopLevelWindows(automation), candidate => candidate.Title is "Blue Hour · Unda22");
+            windows.RequireOnlyPlayerWindow(handle);
             Choose(process, automation, visuals, "Off");
             ExpectVisual(visuals, null);
             Assert.True(Retry.WhileFalse(() => visuals.Properties.HelpText.ValueOrDefault?.Contains("Stereo VU", StringComparison.Ordinal) == true &&
@@ -848,50 +853,14 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
    private async Task RunPlayer(string? missing, Func<ProcessStartInfo, Window, Task> verify)
    {
       string exe = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Set K22_UITEST_EXE to the Release player.");
-      Assert.Empty(Process.GetProcessesByName("Unda22"));
       DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-ui-");
       try
       {
          exe = missing is null ? exe : IncompleteCopy(exe, profile, missing);
          string file = Path.Combine(profile.FullName, "settings.json");
-         File.WriteAllText(file, """{"Volume":0}""");
+         File.WriteAllText(file, missing is null ? """{"Volume":0}""" : """{"Volume":0,"CheckForUpdatesOnStartup":false}""");
          ProcessStartInfo start = IsolatedLaunch(exe, profile);
-         using var automation = new UIA3Automation();
-         using Process process = Process.Start(start) ?? throw new InvalidOperationException("The player failed to start.");
-         using var app = Application.Attach(process.Id);
-         try
-         {
-            Window window = app.GetMainWindow(automation, TimeSpan.FromSeconds(20)) ?? throw new InvalidOperationException("Player did not open.");
-            WindowsLifecycle? lifecycle = missing is not null ? null : ObservePlayer(process, exe);
-            lifecycle?.WaitForIcon(present: true);
-            await verify(start, window);
-            System.Drawing.Rectangle expected = window.BoundingRectangle;
-            if(lifecycle is not null)
-            {
-               await CheckLockedSaveAsync(file, () => Reopen(process, start, window, null));
-               CheckTrayActivation(process, window, lifecycle, file, "Move queued", requireForeground: true);
-               Assert.Equal("Move queued", Find(window, "Move").Name);
-            }
-            if(missing is "unda22_player.dll")
-            {
-               window.Close();
-            }
-            else
-            {
-               Find(window, "Quit").AsButton().Invoke();
-            }
-            Assert.True(process.WaitForExit(8000));
-            Assert.Equal(0, process.ExitCode);
-            await CheckExitAsync(lifecycle, file, start, expected);
-         }
-         finally
-         {
-            if(!process.HasExited)
-            {
-               process.Kill();
-               process.WaitForExit(5000);
-            }
-         }
+         await VerifyPlayerAsync(start, file, missing, verify);
       }
       catch
       {
@@ -905,6 +874,60 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
       finally
       {
          Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
+      }
+   }
+
+
+
+   /// <summary>Guard the target channel before launch and attach only to the new process.</summary>
+   private async Task VerifyPlayerAsync(ProcessStartInfo start, string file, string? missing, Func<ProcessStartInfo, Window, Task> verify)
+   {
+      using var automation = new UIA3Automation();
+      string version = FileVersionInfo.GetVersionInfo(start.FileName).ProductVersion ?? throw new InvalidOperationException("Missing player version.");
+      // Recovery tests target one window. The full lifecycle test drives system media keys.
+      if(missing is null)
+      {
+         Assert.Empty(Process.GetProcessesByName("Unda22"));
+      }
+      else
+      {
+         RequireIdleChannel(version);
+      }
+      using Process process = Process.Start(start) ?? throw new InvalidOperationException("The player failed to start.");
+      using var app = Application.Attach(process.Id);
+      try
+      {
+         Window window = app.GetMainWindow(automation, TimeSpan.FromSeconds(20)) ?? throw new InvalidOperationException("Player did not open.");
+         Assert.Equal(Distribution.Identity(version).DisplayName, window.Title);
+         WindowsLifecycle? lifecycle = missing is not null ? null : ObservePlayer(process, start.FileName);
+         lifecycle?.WaitForIcon(present: true);
+         await verify(start, window);
+         System.Drawing.Rectangle expected = window.BoundingRectangle;
+         if(lifecycle is not null)
+         {
+            await CheckLockedSaveAsync(file, () => Reopen(process, start, window, null));
+            CheckTrayActivation(process, window, lifecycle, file, "Move queued", requireForeground: true);
+            Assert.Equal("Move queued", Find(window, "Move").Name);
+         }
+         if(missing is "unda22_player.dll")
+         {
+            window.Close();
+         }
+         else
+         {
+            Find(window, "Quit").AsButton().Invoke();
+         }
+         Assert.True(process.WaitForExit(8000));
+         Assert.Equal(0, process.ExitCode);
+         await CheckExitAsync(lifecycle, file, start, expected);
+      }
+      finally
+      {
+         if(!process.HasExited)
+         {
+            process.Kill();
+            process.WaitForExit(5000);
+         }
       }
    }
 

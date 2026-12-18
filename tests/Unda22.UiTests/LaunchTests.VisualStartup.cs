@@ -14,6 +14,45 @@ namespace Unda22.UiTests;
 
 public sealed partial class LaunchTests
 {
+   /// <summary>Confirm that a healthy full-screen scene releases its native window before quitting the player.</summary>
+   [Fact]
+   [Trait("Category", "FullScreen")]
+   public void ReleasesFullScreenWindowAfterExit()
+   {
+      string exe = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Missing player.");
+      string version = FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? throw new InvalidOperationException("Missing version.");
+      DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-scene-");
+      try
+      {
+         string file = Path.Combine(profile.FullName, "settings.json");
+         File.WriteAllText(file, """{"Volume":0,"ShowSplashScreen":false,"CheckForUpdatesOnStartup":false,"Visual":null}""");
+         RunQuietPlayer(IsolatedLaunch(exe, profile), version, Distribution.Identity(version).DisplayName, window =>
+         {
+            using var automation = new UIA3Automation();
+            using var process = Application.Attach(window.Properties.ProcessId.Value);
+            using var player = Process.GetProcessById(window.Properties.ProcessId.Value);
+            WindowsLifecycle windows = ObservePlayer(player, exe);
+            nint handle = window.Properties.NativeWindowHandle.Value;
+            Button visuals = Find(window, "Visuals").AsButton();
+            windows.RequireOnlyPlayerWindow(handle);
+            Window display = OpenDisplay(process, automation, visuals);
+            Assert.NotEqual(handle, display.Properties.NativeWindowHandle.Value);
+            Find(display, "ExitVisuals").AsButton().Invoke();
+            ExpectVisual(visuals, null);
+            windows.RequireOnlyPlayerWindow(handle);
+         });
+         Assert.Equal(1, CountEvents(file, "The first Blue Hour frame was presented."));
+         Assert.Equal(0, CountEvents(file, "Transport · Starting"));
+         output.WriteLine("Full screen - Blue Hour frame, original window, quiet exit");
+      }
+      finally
+      {
+         Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
+      }
+   }
+
+
+
    /// <summary>Never seed a visual preference. Let the real picker and Quit determine each restart.</summary>
    [Fact]
    public void RestoresVisualsInPlayerOnStartup()

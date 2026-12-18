@@ -17,8 +17,6 @@ namespace Unda22;
 /// <summary>One independently disposable, full-screen presentation surface on the selected output.</summary>
 internal sealed class EclipseWindow : Window, IDisposable
 {
-   private readonly Microsoft.UI.Dispatching.DispatcherQueue _queue;
-   private readonly SwapChainPanel _panel = new();
    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _idle;
    private readonly FullScreenControls _overlay;
    private readonly Flyout _picker;
@@ -32,39 +30,57 @@ internal sealed class EclipseWindow : Window, IDisposable
    /// <summary>Position before entering full screen. Only the control overlay uses XAML.</summary>
    internal EclipseWindow(DisplayArea area, PlayerViewModel player, PlayerScene choice, Flyout picker)
    {
-      _picker = picker;
-      _surface = new PresentationSurface(this, _panel, () =>
+      try
       {
-         Failed = true;
+         _picker = picker;
+         var panel = new SwapChainPanel();
+         _surface = new PresentationSurface(this, panel, () =>
+         {
+            Failed = true;
+            Close();
+         }, player, choice);
+         _name = choice.Label();
+         Title = _name + " · Unda22";
+         var root = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Black), IsTabStop = true, UseSystemFocusVisuals = false };
+         // Do not show the automatic Esc tooltip over the scene when the pointer comes to rest.
+         root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+         AutomationProperties.SetName(root, _name + ". Press Escape to exit full screen.");
+         root.Children.Add(panel);
+         _overlay = new FullScreenControls(picker);
+         root.Children.Add(_overlay);
+         Content = root;
+         _idle = DispatcherQueue.CreateTimer();
+         _idle.Interval = TimeSpan.FromSeconds(3);
+         _idle.IsRepeating = false;
+         AppWindow.MoveAndResize(area.WorkArea);
+         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+         ConnectControls(root);
+         VisibilityChanged += OnVisibility;
+         Closed += OnClosed;
+      }
+      catch
+      {
+         // WinUI already owns a native window, even though the caller never received it.
+         _surface?.Dispose();
          Close();
-      }, player, choice);
-      _queue = DispatcherQueue;
-      _name = choice.Label();
-      Title = _name + " · Unda22";
-      var root = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Black), IsTabStop = true, UseSystemFocusVisuals = false };
-      // Do not show the automatic Esc tooltip over the scene when the pointer comes to rest.
-      root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
-      AutomationProperties.SetName(root, _name + ". Press Escape to exit full screen.");
-      root.Children.Add(_panel);
-      _overlay = new FullScreenControls(picker);
-      root.Children.Add(_overlay);
-      Content = root;
-      _idle = _queue.CreateTimer();
-      _idle.Interval = TimeSpan.FromSeconds(3);
-      _idle.IsRepeating = false;
+         throw;
+      }
+   }
+
+
+
+   /// <summary>Wire the picker and input handlers after the window has a working presentation surface.</summary>
+   private void ConnectControls(Grid root)
+   {
       _idle.Tick += HideControls;
-      picker.Opened += (_, _) => _idle.Stop();
-      picker.Closed += (_, _) => Reveal();
+      _picker.Opened += (_, _) => _idle.Stop();
+      _picker.Closed += (_, _) => Reveal();
       root.PointerMoved += RevealOnMotion;
       root.KeyDown += OnKey;
       _overlay.Exit.Click += OnExit;
       var escape = new KeyboardAccelerator { Key = VirtualKey.Escape };
       escape.Invoked += OnEscape;
       root.KeyboardAccelerators.Add(escape);
-      AppWindow.MoveAndResize(area.WorkArea);
-      AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
-      VisibilityChanged += OnVisibility;
-      Closed += OnClosed;
    }
 
 

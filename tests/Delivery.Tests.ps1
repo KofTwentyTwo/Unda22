@@ -462,8 +462,8 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
 
    It 'keeps public updates and dedicated package tests out of desktop and coverage runs' {
       Get-UndaDesktopFilter -Hardware | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published'
-      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published&Category!=Composition&Category!=TrayPlayback'
-      Get-UndaDesktopFilter -Portable | Should -BeExactly 'FullyQualifiedName~Unda22.UiTests.LaunchTests&Category!=Composition&Category!=TrayPlayback'
+      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published&Category!=Composition&Category!=TrayPlayback&Category!=FullScreen'
+      Get-UndaDesktopFilter -Portable | Should -BeExactly 'FullyQualifiedName~Unda22.UiTests.LaunchTests&Category!=Composition&Category!=TrayPlayback&Category!=FullScreen'
       Get-UndaDesktopFilter -Portable -Hardware | Should -BeExactly 'FullyQualifiedName~Unda22.UiTests.LaunchTests'
    }
 
@@ -644,7 +644,8 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       $firstClock = 'Clock 48000 Hz - held, paused, interrupted, restored, resumed, no clock announcements'
       $secondClock = $firstClock.Replace('48000', '96000')
       $clock = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.KeepsListeningTimeThroughTrayPlayback' outcome='Passed'><Output><StdOut>$firstClock`n$secondClock</StdOut></Output></UnitTestResult>"
-      $foot = "</StdOut></Output></UnitTestResult>$(Get-GraphicsFixture -Live)$clock</Results></TestRun>"
+      $scene = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.ReleasesFullScreenWindowAfterExit' outcome='Passed'><Output><StdOut>Full screen - Blue Hour frame, original window, quiet exit</StdOut></Output></UnitTestResult>"
+      $foot = "</StdOut></Output></UnitTestResult>$(Get-GraphicsFixture -Live)$clock$scene</Results></TestRun>"
       $phases = 'visible', 'hidden', 'visible', 'covered', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'tray', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'paused', 'off', 'visible', 'paused', 'off'
       $rows = foreach($phase in $phases)
       {
@@ -671,6 +672,11 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*phase*'
       Set-Content -LiteralPath $report -Value "$head$lines$foot"
       { Assert-UndaTestRun $report 2 -Live } | Should -Not -Throw
+      foreach($invalidScene in '', $scene.Replace('quiet exit', 'missing'), $scene.Replace('Passed', 'Failed'), ($scene + $scene))
+      {
+         Set-Content -LiteralPath $report -Value "$head$lines$($foot.Replace($scene, $invalidScene))"
+         { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*full-screen exit*'
+      }
       foreach($invalidClock in '', $clock.Replace($secondClock, $firstClock), $clock.Replace($firstClock, ''), ($clock + $clock))
       {
          Set-Content -LiteralPath $report -Value "$head$lines$($foot.Replace($clock, $invalidClock))"
