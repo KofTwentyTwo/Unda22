@@ -20,7 +20,7 @@ Keep one copy per candidate on [the release issue](https://git.kof22.com/KofTwen
 | Interrupted update, retry, downgrade rejection, saved volume and placement | Pending | Pending |
 | Uninstall, verify settings retention, reinstall and offline restart | Pending | Pending |
 
-Use [the host-specific procedures](Windows-verification.md) for the automated portion. Record human listening outcomes separately. Keep the device log free of account names, device IDs, secrets and unrelated window content.
+Use [the host-specific procedures](Windows-verification.md) for the automated portion. Run the [installed player test](Windows-verification.md#signed-installation) separately for MSI and Setup. Repeat it with the new build record after an upgrade. Record human listening outcomes separately. Keep the device log free of account names, device IDs, secrets and unrelated window content.
 
 ## Promotion and recovery
 

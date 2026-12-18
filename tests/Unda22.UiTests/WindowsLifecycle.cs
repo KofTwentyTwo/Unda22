@@ -100,6 +100,26 @@ internal sealed partial class WindowsLifecycle
 
 
 
+   /// <summary>Expose only the test window for frame verification without redirecting keyboard input.</summary>
+   internal static void ShowForInspection(Process player, nint handle)
+   {
+      const uint KeepSizePositionAndActivation = 0x0001 | 0x0002 | 0x0010;
+      const uint ShowWindow = 0x0040;
+      player.Refresh();
+      Assert.NotEqual(0, handle);
+      Assert.Equal(player.MainWindowHandle, handle);
+      Assert.NotEqual(0, SetWindowPos(handle, -1, 0, 0, 0, 0, KeepSizePositionAndActivation | ShowWindow));
+   }
+
+
+
+   /// <summary>The topmost flag belongs to the test process and ends when the test closes it.</summary>
+   [LibraryImport("user32.dll")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+   private static partial int SetWindowPos(nint handle, nint after, int x, int y, int width, int height, uint flags);
+
+
+
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial nint WindowFromPoint(PointerPoint point);

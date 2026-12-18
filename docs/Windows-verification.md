@@ -13,7 +13,7 @@ Keep the fast edit cycle in [the build guide](../BUILDING.md#build-from-source).
 
 The [manual alpha workflow](../.gitea/workflows/build.yaml) uses the [alpha launcher](../tools/Invoke-Alpha.ps1) on main only. To rehearse that job locally with the host toolchain and an empty build directory, use `pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Alpha.ps1`. The Windows host supplies Git, PowerShell 7.4 or later, Visual Studio with the Windows SDK and coverage tools, and .NET SDK 10.0.403. This command fetches [CMake 4.2.3](https://github.com/Kitware/CMake/releases/tag/v4.2.3), [FFmpeg and FFprobe 9.1](https://github.com/GyanD/codexffmpeg/releases/tag/9.1), [Pester 5.7.1](https://www.powershellgallery.com/packages/Pester/5.7.1) and [PSScriptAnalyzer 1.25.0](https://www.powershellgallery.com/packages/PSScriptAnalyzer/1.25.0). It checks each archive against a pinned SHA-256 before extraction, runs the headless suite in CI mode, then restores the environment and removes the temporary tools. Use `Test-Windows.ps1` with installed tools for ordinary development.
 
-The alpha job requires manual dispatch. No push, tag or pull request starts the Windows build. It has no signing or publication step. Gitea already requires the [repository and security checks](Windows-release-review.md#gitea-publisher-contract) on the branch. Verify the Windows host and actual results before making Windows checks mandatory. Run the other profiles explicitly on the indicated machines.
+The manual alpha job has no signing or publication step. Ordinary branch pushes and pull requests run the [repository and security checks](Windows-release-review.md#gitea-publisher-contract). A protected version tag starts the separate [Windows release workflow](../.gitea/workflows/release.yaml). Run the other profiles explicitly on the indicated machines.
 
 For a targeted run use `./tools/Test-Desktop.ps1 -Desktop -Hardware -Format` or `./tools/Test-Package.ps1 -Desktop -Hardware` after the native Release build. Desktop profiles are temporary and separate from user settings. Hardware coverage uses digital silence, with no change to the system volume or selected endpoint. Inspect fresh TRX and Cobertura reports under `out/desktop-tests`. The gate rejects missing reports, skipped cases, test counts below the suite minimum and conflicting coverage attachments.
 
@@ -159,6 +159,24 @@ $verifiedDigest = Test-UndaTransfer -Archive $appZip -Digest $buildDigest -Tag $
 
 The source tests use the checkout. Desktop launch, recovery, restart and tray checks use the imported application. The verifier also runs the Core and WARP suites with copies of the transferred libraries. Keep the separate `tests/Core.trx` and `tests/Graphics.trx` from the verification folder. The full Blue Hour reference uses its engine in a separate render directory. Compare the six player hashes in `desktop.trx` and the engine hash in `Blue-Hour.json` with the imported files. The digest returned on success must match the original build output. Use `Test-Package.ps1` for the separate unsigned packaging and portable tests.
 
+## Signed installation
+
+On a Windows 11 x64 test desktop, install one verified MSI or Setup package under a standard account. Close the player on that channel. Use the matching `.build.json` from the verified release assets. Set `$player` to the absolute path of the installed `current\Unda22.exe` and `$record` to the absolute path of the build record. From the restored checkout, run the following in PowerShell.
+
+```powershell
+$run = New-Item -ItemType Directory -Path "out/installed-tests/$([guid]::NewGuid().ToString('N'))"
+dotnet test tests/Unda22.UiTests -c Release --no-restore --filter 'Category=Installed' `
+   --environment "UNDA22_INSTALLED_PLAYER=$player" --environment "UNDA22_BUILD_RECORD=$record" `
+   --logger 'trx;LogFileName=installed.trx' --results-directory $run.FullName
+if($LASTEXITCODE) { throw 'Installed player test failed.' }
+Import-Module ./tools/Delivery.psm1 -Force
+Assert-UndaTestRun -Path "$($run.FullName)/installed.trx" -Minimum 1
+```
+
+The [installed player test](../tests/Unda22.UiTests/InstalledPlayerTests.cs) compares the player revision, package identity and native library hashes with the build record. It checks the player and updater publishers, then opens the signed player twice with one temporary profile. Keep the desktop unlocked. The test raises its own window so the renderer can present a frame on both the splash and About screen. It checks Skip, both labels, creator credit, support controls, audio device discovery and two quiet exits.
+
+Automatic checks start disabled in the test profile. The test turns them on and back off in Settings, disables the splash and changes volume. A second launch verifies all three preferences. The test removes its temporary profile. Keep the TRX private and share only the result and version labels. Repeat with the other installer on a clean profile. Use the [upgrade matrix](Windows-release-review.md#public-update-verification) for live downloads, installation on Quit, recovery and preservation of an existing profile.
+
 ## Portable rehearsal
 
 The [package test](../tools/Test-Package.ps1) accepts prerelease tags such as `v1.0.0-alpha.0.1` as version inputs. It creates no Git tag. It uses Velopack 1.2.161, Syft 1.54.1 and [the pinned WindowsSigning module](https://git.kof22.com/KofTwentyTwo/standards/src/commit/f896215ec96854b18883191759259fd9866ee9be/tools/WindowsSigning.psm1). Place the standards checkout beside Unda22 or pass the module path with `-SigningModule`. The script verifies the module digest before importing it. The archive gate and its fixtures build on [the Windows template](https://git.kof22.com/KofTwentyTwo/windows-app-template/src/commit/2c8816b187b3a9a540f28daea20e0b1b061e8c5b/build/Assert-PackageBytes.ps1).
@@ -211,6 +229,7 @@ Each fresh rehearsal has an `app` folder, `artifacts`, extracted `portable`, loc
 | Channel | Package | Profile | Test override |
 | --- | --- | --- | --- |
 | Dev | `Unda22.dev` | `%LOCALAPPDATA%\unda22-dev` | `UNDA22_DEV_DATA_DIR` |
+| Nightly | `Unda22.nightly` | `%LOCALAPPDATA%\unda22-nightly` | `UNDA22_NIGHTLY_DATA_DIR` |
 | Stable | `Unda22` | `%LOCALAPPDATA%\unda22` | `UNDA22_DATA_DIR` |
 
 An installed and portable copy on the same channel share a profile and single-instance event by default. Use a separate Windows test account for parallel install or upgrade trials. Do not distribute local signing catalogs or staging manifests. They contain local paths. The unsigned rehearsal has no update permission. See [the delivery plan](Windows-delivery.md) for signed publication, installation, rollback and the release decision.

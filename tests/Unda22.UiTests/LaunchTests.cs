@@ -446,7 +446,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
    /// <summary>Look only inside windows owned by this test process, including the flyout.</summary>
-   private static AutomationElement FindInPlayer(Application app, UIA3Automation automation, string id) =>
+   internal static AutomationElement FindInPlayer(Application app, UIA3Automation automation, string id) =>
       Retry.WhileNull(() => app.GetAllTopLevelWindows(automation)
          .Select(window => window.FindFirstDescendant(cf => cf.ByAutomationId(id)))
          .FirstOrDefault(element => element is not null), TimeSpan.FromSeconds(6), ignoreException: true).Result
@@ -551,7 +551,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
    /// <summary>Another channel has its own activation event. Never signal or attach to an existing listener.</summary>
-   private static void RequireIdleChannel(string version)
+   internal static void RequireIdleChannel(string version)
    {
       string target = Distribution.Identity(version).Id;
       foreach(Process candidate in Process.GetProcessesByName("Unda22"))
@@ -706,7 +706,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
    /// <summary>Wait for a real UI Automation element without moving the pointer or sending global input.</summary>
-   private static AutomationElement Find(Window window, string id) =>
+   internal static AutomationElement Find(Window window, string id) =>
       Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(5)).Result
       ?? throw new InvalidOperationException("Missing control " + id);
 
@@ -914,7 +914,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
    /// <summary>Keep per-run settings and performance counters separate from the installed profiles.</summary>
-   private static ProcessStartInfo IsolatedLaunch(string exe, DirectoryInfo profile)
+   internal static ProcessStartInfo IsolatedLaunch(string exe, DirectoryInfo profile)
    {
       var start = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };
       start.Environment["UNDA22_DATA_DIR"] = profile.FullName;

@@ -117,7 +117,7 @@ try
       $env:UNDA22_POINTER_TEST = $Pointer ? '1' : '0'
       if(!$Player) { $Player = 'src/Unda22/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.exe' }
       $env:K22_UITEST_EXE = (Get-Item -LiteralPath $Player).FullName
-      $filter = $Hardware ? 'Category!=Portable' : 'Category!=Portable&Category!=Composition'
+      $filter = $Hardware ? 'Category!=Portable&Category!=Installed' : 'Category!=Portable&Category!=Installed&Category!=Composition'
       $minimum = $Hardware ? $required.DesktopHardware : $required.Desktop
       dotnet test tests/Unda22.UiTests -c Release --no-build --filter $filter --logger 'trx;LogFileName=desktop.trx' --results-directory $run
       Assert-UndaTestRun -Path "$run/desktop.trx" -Minimum $minimum -Composition:$Hardware -Player $env:K22_UITEST_EXE -Layout -UpdateDialogs -Live:$Hardware -Pointer:$Pointer

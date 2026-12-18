@@ -55,6 +55,8 @@ A media key can resume playback on the same output. After sleep or a change of o
 
 Choose either the full Windows Installer package (`.msi`) or Setup for a per-user installation. Both include the runtime and support offline listening. Install one format per channel. For portable use, extract the whole ZIP and open the launcher in its root. All three forms share settings on the same channel. Nightly builds, numbered previews (Dev) and stable releases each have a separate profile and update feed.
 
+To check your exact version, open **Settings → About Unda22**. Windows may show only the numeric version in Installed apps after you use Setup. About includes the preview or Nightly version, build and publish date.
+
 In a signed installation, choose **Check for updates** from Settings or the notification area. The player reads the public release list at git.kof22.com without signing you in.
 
 New signed installations check their channel at launch. Unda22 downloads a newer signed installer in the background, verifies its publisher and prepares the update. Choose **Quit** to finish installing. Closing to the tray keeps your session running. To disable automatic downloads, choose **Settings → Automatic update checks → Turn off**. You can always listen offline.
