@@ -78,6 +78,7 @@ Describe 'Gitea publishing protocol' {
          change   = 'none'
          private  = $false
          protect  = $true
+         rule     = 'main'
          sha      = $script:revision
          corrupt  = $false
          stopAt   = 0
@@ -105,6 +106,13 @@ Describe 'Gitea publishing protocol' {
          $script:files[$name] = Get-Item -LiteralPath $file
       }
 
+      Mock Assert-MaintainerTag -ModuleName GiteaRelease {
+         if($Tag -cne $script:fixture.tag -or $Revision -cne $script:revision -or $Token -ne $script:token)
+         {
+            throw 'Unexpected release tag verification inputs.'
+         }
+         if($script:fixture.change -eq 'signature') { throw 'Invalid maintainer signature.' }
+      }
       Mock Get-SignedPayload -ModuleName GiteaRelease { $script:files['Setup.exe'] }
       Mock Get-UndaVerifiedAttestation -ModuleName GiteaRelease {
          if($Inputs.WorkflowRun -ne 123 -or $Inputs.Revision -cne $script:revision -or $Inputs.Builder -cne 'fixture' -or
@@ -225,7 +233,7 @@ Describe 'Gitea publishing protocol' {
             {
                return @{
                   protected                        = $state.protect
-                  effective_branch_protection_name = 'main'
+                  effective_branch_protection_name = $state.rule
                   user_can_push                    = $state.canPush
                   enable_status_check              = $true
                   status_check_contexts            = $state.contexts
@@ -301,6 +309,7 @@ Describe 'Gitea publishing protocol' {
                if($state.change -eq 'new attempt' -and $state.attempts -eq 1) { ++$state.attempt }
                if($state.change -eq 'retry at publication' -and $state.attempts -eq 3) { ++$state.attempt }
                if($state.change -eq 'move') { $state.sha = 'd' * 40 }
+               if($state.change -eq 'lost proof') { $state.change = 'signature' }
                if($state.change -eq 'push failure') { $state.runs['jobs-401'].jobs[0].conclusion = 'failure' }
                if($state.change -eq 'duplicate') { $state.release.assets += $asset }
                return $asset
@@ -472,13 +481,36 @@ Describe 'Gitea publishing protocol' {
       $policy.RequiredChecks | Should -Be 12
       $policy.PushRuns.checks | Should -Be 401
       $policy.PushRuns.security | Should -Be 402
+      Should -Invoke Assert-MaintainerTag -ModuleName GiteaRelease -Times 0 -Exactly
       Should -Invoke Invoke-RestMethod -ModuleName GiteaRelease -ParameterFilter { $Uri -like '*/tags/*' } -Times 0 -Exactly
+      $fixture.writes.Count | Should -Be 0
+   }
+
+   It 'requires stable tag proof before signing and publishing when the rule is <Visibility>' -ForEach @(
+      @{ Visibility = 'visible'; Rule = 'main' }
+      @{ Visibility = 'hidden'; Rule = '' }
+   ) {
+      $fixture.rule = $Rule
+      $fixture.tag = 'v1.0.0'
+      $parameters.Ref = "refs/tags/$($fixture.tag)"
+      $fixture.change = 'signature'
+      $sign = @{ Token = $token; Revision = $revision; Tag = $fixture.tag; WorkflowRun = 123; WorkflowAttempt = 1 }
+      { Assert-UndaSigningRun @sign } | Should -Throw '*Invalid maintainer signature*'
+      { Publish-UndaRelease @parameters } | Should -Throw '*Invalid maintainer signature*'
       $fixture.writes.Count | Should -Be 0
    }
 
    It 'does not write during a read-only check' {
       Publish-UndaRelease @parameters -WhatIf
       $fixture.writes.Count | Should -Be 0
+   }
+
+   It 'keeps the uploaded draft private if tag verification fails at promotion' {
+      $fixture.change = 'lost proof'
+      { Publish-UndaRelease @parameters } | Should -Throw '*Invalid maintainer signature*'
+      $fixture.release.assets.Count | Should -Be 3
+      $fixture.release.draft | Should -BeTrue
+      $fixture.writes | Should -Not -Contain 'PATCH /releases/42'
    }
 
    It 'checks the signed ref and completed build and verification before signing is allowed' {

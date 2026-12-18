@@ -259,10 +259,10 @@ function Assert-ForgeApproval
 .SYNOPSIS
 Verify the exact tag object independently of the runner's checkout and git config.
 .DESCRIPTION
-Gitea hides tag rules and the branch rule name from Actions. The maintainer
-checks both with Get-UndaReleasePolicy before signing. A job must instead prove
-a signed maintainer tag or a Forge-signed preview approval and the authenticated
-maintainer event on that exact revision.
+Gitea can hide tag rules and the branch rule name from Actions. Regardless
+of rule visibility, each tag run must prove a signed maintainer tag or a
+Forge-signed preview approval and the authenticated maintainer event on
+that exact revision.
 #>
 function Assert-MaintainerTag
 {
@@ -335,11 +335,8 @@ function Get-UndaReleasePolicy
    {
       throw 'Release requires a public repository and a verified signed commit on protected main.'
    }
-   if(!$main.effective_branch_protection_name -and $Tag)
-   {
-      Assert-MaintainerTag -Tag $Tag -Revision $Revision -Token $Token
-   }
-   elseif(!$MainOnly)
+   # Always inspect the rules during preflight. A tag job can only inspect rules visible to its token.
+   if(!$MainOnly -and (!$Tag -or $main.effective_branch_protection_name))
    {
       if($main.effective_branch_protection_name -cne 'main') { throw 'Expected the main branch protection rule.' }
       $response = Invoke-ReleaseRequest $Token '/tag_protections?limit=50'
@@ -349,6 +346,10 @@ function Get-UndaReleasePolicy
       {
          throw 'Unexpected release tag protection or maintainer list.'
       }
+   }
+   if($Tag)
+   {
+      Assert-MaintainerTag -Tag $Tag -Revision $Revision -Token $Token
    }
    $runs = Get-VerifiedPushRun -Token $Token -Revision $Revision -Required $main.status_check_contexts
    [pscustomobject]@{ Revision = $Revision; RequiredChecks = $main.status_check_contexts.Count; PushRuns = $runs }

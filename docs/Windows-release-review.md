@@ -74,6 +74,8 @@ Get-UndaReleasePolicy -Token $readToken -Revision (git rev-parse origin/main)
 
 Check the returned revision and workflow run IDs. Gitea must verify the commit signature and report a public repository with the `main` rule in effect. The credential must have no direct push access to that branch. The only tag rule must cover `v*` and name only the maintainer in CODEOWNERS. Revisit this policy when changing maintainers or rules.
 
+After approval, the stable tag must point directly to the reviewed commit and carry the maintainer's SSH signature. For `v1.0.0`, the entire tag message is `Unda22 v1.0.0 on protected main`. Check the annotated tag against [the pinned signer](../tools/release-signers) before pushing. The workflow independently verifies the tag before signing and again before publication, even when Gitea returns the protection rules. If verification fails after upload, keep the draft private.
+
 | Main push workflow | Required successful jobs |
 | --- | --- |
 | checks.yaml | gates, docs, lint, dco, assurance, binaries, conventional-commits |
