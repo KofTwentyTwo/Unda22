@@ -23,7 +23,7 @@ namespace Unda22.UiTests;
 
 /// <summary>Run against the actual release output in isolated per-test profiles.</summary>
 [Collection("Player desktop")]
-public sealed class LaunchTests(ITestOutputHelper output)
+public sealed partial class LaunchTests(ITestOutputHelper output)
 {
    /// <summary>Check the accessible tree, quiet startup, duplicate activation and clean shutdown.</summary>
    [Fact]

@@ -8,6 +8,7 @@ using System.Drawing;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Tools;
 using Xunit.Abstractions;
 
 
@@ -77,6 +78,49 @@ internal sealed partial class PresentationProbe(string profile, ITestOutputHelpe
 
    /// <summary>The application-wide counter must stay flat after the overlay closes.</summary>
    internal async Task VerifyAudioOnly() => await Measure("off", 1200);
+
+
+
+   /// <summary>A visible surface has presented its own frame. An unchanged, silent player must then stop drawing.</summary>
+   internal long VerifyQuietSurface(bool active, long previousDraws = 0)
+   {
+      long after = Environment.TickCount64;
+      string state = active ? "visible" : "off";
+      Sample? first = null;
+      bool observed = Retry.WhileFalse(() =>
+      {
+         if(Latest() is not { } sample || sample.Milliseconds <= after)
+         {
+            return false;
+         }
+         after = sample.Milliseconds;
+         Assert.Equal(0, sample.Frames);
+         // The same surface stays visible while the worker picks up a new style.
+         if(!string.Equals(sample.State, state, StringComparison.Ordinal) || (active && sample.Draws <= previousDraws))
+         {
+            first = null;
+            return false;
+         }
+         if(first is not { } start || start.Width != sample.Width || start.Height != sample.Height)
+         {
+            first = sample;
+            return false;
+         }
+         if(active)
+         {
+            Assert.True(sample.Width > 0 && sample.Height > 0);
+         }
+         else
+         {
+            Assert.Equal((0, 0, previousDraws), (sample.Width, sample.Height, sample.Draws));
+         }
+         Assert.Equal(start.Draws, sample.Draws);
+         output.WriteLine($"Quiet player {state} {sample.Width}x{sample.Height}, {sample.Draws} total presents, idle, {sample.Frames} audio frames");
+         return true;
+      }, TimeSpan.FromSeconds(7)).Success;
+      Assert.True(observed, $"Expected a quiet {state} player. Last observation {Latest()}.");
+      return first!.Value.Draws;
+   }
 
 
 

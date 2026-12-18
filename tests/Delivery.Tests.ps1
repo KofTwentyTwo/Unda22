@@ -305,7 +305,15 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       $eclipse = 'About eclipse - Escape and Close returned focus to Settings'
       $fallback = 'About fallback - Escape and Close returned focus to Settings'
       $about = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.DismissesAboutAndRestoresFocus' outcome='Passed'><Output><StdOut>$eclipse`r`n$fallback</StdOut></Output></UnitTestResult>"
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='3' executed='3' passed='3'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$guide$about$(Get-GraphicsFixture)</Results></TestRun>"
+      $launches = @(
+         'Startup splash - Blue Hour'
+         'Startup direct - Blue Hour'
+         'Startup direct - Hi-Fi Spectrum'
+         'Startup direct - Stereo VU'
+         'Startup direct - Off'
+      )
+      $startup = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.RestoresVisualsInPlayerOnStartup' outcome='Passed'><Output><StdOut>$($launches -join "`r`n")</StdOut></Output></UnitTestResult>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='4' executed='4' passed='4'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$guide$about$startup$(Get-GraphicsFixture)</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
       { Assert-UndaTestRun $report 1 -Player $player } | Should -Not -Throw
       foreach($replacement in '', "$guide$guide", $guide.Replace('Passed', 'Failed'))
@@ -317,6 +325,12 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       {
          Set-Content -LiteralPath $report -Value $xml.Replace($about, $replacement)
          { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*About*'
+      }
+      foreach($replacement in '', "$startup$startup", $startup.Replace('Passed', 'Failed'), $startup.Replace('splash', 'direct'),
+         $startup.Replace($launches[1], ''), $startup.Replace($launches[2], $launches[3]), $startup.Replace($launches[4], ''))
+      {
+         Set-Content -LiteralPath $report -Value $xml.Replace($startup, $replacement)
+         { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*visual startup*'
       }
       foreach($file in $files)
       {

@@ -209,7 +209,8 @@ try
       $env:UNDA22_LIVE_TEST = $Hardware ? '1' : '0'
       dotnet test tests/Unda22.UiTests -c Release -p:Platform=x64 --no-restore --artifacts-path $buildDirectory `
          "-p:Version=$version" --filter 'FullyQualifiedName~Unda22.UiTests.LaunchTests' --logger 'trx;LogFileName=portable.trx' --results-directory $run
-      Assert-UndaTestRun -Path "$run/portable.trx" -Minimum 5 -Portable -Player $env:K22_UITEST_EXE -Live:$Hardware -Pointer:$Pointer
+      $minimum = (Get-UndaSuiteMinimum).Portable
+      Assert-UndaTestRun -Path "$run/portable.trx" -Minimum $minimum -Portable -Player $env:K22_UITEST_EXE -Live:$Hardware -Pointer:$Pointer
    }
 
    # A plausible JSON document with an invalid component must fail the same schema check as a release.

@@ -281,8 +281,42 @@ function Get-UndaSuiteMinimum
       Warp            = 53
       Hardware        = 11
       Offscreen       = 33
-      Desktop         = 37
-      DesktopHardware = 39
+      Desktop         = 38
+      DesktopHardware = 40
+      Portable        = 11
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Require one successful player test and any ordered evidence from that test alone.
+#>
+function Assert-UndaLaunchResult
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [xml]$Report,
+      [Parameter(Mandatory)] [string]$Name,
+      [Parameter(Mandatory)] [string]$Description,
+      [Parameter(Mandatory)] [string]$Path,
+      [string[]]$Expected
+   )
+
+   $results = $Report.SelectNodes("//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LaunchTests.$Name']")
+   if($results.Count -ne 1 -or $results[0].outcome -cne 'Passed')
+   {
+      throw "Missing, duplicate or failed $Description test in $Path."
+   }
+   if($Expected)
+   {
+      $log = $results[0].SelectNodes("./*[local-name()='Output']/*[local-name()='StdOut']")
+      $prefix = [regex]::Escape($Expected[0].Split(' ')[0])
+      if($log.Count -ne 1 -or (($log[0].InnerText -split '\r?\n' -cmatch "^$prefix\b") -join "`n") -cne ($Expected -join "`n"))
+      {
+         throw "Missing or incorrect $Description evidence in $Path."
+      }
    }
 }
 
@@ -491,23 +525,18 @@ function Assert-UndaTestRun
          {
             throw "Missing keyboard traversal in both player layouts in $Path."
          }
-         $guide = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LaunchTests.ReadsListeningGuideWithKeyboard']"
-         $results = $report.SelectNodes($guide)
-         if($results.Count -ne 1 -or $results[0].outcome -cne 'Passed')
-         {
-            throw "Missing, duplicate or failed Listening guide keyboard test in $Path."
-         }
-         $about = $report.SelectNodes("//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LaunchTests.DismissesAboutAndRestoresFocus']")
-         if($about.Count -ne 1 -or $about[0].outcome -cne 'Passed')
-         {
-            throw "Missing, duplicate or failed About keyboard test in $Path."
-         }
-         $log = $about[0].SelectNodes("./*[local-name()='Output']/*[local-name()='StdOut']")
-         $expected = 'About eclipse - Escape and Close returned focus to Settings', 'About fallback - Escape and Close returned focus to Settings'
-         if($log.Count -ne 1 -or (($log[0].InnerText -split '\r?\n' -cmatch '^About\b') -join "`n") -cne ($expected -join "`n"))
-         {
-            throw "Missing or incorrect About dismissal evidence in $Path."
-         }
+         Assert-UndaLaunchResult -Report $report -Path $Path -Name ReadsListeningGuideWithKeyboard -Description 'Listening guide keyboard'
+         Assert-UndaLaunchResult -Report $report -Path $Path -Name DismissesAboutAndRestoresFocus -Description 'About dismissal' -Expected @(
+            'About eclipse - Escape and Close returned focus to Settings'
+            'About fallback - Escape and Close returned focus to Settings'
+         )
+         Assert-UndaLaunchResult -Report $report -Path $Path -Name RestoresVisualsInPlayerOnStartup -Description 'visual startup' -Expected @(
+            'Startup splash - Blue Hour'
+            'Startup direct - Blue Hour'
+            'Startup direct - Hi-Fi Spectrum'
+            'Startup direct - Stereo VU'
+            'Startup direct - Off'
+         )
       }
    }
    if($Live)
