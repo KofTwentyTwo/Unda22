@@ -74,6 +74,66 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Leave a low level muted across Quit, then reach zero with the keyboard and unmute again.</summary>
+   [Fact]
+   public void UnmutePreservesLevelAcrossQuitAndKeyboardSilence()
+   {
+      string exe = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Missing player.");
+      string version = FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? throw new InvalidOperationException("Missing version.");
+      string title = Distribution.Identity(version).DisplayName;
+      DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-mute-");
+      try
+      {
+         File.WriteAllText(Path.Combine(profile.FullName, "settings.json"),
+            """{"Volume":7,"ShowSplashScreen":false,"CheckForUpdatesOnStartup":false,"Visual":null}""");
+         ProcessStartInfo start = IsolatedLaunch(exe, profile);
+         RunQuietPlayer(start, version, title, window =>
+         {
+            Assert.Equal(7, Find(window, "Volume").AsSlider().Value);
+            Find(window, "Mute").AsButton().Invoke();
+            WaitForVolume(window, 0);
+         });
+         RunQuietPlayer(start, version, title, window =>
+         {
+            WaitForVolume(window, 0);
+            Button mute = Find(window, "Mute").AsButton();
+            mute.Invoke();
+            WaitForVolume(window, 7);
+            Slider volume = Find(window, "Volume").AsSlider();
+            volume.Value = 1;
+            WaitForVolume(window, 1);
+            volume.Focus();
+            Assert.True(Retry.WhileFalse(() => volume.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(2)).Success);
+            using var running = Process.GetProcessById(window.Properties.ProcessId.Value);
+            new WindowsLifecycle(running).Press(window.Properties.NativeWindowHandle.Value, VirtualKey.Left);
+            WaitForVolume(window, 0);
+            mute.Invoke();
+            WaitForVolume(window, 1);
+         });
+      }
+      finally
+      {
+         Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
+      }
+   }
+
+
+
+   /// <summary>Match the audible control, visible readout and accessible action before continuing.</summary>
+   private static void WaitForVolume(Window window, int expected)
+   {
+      Slider slider = Find(window, "Volume").AsSlider();
+      AutomationElement label = Find(window, "VolumeReadout");
+      AutomationElement mute = Find(window, "Mute");
+      string text = FormattableString.Invariant($"{expected}%");
+      string action = expected == 0 ? "Unmute" : "Mute";
+      Assert.True(Retry.WhileFalse(() => slider.Value == expected && string.Equals(label.Name, text, StringComparison.Ordinal) &&
+         string.Equals(mute.Name, action, StringComparison.Ordinal), TimeSpan.FromSeconds(2)).Success,
+         $"Expected {text} and {action}, found {slider.Value}% and {mute.Name}.");
+   }
+
+
+
    /// <summary>Use the actual WinUI keyboard path in both player layouts without starting playback.</summary>
    [Fact]
    public void ReadsListeningGuideWithKeyboard()

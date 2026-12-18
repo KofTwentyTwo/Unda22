@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: MIT
  */
 
+using System.Text.Json;
+
+
 namespace Unda22.Core.Tests;
 
 /// <summary>Exercise the UI contract without starting a window or an audible endpoint.</summary>
@@ -234,6 +237,78 @@ public sealed class PlayerTests
       model.ToggleMuteCommand.Execute(null);
       Assert.Equal(0.42f, audio.Gain);
       Assert.True(model.IsPlaying);
+   }
+
+
+
+   /// <summary>Slider or keyboard silence must never restore the default or a previous louder mute.</summary>
+   [Theory]
+   [InlineData(4, 4)]
+   [InlineData(81, 3)]
+   [InlineData(28, 1)]
+   public void UnmuteRestoresMostRecentNonzeroVolume(int initial, int latest)
+   {
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, initial);
+      if(initial != latest)
+      {
+         model.ToggleMuteCommand.Execute(null);
+         model.Volume = latest;
+      }
+      model.Volume = 0;
+      Assert.Equal(0, audio.Gain);
+      model.ToggleMuteCommand.Execute(null);
+      Assert.Equal(latest, model.Volume);
+      Assert.Equal(latest / 100f, audio.Gain);
+      Assert.False(model.IsPlaying);
+   }
+
+
+
+   /// <summary>Load old profiles, remembered mute levels and stale values without starting the transport.</summary>
+   [Theory]
+   [InlineData("""{"Volume":0}""", 20)]
+   [InlineData("""{"Volume":0,"LastAudibleVolume":7}""", 7)]
+   [InlineData("""{"Volume":0,"LastAudibleVolume":100}""", 100)]
+   [InlineData("""{"Volume":5,"LastAudibleVolume":99}""", 5)]
+   public void MutedProfileRestoresOnlyOnUnmute(string json, double expected)
+   {
+      PlayerSettings settings = JsonSerializer.Deserialize(json, PlayerJsonContext.Default.PlayerSettings)!;
+      settings.Sanitize();
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, settings.Volume, lastAudibleVolume: settings.LastAudibleVolume);
+      Assert.Equal((float)(settings.Volume / 100), audio.Gain);
+      if(model.Volume > 0)
+      {
+         model.ToggleMuteCommand.Execute(null);
+      }
+      Assert.Equal(0, audio.Gain);
+      Assert.Equal(expected, model.LastAudibleVolume);
+      model.ToggleMuteCommand.Execute(null);
+      Assert.Equal((float)(expected / 100), audio.Gain);
+      Assert.False(model.IsPlaying);
+   }
+
+
+
+   /// <summary>Invalid restore levels fall back without lifting mute or reaching the native gain setter.</summary>
+   [Theory]
+   [InlineData(double.NaN)]
+   [InlineData(double.PositiveInfinity)]
+   [InlineData(-1)]
+   [InlineData(0)]
+   [InlineData(101)]
+   public void RejectsInvalidUnmuteLevels(double level)
+   {
+      var settings = new PlayerSettings { Volume = 0, LastAudibleVolume = level };
+      settings.Sanitize();
+      Assert.Equal(0, settings.Volume);
+      Assert.Equal(20, settings.LastAudibleVolume);
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, 0, lastAudibleVolume: level);
+      Assert.Equal(0, audio.Gain);
+      model.ToggleMuteCommand.Execute(null);
+      Assert.Equal(0.2f, audio.Gain);
    }
 
 

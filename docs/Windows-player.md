@@ -13,6 +13,8 @@ For current availability, see the [project page](https://git.kof22.com/KofTwenty
 
 Unda22 remembers your window size and position when you quit. It reopens paused. If a display is disconnected, the window returns to an available work area.
 
+**Mute** lets the music keep playing silently. **Unmute** returns to the last volume above zero, even if you reached zero with the slider or arrow keys. If you quit while muted, the player reopens at zero. A muted profile saved by an older version has no remembered level, so its first **Unmute** uses 20%.
+
 With larger text, controls can move onto a second row. Scroll down to reach volume and **Quit**, or use **Ctrl+Q** in the player.
 
 **Blue Hour** names the complete set. The title stays the same as the music changes. The clock next to **Playing** shows hours, minutes and seconds of music in this session. It stops on pause, keeps counting in the tray and starts over when you quit and reopen Unda22.

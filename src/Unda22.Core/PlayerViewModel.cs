@@ -34,13 +34,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
    private bool _mediaArmed;
    private ulong _elapsedSeconds;
    private IPlayer? _output;
-   private double _lastAudibleVolume = 20;
 
 
 
    /// <summary>Create the single in-process Windows player with a fresh musical seed.</summary>
-   public PlayerViewModel(ulong seed, double volume, uint sourceRate = 48000, IActivityLog? log = null)
-      : this(() => NativePlayer.OpenAtRate(seed, sourceRate), volume, log)
+   public PlayerViewModel(ulong seed, double volume, uint sourceRate = 48000, IActivityLog? log = null, double lastAudibleVolume = PlayerSettings.DefaultVolume)
+      : this(() => NativePlayer.OpenAtRate(seed, sourceRate), volume, log, lastAudibleVolume)
    {
       _activity?.DescribeSession(seed);
    }
@@ -48,10 +47,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
    /// <summary>Apply the saved gain before any possible Play command.</summary>
-   internal PlayerViewModel(Func<IPlayer> open, double volume, IActivityLog? log = null)
+   internal PlayerViewModel(Func<IPlayer> open, double volume, IActivityLog? log = null, double lastAudibleVolume = PlayerSettings.DefaultVolume)
    {
       ArgumentNullException.ThrowIfNull(open);
-      Volume = double.IsFinite(volume) ? Math.Clamp(volume, 0, 100) : 20;
+      LastAudibleVolume = PlayerSettings.RestoreLevel(lastAudibleVolume);
+      Volume = double.IsFinite(volume) ? Math.Clamp(volume, 0, 100) : PlayerSettings.DefaultVolume;
       try
       {
          _output = open();
@@ -80,6 +80,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Keep the last positive level across slider, keyboard and mini player changes.</summary>
+   public double LastAudibleVolume { get; private set; }
+
+
+
    /// <summary>Give the slider a persistent numeric readout.</summary>
    public string VolumeLabel => string.Create(CultureInfo.InvariantCulture, $"{Volume:0}%");
 
@@ -97,18 +102,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
    /// <summary>Silence output immediately without pausing or disturbing the master.</summary>
    [RelayCommand(CanExecute = nameof(HasEngine))]
-   private void ToggleMute()
-   {
-      if(Volume > 0)
-      {
-         _lastAudibleVolume = Volume;
-         Volume = 0;
-      }
-      else
-      {
-         Volume = _lastAudibleVolume;
-      }
-   }
+   private void ToggleMute() => Volume = Volume > 0 ? 0 : LastAudibleVolume;
 
 
 
@@ -486,7 +480,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
    /// <summary>Forward a normalized gain without resynthesizing the mix.</summary>
-   partial void OnVolumeChanged(double value) => _output?.SetVolume((float)(value / 100));
+   partial void OnVolumeChanged(double value)
+   {
+      if(value > 0)
+      {
+         LastAudibleVolume = value;
+      }
+      _output?.SetVolume((float)(value / 100));
+   }
 
 
 

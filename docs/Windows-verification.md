@@ -180,6 +180,8 @@ finally
 
 Keep the twelve pointer measurements from the report. At 560 × 470 and 340 × 360, require pointer entry and exit, readable help matching the accessibility text, a popup inside the display work area clear of the pointer and dismissal on leaving. Start at the left edge of the work area to reproduce the Blue Hour border clipping at 125%. Repeat at each physical display scale. The simulated font changes in the offscreen test cover reflow separately.
 
+The [quiet volume test](../tests/Unda22.UiTests/LaunchTests.cs) runs in the desktop and portable suites. It mutes at 7%, quits, and checks that the same isolated profile opens at zero. Unmute must restore 7%. The test then lowers the slider to 1%, presses Left to reach zero and checks that Unmute restores 1%. The slider, percentage and accessible action must agree without starting playback.
+
 For the [volume drag](../tests/Unda22.PromptHost/MainWindow.VolumeDrag.cs), use the same idle test desktop with the left mouse button set as primary. The target work area must fit at least 1200 × 470 effective pixels. This separate opt-in raises the silent player and presses, moves and releases the mouse on its slider. Keep the desktop free until the test window closes. The test stops if it loses focus or the pointer leaves its control. The ordinary resize test runs offscreen without mouse input.
 
 ```powershell

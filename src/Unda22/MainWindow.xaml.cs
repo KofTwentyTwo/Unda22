@@ -42,7 +42,8 @@ public sealed partial class MainWindow : Window, IDisposable
       _settings = store.Load();
       Activity.Info($"Startup · {Program.Product.DisplayName} {Program.Build.Version}. Theme {_settings.ThemeKind}. Notes {_settings.ShowNotes}. Splash {_settings.ShowSplashScreen}.");
       _dispatcher = DispatcherQueue;
-      Model = new PlayerViewModel(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong))), _settings.Volume, _settings.ReferenceRate ? 96000u : 48000u, Activity);
+      Model = new PlayerViewModel(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong))), _settings.Volume,
+         _settings.ReferenceRate ? 96000u : 48000u, Activity, _settings.LastAudibleVolume);
       InitializeComponent();
       _feedbackObserver = Feedback.RegisterPropertyChangedCallback(AutomationProperties.NameProperty, OnFeedbackChanged);
       ObserveLayout();

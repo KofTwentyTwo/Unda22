@@ -11,6 +11,10 @@ namespace Unda22.Core;
 /// <summary>Retain the listener's gain and normal window rectangle. Never persist playback consent.</summary>
 public sealed class PlayerSettings : ShellSettings
 {
+   internal const double DefaultVolume = 20;
+
+
+
    /// <summary>Only a locally verified, installed copy may check for updates.</summary>
    public PlayerSettings()
    {
@@ -36,7 +40,17 @@ public sealed class PlayerSettings : ShellSettings
 
 
    /// <summary>Keep a first launch quiet.</summary>
-   public double Volume { get; set; } = 20;
+   public double Volume { get; set; } = DefaultVolume;
+
+
+
+   /// <summary>Remember what Unmute should restore without changing a silent startup.</summary>
+   public double LastAudibleVolume { get; set; } = DefaultVolume;
+
+
+
+   /// <summary>Older muted profiles have no restore level. Keep their original Unmute behavior.</summary>
+   internal static double RestoreLevel(double value) => value is > 0 and <= 100 ? value : DefaultVolume;
 
 
 
@@ -65,8 +79,9 @@ public sealed class PlayerSettings : ShellSettings
       }
       if(!double.IsFinite(Volume) || Volume is < 0 or > 100)
       {
-         Volume = 20;
+         Volume = DefaultVolume;
       }
+      LastAudibleVolume = RestoreLevel(LastAudibleVolume);
       if(Bounds is { Width: <= 0 or > 32768 } or { Height: <= 0 or > 32768 } or { X: < -131072 or > 131072 } or { Y: < -131072 or > 131072 })
       {
          Bounds = null;

@@ -194,6 +194,7 @@ public sealed partial class MainWindow
    private bool SavePreferences(bool startupCheck = false)
    {
       _settings.Volume = Model.Volume;
+      _settings.LastAudibleVolume = Model.LastAudibleVolume;
       if(!_settings.TrySave(_store.Save))
       {
          if(startupCheck)

@@ -299,14 +299,14 @@ function Get-UndaSuiteMinimum
    param()
 
    return @{
-      Core             = 244
+      Core             = 261
       Warp             = 57
       Hardware         = 13
       Offscreen        = 36
-      Desktop          = 42
-      DesktopHardware  = 46
-      Portable         = 12
-      PortableHardware = 14
+      Desktop          = 44
+      DesktopHardware  = 48
+      Portable         = 14
+      PortableHardware = 16
    }
 }
 
