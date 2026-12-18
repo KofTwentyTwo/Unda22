@@ -23,6 +23,58 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
 
 
 
+   /// <summary>At the first rest, the projected light should agree with the actual native score on the physical adapter.</summary>
+   [HardwareTheory]
+   [InlineData(48000u)]
+   [InlineData(96000u)]
+   [Trait("Category", "Hardware")]
+   public void OpeningRestMatchesThePredictedTail(uint rate)
+   {
+      string folder = Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR")
+         ?? throw new InvalidOperationException("Set UNDA22_CAPTURE_DIR for the hardware test.");
+      Assert.Equal(0, Create(1, out nint engine));
+      try
+      {
+         Assert.Equal(0, StartRate(engine, 22, new RenderRate(rate)));
+         uint tick = rate / 8;
+         float[] buffer = new float[tick * 2];
+         Assert.Equal(0, Render(engine, buffer, (nuint)buffer.Length, rate / 10));
+         var note = new PlaybackInfo { SourceRate = rate, Position = rate / 10, MusicalEvent = LastEvent(engine) };
+         Assert.NotEqual(0u, note.MusicalEvent & 0xff00);
+         var motion = new SceneMotion();
+         SceneFrame first = motion.Sample(note, Width, Height, false);
+         SceneFrame predicted = motion.SampleAt(note, note.Position + tick, Width, Height, false);
+
+         Assert.Equal(0, Render(engine, buffer, (nuint)buffer.Length, tick));
+         PlaybackInfo rest = note with { Position = note.Position + tick, MusicalEvent = LastEvent(engine) };
+         Assert.Equal(0u, rest.MusicalEvent & 0xff00);
+         var reference = new SceneMotion();
+         reference.Sample(note, Width, Height, false);
+         SceneFrame actual = reference.Sample(rest, Width, Height, false);
+         Assert.Equal(actual.Seconds, predicted.Seconds);
+         Assert.Equal(actual.Pluck, predicted.Pluck, 5);
+         Assert.True(actual.Pluck < first.Pluck);
+
+         byte[] expected = BlueHour.Capture(actual, DriverType.Hardware);
+         byte[] projected = BlueHour.Capture(predicted, DriverType.Hardware);
+         byte[] repeated = BlueHour.Capture(actual with { Pluck = first.Pluck }, DriverType.Hardware);
+         int error = Difference(expected, projected, 0, Height);
+         int excess = Difference(expected, repeated, 0, Height);
+         output.WriteLine($"Opening rest at {rate} Hz, prediction changed {error} pixels, repeated note changed {excess}.");
+         Assert.True(error < Width * Height / 1000);
+         Assert.True(excess > Width * Height / 100);
+         Save(folder, $"rest-{rate}", expected);
+         Save(folder, $"projected-{rate}", projected);
+         Save(folder, $"repeated-{rate}", repeated);
+      }
+      finally
+      {
+         Assert.Equal(0, Destroy(ref engine));
+      }
+   }
+
+
+
    /// <summary>Draw the native 96 kHz master, including peak holds, on the real adapter.</summary>
    [HardwareTheory]
    [InlineData(22UL)]

@@ -84,27 +84,21 @@ public sealed class SceneFeed
 
 
 
-   /// <summary>Keep motion within queued music and at most one sixteenth note at 120 BPM.</summary>
-   internal PlaybackInfo Latest() => Latest(out _, out _);
-
-
-
-   internal PlaybackInfo Latest(out SpectrumLevels? bands, out Vector2? needles)
+   /// <summary>Advance the picture by at most one buffered sixteenth. The event still belongs to the original submitted position.</summary>
+   internal (PlaybackInfo Submitted, ulong Position, SpectrumLevels? Bands, Vector2? Needles) Latest()
    {
       Sample? sample = Volatile.Read(ref _current);
-      bands = sample?.Bands;
-      needles = sample?.Needles;
       if(sample is null)
       {
          return default;
       }
       PlaybackInfo info = sample.Info;
-      if(info.Active == 0 || info.State != PlaybackState.Playing)
+      uint advance = 0;
+      if(info.Active != 0 && info.State == PlaybackState.Playing)
       {
-         return info;
+         double age = Math.Min(0.125, Clock.GetElapsedTime(sample.Time).TotalSeconds);
+         advance = Math.Min(info.BufferedFrames, (uint)(age * info.SourceRate));
       }
-      double age = Math.Min(0.125, Clock.GetElapsedTime(sample.Time).TotalSeconds);
-      uint advance = Math.Min(info.BufferedFrames, (uint)(age * info.SourceRate));
-      return info with { Position = info.Position + advance };
+      return (info, info.Position + advance, sample.Bands, sample.Needles);
    }
 }

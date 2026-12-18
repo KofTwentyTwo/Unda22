@@ -14,6 +14,7 @@ internal sealed class ScenePass(SceneFeed feed, int width, int height, bool redu
 {
    private readonly SceneMotion _motion = new();
    private ulong? _last;
+   private ulong _submitted;
    private int _style;
    private SpectrumLevels _bars;
    private Vector2 _needles;
@@ -33,28 +34,35 @@ internal sealed class ScenePass(SceneFeed feed, int width, int height, bool redu
       {
          return false;
       }
-      PlaybackInfo info = feed.Latest(out SpectrumLevels? bands, out Vector2? needles);
+      (PlaybackInfo info, ulong position, SpectrumLevels? bands, Vector2? needles) = feed.Latest();
       int style = bands.HasValue ? 1 : needles.HasValue ? 2 : 0;
       SceneFeed.PanelSize? panel = feed.Panel;
-      if(_last is { } previous && info.Position <= previous && style == _style && panel == _panel)
+      if(_last is { } previous && position <= previous)
       {
-         return false;
+         // A newly confirmed note may land just behind the projected clock. Apply it once without rewinding the picture.
+         bool confirmed = !reduced && style == 0 && info.MusicalEvent != 0 && info.Position > _submitted;
+         if(!confirmed && style == _style && panel == _panel)
+         {
+            return false;
+         }
+         position = previous;
       }
-      SceneFrame frame = _motion.Sample(info, width, height, reduced);
+      SceneFrame frame = _motion.SampleAt(info, position, width, height, reduced);
       if(bands is { } levels)
       {
-         frame = frame with { Meter = Vector3.UnitX, Bands = BlendBars(levels, Blend(info, style)) };
+         frame = frame with { Meter = Vector3.UnitX, Bands = BlendBars(levels, Blend(info, position, style)) };
       }
       else if(needles is { } channels)
       {
-         var shown = Vector2.Lerp(_needles, channels, Blend(info, style));
+         var shown = Vector2.Lerp(_needles, channels, Blend(info, position, style));
          frame = frame with { Meter = new Vector3(2, shown.X, shown.Y) };
       }
       submit(frame);
       feed.RecordDraw();
       _bars = frame.Bands;
       _needles = new Vector2(frame.Meter.Y, frame.Meter.Z);
-      _last = info.Position;
+      _last = position;
+      _submitted = info.Position;
       _style = style;
       _panel = panel;
       LateRenders = info.LateRenders;
@@ -64,14 +72,14 @@ internal sealed class ScenePass(SceneFeed feed, int width, int height, bool redu
 
 
    /// <summary>Settle toward the measured deflection with a 16 ms time constant, without overshoot or invented peaks.</summary>
-   private float Blend(PlaybackInfo info, int style)
+   private float Blend(PlaybackInfo info, ulong position, int style)
    {
-      if(reduced || _last is not { } previous || style != _style || info.Position <= previous ||
+      if(reduced || _last is not { } previous || style != _style || position <= previous ||
          info.State != PlaybackState.Playing || info.Active == 0 || info.SourceRate == 0)
       {
          return 1;
       }
-      float seconds = (info.Position - previous) / (float)info.SourceRate;
+      float seconds = (position - previous) / (float)info.SourceRate;
       return 1 - MathF.Exp(-seconds / 0.016f);
    }
 

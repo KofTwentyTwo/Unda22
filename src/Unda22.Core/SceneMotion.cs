@@ -18,23 +18,40 @@ public sealed class SceneMotion
 
 
    /// <summary>Use music time for every envelope. Pause freezes motion and skipped frames simply age the tails.</summary>
-   public SceneFrame Sample(PlaybackInfo info, int width, int height, bool reduced)
+   public SceneFrame Sample(PlaybackInfo info, int width, int height, bool reduced) =>
+      SampleAt(info, info.Position, width, height, reduced);
+
+
+
+   /// <summary>Continue motion between player updates without inferring new attacks from the presentation clock.</summary>
+   public SceneFrame SampleAt(PlaybackInfo info, ulong position, int width, int height, bool reduced)
    {
-      ulong position = info.Position;
+      ArgumentOutOfRangeException.ThrowIfLessThan(position, info.Position);
       uint note = info.MusicalEvent;
       float energy = note == 0 ? 0.18f : (note >> 24) / 255f;
       float harmony = Math.Clamp(((note & 255) - 27f) / 14f, 0, 1);
-      double rate = info.SourceRate == 96000 ? 96000 : 48000;
-      double seconds = position / rate;
-      float elapsed = _last is { } previous && previous <= position ? (float)((position - previous) / rate) : 60f;
+      uint rate = info.SourceRate == 96000 ? 96000u : 48000u;
+      double seconds = position / (double)rate;
+      float elapsed = _last is { } previous && previous <= position ? (position - previous) / (float)rate : 60f;
       _last = position;
       _arc += (energy - _arc) * (1 - MathF.Exp(-elapsed / 3));
       _harmonic += (harmony - _harmonic) * (1 - MathF.Exp(-elapsed / 1.6f));
       _afterglow += (_arc - _afterglow) * (1 - MathF.Exp(-elapsed / 11));
-      float pulseAge = (float)(seconds % 0.125);
+      // EventHistory tags the final frame in the packet. Position is the exclusive end.
+      ulong lastFrame = info.Position == 0 ? 0 : info.Position - 1;
+      float pulseAge = AgeSinceAttack(lastFrame, position, rate / 8, rate);
       _pluck = Math.Max(_pluck * MathF.Exp(-elapsed * 3), (note & 0xff00) == 0 ? 0 : MathF.Exp(-pulseAge * 3));
       _lead = Math.Max(_lead * MathF.Exp(-elapsed * 1.4f), (note & 0xff0000) == 0 ? 0 : MathF.Exp(-pulseAge * 1.4f));
-      float bass = note == 0 ? 0 : MathF.Exp(-6 * (float)(seconds % 0.5));
+      float bass = note == 0 ? 0 : MathF.Exp(-6 * AgeSinceAttack(lastFrame, position, rate / 2, rate));
       return new SceneFrame(width, height, reduced ? 0 : (float)seconds, _arc, reduced ? 0 : bass, reduced ? 0 : _pluck, reduced ? 0 : _lead, _harmonic, _afterglow);
+   }
+
+
+
+   /// <summary>Align the submitted event to the start of its sixteenth or beat before aging it to the displayed frame.</summary>
+   private static float AgeSinceAttack(ulong lastFrame, ulong position, uint duration, uint rate)
+   {
+      ulong start = lastFrame - lastFrame % duration;
+      return (position - start) / (float)rate;
    }
 }

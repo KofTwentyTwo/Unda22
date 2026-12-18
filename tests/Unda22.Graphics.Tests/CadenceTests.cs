@@ -5,12 +5,13 @@
 
 using System.Numerics;
 using Unda22.Core;
+using Xunit.Abstractions;
 
 
 namespace Unda22.Graphics.Tests;
 
 /// <summary>Replay delayed player updates against the real presentation pass without scheduler noise.</summary>
-public sealed class CadenceTests
+public sealed class CadenceTests(ITestOutputHelper output)
 {
    private sealed class Clock : TimeProvider
    {
@@ -87,6 +88,56 @@ public sealed class CadenceTests
       feed.Publish(info with { Active = 0 });
       clock.Ticks += clock.TimestampFrequency;
       Assert.Equal(0UL, feed.Latest().Position);
+   }
+
+
+
+   /// <summary>A late poll can carry an old event across both a sixteenth and a beat. Only newly submitted music can light them again.</summary>
+   [Theory]
+   [InlineData(48000, 0)]
+   [InlineData(48000, 1)]
+   [InlineData(96000, 0)]
+   [InlineData(96000, 1)]
+   public void EclipseAgesTheLastNoteUntilAnotherIsSubmitted(uint rate, uint lag)
+   {
+      var clock = new Clock();
+      var feed = new SceneFeed { Clock = clock };
+      var pass = new ScenePass(feed, 640, 360, false);
+      PlaybackInfo note = Playing(rate) with { Position = rate * 19 / 40, MusicalEvent = 0xDD453C28 };
+      feed.Publish(note);
+      SceneFrame first = default;
+      Assert.True(pass.TryPresent(frame => first = frame));
+      clock.Ticks += 125000;
+      SceneFrame late = default;
+      Assert.True(pass.TryPresent(frame => late = frame));
+      Assert.Equal(0.6f, late.Seconds);
+      Assert.InRange(late.Pluck, 0.508f, 0.510f);
+      Assert.InRange(late.Lead, 0.729f, 0.731f);
+      Assert.InRange(late.Bass, 0.027f, 0.028f);
+      Assert.True(late.Pluck < first.Pluck && late.Lead < first.Lead && late.Bass < first.Bass);
+      clock.Ticks += 25000;
+      Assert.False(pass.TryPresent(_ => Assert.Fail("Prediction exceeded one sixteenth.")));
+
+      // The packet confirming the next attack catches up with the prediction or trails it by one frame.
+      feed.Publish(note with { Position = rate * 3 / 5 - lag });
+      SceneFrame next = default;
+      Assert.True(pass.TryPresent(frame => next = frame));
+      Assert.False(pass.TryPresent(_ => Assert.Fail("The same packet triggered another draw.")));
+      Assert.Equal(late.Seconds, next.Seconds);
+      Assert.True(next.Pluck > late.Pluck && next.Lead > late.Lead && next.Bass > late.Bass);
+      byte[] fading = BlueHour.Capture(late);
+      byte[] struck = BlueHour.Capture(next);
+      int changed = 0;
+      for(int index = 0; index < fading.Length; index += 4)
+      {
+         int delta = Math.Abs(fading[index] - struck[index]) + Math.Abs(fading[index + 1] - struck[index + 1]) + Math.Abs(fading[index + 2] - struck[index + 2]);
+         if(delta >= 24)
+         {
+            ++changed;
+         }
+      }
+      Assert.True(changed > 1000, $"Only {changed} pixels distinguished a confirmed note from the previous tail.");
+      output.WriteLine($"Eclipse at {rate} Hz, {lag} frames behind the display, {changed} pixels changed at the same time.");
    }
 
 
