@@ -4,7 +4,6 @@
  */
 
 using System.Diagnostics;
-using System.Numerics;
 using System.Runtime.InteropServices;
 using Unda22.Core;
 using Vortice.Direct3D;
@@ -127,7 +126,7 @@ public static class BlueHour
       {
          if(feed.Panel is { } panel && panel != applied)
          {
-            composition.MatrixTransform = Matrix3x2.CreateScale(panel.Width / width, panel.Height / height);
+            composition.MatrixTransform = panel.Transform(width, height);
             applied = panel;
          }
       }

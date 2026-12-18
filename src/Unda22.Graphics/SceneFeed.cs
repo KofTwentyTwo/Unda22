@@ -14,7 +14,11 @@ public sealed class SceneFeed
 {
    private sealed record Sample(PlaybackInfo Info, long Time, SpectrumLevels? Bands, Vector2? Needles);
 
-   internal sealed record PanelSize(float Width, float Height);
+   internal sealed record PanelSize(float Width, float Height)
+   {
+      /// <summary>Map physical back-buffer pixels to the panel's effective XAML size exactly once.</summary>
+      internal Matrix3x2 Transform(int width, int height) => Matrix3x2.CreateScale(Width / width, Height / height);
+   }
 
    private PanelSize? _panel;
    private Sample? _current;

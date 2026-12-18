@@ -7,6 +7,12 @@ Describe 'Protected Windows release' {
       $script:tools = (Get-Item -LiteralPath "$PSScriptRoot/../tools").FullName
    }
 
+   It 'keeps the desktop DXGI tests on interactive hosts and shader tests in session zero' {
+      Import-Module "$tools/Delivery.psm1" -Force
+      Get-UndaTestFilter -SessionId 0 | Should -BeExactly 'Category!=Hardware&Category!=Desktop'
+      Get-UndaTestFilter -SessionId 1 | Should -BeExactly 'Category!=Hardware'
+   }
+
    It 'uses the same pinned builder for release execution and provenance' {
       $caller = Get-Content -LiteralPath "$PSScriptRoot/../.gitea/workflows/release.yaml" -Raw
       $caller | Should -Match "(?m)^    tags: \['v\*'\]$"
