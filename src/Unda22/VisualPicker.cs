@@ -8,6 +8,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Windows.Graphics;
 
 
@@ -18,19 +19,30 @@ internal static class VisualPicker
 {
    internal static Flyout Create(Func<(PlayerScene? Scene, DisplayArea? Area)> current, Action<PlayerScene?, DisplayArea?> apply)
    {
-      var viewport = new ScrollViewer { MaxHeight = 360, IsTabStop = false };
-      var menu = new Flyout { Content = viewport };
+      // WinUI measures the presenter before Opening on repeat visits. Keep its size stable
+      // and use its built-in scrolling so keyboard focus never crosses two scroll regions.
+      const double MenuWidth = 272;
+      const double MenuHeight = 304;
+      var style = new Style(typeof(FlyoutPresenter));
+      style.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, MenuWidth));
+      style.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, MenuWidth));
+      style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, MenuHeight));
+      style.Setters.Add(new Setter(FrameworkElement.MaxHeightProperty, MenuHeight));
+      style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(10)));
+      style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(16)));
+      var menu = new Flyout { FlyoutPresenterStyle = style };
       menu.Opening += (_, _) =>
       {
+         // Center the chooser if anchoring to the button would cut the usable height in half.
+         menu.Placement = menu.Target.XamlRoot.Size.Height < 2 * MenuHeight ? FlyoutPlacementMode.Full : FlyoutPlacementMode.Top;
          (PlayerScene? selected, DisplayArea? target) = current();
-         viewport.Content = Options(selected, target, ConnectedDisplays(), (scene, area) =>
+         menu.Content = Options(selected, target, ConnectedDisplays(), (scene, area) =>
          {
             menu.Hide();
             apply(scene, area);
          });
-         viewport.ChangeView(null, 0, null, disableAnimation: true);
       };
-      menu.Closed += (_, _) => viewport.Content = null;
+      menu.Closed += (_, _) => menu.Content = null;
       return menu;
    }
 

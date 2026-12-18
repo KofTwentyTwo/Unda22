@@ -280,9 +280,9 @@ function Get-UndaSuiteMinimum
       Core            = 206
       Warp            = 53
       Hardware        = 11
-      Offscreen       = 34
-      Desktop         = 39
-      DesktopHardware = 41
+      Offscreen       = 35
+      Desktop         = 40
+      DesktopHardware = 42
       Portable        = 11
    }
 }
@@ -359,6 +359,10 @@ function Assert-UndaTestRun
       if(@($cases.Where({ $_.testName -ceq 'Unda22.UiTests.LayoutTests.ResizePlayerContinuously' })).Count -ne 1)
       {
          throw "Missing or duplicate player layout sweep in $Path."
+      }
+      if(@($cases.Where({ $_.testName -ceq 'Unda22.UiTests.LayoutTests.FitsVisualChooser' })).Count -ne 1)
+      {
+         throw "Missing or duplicate visual chooser test in $Path."
       }
       if(@($cases.Where({ $_.testName -ceq 'Unda22.UiTests.LayoutTests.ShowsAudioRecovery' })).Count -ne 1)
       {

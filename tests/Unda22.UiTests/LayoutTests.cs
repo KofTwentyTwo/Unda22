@@ -39,6 +39,16 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Reopen one real flyout across placement changes and check every focused option.</summary>
+   [Fact]
+   [Trait("Category", "Prompt")]
+   public void FitsVisualChooser()
+   {
+      Assert.Equal(["tall", "compact", "large", "restored"], Measure(320, 200, "picker"));
+   }
+
+
+
    /// <summary>Require every scene in the final composed window after changing placement, size and style.</summary>
    [Fact]
    [Trait("Category", "Composition")]

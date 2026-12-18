@@ -137,6 +137,9 @@ public sealed partial class MainWindow : Window, IDisposable
    {
       switch(_args[^1])
       {
+         case "picker":
+            await CheckFlyoutAsync(report);
+            break;
          case "staged" or "downloading":
             await CheckShutdownAsync(report, _args[^1] is "staged");
             break;
