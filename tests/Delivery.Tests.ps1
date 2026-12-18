@@ -386,6 +386,18 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw '*earlier release on the same channel*'
    }
 
+   It 'requires an explicit private apply before checking both overlays and restores the host' {
+      $original = $env:UNDA22_PROMPT_HOST
+      try
+      {
+         $env:UNDA22_PROMPT_HOST = 'unchanged'
+         $options = @{ ReleaseRoot = $TestDrive; PublishedCoreHash = 'A' * 64; ExpectedSubject = 'CN=Fixture' }
+         { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options -VerifyOverlays } | Should -Throw '*requires ApplyWithPreviousZipHash*'
+         $env:UNDA22_PROMPT_HOST | Should -BeExactly 'unchanged'
+      }
+      finally { $env:UNDA22_PROMPT_HOST = $original }
+   }
+
    It 'requires an explicit earlier release and automatic Quit for the private updater' {
       $options = @{
          ReleaseRoot              = $TestDrive

@@ -62,12 +62,7 @@ public sealed class LayoutTests(ITestOutputHelper output)
    [Trait("Category", "Composition")]
    public void ShowsBrandedOverlays()
    {
-      string[] results = Measure(560, 100, "overlay");
-      (string channel, string label) = ExpectedIdentity();
-      string[] expected = ["Splash | " + label, $"ABOUT UNDA22  ·  {channel} | {label}", "devices", "fallback", "skip", "pending", "pages", "expired"];
-      Assert.Equal(expected, results);
-      output.WriteLine(results[0]);
-      output.WriteLine(results[1]);
+      CheckOverlays(output, Measure(560, 100, "overlay"), ExpectedIdentity());
       DirectoryInfo root = Directory.CreateTempSubdirectory("unda22-overlay-");
       try
       {
@@ -82,19 +77,58 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Read the just-verified portable tree in a fresh process, independently of the expected release record.</summary>
+   internal static void CheckUpdateOverlays(ITestOutputHelper log, string root, string release, string captures)
+   {
+      Assert.False(Directory.Exists(captures));
+      Directory.CreateDirectory(captures);
+      string[] results = Measure(560, 100, "overlay", rehearsal: (root, captures));
+      CheckOverlays(log, results, ReleaseIdentity(Path.Combine(release, "files")));
+      foreach(string name in new[] { "splash", "about" })
+      {
+         foreach(string size in new[] { "560x470", "340x360", "913x992", "1600x520" })
+         {
+            Assert.True(new FileInfo(Path.Combine(captures, $"{name}-{size}.png")).Length > 0);
+         }
+      }
+   }
+
+
+
+   private static void CheckOverlays(ITestOutputHelper log, string[] results, (string Channel, string Label) identity)
+   {
+      Assert.True(results.Length >= 2, "The host must report both Splash and About.");
+      log.WriteLine(results[0]);
+      log.WriteLine(results[1]);
+      Assert.Equal("Splash | " + identity.Label, results[0]);
+      Assert.Equal($"ABOUT UNDA22  ·  {identity.Channel} | {identity.Label}", results[1]);
+      Assert.Equal(["devices", "fallback", "skip", "pending", "pages", "expired"], results[2..]);
+   }
+
+
+
+   private static (string Channel, string Label) ReleaseIdentity(string directory)
+   {
+      string record = Assert.Single(Directory.GetFiles(directory, "*.build.json"));
+      using var document = JsonDocument.Parse(File.ReadAllBytes(record));
+      JsonElement release = document.RootElement.GetProperty("release");
+      string channel = release.GetProperty("Channel").GetString()!.ToUpperInvariant();
+      string? version = release.GetProperty("Version").GetString();
+      string revision = document.RootElement.GetProperty("revision").GetString()!;
+      string? date = document.RootElement.GetProperty("publishDate").GetString();
+      Assert.Matches("\\A[0-9a-f]{40}\\z", revision);
+      Assert.True(DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _));
+      return (channel, $"Version {version}  ·  Build {revision[..9]} | Published {date}");
+   }
+
+
+
    /// <summary>Use the independent release record for a package and version resources for a local build.</summary>
    internal static (string Channel, string Label) ExpectedIdentity()
    {
       if(Environment.GetEnvironmentVariable("UNDA22_TEST_PACKAGE") is { Length: > 0 } run)
       {
-         string record = Directory.EnumerateFiles(Path.Combine(run, "evidence"), "*.build.json").Single();
-         using var document = JsonDocument.Parse(File.ReadAllText(record));
-         JsonElement release = document.RootElement.GetProperty("release");
-         string channel = release.GetProperty("Channel").GetString()!.ToUpperInvariant();
-         string? version = release.GetProperty("Version").GetString();
-         string revision = document.RootElement.GetProperty("revision").GetString()![..9];
-         string? date = document.RootElement.GetProperty("publishDate").GetString();
-         return (channel, $"Version {version}  ·  Build {revision} | Published {date}");
+         return ReleaseIdentity(Path.Combine(run, "evidence"));
       }
       string[] parts = FileVersionInfo.GetVersionInfo(Host()).ProductVersion!.Split('+', 2);
       string hash = parts.Length > 1 ? parts[1][..Math.Min(9, parts[1].Length)] : "local";
@@ -176,7 +210,8 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
-   private static string[] Measure(int width, int percent, string scenario, string? executable = null)
+   private static string[] Measure(int width, int percent, string scenario, string? executable = null,
+      (string Root, string Captures)? rehearsal = null)
    {
       string exe = executable ?? Host();
       string path = Path.GetTempFileName();
@@ -186,6 +221,11 @@ public sealed class LayoutTests(ITestOutputHelper output)
       };
       try
       {
+         if(rehearsal is { } copy)
+         {
+            start.Environment["UNDA22_TEST_PACKAGE"] = copy.Root;
+            start.Environment["UNDA22_CAPTURE_DIR"] = copy.Captures;
+         }
          using Process process = Process.Start(start) ?? throw new InvalidOperationException("No layout process.");
          if(!process.WaitForExit(45000))
          {

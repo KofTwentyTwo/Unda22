@@ -205,6 +205,10 @@ The [private rehearsal](../tests/Unda22.UiTests/PublishedUpdateTests.Apply.cs) r
 
 The earlier client also writes a separate test profile. A fresh process verifies the replaced Core library and reads back the volume, window bounds, sample rate, DJ notes, VU selection and update opt-out. Keep `published.trx` and `preferences.trx` together under `out/public-updates`. This exercises the helper and settings format. [Installed MSI and Setup checks](Windows-release-review.md#public-update-verification) still cover the real profile location, shortcuts, registration, launch and restart behavior. Listener portable copies continue to use manual ZIP replacement.
 
+On a Windows desktop with the native Release targets built, add `-VerifyOverlays` to the isolated update command. The private WinUI host loads the player assembly from the disposable copy in separate processes before and after replacement. Each process renders the checkout’s Splash and About screens with the package identity. The test compares both labels with the corresponding release record. It leaves listener windows, settings and playback alone.
+
+Check the About channel and both screens’ version, first nine revision digits and UTC publication date in `published.trx`. The `tests/rehearsal/before` and `tests/rehearsal/after` folders beside that report contain both screens at four window sizes plus enlarged text, creator links and device pages.
+
 ## Signed installation
 
 On a Windows 11 x64 test desktop, install one verified MSI or Setup package under a standard account. Close the player on that channel. Use the matching `.build.json` from the verified release assets. Set `$player` to the absolute path of the installed `current\Unda22.exe` and `$record` to the absolute path of the build record. From the restored checkout, run the following in PowerShell.

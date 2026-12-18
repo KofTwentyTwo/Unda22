@@ -81,6 +81,7 @@ public sealed partial class PublishedUpdateTests
       Assert.Equal(Digest(typeof(SettingsStore<>).Assembly.Location), Digest(Path.Combine(current, "KofTwentyTwo.AppKit.dll")));
       VerifyRuntime(original, current);
       string settingsHash = SavePreferences();
+      CheckLabels(scratch, previous, "before");
 
       // Simulate a truncated file *after* the client has verified and handed off a good package.
       string package = Path.Combine(local.Packages, name);
@@ -104,6 +105,18 @@ public sealed partial class PublishedUpdateTests
       Assert.Equal(settingsHash, Digest(Preferences));
       File.Copy(Path.Combine(current, "Unda22.Core.dll"), Path.Combine(Rehearsal, "Unda22.Core.dll"));
       output.WriteLine($"Updated private copy to {offer.Version} without restart. All {applied} runtime files match the release.");
+      CheckLabels(scratch, target, "after");
+   }
+
+
+
+   /// <summary>Keep the default updater rehearsal usable without an interactive desktop.</summary>
+   private void CheckLabels(DirectoryInfo scratch, string release, string stage)
+   {
+      if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("UNDA22_PROMPT_HOST")))
+      {
+         LayoutTests.CheckUpdateOverlays(output, scratch.FullName, release, Path.Combine(Rehearsal, stage));
+      }
    }
 
 

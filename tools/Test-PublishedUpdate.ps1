@@ -13,6 +13,7 @@ identity, helper and client from an earlier verified release on the same channel
 By default all handoffs are intercepted. ApplyWithPreviousZipHash opts into running the
 previous release's updater in a disposable portable directory without restarting the player.
 Use the independently verified SHA-256 of the previous portable ZIP.
+VerifyOverlays adds private WinUI checks of Splash and About before and after that replacement.
 .EXAMPLE
 ./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified
 .EXAMPLE
@@ -25,6 +26,7 @@ param(
    [Parameter(Mandatory)] [string]$ReleaseRoot,
    [Parameter(ParameterSetName = 'Published')] [ValidateNotNullOrEmpty()] [string]$PreviousReleaseRoot,
    [Parameter(ParameterSetName = 'Published')] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string]$ApplyWithPreviousZipHash,
+   [Parameter(ParameterSetName = 'Published')] [switch]$VerifyOverlays,
    [Parameter(Mandatory, ParameterSetName = 'Published')] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string]$PublishedCoreHash,
    [Parameter(Mandatory, ParameterSetName = 'Published')] [ValidateNotNullOrEmpty()] [string]$ExpectedSubject,
    [Parameter(ParameterSetName = 'Published')] [switch]$ManualOnly
@@ -41,6 +43,7 @@ $originalClient = $env:UNDA22_UPDATE_CLIENT
 $originalRelease = $env:UNDA22_VERIFIED_RELEASE
 $originalPrevious = $env:UNDA22_PREVIOUS_RELEASE
 $originalZip = $env:UNDA22_PREVIOUS_ZIP_HASH
+$originalHost = $env:UNDA22_PROMPT_HOST
 
 <#
 .SYNOPSIS
@@ -70,6 +73,11 @@ try
 {
    $env:UNDA22_PREVIOUS_RELEASE = $null
    $env:UNDA22_PREVIOUS_ZIP_HASH = $null
+   $env:UNDA22_PROMPT_HOST = $null
+   if($VerifyOverlays -and !$ApplyWithPreviousZipHash)
+   {
+      throw 'VerifyOverlays requires ApplyWithPreviousZipHash.'
+   }
    if($ApplyWithPreviousZipHash -and (!$PreviousReleaseRoot -or $ManualOnly))
    {
       throw 'Isolated apply requires PreviousReleaseRoot and the automatic Quit test.'
@@ -108,6 +116,12 @@ try
    }
 
    dotnet build $project -c Release --no-restore
+   if($VerifyOverlays)
+   {
+      $hostProject = Join-Path $PSScriptRoot '../tests/Unda22.PromptHost'
+      dotnet build $hostProject -c Release -p:Platform=x64 --no-restore
+      $env:UNDA22_PROMPT_HOST = (Get-Item -LiteralPath "$hostProject/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Unda22.PromptHost.exe").FullName
+   }
    $run = (New-Item -ItemType Directory -Path "$PSScriptRoot/../out/public-updates/$([guid]::NewGuid().ToString('N'))").FullName
    $bin = Join-Path $run 'tests'
    Copy-Item -LiteralPath "$project/bin/Release/net10.0-windows10.0.19041.0" -Destination $bin -Recurse
@@ -149,6 +163,15 @@ try
       $result = Assert-UndaTestRun -Path "$run/preferences.trx" -Minimum 1 -PassThru
       if($result.TestRun.Results.UnitTestResult.testName -cne $readback) { throw 'Unexpected preference test result.' }
       $scope = 'intercepted manual restart, isolated updater recovery on Quit and cross-version preferences'
+      if($VerifyOverlays)
+      {
+         foreach($stage in 'before', 'after')
+         {
+            # The test checks each required size by name and also saves accessibility captures.
+            if(!(Test-Path -LiteralPath "$bin/rehearsal/$stage" -PathType Container)) { throw "Missing $stage overlay captures." }
+         }
+         $scope += ', Splash and About on both versions'
+      }
    }
    Write-Output "Verified $client client for $scope. See $run/published.trx."
 }
@@ -158,4 +181,5 @@ finally
    $env:UNDA22_VERIFIED_RELEASE = $originalRelease
    $env:UNDA22_PREVIOUS_RELEASE = $originalPrevious
    $env:UNDA22_PREVIOUS_ZIP_HASH = $originalZip
+   $env:UNDA22_PROMPT_HOST = $originalHost
 }
