@@ -18,7 +18,8 @@ Describe 'Protected Windows release' {
       InModuleScope GiteaRelease {
          $approval = @{ preview = 'v1.0.0-alpha.5'; nightly = 'v1.0.0-nightly' }
          $run = @{
-            repository_id = 204; event = 'push'; head_sha = 'a' * 40; status = 'in_progress'
+            repository_id = 0; repository = @{ id = 204; full_name = 'KofTwentyTwo/Unda22' }
+            event = 'push'; head_sha = 'a' * 40; status = 'in_progress'
             actor = @{ id = 6; login = 'james.maes' }; trigger_actor = @{ id = 6; login = 'james.maes' }
             created_at = '2026-12-17T19:00:00-06:00'
          }
@@ -33,6 +34,9 @@ Describe 'Protected Windows release' {
             { Assert-ForgeApproval -Run $run -Approval $approval -Tag $tag -Revision $run.head_sha } | Should -Throw '*outside*'
          }
          $run.path = "release.yaml@refs/tags/$($approval.preview)"
+         $run.repository.id = 205
+         { Assert-ForgeApproval -Run $run -Approval $approval -Tag $approval.preview -Revision $run.head_sha } | Should -Throw '*maintainer*'
+         $run.repository.id = 204
          foreach($field in 'actor', 'trigger_actor')
          {
             $run[$field].id = 7
