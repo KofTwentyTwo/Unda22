@@ -14,11 +14,13 @@ Our goal is music that learns what keeps you in flow. The [plan for 2.1](https:/
 
 ## Install Unda22 on Windows 11 x64
 
-**[Download Alpha 6 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.6/Unda22.dev-dev.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.6/Unda22.dev-dev-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.6/Unda22.dev-dev-Portable.zip)
+**[Download Alpha 7 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.7/Unda22.dev-dev.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.7/Unda22.dev-dev-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.7/Unda22.dev-dev-Portable.zip)
 
-For everyday listening, choose one signed installer, **MSI** or **Setup**. Both install **Unda22 Dev** for your Windows account. If you already have Alpha 4, choose **Quit** and run the new installer manually once. Alpha 4 cannot verify a downloaded update.
+For everyday listening, choose one signed installer, **MSI** or **Setup**. Both install **Unda22 Dev** for your Windows account. [Read the Alpha 7 changes and upgrade notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0-alpha.7).
 
-The player works offline. When you're online, a new installation checks for numbered previews at startup and prepares verified updates in the background. Choose **Quit** to install. Closing the window keeps the music playing in the tray. You can [turn off automatic downloads](docs/Windows-player.md#installation-and-updates).
+The player works offline. When you're online, an installed copy checks for numbered previews at startup unless you [turn off automatic downloads](docs/Windows-player.md#installation-and-updates). Choose **Quit** to install a ready update. Closing the window keeps the music playing in the tray.
+
+Already on **Alpha 6**? You can also choose **Settings → Check for updates**. If you have **Alpha 4**, choose **Quit** and run the new installer manually once. Use the same installer format as before.
 
 For a portable copy, extract the whole ZIP and open the launcher. Download a fresh ZIP to update.
 
@@ -31,7 +33,8 @@ For a portable copy, extract the whole ZIP and open the launcher. Download a fre
 ## How to use Unda22
 
 - **Play** starts Blue Hour. **Stay here** echoes the current chord, then repeats the groove with small variations. Choose **Release** to let it move forward again.
-- **Move on** brings in a new bass line and higher melody for eight bars. Both controls wait for the next available bar, usually two to four seconds. **Now** points out a part to follow. **Next** describes what the DJ has lined up. Hover over either line for the notes and the bass underneath. Hide DJ notes in **Settings** for a quieter player.
+- **Move on** brings in a new bass line and higher melody for eight bars. Both controls wait for the next available bar, usually two to four seconds.
+- **Now** points out a part to follow. **Next** describes what the DJ has lined up. Hover over either line for the notes and the bass underneath. Open **Settings → Listening guide** to keep that passage on screen while the music moves on. You can turn DJ notes off in **Settings**.
 - The eclipse appears inside the player on first launch. **Visuals** remembers your last choice, including **Off**. Switch between the Blue Hour eclipse, a 24-band Hi-Fi Spectrum and twin Stereo VU meters. Use **Show in** to keep the scene in the player or fill another display. Press **Esc** to leave full screen.
 - Close the window to keep listening in the tray. Click the tray icon for the mini player, double-click for the full player or right-click for the menu. Press **Ctrl+Q** to quit.
 
@@ -41,7 +44,7 @@ The player generates 32-bit floating-point stereo at **96 kHz** by default. Pick
 
 [Read the Windows player guide](docs/Windows-player.md), [report an issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) or [explore the roadmap](docs/Unda22-roadmap.md). When reporting a problem, include the version and build from **Settings → About Unda22** and what you were doing. Please remove personal details, including device names, from screenshots and log excerpts. [Report security concerns privately](SECURITY.md).
 
-Created by **James Maes · KofTwentyTwo**. [MIT license](LICENSE) · [Contribute](CONTRIBUTING.md)
+Created by [James Maes](https://kof22.com/about) · [KofTwentyTwo](https://kof22.com/). [MIT license](LICENSE) · [Contribute](CONTRIBUTING.md)
 
 ## Build from source
 

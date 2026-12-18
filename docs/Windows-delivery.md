@@ -9,7 +9,7 @@ Gitea protects main with twelve required checks. The maintainer verifies the sig
 | Installed copy | Release tag example | Updates |
 | --- | --- | --- |
 | Unda22 Nightly | `v1.0.0-nightly.20261218` | Later nightlies from `releases.nightly.json` |
-| Unda22 Dev | `v1.0.0-alpha.6` | Later numbered previews from `releases.dev.json`, including beta and rc |
+| Unda22 Dev | `v1.0.0-alpha.7` | Later numbered previews from `releases.dev.json`, including beta and rc |
 | Unda22 | `v1.0.0` | Later stable releases from `releases.stable.json` |
 
 Each channel has a separate application identity, settings directory and MSI upgrade code. A new signed installation checks at startup. The player verifies the Windows publisher, release manifest and embedded package. It rechecks the offer on **Quit** before launching the updater. Closing to the tray leaves music playing. The ZIP stays portable. See the [player guide](Windows-player.md#installation-and-updates) to disable automatic updates or install manually.

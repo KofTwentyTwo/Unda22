@@ -30,7 +30,7 @@ Use [the host-specific procedures](Windows-verification.md) for the automated po
 4. Keep Dev, Nightly and stable releases on their own feeds. Keep portable upgrades manual. The installed player must continue offline if the feed is unavailable. Never distribute a maintainer credential.
 5. On a bad update, halt new promotion, retain the incident hashes and identify the last verified compatible release. Close the player and back up that channel's settings before any reinstall. Use the verified offline installer in an isolated account or issue a higher fixed version through the same checks. Keep production data intact. Recheck offline playback and settings before resuming promotion.
 
-[Alpha 6](https://git.kof22.com/KofTwentyTwo/Unda22/actions/runs/9537) and [Nightly 20261218](https://git.kof22.com/KofTwentyTwo/Unda22/actions/runs/9545) exercised production signing and publication. The signed installation and upgrade matrix above still needs evidence for each candidate.
+[Alpha 6](https://git.kof22.com/KofTwentyTwo/Unda22/actions/runs/9537), [Alpha 7](https://git.kof22.com/KofTwentyTwo/Unda22/actions/runs/9736) and [Nightly 20261218](https://git.kof22.com/KofTwentyTwo/Unda22/actions/runs/9545) exercised production signing and publication. The signed installation and upgrade matrix above still needs evidence for each candidate.
 
 ## Public update verification
 
