@@ -264,6 +264,25 @@ Windows Installer still owns the original product code, version and uninstall co
 
 Reopen the player and compare Splash and About to the new build record. Check playback and saved preferences. Uninstall through the original entry, then confirm that the product registration, both shortcuts, installation folder and cached package are gone. Record [restart consent and offline recovery](Windows-release-review.md#public-update-verification) separately.
 
+### Verify an AppKit update on a fresh Setup installation
+
+Use a fresh standard user profile with no existing copy of the channel. Keep both independently verified release directories outside the installation. Set `$source` and `$updated` to the earlier and later release roots containing `SHA256SUMS` and `files`. Set `$directory` to the installed folder. For a quiet test installation, [Setup supports a separate destination](https://docs.velopack.io/reference/cli/content/setup-windows) with `--silent --installto`.
+
+1. Install the earlier signed Setup. Before starting the player, verify its per-user registration and files.
+
+   ```powershell
+   ./tools/Test-SetupPackage.ps1 -InstalledDirectory $directory -ReleaseRoot $source
+   ```
+
+2. Open the player and wait for the automatic update. Confirm that closing to the tray keeps playing the earlier build. Select **Quit**, wait for the helper to finish and confirm that the player stays closed. Run the second check before opening it again.
+
+   ```powershell
+   ./tools/Test-SetupPackage.ps1 -InstalledDirectory $directory -ReleaseRoot $source -UpdatedReleaseRoot $updated
+   ```
+
+3. Expect one Setup entry with the correct removal commands and two shortcuts to `current\Unda22.exe`. The original helper and package stay in place. Verify the new launcher, runtime and cached update against the later release. Compare the exact build and publish date with About and Splash after relaunch. Check playback and saved preferences.
+4. Uninstall and confirm that the shortcuts, registration, installation directory and both cached packages are gone. Record [manual restart consent and recovery](Windows-release-review.md#public-update-verification) separately.
+
 ### Retain preferences across removal
 
 Use a standard Windows test account with an unused channel and no AppKit data directory override. The opt-in `Reinstall` test writes to the channel's **ordinary profile**. It refuses to prepare an existing profile. Keep the desktop unlocked and close any player on that channel. Run once with MSI and separately with Setup on a fresh profile. Use the same verified version for both installations in each run.

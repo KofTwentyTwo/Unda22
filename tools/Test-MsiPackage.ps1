@@ -348,7 +348,7 @@ function Assert-InstalledMsi
    $version = $Properties.RustAppVersion
    if($UpdatedReleaseRoot)
    {
-      $update = Get-UndaMsiUpdate -Root $UpdatedReleaseRoot.FullName -InstalledVersion $version -HelperHash $expected['Update.exe']
+      $update = Get-UndaInstalledRelease -Root $UpdatedReleaseRoot.FullName -Installer Msi -InstalledVersion $version -HelperHash $expected['Update.exe']
       $payload = $update.Entries
       $version = $update.DisplayVersion
    }
@@ -363,38 +363,8 @@ function Assert-InstalledMsi
       throw 'Incorrect installed MSI registration.'
    }
 
-   $shell = New-Object -ComObject WScript.Shell
-   try
-   {
-      foreach($location in 'DesktopDirectory', 'Programs')
-      {
-         $link = Join-Path ([Environment]::GetFolderPath($location)) "$title.lnk"
-         if(!(Test-Path -LiteralPath $link -PathType Leaf)) { throw 'Missing installed MSI shortcut.' }
-         $shortcut = $shell.CreateShortcut($link)
-         try
-         {
-            if($shortcut.TargetPath -ine $launcher -or $shortcut.Arguments) { throw 'Incorrect installed MSI shortcut.' }
-         }
-         finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) }
-      }
-   }
-   finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
-
-   if(!$Directory.Exists -or $Directory.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw 'Invalid MSI install root.' }
-   $count = 0
-   foreach($item in Get-ChildItem -LiteralPath $Directory.FullName -Force -Recurse)
-   {
-      if($item.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw 'Unexpected installed MSI link.' }
-      if($item.PSIsContainer) { continue }
-      $name = [IO.Path]::GetRelativePath($Directory.FullName, $item.FullName).Replace('\', '/')
-      if($UpdatedReleaseRoot -and $name -ceq 'packages/.velopack_lock' -and $item.Length -eq 0) { continue }
-      if(!$payload.ContainsKey($name) -or (Get-FileHash -LiteralPath $item.FullName).Hash -cne $payload[$name])
-      {
-         throw "Unexpected or changed installed MSI file $name."
-      }
-      $count++
-   }
-   if($count -ne $payload.Count) { throw 'Incomplete installed MSI payload.' }
+   Assert-UndaShortcutTarget -Title $title -Target $launcher
+   Assert-UndaInstalledPayload -Directory $Directory -Entries $payload -AllowLock:([bool]$UpdatedReleaseRoot)
    if($UpdatedReleaseRoot)
    {
       Import-Module "$PSScriptRoot/Delivery.psm1" -Scope Local
@@ -403,12 +373,12 @@ function Assert-InstalledMsi
          -Revision $record.revision -PublishDate $record.publishDate -PassThru
       Write-Output "Verified updated player $($stamp.Identity) published $($stamp.PublishDate) with MSI owner $($Properties.ProductVersion)."
    }
-   Write-Output "Verified $title $($entry.DisplayVersion), one registered product, both shortcuts and $count installed files."
+   Write-Output "Verified $title $($entry.DisplayVersion), one registered product, both shortcuts and $($payload.Count) installed files."
 }
 
 
 
-$expected = Get-UndaMsiEntry -Archive $Portable
+$expected = Get-UndaInstalledEntry -Installer Msi -Archive $Portable
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $temp = [IO.Directory]::CreateTempSubdirectory('unda22-msi-')
 try

@@ -118,21 +118,31 @@ function Get-UndaMsiVersion
 
 <#
 .SYNOPSIS
-Describe one verified update after a clean MSI install, before the updated player starts.
+Describe a fresh Setup installation or one verified update on Quit, before relaunch.
 .DESCRIPTION
-Root contains the independently verified target release. The original MSI owns the
-registration. Velopack 1.2.161 keeps the running helper, replaces current and the
-launcher, and writes the numeric part of the version to Installed apps.
+Root contains the independently verified target release. Velopack 1.2.161 keeps
+the running helper and replaces current and the launcher. Setup keeps its original
+full package under a filename without the channel suffix.
 #>
-function Get-UndaMsiUpdate
+function Get-UndaInstalledRelease
 {
    [CmdletBinding()]
    [OutputType([pscustomobject])]
    param(
       [Parameter(Mandatory)] [string]$Root,
-      [Parameter(Mandatory)] [string]$InstalledVersion,
-      [Parameter(Mandatory)] [ValidatePattern('\A[A-F0-9]{64}\z')] [string]$HelperHash
+      [Parameter(Mandatory)] [ValidateSet('Msi', 'Setup')] [string]$Installer,
+      [ValidateNotNullOrEmpty()] [string]$InstalledVersion,
+      [ValidatePattern('\A[A-F0-9]{64}\z')] [string]$HelperHash,
+      [ValidatePattern('\A[A-F0-9]{64}\z')] [string]$PreviousPackageHash
    )
+
+   if(!$InstalledVersion -and ($Installer -eq 'Msi' -or $HelperHash -or $PreviousPackageHash))
+   {
+      throw 'Only a fresh Setup installation can omit the installed version.'
+   }
+   if($InstalledVersion -and !$HelperHash) { throw 'An update requires the original helper hash.' }
+   if($InstalledVersion -and $Installer -eq 'Setup' -and !$PreviousPackageHash) { throw 'Missing original package hash.' }
+   if($Installer -eq 'Msi' -and $PreviousPackageHash) { throw 'Unexpected original package for MSI.' }
 
    $files = Join-Path $Root 'files'
    $records = @(Get-ChildItem -LiteralPath $files -File -Filter '*.build.json')
@@ -147,7 +157,7 @@ function Get-UndaMsiUpdate
    {
       throw 'Invalid update build record.'
    }
-   if(!(Test-UndaUpgrade -Current "v$InstalledVersion" -Candidate $tag))
+   if($InstalledVersion -and !(Test-UndaUpgrade -Current "v$InstalledVersion" -Candidate $tag))
    {
       throw 'Expected a newer release on the same channel.'
    }
@@ -155,16 +165,90 @@ function Get-UndaMsiUpdate
    Assert-UndaDownload -Directory $files -ChecksumFile "$Root/SHA256SUMS"
    Import-Module "$PSScriptRoot/PackageInventory.psm1" -Scope Local
    $portable = "$files/$($release.Id)-$($release.Channel)-Portable.zip"
-   $entries = Get-UndaMsiEntry -Archive $portable
+   $entries = Get-UndaInstalledEntry -Installer $Installer -Archive $portable
    if(!$entries.ContainsKey('Update.exe')) { throw 'Missing target update helper.' }
-   $entries['Update.exe'] = $HelperHash
    $package = "$stem-$($release.Channel)-full.nupkg"
-   $entries.Add("packages/$package", (Get-FileHash -LiteralPath "$files/$package").Hash)
+   $packageHash = (Get-FileHash -LiteralPath "$files/$package").Hash
+   if($InstalledVersion)
+   {
+      $entries['Update.exe'] = $HelperHash
+      $entries.Add("packages/$package", $packageHash)
+   }
+   if($Installer -eq 'Setup')
+   {
+      $original = $InstalledVersion ? $InstalledVersion : $release.Version
+      $entries.Add("packages/$($release.Id)-$original-full.nupkg", ($InstalledVersion ? $PreviousPackageHash : $packageHash))
+   }
    [pscustomobject]@{
       Entries        = $entries
       Record         = $record
       DisplayVersion = $release.Version.Split('-')[0]
+      PackageHash    = $packageHash
    }
+}
+
+
+
+<#
+.SYNOPSIS
+Require both per-user shortcuts to open the expected executable without arguments.
+#>
+function Assert-UndaShortcutTarget
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Title,
+      [Parameter(Mandatory)] [string]$Target
+   )
+
+   $shell = New-Object -ComObject WScript.Shell
+   try
+   {
+      foreach($location in 'DesktopDirectory', 'Programs')
+      {
+         $link = Join-Path ([Environment]::GetFolderPath($location)) "$Title.lnk"
+         if(!(Test-Path -LiteralPath $link -PathType Leaf)) { throw 'Missing installed shortcut.' }
+         $shortcut = $shell.CreateShortcut($link)
+         try
+         {
+            if($shortcut.TargetPath -ine $Target -or $shortcut.Arguments) { throw 'Incorrect installed shortcut.' }
+         }
+         finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) }
+      }
+   }
+   finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
+}
+
+
+
+<#
+.SYNOPSIS
+Check every installed path and byte. Only an empty updater lock is optional.
+#>
+function Assert-UndaInstalledPayload
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [IO.DirectoryInfo]$Directory,
+      [Parameter(Mandatory)] [Collections.Generic.Dictionary[string, string]]$Entries,
+      [switch]$AllowLock
+   )
+
+   if(!$Directory.Exists -or $Directory.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw 'Invalid install root.' }
+   $count = 0
+   foreach($item in Get-ChildItem -LiteralPath $Directory.FullName -Force -Recurse)
+   {
+      if($item.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw 'Unexpected installed link.' }
+      if($item.PSIsContainer) { continue }
+      $name = [IO.Path]::GetRelativePath($Directory.FullName, $item.FullName).Replace('\', '/')
+      if($AllowLock -and $name -ceq 'packages/.velopack_lock' -and $item.Length -eq 0) { continue }
+      if(!$Entries.ContainsKey($name) -or (Get-FileHash -LiteralPath $item.FullName).Hash -cne $Entries[$name])
+      {
+         throw "Unexpected or changed installed file $name."
+      }
+      $count++
+   }
+   if($count -ne $Entries.Count) { throw 'Incomplete installed payload.' }
 }
 
 
@@ -455,4 +539,4 @@ function Assert-UndaHelperDigest
    }
 }
 
-Export-ModuleMember -Function Get-UndaMsiVersion, Get-UndaMsiUpdate, Get-UndaDesktopSnapshot, Assert-UndaNativeBuild, Get-UndaNativeRecord, Get-UndaSigningModule, Get-UndaPackageOrigin, Get-UndaStageDigest, Get-UndaHelper, Invoke-UndaSigner, Assert-UndaHelperDigest, Assert-UndaShellIcon
+Export-ModuleMember -Function Get-UndaMsiVersion, Get-UndaInstalledRelease, Assert-UndaShortcutTarget, Assert-UndaInstalledPayload, Get-UndaDesktopSnapshot, Assert-UndaNativeBuild, Get-UndaNativeRecord, Get-UndaSigningModule, Get-UndaPackageOrigin, Get-UndaStageDigest, Get-UndaHelper, Invoke-UndaSigner, Assert-UndaHelperDigest, Assert-UndaShellIcon

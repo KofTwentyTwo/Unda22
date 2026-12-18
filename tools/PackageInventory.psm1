@@ -141,13 +141,14 @@ function Get-ArchiveDigest
 
 <#
 .SYNOPSIS
-Map the portable archive to the files installed by the single embedded MSI cabinet.
+Map the portable archive to the application files installed by MSI or Setup.
 #>
-function Get-UndaMsiEntry
+function Get-UndaInstalledEntry
 {
    [CmdletBinding(DefaultParameterSetName = 'Archive')]
    [OutputType([Collections.Generic.Dictionary[string, string]])]
    param(
+      [Parameter(Mandatory)] [ValidateSet('Msi', 'Setup')] [string]$Installer,
       [Parameter(Mandatory, ParameterSetName = 'Archive')] [IO.FileInfo]$Archive,
       [Parameter(Mandatory, ParameterSetName = 'Entries')] [Collections.Generic.Dictionary[string, string]]$Entries
    )
@@ -155,7 +156,10 @@ function Get-UndaMsiEntry
    if($Archive) { $Entries = Get-ArchiveDigest $Archive }
    $installed = [Collections.Generic.Dictionary[string, string]]::new($Entries, [StringComparer]::Ordinal)
    if(!$installed.Remove('.portable')) { throw 'Missing portable package marker.' }
-   $installed.Add('.msi-installed', [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([byte[]]::new(0))))
+   if($Installer -eq 'Msi')
+   {
+      $installed.Add('.msi-installed', [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([byte[]]::new(0))))
+   }
    return $installed
 }
 
@@ -179,7 +183,7 @@ function Get-InventorySubject
    $entries = Get-ArchiveDigest $portable
    @{ kind = 'portable'; file = $portable; prefix = 'current/'; entries = $entries }
    # The installer verifier checks these entries against the embedded MSI cabinet.
-   $installed = Get-UndaMsiEntry -Entries $entries
+   $installed = Get-UndaInstalledEntry -Installer Msi -Entries $entries
    @{ kind = 'msi'; file = $Payload[4]; prefix = 'current/'; entries = $installed }
    @{ kind = 'full'; file = $full; prefix = 'lib/app/'; entries = $updateFiles }
 }
@@ -364,4 +368,4 @@ function Assert-UndaInventory
    }
 }
 
-Export-ModuleMember -Function Get-UndaMsiEntry, Read-UndaPackageRestore, Get-UndaNativeOwner, New-UndaInventory, Assert-UndaInventory
+Export-ModuleMember -Function Get-UndaInstalledEntry, Read-UndaPackageRestore, Get-UndaNativeOwner, New-UndaInventory, Assert-UndaInventory

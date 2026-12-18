@@ -21,7 +21,7 @@ Describe 'Windows shell identity' -Skip:(!$IsWindows) {
    }
 }
 
-Describe 'AppKit update on a fresh MSI installation' {
+Describe 'AppKit update after a fresh installation' {
    BeforeAll {
       Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force
    }
@@ -46,15 +46,15 @@ Describe 'AppKit update on a fresh MSI installation' {
       }
       [IO.Compression.ZipFile]::CreateFromDirectory("$root/app", "$files/Unda22.dev-dev-Portable.zip")
       $script:options = @{ Root = $root; InstalledVersion = '1.0.0-alpha.6'; HelperHash = 'B' * 64 }
-   }
-
-   It 'retains the old helper while validating the new launcher, runtime and package' {
       $hashes = foreach($file in Get-ChildItem -LiteralPath $files -File)
       {
          "$((Get-FileHash -LiteralPath $file.FullName).Hash)  $($file.Name)"
       }
       $hashes | Set-Content -LiteralPath "$root/SHA256SUMS"
-      $update = Get-UndaMsiUpdate @options
+   }
+
+   It 'retains the old MSI helper while validating the new launcher, runtime and package' {
+      $update = Get-UndaInstalledRelease @options -Installer Msi
       $update.DisplayVersion | Should -BeExactly '1.0.0'
       $update.Record.release.Version | Should -BeExactly '1.0.0-alpha.7'
       $update.Entries['Update.exe'] | Should -BeExactly $options.HelperHash
@@ -66,7 +66,58 @@ Describe 'AppKit update on a fresh MSI installation' {
       $update.Entries.ContainsKey('.portable') | Should -BeFalse
       $update.Entries.ContainsKey('.msi-installed') | Should -BeTrue
       Add-Content -LiteralPath "$files/$package" -Value 'changed'
-      { Get-UndaMsiUpdate @options } | Should -Throw '*Invalid checksum*'
+      { Get-UndaInstalledRelease @options -Installer Msi } | Should -Throw '*Invalid checksum*'
+   }
+
+   It 'keeps the exact Setup cache and helper alongside a newly verified package' {
+      $first = Get-UndaInstalledRelease -Root $root -Installer Setup
+      $first.Entries['Update.exe'] | Should -BeExactly (Get-FileHash -LiteralPath "$root/app/Update.exe").Hash
+      $first.Entries.ContainsKey('.msi-installed') | Should -BeFalse
+      $first.Entries.ContainsKey('.portable') | Should -BeFalse
+      $first.Entries.ContainsKey("packages/$package") | Should -BeFalse
+      $cached = 'packages/Unda22.dev-1.0.0-alpha.7-full.nupkg'
+      $first.Entries[$cached] | Should -BeExactly (Get-FileHash -LiteralPath "$files/$package").Hash
+
+      $old = 'packages/Unda22.dev-1.0.0-alpha.6-full.nupkg'
+      $update = Get-UndaInstalledRelease @options -Installer Setup -PreviousPackageHash ('C' * 64)
+      $update.Entries[$old] | Should -BeExactly ('C' * 64)
+      $update.Entries['Update.exe'] | Should -BeExactly $options.HelperHash
+      $update.Entries["packages/$package"] | Should -BeExactly $first.Entries[$cached]
+      $update.Entries.ContainsKey($cached) | Should -BeFalse
+      $update.Entries.ContainsKey('.msi-installed') | Should -BeFalse
+   }
+
+   It 'cannot validate a Setup update without the original cache digest' {
+      { Get-UndaInstalledRelease @options -Installer Setup } | Should -Throw '*original package*'
+   }
+
+   It 'refuses to treat an update as a fresh installation when an input is missing' {
+      { Get-UndaInstalledRelease -Root $root -Installer Msi } | Should -Throw '*installed version*'
+      { Get-UndaInstalledRelease -Root $root -Installer Setup -HelperHash $options.HelperHash } | Should -Throw '*installed version*'
+      { Get-UndaInstalledRelease -Root $root -Installer Setup -InstalledVersion $options.InstalledVersion } | Should -Throw '*original helper*'
+      { Get-UndaInstalledRelease @options -Installer Msi -PreviousPackageHash ('C' * 64) } | Should -Throw '*original package*'
+   }
+
+   It 'rejects <Problem> on disk even when the release metadata matches' -ForEach @(
+      @{ Problem = 'missing package'; Name = 'packages/old.nupkg'; Missing = $true }
+      @{ Problem = 'changed player'; Name = 'current/Unda22.exe'; Missing = $false }
+      @{ Problem = 'extra package'; Name = 'packages/foreign.nupkg'; Missing = $false }
+      @{ Problem = 'nonempty lock'; Name = 'packages/.velopack_lock'; Missing = $false }
+   ) {
+      $directory = New-Item -ItemType Directory -Path "$root/installed"
+      $null = New-Item -ItemType Directory -Path "$directory/current", "$directory/packages"
+      $entries = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+      foreach($path in 'current/Unda22.exe', 'packages/old.nupkg')
+      {
+         Set-Content -LiteralPath "$directory/$path" -Value $path
+         $entries.Add($path, (Get-FileHash -LiteralPath "$directory/$path").Hash)
+      }
+      $null = New-Item -ItemType File -Path "$directory/packages/.velopack_lock"
+      { Assert-UndaInstalledPayload -Directory $directory -Entries $entries } | Should -Throw '*velopack_lock*'
+      Assert-UndaInstalledPayload -Directory $directory -Entries $entries -AllowLock
+      if($Missing) { Remove-Item -LiteralPath "$directory/$Name" }
+      else { Set-Content -LiteralPath "$directory/$Name" -Value 'changed' }
+      { Assert-UndaInstalledPayload -Directory $directory -Entries $entries -AllowLock } | Should -Throw '*installed*'
    }
 
    It 'refuses an invalid update from <Version>' -ForEach @(
@@ -76,13 +127,13 @@ Describe 'AppKit update on a fresh MSI installation' {
       @{ Version = '0.9.0' }
    ) {
       $options.InstalledVersion = $Version
-      { Get-UndaMsiUpdate @options } | Should -Throw '*newer release on the same channel*'
+      { Get-UndaInstalledRelease @options -Installer Msi } | Should -Throw '*newer release on the same channel*'
    }
 
    It 'rejects a mislabeled build record' {
       $record.release.Id = 'Unda22'
       $record | ConvertTo-Json | Set-Content -LiteralPath $build
-      { Get-UndaMsiUpdate @options } | Should -Throw '*update build record*'
+      { Get-UndaInstalledRelease @options -Installer Msi } | Should -Throw '*update build record*'
    }
 }
 

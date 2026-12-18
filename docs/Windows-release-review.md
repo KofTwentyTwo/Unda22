@@ -38,6 +38,8 @@ For each channel, run the [public handoff checks](Windows-verification.md#publis
 
 Start with an earlier signed build that supports the current update format on the same channel. Alpha 4 requires a manual upgrade. Use separate clean profiles for MSI and Setup on each machine. Record both release IDs, hashes, channel, publisher, installed version, volume and window bounds. Confirm offline playback before and after each test.
 
+Before the first relaunch after an automatic update on Quit, run the read-only [MSI check](Windows-verification.md#verify-an-appkit-update-on-a-fresh-msi-installation) or [Setup check](Windows-verification.md#verify-an-appkit-update-on-a-fresh-setup-installation). Windows can display the same numeric version for two different previews.
+
 | Exercise | Expected result |
 | --- | --- |
 | Launch an eligible signed installation with fresh settings | The player checks its own channel once, anonymously. A newer package downloads and verifies in the background. Playback and the installed version stay unchanged. |
