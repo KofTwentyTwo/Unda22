@@ -6,7 +6,7 @@ Press Play and get back to what you were doing. A steady beat settles in. A few 
 
 When a groove feels right, choose **Stay here**. When you want a change, choose **Move on**. Or leave the player in the tray and let the music carry you deeper into flow.
 
-Our goal is music that learns what keeps you in flow. The [plan for 2.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) adds optional learning from your choices, kept on your PC. The Windows preview follows your directions during the current session.
+Our goal is music that learns what keeps you in flow. The [plan for 2.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) adds optional learning from your choices, kept on your PC. Unda22 1.0 follows your directions during the current session.
 
 [Listen to Blue Hour · 3:12 MP3](https://git.kof22.com/KofTwentyTwo/Unda22/raw/branch/main/docs/aphelion-blue-hour-prototype.mp3) · [Download the lossless FLAC](https://git.kof22.com/KofTwentyTwo/Unda22/raw/branch/main/docs/aphelion-blue-hour-24bit.flac) · [Windows releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases)
 
@@ -14,21 +14,21 @@ Our goal is music that learns what keeps you in flow. The [plan for 2.1](https:/
 
 ## Install Unda22 on Windows 11 x64
 
-**[Download 1.0 RC2 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-rc.2/Unda22.dev-dev.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-rc.2/Unda22.dev-dev-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-rc.2/Unda22.dev-dev-Portable.zip)
+**[Download Unda22 1.0 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable-Portable.zip)
 
-RC2 is the first public release candidate for Windows. Choose one signed installer, **MSI** or **Setup**. Both install **Unda22 Dev** for your Windows account. [Read the RC2 changes and upgrade notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0-rc.2).
+Choose one signed installer, **MSI** or **Setup**. Both install **Unda22** for your Windows account. [Read the 1.0 release notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0).
 
-The player works offline. When you're online, an installed copy checks for numbered previews at startup unless you [turn off automatic downloads](docs/Windows-player.md#installation-and-updates). Choose **Quit** to install a ready update. Closing the window keeps the music playing in the tray.
+The player works offline. When you're online, an installed copy checks for stable updates at startup unless you [turn off automatic downloads](docs/Windows-player.md#installation-and-updates). Choose **Settings → Check for updates** to check manually. Choose **Quit** to install a ready update. Closing the window keeps the music playing in the tray.
 
-Already using **Unda22 Dev**? Choose **Settings → Check for updates**. If you have **Alpha 4**, choose **Quit** and run the new installer manually once. Use the same installer format as before.
+Moving from **Unda22 Dev** or **Unda22 Nightly**? Quit the preview and install the stable edition once. Open **Settings → About Unda22** to confirm version **1.0.0**. Each edition keeps its own settings and receives updates from its own channel.
 
-For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22 Dev.exe**. Download a fresh ZIP to update.
+For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22.exe**. Download a fresh ZIP to update.
 
 ### Other builds
 
 [Browse signed releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases) · [Verify your download](docs/Windows-player.md#verify-your-download)
 
-**Unda22 Nightly** gives testers the latest verified changes. Nightly, numbered previews and stable releases each keep their own settings and receive updates only from their own channel. The first stable release is still in development.
+**Unda22 Nightly** gives testers the latest verified changes. Nightly, numbered previews and stable releases each keep their own settings and receive updates only from their own channel.
 
 ## How to use Unda22
 
