@@ -27,8 +27,8 @@ public sealed class WindowsPublisherTests
       using FileStream original = File.OpenRead(typeof(object).Assembly.Location);
       string trusted = WindowsPublisher.Verify(original, offline: true);
       Assert.NotEmpty(trusted);
-      string path = Path.Combine(Path.GetTempPath(), $"Unda22-{Guid.NewGuid():N}.part");
-      using var staged = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read, 1, FileOptions.DeleteOnClose);
+      using var feed = new UpdateFeed();
+      using FileStream staged = feed.TemporaryFile();
       original.Position = 0;
       original.CopyTo(staged);
       staged.Position = 0;

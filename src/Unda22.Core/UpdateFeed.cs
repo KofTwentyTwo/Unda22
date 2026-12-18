@@ -96,8 +96,10 @@ public sealed class UpdateFeed : IDisposable
    internal FileStream TemporaryFile()
    {
       string path = Path.Combine(_directory, $"Unda22-{Guid.NewGuid():N}.part");
+      // WinVerifyTrust reads this same handle synchronously. Overlapped handles reject even signed bytes.
+      // The worker still streams the download off the UI thread and keeps the file locked until disposal.
       return new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read, bufferSize: 1,
-         FileOptions.DeleteOnClose | FileOptions.Asynchronous | FileOptions.SequentialScan);
+         FileOptions.DeleteOnClose | FileOptions.SequentialScan);
    }
 
 
