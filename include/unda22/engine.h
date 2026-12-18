@@ -91,7 +91,9 @@ UNDA22_API uint32_t unda22_event(const unda22_engine* engine);
 
 /*******************************************************************************
  ** Render owner only. Low and high words describe this and the following
- ** four bars. Zero means no forecast (including a held phrase). Each word
+ ** four bars. A hold clears the pair during the echo and any partial passage.
+ ** At the next four-bar boundary it describes the held loop, including its
+ ** variations. Zero means no forecast is available. Each word
  ** starts with five nibbles, C=1 through B=12, missing=0. Two bass roots
  ** precede up to three foreground notes. Bits 20/21 flag a net rise/fall,
  ** 22/23 lead in one or multiple bars, 24 a final bar without new melodic

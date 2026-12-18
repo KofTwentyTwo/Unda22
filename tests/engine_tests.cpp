@@ -57,7 +57,15 @@ void reference_rate()
       CHECK(unda22_render(high, full.data(), full.size(), 12000) == UNDA22_OK);
       CHECK(unda22_event(normal) == unda22_event(high));
       CHECK(unda22_cue(normal) == unda22_cue(high));
-      CHECK(unda22_cue(normal) == (tick < 16 ? 0x20195a5720175a23ULL : 0));
+      if(tick < 16)
+      {
+         CHECK(unda22_cue(normal) == 0x20195a5720175a23ULL);
+      }
+      else
+      {
+         // One echo and the last three bars of the interrupted passage.
+         CHECK(unda22_cue(normal) == (tick < 80 ? 0 : 0x20157a2320159a57ULL));
+      }
       if(tick == 0)
       {
          start = full;

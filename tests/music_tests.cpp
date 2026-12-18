@@ -40,23 +40,27 @@ void require(bool passed, const char* reason)
 
 
 /*******************************************************************************
- ** Compare a half-hour of forecasts to the actual notes that follow. Do this
- ** again after departing from the written score, including the return to it.
+ ** Check written passages, a held loop across its seam, release and Move.
+ ** The echo cancels the previous forecast until a whole passage is available.
  ******************************************************************************/
 void listening_cues()
 {
    unda::PhraseControl music(22);
-   for(int pass = 0; pass < 3; ++pass)
+   for(const auto action : {UNDA22_CONTINUE, UNDA22_HOLD, UNDA22_FLOW, UNDA22_MOVE})
    {
-      if(pass)
+      if(action == UNDA22_HOLD || action == UNDA22_MOVE)
       {
          music.request(UNDA22_HOLD);
          static_cast<void>(music.next());
          require(music.cue() == 0, "A hold kept the old forecast");
-         music.request(pass == 1 ? UNDA22_FLOW : UNDA22_MOVE);
+      }
+      if(action == UNDA22_FLOW || action == UNDA22_MOVE)
+      {
+         music.request(action);
       }
       uint32_t expected = 0;
-      for(int section = 0; section < 225; ++section)
+      const int sections = action == UNDA22_HOLD ? 8 : 225;
+      for(int section = 0; section < sections; ++section)
       {
          std::array<unda::Bar, 4> bars;
          bars.front() = music.next();

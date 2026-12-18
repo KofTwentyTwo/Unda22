@@ -48,6 +48,10 @@ public readonly record struct ListeningNotes(string Now, string Next, string Det
          PhraseRequest.Hold => new(now, "I’ll echo this groove", "On the next available bar I’ll echo the last chord, then circle this phrase with small changes."),
          PhraseRequest.Flow => new(now, "Back to the build", "I’ll let the written music carry on at the next available bar."),
          PhraseRequest.Move => new(now, "A new bass and a high reply", "On the next available bar I’ll change the bass and answer it with a higher, offbeat figure."),
+         _ when info.Held != 0 && here.Present && ahead.Present => new(
+            $"Holding · {here.Root} to {here.Turn}",
+            ahead.Space ? "Just the pulse and chords" : $"{ahead.Voice} on {ahead.Notes}",
+            $"{here.Guide} {ahead.Preview} Release lets the set move on."),
          _ when info.Held != 0 => new(now, NextMeasure, "I’m keeping these chords and the pulse. Listen for little changes inside the tune. Release lets the set move on."),
          _ when !here.Present || !ahead.Present => new(now, "Listen for the first pluck", "Blue Hour starts with a plucked figure over a moving bass. Play to follow the set."),
          _ => new(now, Anticipate(here, ahead, section, info.Answering != 0), here.Guide + " " + ahead.Preview),

@@ -34,7 +34,6 @@ public sealed class ListeningNotesTests
 
    /// <summary>A requested change cancels the old preview, including its detailed guide.</summary>
    [Theory]
-   [InlineData(PhraseRequest.None, 1, "vary")]
    [InlineData(PhraseRequest.Hold, 0, "echo")]
    [InlineData(PhraseRequest.Flow, 1, "build")]
    [InlineData(PhraseRequest.Move, 1, "bass")]
@@ -46,6 +45,29 @@ public sealed class ListeningNotesTests
       Assert.DoesNotContain("F♯", notes.Detail, StringComparison.Ordinal);
       Assert.Equal(held == 1, notes.Now.Contains("holding", StringComparison.OrdinalIgnoreCase));
       Assert.True(ListeningNotes.Changed(info, info with { Pending = PhraseRequest.None, Held = 0 }));
+   }
+
+
+
+   /// <summary>Wait for an intact held passage. Follow its actual notes across a loop or a pause.</summary>
+   [Fact]
+   public void FollowsTheHeldVariation()
+   {
+      var echo = new PlaybackInfo { Position = 96001, Held = 1 };
+      Assert.Contains("vary", ListeningNotes.From(echo).Next, StringComparison.Ordinal);
+      PlaybackInfo held = echo with { Position = 480001, CurrentMusic = 0x20159a57, UpcomingMusic = 0x20157a23 };
+      var notes = ListeningNotes.From(held);
+      Assert.Equal("Holding · F♯ to E", notes.Now);
+      Assert.Equal("Pluck on A · F♯ · E", notes.Next);
+      Assert.Contains("A · G♯ · E", notes.Detail, StringComparison.Ordinal);
+      Assert.Contains("Release", notes.Detail, StringComparison.Ordinal);
+      Assert.Equal(notes, ListeningNotes.From(held with { State = PlaybackState.Paused }));
+      PlaybackInfo repeat = held with { Position = 864001, CurrentMusic = held.UpcomingMusic, UpcomingMusic = 0x20195a57 };
+      Assert.True(ListeningNotes.Changed(held, repeat));
+      Assert.Equal("Holding · D to C♯", ListeningNotes.From(repeat).Now);
+      Assert.Equal("Pluck on A · E · G♯", ListeningNotes.From(repeat).Next);
+      Assert.Equal("Just the pulse and chords", ListeningNotes.From(repeat with { UpcomingMusic = 0x01000035 }).Next);
+      Assert.Contains("Lead on A", ListeningNotes.From(repeat with { UpcomingMusic = 0x01552a23 }).Next, StringComparison.Ordinal);
    }
 
 

@@ -79,10 +79,10 @@ class PhraseControl
          }
          cursor_ = 0;
       }
-      if(!held_ && cursor_ % 4 == 0)
+      if(cursor_ % 4 == 0)
       {
-         const auto here = describe(cursor_);
-         const auto next = describe(cursor_ + 4);
+         const auto here = describe(cursor_, current);
+         const auto next = describe(cursor_ + 4, current + 4);
          cue_ = here | (static_cast<uint64_t>(next) << 32);
       }
       const auto& bar = phrase_[cursor_++];
@@ -113,22 +113,32 @@ class PhraseControl
 
 
    /*******************************************************************************
-    ** Read across the phrase seam without composing or consuming another bar.
+    ** Read across the phrase seam without consuming another bar. While held,
+    ** apply the same ornament decisions to copies using their future bar numbers.
     ** The foreground is the lead if present, otherwise the plucked figure.
     ** Preserve the first three actual pitches and their register direction.
     ******************************************************************************/
-   uint32_t describe(size_t offset) const noexcept
+   uint32_t describe(size_t offset, uint64_t start) const noexcept
    {
-      const auto at = [&](size_t i) -> const Bar&
-      { return offset < 8 ? phrase_[offset + i] : written_.upcoming(i); };
+      std::array<Bar, 4> bars;
+      for(size_t i = 0; i < bars.size(); ++i)
+      {
+         if(held_)
+         {
+            bars[i] = ornament(phrase_[(offset + i) % phrase_.size()], start + i);
+         }
+         else
+         {
+            bars[i] = offset < phrase_.size() ? phrase_[offset + i] : written_.upcoming(i);
+         }
+      }
       const auto pitch = [](int midi)
       { return static_cast<uint32_t>(midi % 12 + 1); };
-      uint32_t word = pitch(at(0).chord.bass) | (pitch(at(2).chord.bass) << 4);
+      uint32_t word = pitch(bars[0].chord.bass) | (pitch(bars[2].chord.bass) << 4);
       constexpr Line rest{};
       int replies = 0;
-      for(size_t i = 0; i < 4; ++i)
+      for(const auto& bar : bars)
       {
-         const auto& bar = at(i);
          const bool lead = bar.lead != rest;
          replies += lead;
          for(size_t step = 0; step < bar.lead.size(); ++step)
@@ -139,15 +149,15 @@ class PhraseControl
       }
       word |= static_cast<uint32_t>(replies > 0) << 22;
       word |= static_cast<uint32_t>(replies > 1) << 23;
-      word |= static_cast<uint32_t>(at(3).pluck == rest && at(3).lead == rest) << 24;
-      word |= subdivisions(at(0).energy) << 27;
-      word |= static_cast<uint32_t>(at(0).energy * 8) << 29;
+      word |= static_cast<uint32_t>(bars.back().pluck == rest && bars.back().lead == rest) << 24;
+      word |= subdivisions(bars.front().energy) << 27;
+      word |= static_cast<uint32_t>(bars.front().energy * 8) << 29;
       int first = 0;
       int last = 0;
       int count = 0;
-      for(size_t i = 0; i < 4 && count < 3; ++i)
+      for(size_t i = 0; i < bars.size() && count < 3; ++i)
       {
-         for(const int note : replies ? at(i).lead : at(i).pluck)
+         for(const int note : replies ? bars[i].lead : bars[i].pluck)
          {
             if(note)
             {
