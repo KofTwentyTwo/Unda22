@@ -305,6 +305,23 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*tray*'
    }
 
+   It 'keeps public updates and dedicated package tests out of desktop and coverage runs' {
+      Get-UndaDesktopFilter -Hardware | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=Published'
+      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=Published&Category!=Composition'
+   }
+
+   It 'rejects a <Case> public client before loading any release code' -Skip:(!$IsWindows) -ForEach @(
+      @{ Case = 'changed'; Message = '*trusted digest*' }
+      @{ Case = 'unsigned'; Message = '*publisher and timestamp*' }
+   ) {
+      $folder = New-Item -ItemType Directory -Path "$TestDrive/$Case/player/current"
+      $file = Join-Path $folder.FullName 'Unda22.Core.dll'
+      Set-Content -LiteralPath $file -Value 'unsigned fixture'
+      $digest = $Case -eq 'changed' ? ('A' * 64) : (Get-FileHash -LiteralPath $file).Hash
+      $options = @{ ReleaseRoot = "$TestDrive/$Case"; PublishedCoreHash = $digest; ExpectedSubject = 'CN=Fixture' }
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw $Message
+   }
+
    It 'requires an explicit live desktop for the <Script> pointer test' -ForEach @(
       @{ Script = 'Test-Windows'; Options = @{} }
       @{ Script = 'Test-Desktop'; Options = @{ Hardware = $true } }

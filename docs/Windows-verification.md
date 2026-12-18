@@ -161,6 +161,21 @@ $verifiedDigest = Test-UndaTransfer -Archive $appZip -Digest $buildDigest -Tag $
 
 The source tests use the checkout. Desktop launch, recovery, restart and tray checks use the imported application. The verifier also runs the Core and WARP suites with copies of the transferred libraries. Keep the separate `tests/Core.trx` and `tests/Graphics.trx` from the verification folder. The full Blue Hour reference uses its engine in a separate render directory. Compare the six player hashes in `desktop.trx` and the engine hash in `Blue-Hour.json` with the imported files. The digest returned on success must match the original build output. Use `Test-Package.ps1` for the separate unsigned packaging and portable tests.
 
+## Published update handoff
+
+Run [Test-PublishedUpdate.ps1](../tools/Test-PublishedUpdate.ps1) on Windows after restoring the checkout. Use one independently verified download of the newest published version on the channel. In `$verified`, keep the original `SHA256SUMS` at the root, the other downloaded assets in `files` and the contents of the matching portable ZIP in `player`. The player and Update.exe supply reference signatures. The test never launches either executable.
+
+The first command checks the source client. To check the shipped client, obtain `$digest` from `current/Unda22.Core.dll` in the independently verified ZIP and `$publisher` from trusted signing configuration. The second command checks the digest, publisher and timestamp before loading the released Core library in a private test directory.
+
+```powershell
+./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified
+./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified -PublishedCoreHash $digest -ExpectedSubject $publisher
+```
+
+The [Windows tests](../tests/Unda22.UiTests/PublishedUpdateTests.cs) contact the anonymous Gitea feed. A current identity must see no update. A simulated older identity must select the expected version, revision, checksum file, installer and full package. Each case downloads Setup once. The manual case approves download and restart in order. The automatic case chooses Later, then Quit without restart. Each must hand off exactly one matching package to a test callback. Keep the client and package SHA-256 values from `published.trx`.
+
+Alpha 6 and Nightly 20261218 shipped before the current automatic update interface. When testing those two released libraries, add `-ManualOnly` to the second command and record only the manual result. Run both cases on the current checkout. A successful handoff still requires a separate [installed upgrade](Windows-release-review.md#public-update-verification).
+
 ## Signed installation
 
 On a Windows 11 x64 test desktop, install one verified MSI or Setup package under a standard account. Close the player on that channel. Use the matching `.build.json` from the verified release assets. Set `$player` to the absolute path of the installed `current\Unda22.exe` and `$record` to the absolute path of the build record. From the restored checkout, run the following in PowerShell.

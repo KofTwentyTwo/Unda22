@@ -251,6 +251,23 @@ function Get-UndaTestFilter
 
 <#
 .SYNOPSIS
+Keep installed, portable and public download checks out of ordinary desktop and coverage runs.
+#>
+function Get-UndaDesktopFilter
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([switch]$Hardware)
+
+   $filter = 'Category!=Portable&Category!=Installed&Category!=Published'
+   if(!$Hardware) { $filter += '&Category!=Composition' }
+   return $filter
+}
+
+
+
+<#
+.SYNOPSIS
 Use the same required test counts in the desktop run and its coverage replay.
 #>
 function Get-UndaSuiteMinimum
@@ -264,8 +281,8 @@ function Get-UndaSuiteMinimum
       Warp            = 53
       Hardware        = 11
       Offscreen       = 33
-      Desktop         = 34
-      DesktopHardware = 36
+      Desktop         = 35
+      DesktopHardware = 37
    }
 }
 
@@ -931,4 +948,4 @@ function Get-UndaBuildOrigin
    return $origin
 }
 
-Export-ModuleMember -Function Get-UndaTestFilter, Assert-UndaMix, Assert-UndaNativeCoverage, Get-UndaBuildOrigin, Assert-UndaCatalog, Get-UndaReleaseNote, Get-UndaEvidence, Get-UndaRelease, Get-UndaPayload, Get-UndaSuiteMinimum, Assert-UndaTestRun, Assert-UndaVersion, Get-UndaDraftStep, Test-UndaUpgrade, Assert-UndaDownload
+Export-ModuleMember -Function Get-UndaTestFilter, Get-UndaDesktopFilter, Assert-UndaMix, Assert-UndaNativeCoverage, Get-UndaBuildOrigin, Assert-UndaCatalog, Get-UndaReleaseNote, Get-UndaEvidence, Get-UndaRelease, Get-UndaPayload, Get-UndaSuiteMinimum, Assert-UndaTestRun, Assert-UndaVersion, Get-UndaDraftStep, Test-UndaUpgrade, Assert-UndaDownload
