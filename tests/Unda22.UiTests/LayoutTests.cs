@@ -98,7 +98,14 @@ public sealed class LayoutTests(ITestOutputHelper output)
       }
       string[] parts = FileVersionInfo.GetVersionInfo(Host()).ProductVersion!.Split('+', 2);
       string hash = parts.Length > 1 ? parts[1][..Math.Min(9, parts[1].Length)] : "local";
-      return (parts[0].Contains('-', StringComparison.Ordinal) ? "DEV" : "STABLE", $"Version {parts[0]}  ·  Build {hash} | Unpublished");
+      string localChannel = Distribution.Identity(parts[0]).Id switch
+      {
+         "unda22" => "STABLE",
+         "unda22-dev" => "DEV",
+         "unda22-nightly" => "NIGHTLY",
+         _ => throw new InvalidOperationException("Unrecognized player channel."),
+      };
+      return (localChannel, $"Version {parts[0]}  ·  Build {hash} | Unpublished");
    }
 
 

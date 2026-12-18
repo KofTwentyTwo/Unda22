@@ -12,6 +12,7 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Patterns;
 using FlaUI.Core.Tools;
 using FlaUI.UIA3;
+using KofTwentyTwo.AppKit;
 using Windows.Media.Control;
 using Xunit.Abstractions;
 using TrayGesture = Unda22.UiTests.WindowsLifecycle.TrayGesture;
@@ -472,6 +473,37 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Check all launch overrides before opening any Windows application.</summary>
+   [Theory]
+   [Trait("Category", "Prompt")]
+   [InlineData("1.0.0+branch-nightly.42", "Unda22", "UNDA22_DATA_DIR")]
+   [InlineData("1.0.0-alpha.6+abcdef", "Unda22 Dev", "UNDA22_DEV_DATA_DIR")]
+   [InlineData("1.0.0-nightly.20261218+abcdef", "Unda22 Nightly", "UNDA22_NIGHTLY_DATA_DIR")]
+   public void RoutesPortableProfile(string version, string name, string active)
+   {
+      var profile = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "listener"));
+      var other = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "other"));
+      ProcessStartInfo start = PortableLaunch(AppContext.BaseDirectory, version, profile, other);
+      Assert.Equal(Path.Combine(AppContext.BaseDirectory, name + ".exe"), start.FileName);
+      foreach(string variable in new[] { "UNDA22_DATA_DIR", "UNDA22_DEV_DATA_DIR", "UNDA22_NIGHTLY_DATA_DIR" })
+      {
+         Assert.Equal(string.Equals(variable, active, StringComparison.Ordinal) ? profile.FullName : other.FullName, start.Environment[variable]);
+      }
+   }
+
+
+
+   /// <summary>Send every inactive profile to the empty directory checked after Quit.</summary>
+   private static ProcessStartInfo PortableLaunch(string root, string version, DirectoryInfo profile, DirectoryInfo other)
+   {
+      AppInfo product = Distribution.Identity(version);
+      ProcessStartInfo start = IsolatedLaunch(Path.Combine(root, product.DisplayName + ".exe"), other);
+      start.Environment[product.DataDirectoryVariable] = profile.FullName;
+      return start;
+   }
+
+
+
    /// <summary>Open the branded launcher that listeners find at the root of the extracted ZIP.</summary>
    [Fact]
    [Trait("Category", "Portable")]
@@ -482,21 +514,19 @@ public sealed class LaunchTests(ITestOutputHelper output)
       string root = current.Parent?.FullName ?? throw new InvalidOperationException("Missing portable root.");
       Assert.Equal("current", current.Name);
       Assert.True(File.Exists(Path.Combine(root, ".portable")));
-      string title = FileVersionInfo.GetVersionInfo(exe).ProductVersion!.Split('+')[0].Contains('-', StringComparison.Ordinal) ? "Unda22 Dev" : "Unda22";
-      string launcher = Path.Combine(root, title + ".exe");
-      Assert.True(File.Exists(launcher));
-      Assert.Empty(Process.GetProcessesByName("Unda22"));
+      string version = FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? throw new InvalidOperationException("Missing player version.");
       DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-launcher-");
       try
       {
          DirectoryInfo wrong = profile.CreateSubdirectory("other-channel");
          File.WriteAllText(Path.Combine(profile.FullName, "settings.json"), """{"Volume":17}""");
-         ProcessStartInfo start = IsolatedLaunch(launcher, profile);
-         start.Environment[string.Equals(title, "Unda22 Dev", StringComparison.Ordinal) ? "UNDA22_DATA_DIR" : "UNDA22_DEV_DATA_DIR"] = wrong.FullName;
+         ProcessStartInfo start = PortableLaunch(root, version, profile, wrong);
+         Assert.True(File.Exists(start.FileName), $"Missing portable launcher {Path.GetFileName(start.FileName)}.");
+         RequireIdleChannel(version);
          using Process stub = Process.Start(start) ?? throw new InvalidOperationException("Launcher failed.");
          try
          {
-            VerifyPortablePlayer(exe, title);
+            VerifyPortablePlayer(exe, Path.GetFileNameWithoutExtension(start.FileName));
             Assert.True(stub.WaitForExit(8000));
             Assert.Equal(0, stub.ExitCode);
             Assert.Empty(wrong.EnumerateFileSystemInfos());
@@ -515,6 +545,30 @@ public sealed class LaunchTests(ITestOutputHelper output)
       finally
       {
          Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
+      }
+   }
+
+
+
+   /// <summary>Another channel has its own activation event. Never signal or attach to an existing listener.</summary>
+   private static void RequireIdleChannel(string version)
+   {
+      string target = Distribution.Identity(version).Id;
+      foreach(Process candidate in Process.GetProcessesByName("Unda22"))
+      {
+         using(candidate)
+         {
+            try
+            {
+               string running = candidate.MainModule?.FileVersionInfo.ProductVersion
+                  ?? throw new InvalidOperationException("Cannot identify the running player.");
+               Assert.NotEqual(target, Distribution.Identity(running).Id, StringComparer.Ordinal);
+            }
+            catch(InvalidOperationException) when(candidate.HasExited)
+            {
+               // An exiting player no longer owns its activation event.
+            }
+         }
       }
    }
 
@@ -865,6 +919,7 @@ public sealed class LaunchTests(ITestOutputHelper output)
       var start = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };
       start.Environment["UNDA22_DATA_DIR"] = profile.FullName;
       start.Environment["UNDA22_DEV_DATA_DIR"] = profile.FullName;
+      start.Environment["UNDA22_NIGHTLY_DATA_DIR"] = profile.FullName;
       start.Environment["UNDA22_TRACE"] = Environment.GetEnvironmentVariable("UNDA22_LIVE_TEST");
       return start;
    }

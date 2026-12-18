@@ -202,22 +202,33 @@ Describe 'Test evidence' {
       }
    }
 
-   It 'requires matching splash and About labels from the packaged player and both audio states' {
+   It 'requires matching <Channel> splash and About labels from the packaged player and both audio states' -ForEach @(
+      @{ Version = '1.0.0-alpha.0.8'; Channel = 'DEV' }
+      @{ Version = '1.0.0-nightly.20261218'; Channel = 'NIGHTLY' }
+      @{ Version = '1.0.0'; Channel = 'STABLE' }
+   ) {
       $report = Join-Path $TestDrive 'identity.trx'
-      $label = "Version 1.0.0-alpha.0.8  `u{00b7}  Build 123456789 | Published 2026-12-01"
+      $label = "Version $Version  `u{00b7}  Build 123456789 | Published 2026-12-01"
       $xml = @"
 <TestRun><ResultSummary outcome='Completed'><Counters total='3' executed='3' passed='3'/></ResultSummary><Results>
 <UnitTestResult testName='Unda22.UiTests.LayoutTests.KeepsHelpAndUpdatesSeparate' outcome='Passed'/>
 <UnitTestResult testName='Unda22.UiTests.LayoutTests.ShowsAudioRecovery' outcome='Passed'/>
 <UnitTestResult testName='Unda22.UiTests.LayoutTests.ShowsBrandedOverlays' outcome='Passed'>
 <Output><StdOut>Splash | $label
-ABOUT UNDA22  `u{00b7}  DEV | $label</StdOut></Output></UnitTestResult></Results></TestRun>
+ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Results></TestRun>
 "@
       Set-Content -LiteralPath $report -Value $xml
       { Assert-UndaTestRun $report 3 -OverlayReceipt $label } | Should -Not -Throw
+      { Assert-UndaTestRun $report 3 -OverlayReceipt $label.Replace('Published', 'Draft') } | Should -Throw '*expected overlay receipt*'
       Set-Content -LiteralPath $report -Value $xml.Replace('KeepsHelpAndUpdatesSeparate', 'AnotherTest')
       { Assert-UndaTestRun $report 3 -OverlayReceipt $label } | Should -Throw '*help and update dialog*'
-      foreach($bad in $xml.Replace('DEV', 'STABLE'), $xml.Replace('Splash | Version 1', 'Splash | Version 2'),
+      foreach($other in 'DEV', 'NIGHTLY', 'STABLE')
+      {
+         if($other -ceq $Channel) { continue }
+         Set-Content -LiteralPath $report -Value $xml.Replace("  $Channel |", "  $other |")
+         { Assert-UndaTestRun $report 3 -OverlayReceipt $label } | Should -Throw '*packaged identity*'
+      }
+      foreach($bad in $xml.Replace('Splash | Version 1', 'Splash | Version 2'),
          $xml.Replace('123456789', '123456788'), $xml.Replace('2026-12-01', '2026-12-02'), $xml.Replace('ShowsAudioRecovery', 'AnotherTest'))
       {
          Set-Content -LiteralPath $report -Value $bad

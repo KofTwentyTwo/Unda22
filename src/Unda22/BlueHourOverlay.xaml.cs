@@ -55,7 +55,7 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       };
       KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
       KeyboardAccelerators.Add(escape);
-      Wordmark.SizeChanged += FitDismissal;
+      Wordmark.SizeChanged += FitHeaderAndFooter;
       ConsoleArea.SizeChanged += ShadeText;
       Footer.SizeChanged += ShadeText;
       SizeChanged += Resize;
@@ -154,10 +154,9 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       int inset = compact ? 16 : w < 650 || h < 560 ? 24 : 40;
       Wordmark.FontSize = compact ? 22 : h < 560 ? 28 : 38;
       Mark.Width = Mark.Height = Wordmark.FontSize * 1.2;
-      Brand.Margin = new Thickness(inset, compact ? 10 : inset * 0.75, 0, 0);
       ConsoleArea.Margin = new Thickness(inset, 0, inset, 0);
       Footer.Margin = new Thickness(inset, 0, inset, compact ? 6 : inset * 0.55);
-      FitDismissal(sender, args);
+      FitHeaderAndFooter(sender, args);
       Stage.CharacterSpacing = compact ? 65 : 175;
       Scene.Height = h * (compact ? 0.78 : h < 560 ? 0.81 : 0.89);
       Details.Height = _duration == 0 ? double.NaN : compact ? 44 : h < 570 ? 88 : 110;
@@ -172,10 +171,17 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
    /// <summary>Make room for the published date at large text sizes without shrinking the action target.</summary>
-   private void FitDismissal(object sender, SizeChangedEventArgs args)
+   private void FitHeaderAndFooter(object sender, SizeChangedEventArgs args)
    {
       bool compact = ActualWidth < 450 || ActualHeight < 405;
       bool iconOnly = ActualWidth < 450 && Wordmark.ActualHeight > 40;
+
+      // A long release label can occupy four lines. Keep the last device inside the outer viewport.
+      bool tight = iconOnly && _duration > 0;
+      double inset = ConsoleArea.Margin.Left;
+      Brand.Margin = new Thickness(inset, tight ? 2 : compact ? 10 : inset * 0.75, 0, 0);
+      int gap = tight ? 2 : 6;
+      Progress.Margin = new Thickness(0, gap, 0, gap);
       DismissButton.Padding = compact ? new Thickness(5) : new Thickness(12, 5, 12, 5);
       DismissLabel.Visibility = iconOnly ? Visibility.Collapsed : Visibility.Visible;
       Arrow.Visibility = !compact || iconOnly ? Visibility.Visible : Visibility.Collapsed;
@@ -259,7 +265,7 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       _lifetime.Dispose();
       _animation?.Dispose();
       _animation = null;
-      Wordmark.SizeChanged -= FitDismissal;
+      Wordmark.SizeChanged -= FitHeaderAndFooter;
       ConsoleArea.SizeChanged -= ShadeText;
       Footer.SizeChanged -= ShadeText;
       SizeChanged -= Resize;
