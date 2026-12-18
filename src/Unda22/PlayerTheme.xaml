@@ -76,6 +76,10 @@
    <Style x:Key="SettingsPresenter" TargetType="MenuFlyoutPresenter">
       <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" />
    </Style>
+   <!-- Reserve room for the tooltip border when WinUI clamps a popup against a display edge. -->
+   <Style TargetType="ToolTip" BasedOn="{StaticResource DefaultToolTipStyle}">
+      <Setter Property="Margin" Value="12,0" />
+   </Style>
    <!-- Size changing labels with WinUI's own text metrics, outside the control and content automation views. -->
    <Style x:Key="MeasureLabel" TargetType="TextBlock">
       <Setter Property="Opacity" Value="0" />

@@ -69,7 +69,7 @@ public sealed partial class MainWindow
                throw new InvalidOperationException($"Cannot hover {label.Name} inside the foreground test window. Open {tip.IsOpen}, target {bounds}, {PointerState(last, target)}.");
             }
             last = target;
-            Rect popup = await MeasureHoverAsync(label, tip, last, work);
+            Rect popup = await MeasureHoverAsync(label, tip, last, work, () => entered);
             var margin = new PointerPoint(AppWindow.Position.X + AppWindow.Size.Width - 30, AppWindow.Position.Y + 24);
             if(!entered || !CanMove(last, margin) || !MovePointer(margin))
             {
@@ -77,14 +77,16 @@ public sealed partial class MainWindow
             }
             last = margin;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            while(!exited || tip.IsOpen)
+            while(!exited || tip.IsOpen || tip.IsLoaded)
             {
                if(timeout.IsCancellationRequested)
                {
-                  throw new InvalidOperationException($"The {label.Name} explanation stayed open. Exited {exited}. {PointerState(last, last)}.");
+                  throw new InvalidOperationException($"The {label.Name} explanation stayed open at {PlayerRoot.ActualWidth}. Exited {exited}. Open {tip.IsOpen}, loaded {tip.IsLoaded}. {PointerState(last, last)}.");
                }
                await Task.Delay(25);
             }
+            // Avoid entering an adjacent label during the previous native popup's fade-out.
+            await Task.Delay(350);
             results.Add($"{PlayerRoot.ActualWidth:F0} {label.Name} · {PlayerRoot.XamlRoot.RasterizationScale:P0} · {popup.Width:F0} × {popup.Height:F0}");
          }
       }
@@ -148,7 +150,7 @@ public sealed partial class MainWindow
 
 
    /// <summary>Let WinUI open the tooltip and finish placement before measuring its physical screen bounds.</summary>
-   private async Task<Rect> MeasureHoverAsync(TextBlock label, ToolTip tip, PointerPoint target, RectInt32 work)
+   private async Task<Rect> MeasureHoverAsync(TextBlock label, ToolTip tip, PointerPoint target, RectInt32 work, Func<bool> entered)
    {
       var text = (TextBlock)tip.Content;
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
@@ -156,22 +158,48 @@ public sealed partial class MainWindow
       {
          if(timeout.IsCancellationRequested)
          {
-            throw new InvalidOperationException($"WinUI did not open {label.Name}. Open {tip.IsOpen}, loaded {text.IsLoaded}, {PointerState(target, target)}.");
+            throw new InvalidOperationException($"WinUI did not open {label.Name} at {PlayerRoot.ActualWidth}. Entered {entered()}, open {tip.IsOpen}, loaded {text.IsLoaded}.");
          }
          await Task.Delay(25);
+         RequireHoverInput(label, target);
       }
-      await Task.Delay(120);
+      await Task.Delay(300);
+      RequireHoverInput(label, target);
+      if(!tip.IsOpen || !text.IsLoaded)
+      {
+         throw new InvalidOperationException($"The {label.Name} tooltip closed before measurement.");
+      }
+      if(string.IsNullOrWhiteSpace(text.Text) || !string.Equals(AutomationProperties.GetHelpText(label), text.Text, StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException($"The {label.Name} explanation does not match the accessible help.");
+      }
+      if(text.IsTextTrimmed || text.ActualWidth <= 0 || text.ActualHeight <= 0 ||
+         text.ActualWidth > tip.ActualWidth + 1 || text.ActualHeight > tip.ActualHeight + 1)
+      {
+         throw new InvalidOperationException($"{label.Name} text measures {text.ActualWidth} × {text.ActualHeight} in a {tip.ActualWidth} × {tip.ActualHeight} tooltip. Trimmed {text.IsTextTrimmed}.");
+      }
       Rect popup = ScreenBounds(tip);
-      if(!tip.IsOpen || !CanMove(target, target) || text.IsTextTrimmed || string.IsNullOrWhiteSpace(text.Text) ||
-         !string.Equals(AutomationProperties.GetHelpText(label), text.Text, StringComparison.Ordinal) ||
-         text.ActualWidth <= 0 || text.ActualWidth > tip.ActualWidth + 1 || text.ActualHeight > tip.ActualHeight + 1 ||
-         popup.Contains(new Point(target.X, target.Y)) ||
-         popup.Width <= 0 || popup.Height <= 0 || popup.Left < work.X || popup.Top < work.Y ||
+      if(popup.Contains(new Point(target.X, target.Y)))
+      {
+         throw new InvalidOperationException($"The {label.Name} popup covers the pointer at offset {target.X - popup.Left}, {target.Y - popup.Top} in {popup.Width} × {popup.Height}.");
+      }
+      if(popup.Width <= 0 || popup.Height <= 0 || popup.Left < work.X || popup.Top < work.Y ||
          popup.Right > work.X + work.Width || popup.Bottom > work.Y + work.Height)
       {
-         throw new InvalidOperationException($"Unexpected {label.Name} hover at {popup} on {work.Width} × {work.Height}.");
+         throw new InvalidOperationException($"The {label.Name} popup at {popup}, text at {ScreenBounds(text)}, does not fit the {work.Width} × {work.Height} work area.");
       }
       return popup;
+   }
+
+
+
+   /// <summary>Distinguish desktop interruption from a failure of the tooltip under test.</summary>
+   private void RequireHoverInput(TextBlock label, PointerPoint target)
+   {
+      if(PointerState(target, target) is string reason)
+      {
+         throw new InvalidOperationException($"Input interrupted while hovering {label.Name} ({reason}).");
+      }
    }
 
 

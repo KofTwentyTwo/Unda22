@@ -178,7 +178,7 @@ finally
 }
 ```
 
-Keep the twelve pointer measurements from the report. At 560 × 470 and 340 × 360, require pointer entry and exit, readable help matching the accessibility text, a popup inside the display work area clear of the pointer and dismissal on leaving. Repeat at each physical display scale. The simulated font changes in the offscreen test cover reflow separately.
+Keep the twelve pointer measurements from the report. At 560 × 470 and 340 × 360, require pointer entry and exit, readable help matching the accessibility text, a popup inside the display work area clear of the pointer and dismissal on leaving. Start at the left edge of the work area to reproduce the Blue Hour border clipping at 125%. Repeat at each physical display scale. The simulated font changes in the offscreen test cover reflow separately.
 
 The desktop and portable suites require `ReadsListeningGuideWithKeyboard`. It opens the guide in normal and compact windows, sends Page Down, Tab and Enter to the test player's focused input window and checks that focus returns to Settings. It uses a muted, paused player with a temporary profile. With a physical keyboard and Narrator, repeat at 200% Windows text size. Confirm that the arrow keys scroll, Tab reaches **Done** and Narrator reads the tempo, key and sharp notes without announcing the separators.
 
