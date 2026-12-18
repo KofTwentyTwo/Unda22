@@ -19,7 +19,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $name = 'Unda22 nightly release'
 $homeDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Unda22/Nightly'
-$files = @('Invoke-Nightly.ps1', 'Delivery.psm1', 'GiteaRelease.psm1', 'ReleaseAttestation.psm1', 'release-signers')
+$files = @('Invoke-Nightly.ps1', 'Delivery.psm1', 'GiteaRelease.psm1', 'ReleaseAttestation.psm1', 'forge-signers')
 $hashes = foreach($file in $files) { (Get-FileHash -LiteralPath "$PSScriptRoot/$file").Hash }
 $identifier = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes(($hashes -join ''))))
 $directory = Join-Path $homeDir $identifier

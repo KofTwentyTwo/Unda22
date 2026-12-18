@@ -217,16 +217,57 @@ function Get-VerifiedPushRun
 
 <#
 .SYNOPSIS
+Require the authenticated maintainer push and a release declaration in the signed main tree.
+.DESCRIPTION
+Only the named preview and the UTC nightly for this run may use the scheduled
+path. Stable releases require the maintainer's individually signed tag.
+#>
+function Assert-ForgeApproval
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Tag,
+      [Parameter(Mandatory)] [string]$Revision,
+      [Parameter(Mandatory)] [psobject]$Run,
+      [Parameter(Mandatory)] [psobject]$Approval
+   )
+
+   if($Run.repository_id -ne 204 -or $Run.event -cne 'push' -or $Run.head_sha -cne $Revision -or
+      $Run.path -cne "release.yaml@refs/tags/$Tag" -or $Run.status -cne 'in_progress' -or
+      $Run.actor.id -ne 6 -or $Run.actor.login -cne 'james.maes' -or
+      $Run.trigger_actor.id -ne 6 -or $Run.trigger_actor.login -cne 'james.maes')
+   {
+      throw 'The protected release must be initiated and run by the maintainer.'
+   }
+   $day = ([DateTimeOffset]$Run.created_at).UtcDateTime.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
+   $product = Get-UndaRelease $Tag
+   if(($product.Channel -ceq 'dev' -and $Tag -ceq $Approval.preview -and $Tag -cmatch '-(alpha|beta|rc)\.[1-9][0-9]{0,2}$') -or
+      ($product.Channel -ceq 'nightly' -and $Tag -ceq "$($Approval.nightly).$day"))
+   {
+      return
+   }
+   throw 'Release is outside the signed preview and nightly approval.'
+}
+
+
+
+<#
+.SYNOPSIS
 Verify the exact tag object independently of the runner's checkout and git config.
 .DESCRIPTION
 Gitea hides tag rules and the branch rule name from Actions. The maintainer
 checks both with Get-UndaReleasePolicy before signing. A job must instead prove
-that the maintainer personally signed this product, tag name and commit.
+a signed maintainer tag or a Forge-signed preview approval and the authenticated
+maintainer event on that exact revision.
 #>
 function Assert-MaintainerTag
 {
    [CmdletBinding()]
-   param([Parameter(Mandatory)] [string]$Tag, [Parameter(Mandatory)] [string]$Revision)
+   param(
+      [Parameter(Mandatory)] [string]$Tag,
+      [Parameter(Mandatory)] [string]$Revision,
+      [Parameter(Mandatory)] [securestring]$Token
+   )
 
    $PSNativeCommandUseErrorActionPreference = $true
    $null = Get-UndaRelease $Tag
@@ -238,6 +279,17 @@ function Assert-MaintainerTag
    $ref = "refs/tags/$Tag"
    git fetch --quiet --no-tags --depth=1 https://git.kof22.com/KofTwentyTwo/Unda22.git $ref
    $object = git rev-parse FETCH_HEAD
+   if($object -ceq $Revision)
+   {
+      if($env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{0,17}$') { throw 'Missing release run.' }
+      $signers = Join-Path $PSScriptRoot 'forge-signers'
+      git -c "gpg.ssh.allowedSignersFile=$signers" verify-commit $Revision
+      if($LASTEXITCODE) { throw 'Invalid Forge approval signature.' }
+      $approval = git show "$($Revision):tools/ReleaseChannels.json" | ConvertFrom-Json
+      $run = Invoke-ReleaseRequest $Token "/actions/runs/$env:GITHUB_RUN_ID"
+      Assert-ForgeApproval -Tag $Tag -Revision $Revision -Run $run -Approval $approval
+      return
+   }
    $identity = "Unda22 $Tag on protected main"
    if($object -cnotmatch '^[0-9a-f]{40}$' -or (git cat-file -t $object) -cne 'tag')
    {
@@ -281,7 +333,7 @@ function Get-UndaReleasePolicy
    }
    if(!$main.effective_branch_protection_name -and $Tag)
    {
-      Assert-MaintainerTag -Tag $Tag -Revision $Revision
+      Assert-MaintainerTag -Tag $Tag -Revision $Revision -Token $Token
    }
    elseif(!$MainOnly)
    {

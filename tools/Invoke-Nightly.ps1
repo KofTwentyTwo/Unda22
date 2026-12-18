@@ -4,16 +4,16 @@
 
 <#
 .SYNOPSIS
-Create at most one nightly tag per UTC day from the maintainer's signed main.
+Push a protected nightly tag or the exact preview authorized in the signed main tree.
 .DESCRIPTION
 Runs under the maintainer's Windows account with Git Credential Manager and
-the configured SSH signing agent. The bare mirror never checks out product code.
+the pinned Forge signing key. The bare mirror never checks out product code.
 Gitea builds, verifies, signs and publishes the tag through release.yaml.
 .EXAMPLE
 pwsh -NoProfile -File ./tools/Invoke-Nightly.ps1 -WhatIf
 #>
 [CmdletBinding(SupportsShouldProcess)]
-param()
+param([ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)\.[0-9]+$')] [string]$Preview)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -21,7 +21,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 $remote = 'https://git.kof22.com/KofTwentyTwo/Unda22.git'
 $api = 'https://git.kof22.com/api/v1/repos/KofTwentyTwo/Unda22'
 $day = [DateTime]::UtcNow.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
-$tag = "v1.0.0-nightly.$day"
+$tag = $Preview ? $Preview : "v1.0.0-nightly.$day"
 $homeDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Unda22/Nightly'
 $mirror = Join-Path $homeDir 'mirror.git'
 $log = Join-Path $homeDir 'trigger.log'
@@ -73,7 +73,8 @@ try
    $main = (Invoke-RestMethod -Uri "$api/branches/main" @options).commit.id
    $policy = Get-UndaReleasePolicy -Revision $main -Token $token
    if($policy.RequiredChecks -ne 12) { throw 'Unexpected release policy.' }
-   $tags = @(git ls-remote --tags $remote 'refs/tags/v1.0.0-nightly.*')
+   $pattern = $Preview ? "refs/tags/$tag" : 'refs/tags/v1.0.0-nightly.*'
+   $tags = @(git ls-remote --tags $remote $pattern)
    if($tags -cmatch "\srefs/tags/$([regex]::Escape($tag))$")
    {
       Write-NightlyStatus 'Already tagged.'
@@ -81,7 +82,7 @@ try
    }
    foreach($record in $tags)
    {
-      if($record -cmatch "^$main\srefs/tags/(v1\.0\.0-nightly\.[0-9]{8})\^\{\}$")
+      if($record -cmatch "^$main\srefs/tags/(v1\.0\.0-nightly\.[0-9]{8})(?:\^\{\})?$")
       {
          $previous = $Matches[1]
          $check = Invoke-WebRequest -Uri "$api/releases/tags/$previous" @options -SkipHttpErrorCheck
@@ -100,17 +101,15 @@ try
    {
       throw 'A protected release is in progress.'
    }
-   if(!$PSCmdlet.ShouldProcess("$tag at $main", 'Sign and push the Unda22 nightly tag')) { return }
+   if(!$PSCmdlet.ShouldProcess("$tag at $main", 'Push the approved protected release tag')) { return }
    if(!(Test-Path -LiteralPath $mirror)) { git init --bare --quiet $mirror }
    git -C $mirror fetch --no-tags --quiet --depth=1 $remote refs/heads/main
    if((git -C $mirror rev-parse FETCH_HEAD) -cne $main) { throw 'Protected main moved during preflight.' }
-   if(!(git -C $mirror tag --list $tag))
-   {
-      git -C $mirror tag -s -m "Unda22 $tag on protected main" $tag $main
-   }
-   git -C $mirror -c "gpg.ssh.allowedSignersFile=$PSScriptRoot/release-signers" verify-tag $tag
-   if((git -C $mirror rev-parse "$tag^{commit}") -cne $main) { throw 'Local tag targets a different commit.' }
-   git -C $mirror push $remote "refs/tags/$tag"
+   git -C $mirror -c "gpg.ssh.allowedSignersFile=$PSScriptRoot/forge-signers" verify-commit $main
+   $approval = git -C $mirror show "$($main):tools/ReleaseChannels.json" | ConvertFrom-Json
+   $expected = $Preview ? $approval.preview : "$($approval.nightly).$day"
+   if($tag -cne $expected) { throw 'The signed release declaration does not approve this tag.' }
+   git -C $mirror push $remote "$($main):refs/tags/$tag"
    Write-NightlyStatus "Triggered the release workflow for $main."
 }
 catch

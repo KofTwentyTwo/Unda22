@@ -2,7 +2,7 @@
 
 [Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Issue index](Issue-index.md) · [1.0 release checklist](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31)
 
-Gitea protects main with twelve required checks. The maintainer verifies the signed main commit, the single `v*` rule and its allowlist before signing a release tag. Gitea builds and publishes through the [pinned Windows workflow](../.gitea/workflows/release.yaml). The [manual build](../.gitea/workflows/build.yaml) still runs without signing credentials. Run [desktop and hardware tests](Windows-verification.md) separately on an interactive machine.
+Gitea protects main with twelve required checks. The maintainer verifies the signed main commit, the single `v*` rule and its allowlist before creating a release tag. Gitea builds and publishes through the [pinned Windows workflow](../.gitea/workflows/release.yaml). The [manual build](../.gitea/workflows/build.yaml) still runs without signing credentials. Run [desktop and hardware tests](Windows-verification.md) separately on an interactive machine.
 
 ## Release channels
 
@@ -16,9 +16,13 @@ Each channel has a separate application identity, settings directory and MSI upg
 
 ## Nightly trigger
 
-On the maintainer's Windows host, run `./tools/Invoke-Nightly.ps1 -WhatIf` to check access and `./tools/Register-Nightly.ps1` to install or refresh the scheduled trigger after reviewing its source. Task Scheduler runs **Unda22 nightly release** at 03:22 local time, with catch-up for missed starts. The signed-in user needs network access, Git Credential Manager and their SSH signing agent. A locked signing agent can delay the trigger. The task runs at limited privilege. It keeps no credentials in the task or its files.
+On the maintainer's Windows host, run `./tools/Invoke-Nightly.ps1 -WhatIf` to check access and `./tools/Register-Nightly.ps1` to install or refresh the scheduled trigger after reviewing its source. Task Scheduler runs **Unda22 nightly release** at 03:22 local time, with catch-up for missed starts. The signed-in user needs network access and Git Credential Manager. The job verifies the Forge signature on main and the authenticated maintainer account that pushed the protected tag. The task runs at limited privilege. It keeps no credentials in the task or its files.
 
 The trigger reads the protected main tip, verifies the twelve checks, skips already published commits and creates at most one dated tag per UTC day. It uses a bare mirror without checking out or running application code. Inspect `%LOCALAPPDATA%\Unda22\Nightly\trigger.log` and [Gitea Actions](https://git.kof22.com/KofTwentyTwo/Unda22/actions) for results. To suspend new tags, disable the task. To recover a failed tag run, inspect its logs and rerun it only while its signed revision is current. Never move an existing release tag.
+
+## Numbered releases
+
+For an alpha, beta or release candidate, review the exact tag in [ReleaseChannels.json](../tools/ReleaseChannels.json) through a pull request. After the Forge signs the protected merge and checks pass, use the approved tag with the trigger, for example `./tools/Invoke-Nightly.ps1 -Preview v1.0.0-alpha.5`. The task itself never passes this option. Gitea independently verifies the Forge signature, declared version, repository, push actor, triggering actor and run identity. The signed declaration allows one numbered preview and the dated nightly on its UTC day. A stable release still requires the maintainer's individually signed annotated tag and the 1.0 review.
 
 ## Trigger and outcome
 
