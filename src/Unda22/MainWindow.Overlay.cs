@@ -67,7 +67,7 @@ public sealed partial class MainWindow
    /// <summary>Keep the existing window, title bar, audio session and AppKit profile.</summary>
    private void ShowOverlay(bool about, Task<AudioDiscovery>? discovery = null)
    {
-      if(_closed || _overlay is not null)
+      if(_sessionEnded || _overlay is not null)
       {
          return;
       }
@@ -98,7 +98,7 @@ public sealed partial class MainWindow
       {
          _overlay = null;
          DismissHelp();
-         if(!_closed)
+         if(!_sessionEnded)
          {
             PlayerRoot.Children.Remove(view);
             Viewport.Visibility = Visibility.Visible;

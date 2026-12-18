@@ -18,12 +18,8 @@ namespace Unda22;
 public sealed partial class MainWindow
 {
    private InstalledUpdates? _updates;
-   private UpdatePrompt? _updatePrompt;
    private UpdatePreferences? _updatePreferences;
    private ContentDialog? _updateOptions;
-   private CancellationTokenSource? _startupCheck;
-   private PendingUpdate? _pendingUpdate;
-   private Task _automaticCheck = Task.CompletedTask;
 
 
 

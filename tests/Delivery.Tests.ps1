@@ -199,19 +199,22 @@ Describe 'Test evidence' {
       $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.ResizePlayerContinuously" outcome="Passed"/>'
       $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.ShowsAudioRecovery" outcome="Passed"/>'
       $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.RecoversPreferencesAfterLock" outcome="Passed"/>'
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='11' executed='11' passed='11'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
+      $cases += '<UnitTestResult testName="Unda22.UiTests.LayoutTests.StopsPlaybackBeforeUpdateHandoff" outcome="Passed"/>'
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='12' executed='12' passed='12'/></ResultSummary><Results>$($cases -join '')</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
-      { Assert-UndaTestRun $report 11 -Layout } | Should -Not -Throw
+      { Assert-UndaTestRun $report 12 -Layout } | Should -Not -Throw
       Set-Content -LiteralPath $report -Value $xml.Replace('ResizePlayerContinuously', 'Unrelated')
-      { Assert-UndaTestRun $report 11 -Layout } | Should -Throw '*layout sweep*'
+      { Assert-UndaTestRun $report 12 -Layout } | Should -Throw '*layout sweep*'
       Set-Content -LiteralPath $report -Value $xml.Replace('ShowsAudioRecovery', 'Unrelated')
-      { Assert-UndaTestRun $report 11 -Layout } | Should -Throw '*audio recovery*'
+      { Assert-UndaTestRun $report 12 -Layout } | Should -Throw '*audio recovery*'
       Set-Content -LiteralPath $report -Value $xml.Replace('RecoversPreferencesAfterLock', 'Unrelated')
-      { Assert-UndaTestRun $report 11 -Layout } | Should -Throw '*preferences recovery*'
+      { Assert-UndaTestRun $report 12 -Layout } | Should -Throw '*preferences recovery*'
+      Set-Content -LiteralPath $report -Value $xml.Replace('StopsPlaybackBeforeUpdateHandoff', 'Unrelated')
+      { Assert-UndaTestRun $report 12 -Layout } | Should -Throw '*update shutdown*'
       foreach($change in '640, percent: 200', '320, percent: 100', '320, percent: 20')
       {
          Set-Content -LiteralPath $report -Value $xml.Replace('320, percent: 200', $change)
-         { Assert-UndaTestRun $report 11 -Layout } | Should -Throw '*player layout*'
+         { Assert-UndaTestRun $report 12 -Layout } | Should -Throw '*player layout*'
       }
    }
 

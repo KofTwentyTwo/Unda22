@@ -158,6 +158,17 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Quit releases playback before an update can delay exit. A normal close keeps listening.</summary>
+   [Fact]
+   [Trait("Category", "Prompt")]
+   public void StopsPlaybackBeforeUpdateHandoff()
+   {
+      Assert.Equal(["stopped before handoff"], Measure(560, 100, "staged"));
+      Assert.Equal(["download canceled"], Measure(560, 100, "downloading"));
+   }
+
+
+
    /// <summary>Verify launch preferences and startup consent survive rejected writes and recover.</summary>
    [Fact]
    [Trait("Category", "Prompt")]

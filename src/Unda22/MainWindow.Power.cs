@@ -31,7 +31,7 @@ public sealed partial class MainWindow
       Model.SuspendOutput();
       _dispatcher.TryEnqueue(DispatcherQueuePriority.High, () =>
       {
-         if(!_closed)
+         if(!_sessionEnded)
          {
             Activity.Info($"Power · {reason}. Output requires deliberate playback.");
             Model.Refresh();
@@ -67,7 +67,7 @@ public sealed partial class MainWindow
       {
          try
          {
-            if(GCHandle.FromIntPtr(data).Target is MainWindow { _closed: false } player)
+            if(GCHandle.FromIntPtr(data).Target is MainWindow { _sessionEnded: false } player)
             {
                player.InterruptOutput("Wake");
             }

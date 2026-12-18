@@ -60,7 +60,7 @@ public sealed partial class MainWindow
    private void OnEmbeddedFailure()
    {
       StopEmbedded();
-      if(!_closed)
+      if(!_sessionEnded)
       {
          ReportSceneFailure("Visuals unavailable. Try again or reinstall Unda22.");
       }
@@ -78,7 +78,7 @@ public sealed partial class MainWindow
       _embedded = null;
       Artwork.Child = null;
       Artwork.Visibility = Visibility.Collapsed;
-      if(!_closed)
+      if(!_sessionEnded)
       {
          ArrangePlayer(PlayerRoot.ActualWidth, PlayerRoot.ActualHeight);
          ResetVisuals();
@@ -95,7 +95,7 @@ public sealed partial class MainWindow
    private Flyout CreatePicker() => VisualPicker.Create(() => (_activeVisual, _display), (style, display) =>
    {
       ChangeVisual(style, display);
-      if(!_closed && _activeVisual == style && _settings.Visual != style)
+      if(!_sessionEnded && _activeVisual == style && _settings.Visual != style)
       {
          _settings.Visual = style;
          SavePreferences();
@@ -107,7 +107,7 @@ public sealed partial class MainWindow
    /// <summary>Switch style in place. Only changing destination retires the existing presentation.</summary>
    private void ChangeVisual(PlayerScene? choice, DisplayArea? area)
    {
-      if(_closed)
+      if(_sessionEnded)
       {
          return;
       }

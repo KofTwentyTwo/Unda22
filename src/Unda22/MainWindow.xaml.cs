@@ -31,8 +31,6 @@ public sealed partial class MainWindow : Window, IDisposable
    private EclipseWindow? _scene;
    private MiniPlayer? _mini;
    private Func<long>? _presentations;
-   private bool _quitting;
-   private bool _closed;
    private readonly bool _trace = string.Equals(Environment.GetEnvironmentVariable("UNDA22_TRACE"), "1", StringComparison.Ordinal);
    private long _nextTrace;
 
@@ -98,6 +96,10 @@ public sealed partial class MainWindow : Window, IDisposable
    /// <summary>Open a second view of this session without waking the main visual surface.</summary>
    private void ShowMini(Guid icon)
    {
+      if(_sessionEnded)
+      {
+         return;
+      }
       _mini ??= new MiniPlayer(Model, ShowPlayer);
       _mini.ShowAt(icon, PlayerRoot.ActualTheme);
       Activity.Info("Window · Showing the mini player.");
@@ -108,6 +110,10 @@ public sealed partial class MainWindow : Window, IDisposable
    /// <summary>Reopen only on explicit activation, including a second process launch.</summary>
    internal void ShowPlayer()
    {
+      if(_sessionEnded)
+      {
+         return;
+      }
       _mini?.AppWindow.Hide();
       if(AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
       {
@@ -249,7 +255,7 @@ public sealed partial class MainWindow : Window, IDisposable
       }
       bool failed = _scene?.Failed == true;
       _scene = null;
-      if(!_closed)
+      if(!_sessionEnded)
       {
          ResetVisuals();
          if(failed)
@@ -285,13 +291,13 @@ public sealed partial class MainWindow : Window, IDisposable
    {
       _dispatcher.TryEnqueue(() =>
       {
-         if(!_closed)
+         if(!_sessionEnded)
          {
             Activity.Info("Displays · Screen configuration changed. Checking window placement.");
             _scene?.Close();
             VisualsButton.Flyout?.Hide();
          }
-         if(!_closed && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
+         if(!_sessionEnded && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
          {
             RestoreBounds();
          }
@@ -301,82 +307,39 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
    /// <summary>Keep the original HWND, transport and view state when closing to the tray.</summary>
-   private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
+   private void DismissToTray(AppWindow sender)
    {
-      if(_quitting && _pendingUpdate is not null && !_automaticCheck.IsCompleted)
+      _overlay?.Dispose();
+      DismissHelp();
+      _updatePrompt?.Cancel();
+      _updateOptions?.Hide();
+      _scene?.Close();
+      _embedded?.Stop();
+      if(_tray is { IsAvailable: true })
       {
-         args.Cancel = true;
-         return;
+         sender.Hide();
+         Activity.Info("Window · Minimized to the tray.");
       }
-      if(!_quitting)
+      else if(sender.Presenter is OverlappedPresenter presenter)
       {
-         args.Cancel = true;
-         _overlay?.Dispose();
-         DismissHelp();
-         _updatePrompt?.Cancel();
-         _updateOptions?.Hide();
-         _scene?.Close();
-         _embedded?.Stop();
-         if(_tray is { IsAvailable: true })
-         {
-            sender.Hide();
-            Activity.Info("Window · Minimized to the tray.");
-         }
-         else if(sender.Presenter is OverlappedPresenter presenter)
-         {
-            presenter.Minimize();
-            Activity.Info("Window · Tray unavailable. Minimized to the taskbar.");
-         }
-         SavePreferences();
+         presenter.Minimize();
+         Activity.Info("Window · Tray unavailable. Minimized to the taskbar.");
       }
-   }
-
-
-
-   /// <summary>Allow keyboard and pointer users to exit directly from the player.</summary>
-   private void OnQuit(object sender, RoutedEventArgs args) => Quit();
-
-
-
-   /// <summary>Distinguish an intentional exit from ordinary window dismissal.</summary>
-   private void Quit() => _ = QuitAsync();
-
-
-
-   private async Task QuitAsync()
-   {
-      if(_quitting)
-      {
-         return;
-      }
-      _quitting = true;
-      if(_startupCheck is { IsCancellationRequested: false } pending && _pendingUpdate is { } update)
-      {
-         update.TryInstallOnQuit();
-         pending.CancelAfter(TimeSpan.FromSeconds(6));
-         await _automaticCheck;
-      }
-      if(!_closed)
-      {
-         Close();
-      }
+      SavePreferences();
    }
 
 
 
    /// <summary>Retire this window's native resources, including the media callback and notification icon.</summary>
-   public void Dispose()
+   public void Dispose() => ClosePlayer();
+
+
+
+   private void RetireShell()
    {
-      if(_closed)
-      {
-         return;
-      }
-      _closed = true;
       DismissHelp();
       _overlay?.Dispose();
-      _startupCheck?.Cancel();
       _updateOptions?.Hide();
-      _updatePrompt?.Cancel();
       _scene?.Close();
       StopEmbedded();
       QuitButton.Click -= OnQuit;
@@ -384,7 +347,6 @@ public sealed partial class MainWindow : Window, IDisposable
       _updatesItem.Click -= OnUpdates;
       _automaticItem.Click -= OnAutomaticUpdates;
       KofTwentyTwo.AppKit.WinUI.LogWindow.CloseCurrent();
-      AppWindow.Closing -= OnClosing;
       _tray?.Dispose();
       _mini?.Retire();
       _media?.Dispose();
@@ -399,8 +361,5 @@ public sealed partial class MainWindow : Window, IDisposable
       AppWindow.Changed -= OnWindowChanged;
       _timer.Stop();
       _timer.Tick -= OnTick;
-      Model.Dispose();
-      Activity.Info("Shutdown · Audio, visuals and tray released.");
-      SavePreferences();
    }
 }

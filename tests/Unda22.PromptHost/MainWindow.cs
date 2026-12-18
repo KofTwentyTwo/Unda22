@@ -116,8 +116,11 @@ public sealed partial class MainWindow : Window, IDisposable
       }
       finally
       {
-         Dispose();
-         Close();
+         if(!_closed)
+         {
+            Dispose();
+            Close();
+         }
       }
    }
 
@@ -128,6 +131,9 @@ public sealed partial class MainWindow : Window, IDisposable
    {
       switch(_args[^1])
       {
+         case "staged" or "downloading":
+            await CheckShutdownAsync(report, _args[^1] is "staged");
+            break;
          case "composition":
             await CheckCompositionAsync(report);
             break;

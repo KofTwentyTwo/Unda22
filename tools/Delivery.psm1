@@ -280,9 +280,9 @@ function Get-UndaSuiteMinimum
       Core            = 206
       Warp            = 53
       Hardware        = 11
-      Offscreen       = 33
-      Desktop         = 38
-      DesktopHardware = 40
+      Offscreen       = 34
+      Desktop         = 39
+      DesktopHardware = 41
       Portable        = 11
    }
 }
@@ -367,6 +367,10 @@ function Assert-UndaTestRun
       if(@($cases.Where({ $_.testName -ceq 'Unda22.UiTests.LayoutTests.RecoversPreferencesAfterLock' })).Count -ne 1)
       {
          throw "Missing or duplicate preferences recovery test in $Path."
+      }
+      if(@($cases.Where({ $_.testName -ceq 'Unda22.UiTests.LayoutTests.StopsPlaybackBeforeUpdateHandoff' })).Count -ne 1)
+      {
+         throw "Missing or duplicate update shutdown test in $Path."
       }
       foreach($sample in '320, percent: 100', '320, percent: 200', '340, percent: 125', '440, percent: 200', '460, percent: 150', '640, percent: 200', '1440, percent: 100', '2048, percent: 125')
       {
