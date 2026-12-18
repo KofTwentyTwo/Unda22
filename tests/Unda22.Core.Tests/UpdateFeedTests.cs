@@ -38,17 +38,17 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
    /// <summary>Run the same feed rehearsal against the previous signed client and the candidate.</summary>
    [Theory]
    [InlineData("dev", "1.0.0-alpha.7", true)]
-   [InlineData("dev", "1.0.0-alpha.8", false)]
+   [InlineData("dev", "1.0.0-rc.1", false)]
    [InlineData("nightly", "1.0.0-nightly.20261218", false)]
    [InlineData("stable", "1.0.0", false)]
-   public async Task OffersAlphaEightOnlyToEarlierDev(string channel, string current, bool eligible)
+   public async Task OffersRcOneOnlyToEarlierDev(string channel, string current, bool eligible)
    {
       string package = channel is "stable" ? "Unda22" : $"Unda22.{channel}";
       var installed = UpdateChannel.Installed(package, channel, current, portable: false, trusted: true);
       Assert.NotNull(installed);
       using var server = new TestRelease();
-      server.Preview("dev", "1.0.0-alpha.8");
-      server.Before(Entry(112, "v1.0.0-alpha.9", draft: true, prerelease: true),
+      server.Preview("dev", "1.0.0-rc.1");
+      server.Before(Entry(112, "v1.0.0-rc.2", draft: true, prerelease: true),
          Entry(110, "v1.0.0-nightly.20261218", prerelease: true), Entry(109, "v1.0.0-alpha.7", prerelease: true));
       using var feed = new UpdateFeed(server);
       UpdateOffer? offer = await feed.FindAsync(installed, CancellationToken.None);
@@ -57,7 +57,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
       if(eligible)
       {
          Assert.NotNull(offer);
-         Assert.Equal("1.0.0-alpha.8", offer.Version);
+         Assert.Equal("1.0.0-rc.1", offer.Version);
          Assert.Equal(111, offer.Id);
          Assert.Equal(3, server.Requests);
       }

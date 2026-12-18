@@ -45,9 +45,9 @@ Describe 'Listener release notes' {
       $notes.Contains($summary.TrimEnd() + "`n`n## Unda22 for Windows") | Should -BeTrue
    }
 
-   It 'offers Alpha 8 to installed Alpha 7 players only on the Dev channel' {
-      $candidate = 'v1.0.0-alpha.8'
-      Get-UndaMsiVersion (Get-UndaRelease $candidate) | Should -BeExactly '1.0.108.0'
+   It 'offers RC1 to installed Alpha 7 players only on the Dev channel' {
+      $candidate = 'v1.0.0-rc.1'
+      Get-UndaMsiVersion (Get-UndaRelease $candidate) | Should -BeExactly '1.0.701.0'
       Test-UndaUpgrade -Current 'v1.0.0-alpha.7' -Candidate $candidate | Should -BeTrue
       Test-UndaUpgrade -Current 'v1.0.0-alpha.7' -Candidate $candidate -Portable | Should -BeFalse
       Test-UndaUpgrade -Current 'v1.0.0-alpha.7' -Candidate $candidate -Draft | Should -BeFalse
@@ -57,9 +57,9 @@ Describe 'Listener release notes' {
       }
    }
 
-   It 'explains held passages, the tray update and manual upgrades in Alpha 8' {
-      $notes = Get-UndaReleaseNote (Get-UndaRelease 'v1.0.0-alpha.8')
-      $notes | Should -Match '(?s)## Changes in Alpha 8.+Stay here.+Install now.+Alpha 4.+## Unda22 for Windows'
+   It 'explains held passages, the tray update and manual upgrades in RC1' {
+      $notes = Get-UndaReleaseNote (Get-UndaRelease 'v1.0.0-rc.1')
+      $notes | Should -Match '(?s)## Changes in RC1.+Stay here.+Install now.+Alpha 4.+## Unda22 for Windows'
       $notes | Should -Not -Match '## Changes in Alpha 7'
    }
 
@@ -78,7 +78,7 @@ Describe 'Listener release notes' {
    }
 
    It 'keeps the Alpha 7 changes out of <Tag>' -ForEach @(
-      @{ Tag = 'v1.0.0-alpha.8' }
+      @{ Tag = 'v1.0.0-rc.1' }
       @{ Tag = 'v1.0.0-alpha.6' }
       @{ Tag = 'v1.0.0-nightly.20261218' }
       @{ Tag = 'v1.0.0' }
@@ -88,12 +88,12 @@ Describe 'Listener release notes' {
       $notes | Should -Match '## Unda22 for Windows'
    }
 
-   It 'keeps Alpha 8 notes out of <Tag>' -ForEach @(
+   It 'keeps RC1 notes out of <Tag>' -ForEach @(
       @{ Tag = 'v1.0.0-alpha.7' }
       @{ Tag = 'v1.0.0-nightly.20261218' }
       @{ Tag = 'v1.0.0' }
    ) {
-      Get-UndaReleaseNote (Get-UndaRelease $Tag) | Should -Not -Match '## Changes in Alpha 8'
+      Get-UndaReleaseNote (Get-UndaRelease $Tag) | Should -Not -Match '## Changes in RC1'
    }
 }
 
