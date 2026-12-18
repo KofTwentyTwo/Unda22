@@ -68,6 +68,11 @@ public sealed partial class MainWindow
          Clock = clock,
          Discovery = scan,
       };
+      // Exercise four lines of Nightly metadata locally. Packaged tests always keep the real label.
+      if(!pending && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("UNDA22_TEST_PACKAGE")))
+      {
+         ((TextBlock)view.FindName("Build")).Text = "Version 1.0.0-nightly.20261218  ·  Build 3c96f8d18\nPublished 2026-12-18";
+      }
       var closed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
       int count = 0;
       view.Dismissed += (_, _) => closed.TrySetResult(++count);
@@ -207,7 +212,13 @@ public sealed partial class MainWindow
          }
          while(!IsFullyVisible(title, devices) || !IsFullyVisible(title, body) || !IsFullyVisible(title, view))
          {
-            await Task.Delay(16, timeout.Token);
+            if(timeout.IsCancellationRequested)
+            {
+               Rect bounds = title.TransformToVisual(body).TransformBounds(new Rect(0, 0, title.ActualWidth, title.ActualHeight));
+               throw new InvalidOperationException($"Device row {i} at {bounds} outside the {body.ActualWidth} × {body.ActualHeight} viewport. "
+                  + $"Device offset {devices.VerticalOffset} of {devices.ScrollableHeight}, outer offset {body.VerticalOffset} of {body.ScrollableHeight}.");
+            }
+            await Task.Delay(16);
          }
          if(i == 0 || i == names.Length - 1)
          {

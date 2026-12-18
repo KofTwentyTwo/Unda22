@@ -263,9 +263,9 @@ function Get-UndaSuiteMinimum
       Core            = 174
       Warp            = 53
       Hardware        = 11
-      Offscreen       = 27
-      Desktop         = 28
-      DesktopHardware = 30
+      Offscreen       = 30
+      Desktop         = 31
+      DesktopHardware = 33
    }
 }
 
@@ -373,7 +373,12 @@ function Assert-UndaTestRun
       $overlay = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LayoutTests.ShowsBrandedOverlays' and @outcome='Passed']"
       $recovery = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LayoutTests.ShowsAudioRecovery' and @outcome='Passed']"
       $receipts = $report.SelectNodes("$overlay/*[local-name()='Output']/*[local-name()='StdOut']")
-      $expected = "Splash | $OverlayReceipt`nABOUT UNDA22  `u{00b7}  DEV | $OverlayReceipt"
+      if($OverlayReceipt -cnotmatch '\AVersion (\S+)  \u00b7  Build [0-9a-f]{9} \| Published [0-9]{4}-[0-9]{2}-[0-9]{2}\z')
+      {
+         throw 'Invalid expected overlay receipt.'
+      }
+      $channel = (Get-UndaRelease -Tag "v$($Matches[1])").Channel.ToUpperInvariant()
+      $expected = "Splash | $OverlayReceipt`nABOUT UNDA22  `u{00b7}  $channel | $OverlayReceipt"
       if($report.SelectNodes($overlay).Count -ne 1 -or $report.SelectNodes($recovery).Count -ne 1 -or
          $receipts.Count -ne 1 -or $receipts[0].InnerText.Trim().Replace("`r`n", "`n") -cne $expected)
       {
