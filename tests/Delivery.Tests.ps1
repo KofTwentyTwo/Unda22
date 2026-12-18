@@ -34,6 +34,23 @@ BeforeAll {
 }
 
 Describe 'Listener release notes' {
+   It 'publishes 1.0 under the production identity with stable-only updates' {
+      $release = Get-UndaRelease 'v1.0.0'
+      $release.Id | Should -BeExactly 'Unda22'
+      $release.Channel | Should -BeExactly 'stable'
+      Get-UndaMsiVersion $release | Should -BeExactly '1.0.0.0'
+      $notes = Get-UndaReleaseNote $release
+      foreach($file in 'Unda22-stable-Setup.exe', 'Unda22-stable-Portable.zip', 'Unda22-stable.msi')
+      {
+         $notes.Contains($file) | Should -BeTrue
+      }
+      Test-UndaUpgrade -Current 'v1.0.0' -Candidate 'v1.0.1' | Should -BeTrue
+      foreach($preview in 'v1.0.1-rc.1', 'v1.0.1-nightly.20261219')
+      {
+         Test-UndaUpgrade -Current 'v1.0.0' -Candidate $preview | Should -BeFalse
+      }
+   }
+
    It 'keeps the declared Dev preview separate from Nightly and ships its listener notes' {
       $channels = Get-Content -LiteralPath "$PSScriptRoot/../tools/ReleaseChannels.json" -Raw | ConvertFrom-Json
       $preview = Get-UndaRelease $channels.preview
