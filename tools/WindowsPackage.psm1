@@ -118,6 +118,59 @@ function Get-UndaMsiVersion
 
 <#
 .SYNOPSIS
+Describe one verified update after a clean MSI install, before the updated player starts.
+.DESCRIPTION
+Root contains the independently verified target release. The original MSI owns the
+registration. Velopack 1.2.161 keeps the running helper, replaces current and the
+launcher, and writes the numeric part of the version to Installed apps.
+#>
+function Get-UndaMsiUpdate
+{
+   [CmdletBinding()]
+   [OutputType([pscustomobject])]
+   param(
+      [Parameter(Mandatory)] [string]$Root,
+      [Parameter(Mandatory)] [string]$InstalledVersion,
+      [Parameter(Mandatory)] [ValidatePattern('\A[A-F0-9]{64}\z')] [string]$HelperHash
+   )
+
+   $files = Join-Path $Root 'files'
+   $records = @(Get-ChildItem -LiteralPath $files -File -Filter '*.build.json')
+   if($records.Count -ne 1 -or $records[0].LinkType) { throw 'Expected one update build record.' }
+   $record = Get-Content -LiteralPath $records[0].FullName -Raw | ConvertFrom-Json
+   $tag = "v$($record.release.Version)"
+   $release = Get-UndaRelease $tag
+   $stem = "$($release.Id)-$($release.Version)"
+   if($records[0].Name -cne "$stem.build.json" -or $record.dirty -isnot [bool] -or $record.dirty -or
+      $record.release.Id -cne $release.Id -or $record.release.Channel -cne $release.Channel -or
+      $record.revision -cnotmatch '\A[a-f0-9]{40}\z' -or $record.publishDate -cnotmatch '\A\d{4}-\d{2}-\d{2}\z')
+   {
+      throw 'Invalid update build record.'
+   }
+   if(!(Test-UndaUpgrade -Current "v$InstalledVersion" -Candidate $tag))
+   {
+      throw 'Expected a newer release on the same channel.'
+   }
+
+   Assert-UndaDownload -Directory $files -ChecksumFile "$Root/SHA256SUMS"
+   Import-Module "$PSScriptRoot/PackageInventory.psm1" -Scope Local
+   $portable = "$files/$($release.Id)-$($release.Channel)-Portable.zip"
+   $entries = Get-UndaMsiEntry -Archive $portable
+   if(!$entries.ContainsKey('Update.exe')) { throw 'Missing target update helper.' }
+   $entries['Update.exe'] = $HelperHash
+   $package = "$stem-$($release.Channel)-full.nupkg"
+   $entries.Add("packages/$package", (Get-FileHash -LiteralPath "$files/$package").Hash)
+   [pscustomobject]@{
+      Entries        = $entries
+      Record         = $record
+      DisplayVersion = $release.Version.Split('-')[0]
+   }
+}
+
+
+
+<#
+.SYNOPSIS
 Fingerprint the existing Release player and restore graphs without requiring a prior desktop build.
 #>
 function Get-UndaDesktopSnapshot
@@ -402,4 +455,4 @@ function Assert-UndaHelperDigest
    }
 }
 
-Export-ModuleMember -Function Get-UndaMsiVersion, Get-UndaDesktopSnapshot, Assert-UndaNativeBuild, Get-UndaNativeRecord, Get-UndaSigningModule, Get-UndaPackageOrigin, Get-UndaStageDigest, Get-UndaHelper, Invoke-UndaSigner, Assert-UndaHelperDigest, Assert-UndaShellIcon
+Export-ModuleMember -Function Get-UndaMsiVersion, Get-UndaMsiUpdate, Get-UndaDesktopSnapshot, Assert-UndaNativeBuild, Get-UndaNativeRecord, Get-UndaSigningModule, Get-UndaPackageOrigin, Get-UndaStageDigest, Get-UndaHelper, Invoke-UndaSigner, Assert-UndaHelperDigest, Assert-UndaShellIcon

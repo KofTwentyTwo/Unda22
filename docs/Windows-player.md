@@ -61,7 +61,7 @@ A media key can resume playback on the same output. After sleep or a change of o
 
 Choose either the full Windows Installer package (`.msi`) or Setup for a per-user installation. Both include the runtime and support offline listening. Install one format per channel. For portable use, extract the whole ZIP and open the launcher in its root. All three forms share settings on the same channel. Nightly builds, numbered previews (Dev) and stable releases each have a separate profile and update feed.
 
-To check your exact version, open **Settings → About Unda22**. Windows may show only the numeric version in Installed apps after you use Setup. About includes the preview or Nightly version, build and publish date.
+To check your exact version, open **Settings → About Unda22**. Windows may show only the numeric version in Installed apps after Setup or an automatic update. For example, Windows can show `1.0.0` for several different previews. About includes the preview or Nightly version, build and publish date.
 
 In a signed installation, choose **Check for updates** from Settings or the notification area. The player reads the public release list at git.kof22.com without signing you in.
 
@@ -77,7 +77,9 @@ If you see **Update needs a manual install** or **Local package conflict** in th
 
 Portable, unsigned and unverified copies use manual updates. Extract a new portable release to a fresh folder. If you prefer to update offline, use a verified installer for the same channel.
 
-Keep a verified previous installer and a backup of your settings. If an update fails, quit the player and use the last compatible installer. Remove an installed copy through Windows Settings. To remove a portable copy, quit and delete its extracted folder.
+If you used an MSI and later updated through Unda22, Windows Installer still knows the original MSI. To repair the updated player, quit and run the latest signed MSI for your channel. Repairing with the original MSI can restore older files.
+
+Keep a verified previous installer and a backup of your settings. To roll back, quit the player, uninstall it through Windows Settings and run the last compatible signed installer for the same channel. To remove a portable copy, quit and delete its extracted folder.
 
 ### Verify your download
 

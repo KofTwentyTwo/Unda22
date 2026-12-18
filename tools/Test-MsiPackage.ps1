@@ -9,13 +9,16 @@ Inspect the per-user Windows Installer database without starting an installation
 Read the MSI tables and its single embedded cabinet. Compare every destination
 and every content digest to the independently verified portable distribution.
 With InstalledDirectory, also check a quiet installation before its first launch.
+For a single AppKit update on Quit, keep the original MSI inputs and supply
+UpdatedReleaseRoot with the independently verified target before relaunch.
 #>
 [CmdletBinding()]
 param(
    [Parameter(Mandatory)] [IO.FileInfo]$Msi,
    [Parameter(Mandatory)] [IO.FileInfo]$Portable,
    [Parameter(Mandatory)] [psobject]$Release,
-   [IO.DirectoryInfo]$InstalledDirectory
+   [IO.DirectoryInfo]$InstalledDirectory,
+   [IO.DirectoryInfo]$UpdatedReleaseRoot
 )
 
 Set-StrictMode -Version Latest
@@ -23,6 +26,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Import-Module "$PSScriptRoot/PackageInventory.psm1" -Scope Local
 Import-Module "$PSScriptRoot/WindowsPackage.psm1" -Scope Local
+if($UpdatedReleaseRoot -and !$InstalledDirectory) { throw 'UpdatedReleaseRoot requires InstalledDirectory.' }
 
 
 
@@ -321,7 +325,7 @@ function Export-InstallerCabinet
 
 <#
 .SYNOPSIS
-Verify one registered per-user product and its exact cold payload after a Windows Installer operation.
+Verify the MSI owner separately from the installed player after installation or one update on Quit.
 #>
 function Assert-InstalledMsi
 {
@@ -340,9 +344,20 @@ function Assert-InstalledMsi
    }
    $title = $Properties.ProductName
    $launcher = Join-Path $Directory.FullName "$title.exe"
-   $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MSI:$($Properties.ApplicationFolderName)"
-   $entry = Get-ItemProperty -LiteralPath $key
-   if($entry.DisplayName -cne $title -or $entry.DisplayVersion -cne $Properties.RustAppVersion -or
+   $payload = $expected
+   $version = $Properties.RustAppVersion
+   if($UpdatedReleaseRoot)
+   {
+      $update = Get-UndaMsiUpdate -Root $UpdatedReleaseRoot.FullName -InstalledVersion $version -HelperHash $expected['Update.exe']
+      $payload = $update.Entries
+      $version = $update.DisplayVersion
+   }
+
+   $base = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+   $id = $Properties.ApplicationFolderName
+   if(Test-Path -LiteralPath "$base\$id") { throw 'Duplicate Setup registration for the MSI channel.' }
+   $entry = Get-ItemProperty -LiteralPath "$base\MSI:$id"
+   if($entry.DisplayName -cne $title -or $entry.DisplayVersion -cne $version -or
       $entry.DisplayIcon -ine $launcher -or $entry.UninstallString -ine "msiexec.exe /x $code")
    {
       throw 'Incorrect installed MSI registration.'
@@ -372,13 +387,22 @@ function Assert-InstalledMsi
       if($item.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw 'Unexpected installed MSI link.' }
       if($item.PSIsContainer) { continue }
       $name = [IO.Path]::GetRelativePath($Directory.FullName, $item.FullName).Replace('\', '/')
-      if(!$expected.ContainsKey($name) -or (Get-FileHash -LiteralPath $item.FullName).Hash -cne $expected[$name])
+      if($UpdatedReleaseRoot -and $name -ceq 'packages/.velopack_lock' -and $item.Length -eq 0) { continue }
+      if(!$payload.ContainsKey($name) -or (Get-FileHash -LiteralPath $item.FullName).Hash -cne $payload[$name])
       {
-         throw 'Unexpected or changed installed MSI file.'
+         throw "Unexpected or changed installed MSI file $name."
       }
       $count++
    }
-   if($count -ne $expected.Count) { throw 'Incomplete installed MSI payload.' }
+   if($count -ne $payload.Count) { throw 'Incomplete installed MSI payload.' }
+   if($UpdatedReleaseRoot)
+   {
+      Import-Module "$PSScriptRoot/Delivery.psm1" -Scope Local
+      $record = $update.Record
+      $stamp = Assert-UndaVersion -PublishDirectory "$($Directory.FullName)/current" -Version $record.release.Version `
+         -Revision $record.revision -PublishDate $record.publishDate -PassThru
+      Write-Output "Verified updated player $($stamp.Identity) published $($stamp.PublishDate) with MSI owner $($Properties.ProductVersion)."
+   }
    Write-Output "Verified $title $($entry.DisplayVersion), one registered product, both shortcuts and $count installed files."
 }
 

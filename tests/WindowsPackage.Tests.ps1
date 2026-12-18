@@ -21,6 +21,71 @@ Describe 'Windows shell identity' -Skip:(!$IsWindows) {
    }
 }
 
+Describe 'AppKit update on a fresh MSI installation' {
+   BeforeAll {
+      Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force
+   }
+
+   BeforeEach {
+      $script:root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+      $script:files = (New-Item -ItemType Directory -Path "$root/files").FullName
+      $script:record = @{
+         release     = Get-UndaRelease 'v1.0.0-alpha.7'
+         dirty       = $false
+         revision    = 'a' * 40
+         publishDate = '2026-12-18'
+      }
+      $script:build = "$files/Unda22.dev-1.0.0-alpha.7.build.json"
+      $record | ConvertTo-Json | Set-Content -LiteralPath $build
+      $script:package = 'Unda22.dev-1.0.0-alpha.7-dev-full.nupkg'
+      Set-Content -LiteralPath "$files/$package" -Value 'download'
+      $null = New-Item -ItemType Directory -Path "$root/app/current"
+      foreach($name in '.portable', 'Update.exe', 'Unda22 Dev.exe', 'current/Unda22.exe')
+      {
+         Set-Content -LiteralPath "$root/app/$name" -Value "new $name"
+      }
+      [IO.Compression.ZipFile]::CreateFromDirectory("$root/app", "$files/Unda22.dev-dev-Portable.zip")
+      $script:options = @{ Root = $root; InstalledVersion = '1.0.0-alpha.6'; HelperHash = 'B' * 64 }
+   }
+
+   It 'retains the old helper while validating the new launcher, runtime and package' {
+      $hashes = foreach($file in Get-ChildItem -LiteralPath $files -File)
+      {
+         "$((Get-FileHash -LiteralPath $file.FullName).Hash)  $($file.Name)"
+      }
+      $hashes | Set-Content -LiteralPath "$root/SHA256SUMS"
+      $update = Get-UndaMsiUpdate @options
+      $update.DisplayVersion | Should -BeExactly '1.0.0'
+      $update.Record.release.Version | Should -BeExactly '1.0.0-alpha.7'
+      $update.Entries['Update.exe'] | Should -BeExactly $options.HelperHash
+      foreach($name in 'Unda22 Dev.exe', 'current/Unda22.exe')
+      {
+         $update.Entries[$name] | Should -BeExactly (Get-FileHash -LiteralPath "$root/app/$name").Hash
+      }
+      $update.Entries["packages/$package"] | Should -BeExactly (Get-FileHash -LiteralPath "$files/$package").Hash
+      $update.Entries.ContainsKey('.portable') | Should -BeFalse
+      $update.Entries.ContainsKey('.msi-installed') | Should -BeTrue
+      Add-Content -LiteralPath "$files/$package" -Value 'changed'
+      { Get-UndaMsiUpdate @options } | Should -Throw '*Invalid checksum*'
+   }
+
+   It 'refuses an invalid update from <Version>' -ForEach @(
+      @{ Version = '1.0.0-alpha.7' }
+      @{ Version = '1.0.0-alpha.8' }
+      @{ Version = '1.0.0-nightly.20261217' }
+      @{ Version = '0.9.0' }
+   ) {
+      $options.InstalledVersion = $Version
+      { Get-UndaMsiUpdate @options } | Should -Throw '*newer release on the same channel*'
+   }
+
+   It 'rejects a mislabeled build record' {
+      $record.release.Id = 'Unda22'
+      $record | ConvertTo-Json | Set-Content -LiteralPath $build
+      { Get-UndaMsiUpdate @options } | Should -Throw '*update build record*'
+   }
+}
+
 Describe 'Windows Installer version ordering' {
    BeforeAll {
       Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force

@@ -250,6 +250,20 @@ $release = (Get-Content -LiteralPath $record -Raw | ConvertFrom-Json).release
 ./tools/Test-MsiPackage.ps1 -Msi $msi -Portable $portable -Release $release -InstalledDirectory $directory
 ```
 
+### Verify an AppKit update on a fresh MSI installation
+
+Use a separate clean per-user installation for this case. Keep the original `$msi`, `$portable`, `$release` and `$directory` from the installation check. Set `$updated` to the independently verified newer release directory on the same channel, containing `SHA256SUMS` and `files`. Keep the original and updated releases outside the installation.
+
+Let the signed player prepare the update. Confirm that closing to the tray leaves the old version in place. Choose **Quit**, wait for the updater to exit successfully and confirm that no player starts. Before relaunching, run this read-only check.
+
+```powershell
+./tools/Test-MsiPackage.ps1 -Msi $msi -Portable $portable -Release $release -InstalledDirectory $directory -UpdatedReleaseRoot $updated
+```
+
+Windows Installer still owns the original product code, version and uninstall command. [Velopack 1.2.161](https://github.com/velopack/velopack/blob/92d6a1c91716729d449034df5c50307dcce39493/src/bins/src/windows/registry.rs) writes a numeric display version to Installed apps. The check compares the original helper and both shortcuts, verifies the new launcher, runtime and cached full package, and reads the exact version, revision and publish date from the updated files. It rejects unexpected files except an empty Velopack lock. A second update or a later launch can change the cache.
+
+Reopen the player and compare Splash and About to the new build record. Check playback and saved preferences. Uninstall through the original entry, then confirm that the product registration, both shortcuts, installation folder and cached package are gone. Record [restart consent and offline recovery](Windows-release-review.md#public-update-verification) separately.
+
 ### Retain preferences across removal
 
 Use a standard Windows test account with an unused channel and no AppKit data directory override. The opt-in `Reinstall` test writes to the channel's **ordinary profile**. It refuses to prepare an existing profile. Keep the desktop unlocked and close any player on that channel. Run once with MSI and separately with Setup on a fresh profile. Use the same verified version for both installations in each run.
