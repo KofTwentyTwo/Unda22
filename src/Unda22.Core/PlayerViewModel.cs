@@ -136,8 +136,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Safe fallback after sleep or an unrecognized interruption.</summary>
+   public const string OutputAdvice = OutputRecovery.DefaultPrompt;
+
+
+
    /// <summary>Use the same next step in the output row and in the full spoken status.</summary>
-   public const string OutputAdvice = "Check your audio output. Press Play.";
+   public string OutputPrompt => NeedsOutputCheck ? Recovery.Prompt : string.Empty;
+
+
+
+   private OutputRecovery Recovery => OutputRecovery.For(Snapshot.State == PlaybackState.Lost ? Snapshot.DeviceError : 0);
 
 
 
@@ -211,7 +220,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          }
          if(NeedsOutputCheck)
          {
-            return OutputAdvice;
+            return Recovery.Detail;
          }
          if(Snapshot.MixRate == 0)
          {
@@ -359,11 +368,25 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       }
       IsPlaying = Snapshot.State == PlaybackState.Playing;
       MediaKeysEnabled = armed;
+      UpdateOutput(previous, armed);
+   }
+
+
+
+   /// <summary>Refresh the advice on a changed fault even if the output has stayed closed.</summary>
+   private void UpdateOutput(PlaybackInfo previous, bool armed)
+   {
       bool wasChecking = NeedsOutputCheck;
       NeedsOutputCheck = Snapshot.State == PlaybackState.Lost || (!armed && Snapshot.Position > 0);
+      bool adviceChanged = wasChecking != NeedsOutputCheck || (NeedsOutputCheck &&
+         (previous.DeviceError != Snapshot.DeviceError || previous.State != Snapshot.State));
+      if(adviceChanged)
+      {
+         OnPropertyChanged(nameof(OutputPrompt));
+      }
       Status = Snapshot.State switch
       {
-         _ when NeedsOutputCheck => "Playback paused. " + OutputAdvice,
+         _ when NeedsOutputCheck => adviceChanged ? "Playback paused. " + OutputPrompt : Status,
          PlaybackState.Playing when Snapshot.Active != 0 => "Playing",
          PlaybackState.Playing => "Starting",
          _ when Snapshot.Position > 0 => "Paused",
@@ -374,7 +397,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       {
          OnPropertyChanged(nameof(Quality));
       }
-      if(wasChecking != NeedsOutputCheck || (formatChanged && !NeedsOutputCheck))
+      if(adviceChanged || (formatChanged && !NeedsOutputCheck))
       {
          OnPropertyChanged(nameof(QualityHelp));
       }

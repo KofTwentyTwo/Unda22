@@ -40,6 +40,15 @@ public sealed partial class MainWindow
       Check(PlaybackState.Paused, 1, PhraseRequest.Flow, "buffer", "Play");
       Check(PlaybackState.Playing, 1, PhraseRequest.Move, "queued", "queued");
       Check(PlaybackState.Paused, 1, PhraseRequest.Move, "Play", "Play");
+      _sample.Snapshot = original with { State = PlaybackState.Lost, Active = 0, DeviceError = unchecked((int)0x8889000A) };
+      Model.Refresh();
+      trayStay.UpdateLayout();
+      TextBlock status = Descendants(mini.Content).OfType<TextBlock>().Single(text => AutomationProperties.GetAutomationId(text) is "MiniStatus");
+      if(status.IsTextTrimmed || !status.Text.Contains("Output busy", StringComparison.Ordinal) ||
+         !string.Equals(status.Text, AutomationProperties.GetName(Feedback), StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("The mini player must show the same recovery action as the player.");
+      }
       _sample.Snapshot = original;
       Model.Refresh();
 
@@ -434,6 +443,17 @@ public sealed partial class MainWindow
          !body.Children.OfType<TextBlock>().Any(text => text.Text is PlayerViewModel.OutputAdvice))
       {
          throw new InvalidOperationException("The guide and output row must replace the previous rate with the recovery action.");
+      }
+      _sample.Snapshot = _sample.Snapshot with { DeviceError = unchecked((int)0x88890008) };
+      Model.Refresh();
+      body.UpdateLayout();
+      string detail = AutomationProperties.GetHelpText(OutputAdvice);
+      if(!detail.Contains("Windows Sound settings", StringComparison.Ordinal) ||
+         !body.Children.OfType<TextBlock>().Any(text => string.Equals(text.Text, detail, StringComparison.Ordinal)) ||
+         ToolTipService.GetToolTip(OutputAdvice) is not ToolTip { Content: TextBlock tip } ||
+         !string.Equals(tip.Text, detail, StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("The guide, tooltip and accessible help must follow a changed output failure.");
       }
       _sample.Snapshot = original;
       Model.Refresh();

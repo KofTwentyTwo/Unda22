@@ -70,17 +70,19 @@ public sealed partial class MainWindow
             _sample.Snapshot = state;
             Model.Refresh();
             PlayerRoot.UpdateLayout();
-            await bitmap.RenderAsync(PlayerRoot);
+            // Measure every layout. Only the two saved examples need a compositor frame.
             var notes = ListeningNotes.From(state);
             CheckClock(state.Position);
             CheckGuide(now, next, notes);
             CheckPositions(anchors, positions, now, next);
             if(state.CurrentMusic == 0x41152a5c && artwork == Visibility.Collapsed)
             {
+               await bitmap.RenderAsync(PlayerRoot);
                await CaptureAsync(bitmap, "entrance");
             }
             if(state == held && artwork == Visibility.Visible)
             {
+               await bitmap.RenderAsync(PlayerRoot);
                await CaptureAsync(bitmap, "held");
             }
          }
@@ -151,6 +153,10 @@ public sealed partial class MainWindow
       await CaptureAsync(bitmap, capture);
       CheckLayout();
       CheckClock(held.Position, rate);
+      if(playing)
+      {
+         await CheckChangedFaultsAsync(bitmap, capture);
+      }
       if(Viewport.ScrollableHeight > 1)
       {
          if(string.Equals(_args[2], "100", StringComparison.Ordinal) || string.Equals(_args[2], "125", StringComparison.Ordinal))
@@ -180,13 +186,16 @@ public sealed partial class MainWindow
       try
       {
          PlaybackState state = playing ? PlaybackState.Lost : PlaybackState.Paused;
-         _sample.Snapshot = held with { State = state, Active = 0, MixRate = 0 };
+         int error = playing ? unchecked((int)0x88890004) : 0;
+         _sample.Snapshot = held with { State = state, Active = 0, MixRate = 0, DeviceError = error };
          Model.Refresh();
          Model.MediaRequest(playing: true);
          var status = new TextBlockAutomationPeer(Feedback);
+         string prompt = playing ? "Output lost. Reconnect. Press Play." : "Check your audio output. Press Play.";
          if(changes != 1 || status.GetLiveSetting() != AutomationLiveSetting.Polite || Model.MediaKeysEnabled
             || !string.Equals(Feedback.Text, "Paused", StringComparison.Ordinal)
-            || !string.Equals(status.GetName(), "Playback paused. Check your audio output. Press Play.", StringComparison.Ordinal))
+            || !string.Equals(OutputAdvice.Text, prompt, StringComparison.Ordinal)
+            || !string.Equals(status.GetName(), "Playback paused. " + prompt, StringComparison.Ordinal))
          {
             throw new InvalidOperationException($"Expected one output warning, got {changes} changes and '{status.GetName()}'.");
          }
@@ -199,10 +208,52 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Change the reported error while paused. A repeated poll must not announce the same fault twice.</summary>
+   private async Task CheckChangedFaultsAsync(RenderTargetBitmap bitmap, string capture)
+   {
+      int changes = 0;
+      long token = Feedback.RegisterPropertyChangedCallback(AutomationProperties.NameProperty, (_, _) => ++changes);
+      try
+      {
+         Check(0x88890008, "format");
+         Check(0x80070490, "default output");
+         Check(0x88890010, "Windows Audio");
+         Check(0x8889000A, "Output busy");
+         await bitmap.RenderAsync(PlayerRoot);
+         await CaptureAsync(bitmap, capture + "-busy");
+         Check(0x88890004, "Output lost");
+      }
+      finally
+      {
+         Feedback.UnregisterPropertyChangedCallback(AutomationProperties.NameProperty, token);
+      }
+
+      void Check(uint error, string hint)
+      {
+         changes = 0;
+         _sample.Snapshot = _sample.Snapshot with { DeviceError = unchecked((int)error) };
+         Model.Refresh();
+         Model.MediaRequest(playing: true);
+         PlayerRoot.UpdateLayout();
+         CheckLayout();
+         if(Viewport.ScrollableHeight > 1 && _args[2] is "100" or "125")
+         {
+            throw new InvalidOperationException($"{hint} requires {Viewport.ScrollableHeight} pixels of scrolling.");
+         }
+         if(changes != 1 || Model.MediaKeysEnabled || Model.IsPlaying || !OutputAdvice.Text.Contains(hint, StringComparison.Ordinal) ||
+            !string.Equals(AutomationProperties.GetName(Feedback), "Playback paused. " + OutputAdvice.Text, StringComparison.Ordinal))
+         {
+            throw new InvalidOperationException($"Expected a single paused status for {hint}, found {changes} changes and '{OutputAdvice.Text}'.");
+         }
+      }
+   }
+
+
+
    /// <summary>Require the instruction and Play together, then reconnect at another mix rate without losing the held phrase.</summary>
    private void CheckOutputAction(PlaybackInfo held, double gain)
    {
-      if(!string.Equals(OutputAdvice.Text, "Check your audio output. Press Play.", StringComparison.Ordinal)
+      if(!OutputAdvice.Text.Contains("Play", StringComparison.Ordinal)
          || NoteBounds(OutputAdvice).Bottom > PlayerRoot.ActualHeight + 1 || NoteBounds(Transport).Top < NoteBounds(Viewport).Top - 1
          || !Transport.IsEnabled || !string.Equals(new ButtonAutomationPeer(Transport).GetName(), "Play", StringComparison.Ordinal))
       {
@@ -218,7 +269,7 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("Explicit Play did not retry the output.");
       }
-      _sample.Snapshot = _sample.Snapshot with { Active = 1, MixRate = 96000, Position = held.Position + held.SourceRate };
+      _sample.Snapshot = _sample.Snapshot with { Active = 1, MixRate = 96000, Position = held.Position + held.SourceRate, DeviceError = 0 };
       Model.Refresh();
       PlayerRoot.UpdateLayout();
       CheckLayout();

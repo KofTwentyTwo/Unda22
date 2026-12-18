@@ -107,7 +107,9 @@ If you see **Audio components are missing or incompatible**, you can still open 
 
 If the player asks you to close and reopen it, use **Ctrl+Q**, then launch it again.
 
-If **Check your audio output** appears below Play, the session is paused. Confirm your headphones or speakers in Windows, then press **Play**. The clock continues from your place in the music. The output line shows the new Windows mix rate when playback resumes.
+If the music pauses because Windows lost the audio output, look below **Play**. Hover over the message or open **Settings → Listening guide** for details. If the output is busy, close the app using it or select another output. If Windows has no default output, select your headphones or speakers in Sound settings.
+
+After waking the PC or seeing **Check your audio output**, confirm where the music will play. Press **Play** when you're ready. The clock continues from your place in the music and the output line shows the current Windows mix rate.
 
 If a display is unavailable, choose another connected screen. If the scene cannot open, the player returns to audio only and shows a message below the playback status. Try **Visuals** again. If files are missing, reinstall the verified package or extract the complete portable ZIP to a fresh folder.
 

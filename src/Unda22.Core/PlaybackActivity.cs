@@ -52,26 +52,13 @@ internal sealed class PlaybackActivity(IActivityLog log)
 
 
 
-   /// <summary>Explain known Windows audio failures without inferring which endpoint was selected.</summary>
-   private static string OutputAdvice(int error) => unchecked((uint)error) switch
-   {
-      0x88890004 => "The output changed or became unavailable. Check the selected device.",
-      0x88890008 => "The output cannot use this audio format. Check the format in Windows Sound settings.",
-      0x8889000A => "Another app is using the device. Close that app or select a different output.",
-      0x88890010 => "Check that the Windows Audio service is running.",
-      0x80070490 => "Check that Windows has a default output.",
-      _ => "Check your audio output.",
-   };
-
-
-
    /// <summary>Interrupting playback for sleep sets Lost without a failing HRESULT.</summary>
    private void ReportLoss(PlaybackInfo info)
    {
       _recovering = true;
       if(info.DeviceError < 0)
       {
-         log.Error($"Audio · Output lost (0x{info.DeviceError:X8}) at frame {info.Position}. {OutputAdvice(info.DeviceError)} Press Play to retry.");
+         log.Error($"Audio · Output lost (0x{info.DeviceError:X8}) at frame {info.Position}. {OutputRecovery.For(info.DeviceError).Detail}");
       }
       else
       {

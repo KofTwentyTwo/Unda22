@@ -219,6 +219,73 @@ public sealed class PlayerTests
 
 
 
+   /// <summary>Use the current Windows failure in the player and guide without accepting a new route.</summary>
+   [Theory]
+   [InlineData(0x88890004u, "Output lost", "selected device")]
+   [InlineData(0x88890008u, "format", "Windows Sound settings")]
+   [InlineData(0x8889000Au, "Output busy", "Another app")]
+   [InlineData(0x88890010u, "Windows Audio", "Windows Audio service")]
+   [InlineData(0x80070490u, "default output", "default output")]
+   [InlineData(0x80004005u, "Check your audio output", "Check your audio output")]
+   public void ExplainsOutputFailureBeforeRetry(uint error, string action, string detail)
+   {
+      var audio = new MemoryPlayer { Position = 96000, Held = true };
+      using var model = new PlayerViewModel(() => audio, 7);
+      model.Play();
+      audio.DeviceError = unchecked((int)error);
+      audio.Interrupt();
+      model.Refresh();
+      model.MediaRequest(playing: true);
+      Assert.Equal(PlaybackState.Lost, model.Snapshot.State);
+      Assert.False(model.MediaKeysEnabled);
+      Assert.Equal("Paused", model.StatusLabel);
+      Assert.Contains(action, model.Status, StringComparison.Ordinal);
+      Assert.Contains("Play", model.Status, StringComparison.Ordinal);
+      Assert.Contains(detail, model.QualityHelp, StringComparison.Ordinal);
+      Assert.DoesNotContain("0x", model.Status, StringComparison.Ordinal);
+      Assert.Equal(96000UL, model.Snapshot.Position);
+      Assert.Equal(1u, model.Snapshot.Held);
+      Assert.Equal(0.07f, audio.Gain);
+   }
+
+
+
+   /// <summary>A different failure can arrive without an intervening Playing or format change.</summary>
+   [Fact]
+   public void RefreshesAdviceOnlyWhenTheFailureChanges()
+   {
+      var audio = new MemoryPlayer { DeviceError = unchecked((int)0x8889000A) };
+      using var model = new PlayerViewModel(() => audio, 11);
+      model.Play();
+      audio.Interrupt();
+      model.Refresh();
+      var changes = new List<string>();
+      model.PropertyChanged += (_, args) =>
+      {
+         if(args.PropertyName is nameof(PlayerViewModel.QualityHelp))
+         {
+            changes.Add(model.QualityHelp);
+         }
+      };
+      model.Refresh();
+      Assert.Empty(changes);
+      audio.DeviceError = unchecked((int)0x80070490);
+      model.Refresh();
+      model.Refresh();
+      Assert.Contains("default output", Assert.Single(changes), StringComparison.Ordinal);
+      Assert.Contains("default output", model.Status, StringComparison.Ordinal);
+      audio.DeviceError = 0;
+      audio.Connected = true;
+      model.Play();
+      Assert.Equal("Playing", model.Status);
+      Assert.Empty(model.OutputPrompt);
+      Assert.True(model.MediaKeysEnabled);
+      Assert.Equal(2, changes.Count);
+      Assert.Contains("44.1 kHz", changes[1], StringComparison.Ordinal);
+   }
+
+
+
    /// <summary>Restore the same linear gain after toggling mute while playing.</summary>
    [Fact]
    public void MuteKeepsTheGroove()
@@ -580,8 +647,23 @@ public sealed class PlayerTests
 
 
 
+      /// <summary>Latest HRESULT from the simulated output.</summary>
+      internal int DeviceError { get; set; }
+
+
+
       /// <inheritdoc/>
-      public PlaybackInfo Read() => new() { State = _state, Pending = Pending, Held = Held ? 1u : 0, SourceRate = SourceRate, Active = Connected ? 1u : 0, MixRate = Connected ? Rate : 0, Position = Position ?? (Connected ? 120u : 0) };
+      public PlaybackInfo Read() => new()
+      {
+         State = _state,
+         Pending = Pending,
+         Held = Held ? 1u : 0,
+         SourceRate = SourceRate,
+         Active = Connected ? 1u : 0,
+         MixRate = Connected ? Rate : 0,
+         Position = Position ?? (Connected ? 120u : 0),
+         DeviceError = DeviceError,
+      };
 
 
 

@@ -168,9 +168,16 @@
                            </ToolTip>
                         </ToolTipService.ToolTip>
                      </TextBlock>
-                     <TextBlock x:Name="OutputAdvice" Grid.Column="1" Text="{x:Bind core:PlayerViewModel.OutputAdvice}" TextWrapping="Wrap" VerticalAlignment="Center"
+                     <TextBlock x:Name="OutputAdvice" Grid.Column="1" Text="{x:Bind Model.OutputPrompt, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
                                 Visibility="{x:Bind Model.NeedsOutputCheck, Mode=OneWay}" FontSize="13"
-                                Foreground="{ThemeResource Emphasis}" AutomationProperties.AutomationId="OutputAdvice" />
+                                Foreground="{ThemeResource Emphasis}" AutomationProperties.AutomationId="OutputAdvice"
+                                AutomationProperties.HelpText="{x:Bind Model.QualityHelp, Mode=OneWay}">
+                        <ToolTipService.ToolTip>
+                           <ToolTip>
+                              <TextBlock Text="{x:Bind Model.QualityHelp, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
+                           </ToolTip>
+                        </ToolTipService.ToolTip>
+                     </TextBlock>
                      <Button x:Name="QuitButton" Grid.Column="2" Width="34" Height="34"
                              HorizontalAlignment="Right" Background="{ThemeResource IconSurface}" Foreground="{ThemeResource IconText}"
                              BorderThickness="0" Padding="0"
