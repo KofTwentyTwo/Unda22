@@ -488,6 +488,43 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       finally { $env:UNDA22_PREVIOUS_RELEASE = $original }
    }
 
+   It 'uses the solution test output in an x64 shell and restores the caller on failure' {
+      Mock New-Item {} -ParameterFilter { $Path -like 'out/desktop-tests/*' }
+      Mock dotnet {
+         if($args[0] -in 'restore', 'build')
+         {
+            if(($args -join '') -notmatch '-p:?Platform=x64') { throw "Missing x64 solution platform in $args." }
+            return
+         }
+         if($args[0] -eq 'test' -and '--no-build' -in $args -and !$env:Platform) { throw 'Reached solution tests.' }
+         throw "Unexpected test selection on platform '$env:Platform'."
+      }
+      $original = $env:Platform
+      try
+      {
+         $env:Platform = 'x64'
+         { & "$PSScriptRoot/../tools/Test-Desktop.ps1" } | Should -Throw '*Reached solution tests*'
+         $env:Platform | Should -BeExactly 'x64'
+      }
+      finally { $env:Platform = $original }
+   }
+
+   It 'isolates changed-line coverage from the shell platform even when a running player blocks profiling' {
+      Mock Get-Process {
+         if($env:Platform) { throw 'Coverage inherited the shell platform.' }
+         'running player'
+      } -ParameterFilter { $Name -contains 'Unda22' }
+      $original = $env:Platform
+      try
+      {
+         $env:Platform = 'x64'
+         $revision = 'a' * 40
+         { & "$PSScriptRoot/../tools/Test-ChangeCoverage.ps1" -Base $revision -Revision $revision } | Should -Throw '*existing player*'
+         $env:Platform | Should -BeExactly 'x64'
+      }
+      finally { $env:Platform = $original }
+   }
+
    It 'requires an explicit live desktop for the <Script> pointer test' -ForEach @(
       @{ Script = 'Test-Windows'; Options = @{} }
       @{ Script = 'Test-Desktop'; Options = @{ Hardware = $true } }

@@ -79,9 +79,12 @@ $originalPlayer = $env:K22_UITEST_EXE
 $originalPointer = $env:UNDA22_POINTER_TEST
 $originalLive = $env:UNDA22_LIVE_TEST
 $originalTelemetry = $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT
+$originalPlatform = $env:Platform
 Push-Location (Join-Path $PSScriptRoot '..')
 try
 {
+   # Profile the same solution-mapped test outputs as Test-Desktop.
+   $env:Platform = $null
    if(Get-Process -Name Unda22 -ErrorAction SilentlyContinue) { throw 'An existing player would intercept these tests.' }
    $root = (Get-Location).Path
    $run = (New-Item -ItemType Directory -Path "out/change-coverage/$([guid]::NewGuid().ToString('N'))").FullName
@@ -115,5 +118,6 @@ finally
    $env:UNDA22_LIVE_TEST = $originalLive
    $env:UNDA22_POINTER_TEST = $originalPointer
    $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT = $originalTelemetry
+   $env:Platform = $originalPlatform
    Pop-Location
 }

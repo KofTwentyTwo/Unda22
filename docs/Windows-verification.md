@@ -17,6 +17,8 @@ The manual alpha job has no signing or publication step. Ordinary branch pushes 
 
 For a targeted run use `./tools/Test-Desktop.ps1 -Desktop -Hardware -Format` or `./tools/Test-Package.ps1 -Desktop -Hardware` after the native Release build. Desktop profiles are temporary and separate from user settings. Hardware coverage uses digital silence, with no change to the system volume or selected endpoint. Inspect fresh TRX and Cobertura reports under `out/desktop-tests`. The gate rejects missing reports, skipped cases, test counts below the suite minimum and conflicting coverage attachments.
 
+The x64 solution places the player and WinUI host under `bin/x64/Release`. Core, Graphics and UI test assemblies go under each test project's `bin/Release`. The desktop and changed-line coverage scripts temporarily clear the shell's `Platform` variable to preserve this mapping. For a manual rerun, pass the exact test DLL from the build log to `dotnet test`. A project-level `--no-build` command in an x64 developer shell can pick up an older assembly under `bin/x64/Release`.
+
 ### Changed lines
 
 On an interactive Windows workstation, run `./tools/Test-ChangeCoverage.ps1 -Base (git merge-base origin/main HEAD)` after completing the local build for a pull request. Use the exact comparison commit as the base. The reviewed revision defaults to HEAD. An isolated review may supply a complete Git tree hash with `-Revision`. The command checks the worktree before and after measuring, including untracked files. Do not build concurrently or reuse binaries from another checkout.

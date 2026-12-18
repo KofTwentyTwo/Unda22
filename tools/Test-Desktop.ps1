@@ -43,6 +43,9 @@ $originalPlatform = $env:Platform
 Push-Location (Join-Path $PSScriptRoot '..')
 try
 {
+   # The solution maps only the WinUI hosts to x64. An inherited Platform sends
+   # project-level --no-build tests to a different, potentially stale bin/x64.
+   $env:Platform = $null
    $env:UNDA22_LIVE_TEST = '0'
    $run = Join-Path 'out/desktop-tests' ([guid]::NewGuid().ToString('N'))
    $null = New-Item -ItemType Directory -Path $run
@@ -80,8 +83,6 @@ try
    if($Format)
    {
       $env:Configuration = 'Release'
-      # Respect the solution mappings. Only the WinUI hosts use x64 output directories.
-      $env:Platform = $null
       $log = Join-Path $run 'format.log'
       try
       {
@@ -96,7 +97,6 @@ try
       {
          throw "Incomplete format check. Inspect project loading in $log."
       }
-      $env:Platform = $originalPlatform
    }
    if($Desktop -or $Offscreen)
    {
