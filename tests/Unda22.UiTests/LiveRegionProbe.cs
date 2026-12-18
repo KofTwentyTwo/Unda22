@@ -44,5 +44,15 @@ internal sealed class LiveRegionProbe : IDisposable
 
 
 
+   /// <summary>Listening time should be readable on demand without competing with transport announcements.</summary>
+   internal void ExpectSilentClock(AutomationElement clock)
+   {
+      Assert.Equal(LiveSetting.Off, clock.Properties.LiveSetting.Value);
+      string id = clock.AutomationId;
+      Assert.DoesNotContain(_events, change => string.Equals(change.Id, id, StringComparison.Ordinal));
+   }
+
+
+
    public void Dispose() => _subscription.Dispose();
 }

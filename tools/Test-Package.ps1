@@ -213,9 +213,11 @@ try
       $env:UNDA22_POINTER_TEST = $Pointer ? '1' : '0'
       $env:K22_UITEST_EXE = Join-Path $extracted 'current/Unda22.exe'
       $env:UNDA22_LIVE_TEST = $Hardware ? '1' : '0'
+      $filter = Get-UndaDesktopFilter -Portable -Hardware:$Hardware
       dotnet test tests/Unda22.UiTests -c Release -p:Platform=x64 --no-restore --artifacts-path $buildDirectory `
-         "-p:Version=$version" --filter 'FullyQualifiedName~Unda22.UiTests.LaunchTests' --logger 'trx;LogFileName=portable.trx' --results-directory $run
-      $minimum = (Get-UndaSuiteMinimum).Portable
+         "-p:Version=$version" --filter $filter --logger 'trx;LogFileName=portable.trx' --results-directory $run
+      $required = Get-UndaSuiteMinimum
+      $minimum = $Hardware ? $required.PortableHardware : $required.Portable
       Assert-UndaTestRun -Path "$run/portable.trx" -Minimum $minimum -Portable -Player $env:K22_UITEST_EXE -Live:$Hardware -Pointer:$Pointer
    }
 

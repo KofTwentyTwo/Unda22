@@ -152,6 +152,33 @@ internal sealed partial class PresentationProbe(string profile, ITestOutputHelpe
 
 
 
+   /// <summary>Observe one full second of fixed source frames after the pause ramp settles, with the main window hidden.</summary>
+   internal long FrozenTrayPosition(int rate, Func<TimeSpan> readClock)
+   {
+      long after = Environment.TickCount64 + 100;
+      Sample? first = null;
+      bool stopped = Retry.WhileFalse(() =>
+      {
+         if(Latest() is not { } sample || sample.Milliseconds <= after)
+         {
+            return false;
+         }
+         after = sample.Milliseconds;
+         Assert.Equal("tray", sample.State);
+         Assert.Equal(0, sample.Draws);
+         Assert.Equal(0, sample.Underruns);
+         Assert.True(sample.Frames > 0);
+         first ??= sample;
+         Assert.Equal(first.Value.Frames, sample.Frames);
+         Assert.Equal(TimeSpan.FromSeconds(sample.Frames / rate), readClock());
+         return sample.Milliseconds - first.Value.Milliseconds >= 1000;
+      }, TimeSpan.FromSeconds(4)).Success;
+      Assert.True(stopped, $"Tray playback did not stop. Last observation {Latest()}.");
+      return first!.Value.Frames;
+   }
+
+
+
    /// <summary>Require the original timeline to advance again following explicit Play.</summary>
    internal async Task<long> VerifyRecovery(string cause, long position)
    {

@@ -1039,8 +1039,22 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
 
 
 
-   /// <summary>Attach to the newly created process by ID. Never signal an already running copy.</summary>
+   /// <summary>Require silent startup and no progress even after interacting with the player.</summary>
    internal static void RunQuietPlayer(ProcessStartInfo start, string version, string title, Action<Window> inspect)
+   {
+      RunIsolatedPlayer(start, version, title, window =>
+      {
+         inspect(window);
+         Assert.Equal("Ready", Find(window, "Status").Name);
+         Assert.Equal("Play", Find(window, "Transport").Name);
+         Assert.Equal("Elapsed listening time 0:00:00", Find(window, "Elapsed").Name);
+      });
+   }
+
+
+
+   /// <summary>Attach to the newly created process by ID. Never signal an already running copy.</summary>
+   private static void RunIsolatedPlayer(ProcessStartInfo start, string version, string title, Action<Window> inspect)
    {
       using var automation = new UIA3Automation();
       RequireIdleChannel(version);
@@ -1052,9 +1066,6 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
          Assert.Equal(title, window.Title);
          WindowsLifecycle.ShowForInspection(process, window.Properties.NativeWindowHandle.Value);
          inspect(window);
-         Assert.Equal("Ready", Find(window, "Status").Name);
-         Assert.Equal("Play", Find(window, "Transport").Name);
-         Assert.Equal("Elapsed listening time 0:00:00", Find(window, "Elapsed").Name);
          Find(window, "Quit").AsButton().Invoke();
          Assert.True(process.WaitForExit(8000));
          Assert.Equal(0, process.ExitCode);
@@ -1085,10 +1096,10 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
 
 
    /// <summary>Read the accessible clock during a short live playback test.</summary>
-   private static TimeSpan ListeningTime(Window window)
+   private static TimeSpan ListeningTime(Window window, string id = "Elapsed")
    {
       const string Prefix = "Elapsed listening time ";
-      string label = Find(window, "Elapsed").Name;
+      string label = Find(window, id).Name;
       Assert.StartsWith(Prefix, label, StringComparison.Ordinal);
       return TimeSpan.ParseExact(label[Prefix.Length..], @"h\:mm\:ss", CultureInfo.InvariantCulture);
    }

@@ -174,6 +174,14 @@ dotnet test tests/Unda22.UiTests -c Release --no-restore --filter 'FullyQualifie
 
 The check uses temporary settings and starts no music. It verifies that adjusting volume leaves the mini player open, **Open player** keeps the new volume, and Escape, **Dismiss** and window close all hide the same panel. Windows can decline foreground access for a synthetic tray callback. The short check verifies visibility in that case. The full desktop and portable suites still require foreground restoration separately. Both reports must identify the same six player binaries in the two tray checks. The private layout test also replays deactivation before and after pointer and programmatic activation.
 
+To check live tray playback separately, use the same idle channel with a working Windows output. Keep the test window and mini player free for UI Automation.
+
+```powershell
+dotnet test tests/Unda22.UiTests -c Release --no-restore --filter 'Category=TrayPlayback' --environment "K22_UITEST_EXE=$player" --environment 'UNDA22_LIVE_TEST=1'
+```
+
+The [listening clock test](../tests/Unda22.UiTests/LaunchTests.Tray.cs) starts a muted performance in a fresh profile at 48 kHz and again at 96 kHz. It holds the passage, opens the mini player through the tray callback, pauses, resumes and sends a wake notification to the test window. Windows stays awake. The mini clock must match whole seconds of submitted source frames during both stops. **Open player** must restore the same window, time and hold. Check that Play stays in place, the clock stays out of live-region announcements and explicit Play advances the performance again. The desktop and portable hardware reports require both rates and the same six player file hashes for each launch.
+
 On each physical desktop, put an editor in front. Double-click the Unda22 notification icon with the player hidden and again with it minimized. Confirm that the original player comes to the foreground and accepts keyboard input. Verify that the music continues and no second window or menu opens. Check the mini player on single click. Adjust volume and confirm that the panel stays open. Confirm Esc and clicking elsewhere dismiss it. Check volume, playback and directions against the full player. Then right-click and choose **Open** from the menu. Repeat with the icon in the overflow panel. A synthetic callback cannot prove that Explorer passed foreground activation to the player.
 
 The desktop, portable and changed-line coverage checks verify the path of the process that opens the player window. Its test result records the SHA-256 of the executable and five owned DLLs by filename. The verifier compares these with the files in that test's output directory. Rebuilding one DLL can change generated WinRT metadata without a version change. Rerun the tests after rebuilding, and retain the matching results for each build.

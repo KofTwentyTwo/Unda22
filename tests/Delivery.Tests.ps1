@@ -412,7 +412,9 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
 
    It 'keeps public updates and dedicated package tests out of desktop and coverage runs' {
       Get-UndaDesktopFilter -Hardware | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published'
-      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published&Category!=Composition'
+      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published&Category!=Composition&Category!=TrayPlayback'
+      Get-UndaDesktopFilter -Portable | Should -BeExactly 'FullyQualifiedName~Unda22.UiTests.LaunchTests&Category!=Composition&Category!=TrayPlayback'
+      Get-UndaDesktopFilter -Portable -Hardware | Should -BeExactly 'FullyQualifiedName~Unda22.UiTests.LaunchTests'
    }
 
    It 'rejects a <Case> public client before loading any release code' -Skip:(!$IsWindows) -ForEach @(
@@ -589,7 +591,10 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
    It 'requires live phase results when the hardware and desktop suites run together' {
       $report = Join-Path $TestDrive 'desktop.trx'
       $head = "<TestRun><ResultSummary outcome='Completed'><Counters total='2' executed='2' passed='2'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>"
-      $foot = "</StdOut></Output></UnitTestResult>$(Get-GraphicsFixture -Live)</Results></TestRun>"
+      $firstClock = 'Clock 48000 Hz - held, paused, interrupted, restored, resumed, no clock announcements'
+      $secondClock = $firstClock.Replace('48000', '96000')
+      $clock = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.KeepsListeningTimeThroughTrayPlayback' outcome='Passed'><Output><StdOut>$firstClock`n$secondClock</StdOut></Output></UnitTestResult>"
+      $foot = "</StdOut></Output></UnitTestResult>$(Get-GraphicsFixture -Live)$clock</Results></TestRun>"
       $phases = 'visible', 'hidden', 'visible', 'covered', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'tray', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'off', 'visible', 'paused', 'off', 'visible', 'paused', 'off'
       $rows = foreach($phase in $phases)
       {
@@ -616,6 +621,11 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*phase*'
       Set-Content -LiteralPath $report -Value "$head$lines$foot"
       { Assert-UndaTestRun $report 2 -Live } | Should -Not -Throw
+      foreach($invalidClock in '', $clock.Replace($secondClock, $firstClock), $clock.Replace($firstClock, ''), ($clock + $clock))
+      {
+         Set-Content -LiteralPath $report -Value "$head$lines$($foot.Replace($clock, $invalidClock))"
+         { Assert-UndaTestRun $report 2 -Live } | Should -Throw '*tray clock*'
+      }
       $badGraphics = @(
          $foot.Replace('Unda22.Graphics.dll', 'Vortice.Direct3D11.dll'),
          $foot.Replace('Graphics recovery - Vortice.Direct3D11.dll', 'wrong assembly'),

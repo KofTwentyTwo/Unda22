@@ -14,6 +14,113 @@ namespace Unda22.UiTests;
 
 public sealed partial class LaunchTests
 {
+   /// <summary>Follow a muted held passage across both windows without sending system-wide media keys.</summary>
+   [Fact]
+   [Trait("Category", "TrayPlayback")]
+   public void KeepsListeningTimeThroughTrayPlayback()
+   {
+      Assert.Equal("1", Environment.GetEnvironmentVariable("UNDA22_LIVE_TEST"));
+      string exe = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Missing player.");
+      string version = FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? throw new InvalidOperationException("Missing version.");
+      foreach(int rate in new[] { 48000, 96000 })
+      {
+         DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-clock-");
+         try
+         {
+            string file = Path.Combine(profile.FullName, "settings.json");
+            File.WriteAllText(file, JsonSerializer.Serialize(new
+            {
+               Volume = 0,
+               ReferenceRate = rate == 96000,
+               ShowSplashScreen = false,
+               CheckForUpdatesOnStartup = false,
+               Visual = (int?)null,
+            }));
+            var probe = new PresentationProbe(profile.FullName, output);
+            WindowsLifecycle? icon = null;
+            RunIsolatedPlayer(IsolatedLaunch(exe, profile), version, Distribution.Identity(version).DisplayName, window =>
+            {
+               using var process = Process.GetProcessById(window.Properties.ProcessId.Value);
+               icon = ObservePlayer(process, exe);
+               icon.WaitForIcon(present: true);
+               CheckTrayClock(process, window, icon, probe, rate);
+            });
+            Assert.NotNull(icon);
+            icon.WaitForIcon(present: false);
+            Assert.Equal(1, CountEvents(file, $"synth ready at {rate} Hz"));
+            Assert.Equal(1, CountEvents(file, "Output interrupted at frame"));
+            Assert.Equal(1, CountEvents(file, "WASAPI recovered"));
+            output.WriteLine($"Clock {rate} Hz - held, paused, interrupted, restored, resumed, no clock announcements");
+         }
+         finally
+         {
+            Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
+         }
+      }
+   }
+
+
+
+   /// <summary>Check both UI Automation trees against the same transport as it moves between windows.</summary>
+   private void CheckTrayClock(Process process, Window player, WindowsLifecycle icon, PresentationProbe probe, int rate)
+   {
+      nint main = player.Properties.NativeWindowHandle.Value;
+      using var announcements = new LiveRegionProbe(player);
+      Assert.Equal(TimeSpan.Zero, ListeningTime(player));
+      Assert.Equal("Unmute", Find(player, "Mute").Name);
+      Assert.Equal(0, Find(player, "Volume").AsSlider().Value);
+      Find(player, "Stay").AsButton().Invoke();
+      Button play = Find(player, "Transport").AsButton();
+      System.Drawing.Rectangle bounds = play.BoundingRectangle;
+      play.Invoke();
+      Assert.True(Retry.WhileFalse(() => ListeningTime(player) > TimeSpan.Zero, TimeSpan.FromSeconds(6)).Success);
+      Assert.Equal(bounds, play.BoundingRectangle);
+      TimeSpan before = ListeningTime(player);
+      HidePlayer(process, player);
+      Window mini = OpenMini(process, player, icon);
+      using var miniAnnouncements = new LiveRegionProbe(mini);
+      Assert.Equal(0, Find(mini, "MiniVolume").AsSlider().Value);
+      Assert.True(Retry.WhileFalse(() => Find(mini, "MiniStay").Name is "Release" && ListeningTime(mini, "MiniElapsed") > before,
+         TimeSpan.FromSeconds(7)).Success, "The held passage did not advance in the tray.");
+      Button transport = Find(mini, "MiniTransport").AsButton();
+      Assert.Equal("Pause", transport.Name);
+      transport.Invoke();
+      Assert.True(Retry.WhileFalse(() => Find(mini, "MiniStatus").Name is "Paused", TimeSpan.FromSeconds(3)).Success);
+      TimeSpan paused = VerifyStoppedClock(mini, probe, rate);
+      Assert.True(paused > before);
+      transport.Invoke();
+      Assert.True(Retry.WhileFalse(() => ListeningTime(mini, "MiniElapsed") > paused, TimeSpan.FromSeconds(5)).Success);
+      icon.AutomaticWake(main);
+      Assert.True(Retry.WhileFalse(() => Find(mini, "MiniStatus").Name.Contains(PlayerViewModel.OutputAdvice, StringComparison.Ordinal),
+         TimeSpan.FromSeconds(3)).Success);
+      TimeSpan interrupted = VerifyStoppedClock(mini, probe, rate);
+      Assert.True(interrupted > paused);
+      Assert.Equal("Play", transport.Name);
+      miniAnnouncements.ExpectSilentClock(Find(mini, "MiniElapsed"));
+      Find(mini, "OpenPlayer").AsButton().Invoke();
+      ExpectPlayer(process, main, "Restore interrupted performance", requireForeground: false);
+      Assert.Equal(interrupted, ListeningTime(player));
+      Assert.Equal("Release", Find(player, "Stay").Name);
+      Assert.Equal("Unmute", Find(player, "Mute").Name);
+      play.Invoke();
+      Assert.True(Retry.WhileFalse(() => ListeningTime(player) > interrupted, TimeSpan.FromSeconds(5)).Success);
+      Assert.Equal(bounds, play.BoundingRectangle);
+      announcements.ExpectSilentClock(Find(player, "Elapsed"));
+   }
+
+
+
+   /// <summary>Compare with the actual submitted frame count, independently of the clock text.</summary>
+   private TimeSpan VerifyStoppedClock(Window mini, PresentationProbe probe, int rate)
+   {
+      long position = probe.FrozenTrayPosition(rate, () => ListeningTime(mini, "MiniElapsed"));
+      var expected = TimeSpan.FromSeconds(position / rate);
+      output.WriteLine($"Frozen at {position} source frames, {rate} Hz, elapsed {expected}.");
+      return expected;
+   }
+
+
+
    /// <summary>Exercise this player's registered shell icon without starting audio or requiring another channel to exit.</summary>
    [Fact]
    public void RestoresOneQuietPlayerFromTray()

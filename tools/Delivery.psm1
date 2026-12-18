@@ -266,16 +266,23 @@ function Get-UndaTestFilter
 
 <#
 .SYNOPSIS
-Keep installed, portable and public download checks out of ordinary desktop and coverage runs.
+Select the desktop or portable checks. Only hardware runs may open an audio endpoint.
 #>
 function Get-UndaDesktopFilter
 {
    [CmdletBinding()]
    [OutputType([string])]
-   param([switch]$Hardware)
+   param([switch]$Hardware, [switch]$Portable)
 
-   $filter = 'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published'
-   if(!$Hardware) { $filter += '&Category!=Composition' }
+   $filter = if($Portable)
+   {
+      'FullyQualifiedName~Unda22.UiTests.LaunchTests'
+   }
+   else
+   {
+      'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published'
+   }
+   if(!$Hardware) { $filter += '&Category!=Composition&Category!=TrayPlayback' }
    return $filter
 }
 
@@ -292,13 +299,14 @@ function Get-UndaSuiteMinimum
    param()
 
    return @{
-      Core            = 229
-      Warp            = 57
-      Hardware        = 13
-      Offscreen       = 35
-      Desktop         = 41
-      DesktopHardware = 43
-      Portable        = 12
+      Core             = 229
+      Warp             = 57
+      Hardware         = 13
+      Offscreen        = 35
+      Desktop          = 41
+      DesktopHardware  = 44
+      Portable         = 12
+      PortableHardware = 13
    }
 }
 
@@ -550,6 +558,10 @@ function Assert-UndaTestRun
          }
          Assert-UndaLaunchResult -Report $report -Path $Path -Name ReadsListeningGuideWithKeyboard -Description 'Listening guide keyboard'
          Assert-UndaLaunchResult -Report $report -Path $Path -Name RestoresOneQuietPlayerFromTray -Description 'tray player binary' -Expected $expected
+         if($Live)
+         {
+            Assert-UndaLaunchResult -Report $report -Path $Path -Name KeepsListeningTimeThroughTrayPlayback -Description 'tray clock binaries' -Expected ($expected + $expected)
+         }
          Assert-UndaLaunchResult -Report $report -Path $Path -Name RestoresOneQuietPlayerFromTray -Description 'tray dismissal' -Expected @(
             'Tray callback - single opens mini, double restores original window, one transport'
             'Tray dismissal - Escape, Dismiss and Close reuse one mini player'
@@ -570,6 +582,10 @@ function Assert-UndaTestRun
    }
    if($Live)
    {
+      Assert-UndaLaunchResult -Report $report -Path $Path -Name KeepsListeningTimeThroughTrayPlayback -Description 'tray clock' -Expected @(
+         'Clock 48000 Hz - held, paused, interrupted, restored, resumed, no clock announcements'
+         'Clock 96000 Hz - held, paused, interrupted, restored, resumed, no clock announcements'
+      )
       $phases = if($output)
       {
          $minimumSeconds = 3.5
