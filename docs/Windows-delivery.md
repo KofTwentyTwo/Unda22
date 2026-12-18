@@ -9,7 +9,7 @@ Gitea protects main with twelve required checks. The maintainer verifies the sig
 | Installed copy | Release tag example | Updates |
 | --- | --- | --- |
 | Unda22 Nightly | `v1.0.0-nightly.20261218` | Later nightlies from `releases.nightly.json` |
-| Unda22 Dev | `v1.0.0-alpha.2` | Later numbered previews from `releases.dev.json`, including beta and rc |
+| Unda22 Dev | `v1.0.0-alpha.6` | Later numbered previews from `releases.dev.json`, including beta and rc |
 | Unda22 | `v1.0.0` | Later stable releases from `releases.stable.json` |
 
 Each channel has a separate application identity, settings directory and MSI upgrade code. A new signed installation checks at startup. The player verifies the Windows publisher, release manifest and embedded package. It rechecks the offer on **Quit** before launching the updater. Closing to the tray leaves music playing. The ZIP stays portable. See the [player guide](Windows-player.md#installation-and-updates) to disable automatic updates or install manually.
@@ -22,7 +22,7 @@ The trigger reads the protected main tip, verifies the twelve checks, skips alre
 
 ## Numbered releases
 
-For an alpha, beta or release candidate, review the exact tag in [ReleaseChannels.json](../tools/ReleaseChannels.json) through a pull request. After the Forge signs the protected merge and checks pass, use the approved tag with the trigger, for example `./tools/Invoke-Nightly.ps1 -Preview v1.0.0-alpha.5`. The task itself never passes this option. Gitea independently verifies the Forge signature, declared version, repository, push actor, triggering actor and run identity. The signed declaration allows one numbered preview and the dated nightly on its UTC day. A stable release still requires the maintainer's individually signed annotated tag and the 1.0 review.
+For an alpha, beta or release candidate, review the exact tag in [ReleaseChannels.json](../tools/ReleaseChannels.json) through a pull request. After the Forge signs the protected merge and checks pass, use the approved tag with the trigger, for example `./tools/Invoke-Nightly.ps1 -Preview v1.0.0-alpha.6`. The task itself never passes this option. Gitea independently verifies the Forge signature, declared version, repository, push actor, triggering actor and run identity. The signed declaration allows one numbered preview and the dated nightly on its UTC day. A stable release still requires the maintainer's individually signed annotated tag and the 1.0 review.
 
 ## Trigger and outcome
 

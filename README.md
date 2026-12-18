@@ -12,13 +12,19 @@ Our goal is music that learns what keeps you in flow. The [plan for 2.1](https:/
 
 ![Unda22 Windows preview with the Blue Hour eclipse reflecting on the lake, DJ notes and playback controls](docs/blue-hour-player.png)
 
-## Install Unda22
+## Install Unda22 on Windows 11 x64
 
-[Download Unda22 for Windows 11 x64](https://git.kof22.com/KofTwentyTwo/Unda22/releases). Choose the newest **Unda22 Dev** release for a numbered alpha. Install either the signed **MSI** or **Setup**. For portable use, extract the whole **Portable** ZIP and open the launcher. The player works offline without an account or subscription.
+**[Download Alpha 6 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.6/Unda22.dev-dev.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.6/Unda22.dev-dev-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0-alpha.6/Unda22.dev-dev-Portable.zip)
 
-**Alpha 4 needs a manual upgrade.** Its installer is signed, but the player cannot validate a downloaded update. Quit Alpha 4 and run a newer signed installer when one is available.
+For everyday listening, choose one signed installer, **MSI** or **Setup**. Both install **Unda22 Dev** for your Windows account. If you already have Alpha 4, choose **Quit** and run the new installer manually once. Alpha 4 cannot verify a downloaded update.
 
-Numbered previews, nightlies and stable releases each have their own settings and updates. Automatic updates are designed to install when you choose **Quit**. Closing to the tray keeps the music playing. You can [disable automatic downloads](docs/Windows-player.md#installation-and-updates). Portable copies always update manually.
+The player works offline. When you're online, a new installation checks for numbered previews at startup and prepares verified updates in the background. Choose **Quit** to install. Closing the window keeps the music playing in the tray. You can [turn off automatic downloads](docs/Windows-player.md#installation-and-updates).
+
+For a portable copy, extract the whole ZIP and open the launcher. Download a fresh ZIP to update.
+
+### Other builds
+
+[Browse signed releases and checksums](https://git.kof22.com/KofTwentyTwo/Unda22/releases). **Unda22 Nightly** gives testers the latest verified changes. Nightly, numbered previews and stable releases each keep their own settings and receive updates only from their own channel. The first stable release is still in development.
 
 ## How to use Unda22
 
@@ -37,6 +43,6 @@ Created by **James Maes · KofTwentyTwo**. [MIT license](LICENSE) · [Contribute
 
 ## Build from source
 
-On Windows 11 x64, use Visual Studio 2026 with MSVC v145, Windows SDK 10.0.26100.0 and CMake 4.2.3. Run `cmake --workflow --preset windows-x64` from the repository root to build and test the native engine. See the [build guide](BUILDING.md) for the exact toolchain. The Windows player under review in [PR #88](https://git.kof22.com/KofTwentyTwo/Unda22/pulls/88) also requires .NET 10 and the Windows App SDK.
+On Windows 11 x64, use Visual Studio 2026 with MSVC v145, Windows SDK 10.0.26100.0 and CMake 4.2.3. Run `cmake --workflow --preset windows-x64` from the repository root to build and test the native engine. See the [build guide](BUILDING.md) for the exact toolchain. The Windows player also requires .NET 10 and the Windows App SDK.
 
 **Tier** · Internal during development, moving to Product before the first stable release. [KofTwentyTwo standards v1.2.1](https://git.kof22.com/KofTwentyTwo/standards/src/tag/v1.2.1)
