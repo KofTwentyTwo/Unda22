@@ -235,6 +235,22 @@ function Assert-GraphicsRecovery
 
 <#
 .SYNOPSIS
+Select tests supported by the Windows session. Session zero cannot create a DXGI composition swap chain.
+#>
+function Get-UndaTestFilter
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([int]$SessionId = (Get-Process -Id $PID).SessionId)
+
+   if($SessionId -eq 0) { return 'Category!=Hardware&Category!=Desktop' }
+   return 'Category!=Hardware'
+}
+
+
+
+<#
+.SYNOPSIS
 Use the same required test counts in the desktop run and its coverage replay.
 #>
 function Get-UndaSuiteMinimum
@@ -910,4 +926,4 @@ function Get-UndaBuildOrigin
    return $origin
 }
 
-Export-ModuleMember -Function Assert-UndaMix, Assert-UndaNativeCoverage, Get-UndaBuildOrigin, Assert-UndaCatalog, Get-UndaReleaseNote, Get-UndaEvidence, Get-UndaRelease, Get-UndaPayload, Get-UndaSuiteMinimum, Assert-UndaTestRun, Assert-UndaVersion, Get-UndaDraftStep, Test-UndaUpgrade, Assert-UndaDownload
+Export-ModuleMember -Function Get-UndaTestFilter, Assert-UndaMix, Assert-UndaNativeCoverage, Get-UndaBuildOrigin, Assert-UndaCatalog, Get-UndaReleaseNote, Get-UndaEvidence, Get-UndaRelease, Get-UndaPayload, Get-UndaSuiteMinimum, Assert-UndaTestRun, Assert-UndaVersion, Get-UndaDraftStep, Test-UndaUpgrade, Assert-UndaDownload

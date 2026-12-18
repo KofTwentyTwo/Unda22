@@ -15,14 +15,40 @@ namespace Unda22.Graphics.Tests;
 /// <summary>Read the DXGI transform applied by the production composition path, before XAML takes ownership.</summary>
 public sealed class CompositionTests
 {
+   public static TheoryData<int, int, double, double> PanelSizes => new()
+   {
+      { 648, 280, 1, 1 },
+      { 648, 280, 1.25, 1.25 },
+      { 2752, 1152, 1.25, 1.25 },
+      { 341, 901, 1.5, 1.5 },
+      { 590, 224, 1.75, 1.75 },
+      { 1920, 1080, 2, 2 },
+      { 318, 191, 1.25, 1.5 },
+   };
+
+
+
+   /// <summary>Exercise the production transform even on a service host without a compositor.</summary>
    [Theory]
-   [InlineData(648, 280, 1, 1)]
-   [InlineData(648, 280, 1.25, 1.25)]
-   [InlineData(2752, 1152, 1.25, 1.25)]
-   [InlineData(341, 901, 1.5, 1.5)]
-   [InlineData(590, 224, 1.75, 1.75)]
-   [InlineData(1920, 1080, 2, 2)]
-   [InlineData(318, 191, 1.25, 1.5)]
+   [MemberData(nameof(PanelSizes))]
+   public void MapsBufferToPanel(int width, int height, double scaleX, double scaleY)
+   {
+      var feed = new SceneFeed();
+      feed.FitPanel(width, height);
+      int pixelsX = (int)Math.Round(width * scaleX);
+      int pixelsY = (int)Math.Round(height * scaleY);
+      Matrix3x2 matrix = feed.Panel!.Transform(pixelsX, pixelsY);
+      Assert.Equal(Vector2.Zero, Vector2.Transform(Vector2.Zero, matrix));
+      var edge = Vector2.Transform(new Vector2(pixelsX, pixelsY), matrix);
+      Assert.InRange(Math.Abs(width - edge.X), 0, 0.001f);
+      Assert.InRange(Math.Abs(height - edge.Y), 0, 0.001f);
+   }
+
+
+
+   [Theory]
+   [Trait("Category", "Desktop")]
+   [MemberData(nameof(PanelSizes))]
    public void FitsPanel(int width, int height, double scaleX, double scaleY)
       => CheckPanel(width, height, scaleX, scaleY, DriverType.Warp);
 

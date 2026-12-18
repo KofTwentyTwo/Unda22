@@ -402,9 +402,10 @@ function Test-UndaStagedLibrary
 
          $env:UNDA22_TEST_PACKAGE = $suite.Receipt ? $package : $null
          $assembly = "Unda22.$name.Tests.dll"
-         $listed = dotnet test "$($suite.Directory)/$assembly" --filter 'Category!=Hardware' --list-tests
+         $filter = $name -ceq 'Graphics' ? (Get-UndaTestFilter) : 'Category!=Hardware'
+         $listed = dotnet test "$($suite.Directory)/$assembly" --filter $filter --list-tests
          $discovered = @($listed.Trim() | Where-Object { $_.StartsWith("Unda22.$name.Tests.", [StringComparison]::Ordinal) })
-         dotnet test "$bin/$assembly" --filter 'Category!=Hardware' --logger "trx;LogFileName=$($suite.Report)" --results-directory $folder | Out-Host
+         dotnet test "$bin/$assembly" --filter $filter --logger "trx;LogFileName=$($suite.Report)" --results-directory $folder | Out-Host
          Assert-StagedResult -Report $report -Suite $name -Hashes $expected -Discovered $discovered -StagingReceipt $suite.Receipt
          Assert-StagedFileHash -Directories $Application, $bin -Hashes $expected
          Write-Information "Verified $($discovered.Count) $name tests and $($expected.Count) loaded libraries." -InformationAction Continue
@@ -479,7 +480,7 @@ function Test-UndaTransfer
    $check = Import-UndaTransfer -Archive $Archive -Digest $Digest -Tag $Tag -Destination $Destination -Gitea:$Gitea
    $root = $check.Run
    $stage = Get-Content -LiteralPath "$root/stage.json" -Raw | ConvertFrom-Json
-   $take = Invoke-StageSuite -Run $root -LibraryHashes $check.LibraryHashes -Headless:($Gitea -and ![Environment]::UserInteractive)
+   $take = Invoke-StageSuite -Run $root -LibraryHashes $check.LibraryHashes -Headless:($Gitea -and (Get-Process -Id $PID).SessionId -eq 0)
    if((Get-UndaStageDigest -Run $root) -cne $check.StageHash) { throw 'The application stage changed during verification.' }
    if((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $Digest) { throw 'The archive changed during verification.' }
    if($take.engineSHA256 -cne (Get-FileHash -LiteralPath "$root/app/unda22_engine.dll").Hash -or

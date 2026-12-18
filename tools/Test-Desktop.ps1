@@ -63,7 +63,9 @@ try
    {
       throw 'Core must cover every handwritten line.'
    }
-   dotnet test tests/Unda22.Graphics.Tests -c Release --no-build --filter 'Category!=Hardware' --logger 'trx;LogFileName=warp.trx' --results-directory $run
+   $graphicsFilter = Get-UndaTestFilter
+   Write-Output "Graphics test filter $graphicsFilter"
+   dotnet test tests/Unda22.Graphics.Tests -c Release --no-build --filter $graphicsFilter --logger 'trx;LogFileName=warp.trx' --results-directory $run
    Assert-UndaTestRun -Path "$run/warp.trx" -Minimum $required.Warp
    if($Hardware)
    {
