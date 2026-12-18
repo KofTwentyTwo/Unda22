@@ -16,7 +16,9 @@ internal readonly record struct Passage(uint Word)
    public string Root => Name(0);
    public string Turn => Name(4);
    public string First => Name(8);
-   public string Last => Name(16) is { Length: > 0 } third ? third : Name(12);
+   public string Second => Name(12);
+   public string Third => Name(16);
+   public string Last => Third.Length > 0 ? Third : Second;
    public bool Space => First.Length == 0;
    public bool Rises => (Word & (1u << 20)) != 0;
    public bool Falls => (Word & (1u << 21)) != 0;
@@ -32,18 +34,30 @@ internal readonly record struct Passage(uint Word)
 
 
 
-   public string Notes => Name(16).Length > 0 ? $"{First} · {Name(12)} · {Last}" :
-      Name(12).Length > 0 ? $"{First} · {Last}" : First;
+   public string Notes => Third.Length > 0 ? $"{First} · {Second} · {Third}" :
+      Second.Length > 0 ? $"{First} · {Second}" : First;
+   public bool SteadyBass => string.Equals(Root, Turn, StringComparison.Ordinal);
+   public string Bass => SteadyBass ? Root : $"{Root} to {Turn}";
+   public string Backing => SteadyBass ? Root : $"{Root} and {Turn}";
+   public string BassLine => SteadyBass ? $"Bass on {Root}" : $"Bass from {Bass}";
 
 
 
-   public string Guide => Space ? $"I’m leaving the tune out while the bass goes from {Root} to {Turn}." :
-      $"Listen for {Notes} on the {Instrument}. Underneath, the bass goes from {Root} to {Turn}.";
+   /// <summary>The cue reports note names, not absolute octaves or exact timing.</summary>
+   public bool SameNotes(Passage other) => Second.Length > 0 && (Word & 0xfff00) == (other.Word & 0xfff00);
 
 
 
-   public string Preview => Space ? "Next I’ll give the chords four bars on their own over the beat." :
-      $"In the next four bars, follow the {Instrument} on {Notes} over {Root} and {Turn}.";
+   /// <summary>Two full three-note figures share their opening and land on different notes.</summary>
+   public bool ChangesThird(Passage other) => Third.Length > 0 && other.Third.Length > 0 &&
+      (Word & 0xff00) == (other.Word & 0xff00) && !string.Equals(Third, other.Third, StringComparison.Ordinal);
+
+
+
+   /// <summary>The second and third notes exchange places, even if the first also changes.</summary>
+   public bool TradesNotes(Passage other) => Third.Length > 0 && other.Third.Length > 0 &&
+      !string.Equals(Second, Third, StringComparison.Ordinal) && string.Equals(Second, other.Third, StringComparison.Ordinal) &&
+      string.Equals(Third, other.Second, StringComparison.Ordinal);
 
 
 

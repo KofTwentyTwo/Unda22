@@ -32,6 +32,80 @@ public sealed class ListeningNotesTests
 
 
 
+   /// <summary>Follow relationships between adjacent passages in the native score for seed 22.</summary>
+   [Theory]
+   [InlineData(0, 0x20175a23u, 0x20195a57u, "third note", "G♯")]
+   [InlineData(16, 0x21175a23u, 0x21195a57u, "last bar", "G♯")]
+   [InlineData(112, 0x41152a5cu, 0x41552a23u, "lead picks up", "D and C♯")]
+   [InlineData(120, 0x41552a23u, 0x40552a57u, "same notes", "F♯ and E")]
+   [InlineData(296, 0x89552a33u, 0x88e7ac32u, "bass stays on D", "B · A · F♯")]
+   [InlineData(704, 0x40152a7cu, 0x41000035u, "four bars", "E to D")]
+   [InlineData(712, 0x41000035u, 0x402a723cu, "pluck returns", "C♯ · F♯ · A")]
+   [InlineData(864, 0xac575a23u, 0xad595a57u, "third note", "G♯")]
+   public void ConnectsTheTwoPassages(int seconds, uint current, uint upcoming, string movement, string destination)
+   {
+      var info = new PlaybackInfo { CurrentMusic = current, UpcomingMusic = upcoming };
+      foreach(uint rate in new[] { 48000u, 96000u })
+      {
+         PlaybackInfo start = info with { SourceRate = rate, Position = (ulong)seconds * rate + 1 };
+         var notes = ListeningNotes.From(start);
+         Assert.Contains(movement, notes.Detail, StringComparison.OrdinalIgnoreCase);
+         Assert.Contains(destination, notes.Detail, StringComparison.Ordinal);
+         Assert.Equal(notes, ListeningNotes.From(start with { State = PlaybackState.Paused, Position = start.Position + 8 * rate - 1 }));
+      }
+   }
+
+
+
+   /// <summary>The two visible lines can point out a small edit without reopening the guide.</summary>
+   [Theory]
+   [InlineData(0, 0x20175a23u, 0x20195a57u, "Third note · F♯ to G♯")]
+   [InlineData(304, 0x88e7ac32u, 0x89da7975u, "A and F♯ trade places")]
+   [InlineData(336, 0x8ce7ac7cu, 0x8dda7935u, "A and F♯ trade places")]
+   public void PointsOutTheEditedNotes(int seconds, uint current, uint upcoming, string next)
+   {
+      PlaybackInfo info = new() { Position = (ulong)seconds * 48000 + 1, CurrentMusic = current, UpcomingMusic = upcoming };
+      var cue = ListeningNotes.From(info);
+      Assert.Equal(next, cue.Next);
+      Assert.Contains(next.Contains("trade", StringComparison.Ordinal) ? "trade places" : "third note", cue.Detail, StringComparison.Ordinal);
+   }
+
+
+
+   /// <summary>Neither a shorter figure nor a new instrument implies an exchange of notes.</summary>
+   [Theory]
+   [InlineData(0x88e7ac32u, 0x89d07975u)]
+   [InlineData(0x88e7ac32u, 0x891a7975u)]
+   [InlineData(0x88e7ac32u, 0x88e7ac32u)]
+   public void AvoidsInventingAnExchange(uint current, uint upcoming)
+   {
+      var cue = ListeningNotes.From(new PlaybackInfo { Position = 304 * 48000 + 1, CurrentMusic = current, UpcomingMusic = upcoming });
+      Assert.DoesNotContain("trade places", cue.Next + cue.Detail, StringComparison.Ordinal);
+      Assert.DoesNotContain("third note", cue.Next + cue.Detail, StringComparison.Ordinal);
+   }
+
+
+
+   /// <summary>A stationary bass needs no invented movement in the player or the hold explanation.</summary>
+   [Fact]
+   public void DescribesAStationaryBass()
+   {
+      var info = new PlaybackInfo { CurrentMusic = 0x89552a33, UpcomingMusic = 0x89552a33 };
+      foreach(uint held in new[] { 0u, 1u })
+      {
+         for(ulong section = 0; section < 5; ++section)
+         {
+            var notes = ListeningNotes.From(info with { Held = held, Position = 1 + section * 384000 });
+            string text = notes.Now + " " + notes.Next + " " + notes.Detail;
+            Assert.DoesNotContain("D to D", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("D and D", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("take the bass to D", text, StringComparison.Ordinal);
+         }
+      }
+   }
+
+
+
    /// <summary>A requested change cancels the old preview, including its detailed guide.</summary>
    [Theory]
    [InlineData(PhraseRequest.Hold, 0, "echo")]

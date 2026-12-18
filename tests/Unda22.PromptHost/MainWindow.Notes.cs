@@ -31,6 +31,7 @@ public sealed partial class MainWindow
          Cue(0, 0x2d003926) with { CurrentMusic = 0x20175a23, UpcomingMusic = 0x20195a57 },
          Cue(112, 0) with { CurrentMusic = 0x41152a5c, UpcomingMusic = 0x41552a23 },
          Cue(296, 0) with { CurrentMusic = 0x89552a33, UpcomingMusic = 0x88e7ac32 },
+         Cue(304, 0) with { CurrentMusic = 0x88e7ac32, UpcomingMusic = 0x89da7975 },
          Cue(712, 0) with { CurrentMusic = 0x41000035, UpcomingMusic = 0x402a723c },
          Cue(1328, 0) with { CurrentMusic = 0x8c4022c3, UpcomingMusic = 0x8d405557 },
          Cue(3599, 0x2d003926), Cue(3600, 0x2d003926), Cue(90061, 0x2d003926),

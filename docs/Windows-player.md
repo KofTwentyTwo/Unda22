@@ -23,7 +23,9 @@ In the player or mini player, hover over **Stay here** or **Move on** to learn w
 
 Changed your mind? Choose **Cancel hold** to keep the set moving or **Keep holding** to undo a release. Music already in the playback buffer will still play. You might hear the echo before the set continues. If the release is already buffered, the next groove will repeat.
 
-The **DJ notes** follow the music in four-bar passages, about eight seconds each. **Now** draws your ear to a part. **Next** tells you what to listen for as the set moves on. Hover over the two lines to see the notes and the bass underneath. Try this just before two minutes to catch the first lead entrance. During a hold, listen for the echo, then watch for the first complete four-bar passage. The activity log follows these same changes.
+The **DJ notes** follow the music in four-bar passages, about eight seconds each. **Now** draws your ear to a part. **Next** might point out a different third note or two notes trading places. Hover over the lines or open **Settings → Listening guide** to see how one passage leads into the next. The guide stays on the passage you opened so you can finish reading.
+
+Try it just before two minutes into an uninterrupted set. Listen for A · C♯ · E on the pluck. After a short rest, the lead picks up those notes over a different bass line. During a hold, listen for the echo, then watch for the first complete four-bar passage. The activity log follows the same changes.
 
 For more time to read, open **Settings → Listening guide**. When DJ notes are on, the guide keeps the current passage at the top while the music continues. Reopen it for fresh notes. This also works in a short window where the two lines are hidden.
 

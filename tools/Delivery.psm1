@@ -299,7 +299,7 @@ function Get-UndaSuiteMinimum
    param()
 
    return @{
-      Core             = 229
+      Core             = 244
       Warp             = 57
       Hardware         = 13
       Offscreen        = 35
