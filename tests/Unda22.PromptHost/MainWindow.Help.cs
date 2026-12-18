@@ -28,8 +28,9 @@ public sealed partial class MainWindow
    /// <summary>Check the tooltip and accessible help after changing the same command in both windows.</summary>
    private void CheckDirectionHelp(MiniPlayer mini)
    {
-      ExplainPlayer();
+      PlaybackInfo original = _sample.Snapshot;
       (Button trayStay, Button trayMove) = mini.Directions;
+      double height = trayStay.ActualHeight;
       Check(PlaybackState.Paused, 0, PhraseRequest.None, "Play", "Play");
       Check(PlaybackState.Playing, 0, PhraseRequest.None, "echo", "two to four seconds");
       Check(PlaybackState.Playing, 0, PhraseRequest.Hold, "Cancel", "bass");
@@ -37,11 +38,18 @@ public sealed partial class MainWindow
       Check(PlaybackState.Playing, 1, PhraseRequest.Flow, "release", "bass");
       Check(PlaybackState.Playing, 1, PhraseRequest.Move, "queued", "queued");
       Check(PlaybackState.Paused, 1, PhraseRequest.Move, "Play", "Play");
+      _sample.Snapshot = original;
+      Model.Refresh();
 
       void Check(PlaybackState state, uint held, PhraseRequest request, string holdHint, string moveHint)
       {
          _sample.Snapshot = _sample.Snapshot with { State = state, Held = held, Pending = request };
          Model.Refresh();
+         trayStay.UpdateLayout();
+         if(Math.Abs(trayStay.ActualHeight - height) > 1 || Math.Abs(trayMove.ActualHeight - height) > 1)
+         {
+            throw new InvalidOperationException($"Tray action heights changed from {height} to {trayStay.ActualHeight} and {trayMove.ActualHeight} for {Model.HoldLabel} and {Model.MoveLabel}.");
+         }
          Verify(StayButton, holdHint);
          Verify(trayStay, holdHint);
          Verify(MoveButton, moveHint);
@@ -51,6 +59,11 @@ public sealed partial class MainWindow
       static void Verify(Button button, string hint)
       {
          AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(button);
+         if(!Descendants(button).OfType<TextBlock>().Any(text => text.Opacity > 0 && !text.IsTextTrimmed &&
+            string.Equals(text.Text, peer.GetName(), StringComparison.Ordinal)))
+         {
+            throw new InvalidOperationException($"Missing or clipped direction label '{peer.GetName()}'.");
+         }
          if(ToolTipService.GetToolTip(button) is not ToolTip { Content: TextBlock { TextWrapping: TextWrapping.Wrap } tip } ||
             !tip.Text.Contains(hint, StringComparison.Ordinal) || !string.Equals(peer.GetHelpText(), tip.Text, StringComparison.Ordinal))
          {

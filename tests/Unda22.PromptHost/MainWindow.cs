@@ -165,13 +165,13 @@ public sealed partial class MainWindow : Window, IDisposable
    private async Task CheckMiniAsync()
    {
       PlaybackInfo previous = _sample.Snapshot;
-      _sample.Snapshot = previous with { Position = 3789UL * 96000, Pending = PhraseRequest.None };
+      _sample.Snapshot = previous with { Position = 90061UL * 96000, Pending = PhraseRequest.None };
       Model.Refresh();
       var mini = new MiniPlayer(Model, () => throw new InvalidOperationException("Unexpected full player activation."));
       try
       {
-         await mini.CheckDeckAsync(CaptureAsync);
-         CheckDirectionHelp(mini);
+         ExplainPlayer();
+         await mini.CheckDeckAsync(CaptureAsync, CheckDirectionHelp);
       }
       finally
       {
@@ -349,18 +349,35 @@ public sealed partial class MainWindow : Window, IDisposable
    /// <summary>Changing gain must move the slider thumb without moving or resizing the rest of the player.</summary>
    private async Task CheckVolumeAsync(RenderTargetBitmap bitmap)
    {
-      Slider volume = VolumeSlider;
       TextBlock valueLabel = Readout.Children.OfType<TextBlock>().Last();
-      var anchors = new FrameworkElement[] { Heading, Deck, Transport, volume, Readout, QuitButton };
+      await CheckSliderAsync(bitmap, PlayerRoot, VolumeSlider, valueLabel, Heading, Deck, Transport, Readout, QuitButton);
+      Rect content = NoteBounds(Surface);
+      if(Math.Abs(content.Left + content.Right - PlayerRoot.ActualWidth) > 2)
+      {
+         throw new InvalidOperationException($"Uncentered player {content} in {PlayerRoot.ActualWidth}.");
+      }
+      if(Artwork.Visibility != Visibility.Visible && PlayerRoot.ActualWidth >= 1200 && (content.Width < 840 || NoteBounds(Heading).Right > NoteBounds(Deck).Left))
+      {
+         throw new InvalidOperationException("Wide windows should place the title and controls side by side.");
+      }
+   }
+
+
+
+   /// <summary>Measure the actual thumb and readout at the same five stops in both player windows.</summary>
+   internal static async Task CheckSliderAsync(RenderTargetBitmap bitmap, FrameworkElement root, Slider volume, TextBlock valueLabel,
+      params FrameworkElement[] controls)
+   {
+      FrameworkElement[] anchors = [volume, .. controls];
       Rect[] positions = [.. anchors.Select(Bounds)];
       double previous = double.NegativeInfinity;
       foreach(int value in new[] { 0, 9, 25, 74, 100 })
       {
          volume.Value = value;
-         PlayerRoot.UpdateLayout();
-         await bitmap.RenderAsync(PlayerRoot);
+         root.UpdateLayout();
+         await bitmap.RenderAsync(root);
          Rect thumb = Bounds(Descendants(volume).OfType<Microsoft.UI.Xaml.Controls.Primitives.Thumb>().Single(item => item.ActualWidth > 0));
-         if(thumb.Left <= previous || !string.Equals(valueLabel.Text, FormattableString.Invariant($"{value}%"), StringComparison.Ordinal))
+         if(thumb.Left <= previous || valueLabel.IsTextTrimmed || !string.Equals(valueLabel.Text, FormattableString.Invariant($"{value}%"), StringComparison.Ordinal))
          {
             throw new InvalidOperationException($"Thumb or readout did not follow volume {value}. Left {thumb.Left}, text {valueLabel.Text}.");
          }
@@ -369,24 +386,14 @@ public sealed partial class MainWindow : Window, IDisposable
          {
             Rect box = Bounds(anchors[i]);
             Rect start = positions[i];
-            if(Math.Abs(box.X - start.X) > 1 || Math.Abs(box.Y - start.Y) > 1 || Math.Abs(box.Width - start.Width) > 1)
+            if(Math.Abs(box.X - start.X) > 1 || Math.Abs(box.Y - start.Y) > 1 || Math.Abs(box.Width - start.Width) > 1 || Math.Abs(box.Height - start.Height) > 1)
             {
                throw new InvalidOperationException($"At {value}% {anchors[i].Name} moved from {start} to {box}.");
             }
          }
       }
 
-      Rect content = Bounds(Surface);
-      if(Math.Abs(content.Left + content.Right - PlayerRoot.ActualWidth) > 2)
-      {
-         throw new InvalidOperationException($"Uncentered player {content} in {PlayerRoot.ActualWidth}.");
-      }
-      if(Artwork.Visibility != Visibility.Visible && PlayerRoot.ActualWidth >= 1200 && (content.Width < 840 || positions[0].Right > positions[1].Left))
-      {
-         throw new InvalidOperationException("Wide windows should place the title and controls side by side.");
-      }
-
-      Rect Bounds(FrameworkElement item) => item.TransformToVisual(PlayerRoot).TransformBounds(new Rect(0, 0, item.ActualWidth, item.ActualHeight));
+      Rect Bounds(FrameworkElement item) => item.TransformToVisual(root).TransformBounds(new Rect(0, 0, item.ActualWidth, item.ActualHeight));
    }
 
 

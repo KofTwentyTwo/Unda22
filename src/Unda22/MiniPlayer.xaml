@@ -4,13 +4,14 @@
 <Window
    x:Class="Unda22.MiniPlayer"
    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+   xmlns:core="using:Unda22.Core">
    <Grid x:Name="Root" KeyDown="OnKeyDown">
       <Grid.Resources>
          <ResourceDictionary Source="ms-appx:///PlayerTheme.xaml" />
       </Grid.Resources>
       <ScrollViewer Background="{ThemeResource PlayerSurface}" VerticalScrollBarVisibility="Auto" IsTabStop="False">
-         <StackPanel x:Name="Deck" Padding="18,12,18,18" Spacing="12" AutomationProperties.AutomationId="MiniPlayer">
+         <StackPanel x:Name="Deck" VerticalAlignment="Top" Padding="18,12,18,18" Spacing="12" AutomationProperties.AutomationId="MiniPlayer">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                <Viewbox Width="24" Height="24" AutomationProperties.AccessibilityView="Raw">
                   <Canvas Width="48" Height="48">
@@ -30,8 +31,9 @@
             </Grid>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                <TextBlock Text="Blue Hour" FontSize="23" FontWeight="SemiBold" Foreground="{ThemeResource PlayerText}" TextWrapping="Wrap" />
-               <TextBlock Grid.Column="1" Text="{x:Bind Model.Elapsed, Mode=OneWay}" Foreground="{ThemeResource Metadata}"
-                          VerticalAlignment="Center" AutomationProperties.AutomationId="MiniElapsed" />
+               <TextBlock x:Name="Elapsed" Grid.Column="1" Text="{x:Bind Model.Elapsed, Mode=OneWay}" Foreground="{ThemeResource Metadata}"
+                          Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" AutomationProperties.AutomationId="MiniElapsed"
+                          AutomationProperties.Name="{x:Bind Model.ElapsedName, Mode=OneWay}" />
             </Grid>
             <TextBlock Text="{x:Bind Model.Status, Mode=OneWay}" Foreground="{ThemeResource Emphasis}"
                        AutomationProperties.AutomationId="MiniStatus" Margin="0,-9,0,0" TextWrapping="Wrap" />
@@ -48,8 +50,11 @@
                <Slider x:Name="Volume" Grid.Column="1" Value="{x:Bind Model.Volume, Mode=TwoWay}" Minimum="0" Maximum="100"
                        SmallChange="1" LargeChange="5" StepFrequency="1" VerticalAlignment="Center"
                        AutomationProperties.AutomationId="MiniVolume" AutomationProperties.Name="Volume" />
-               <TextBlock Grid.Column="2" Text="{x:Bind Model.VolumeLabel, Mode=OneWay}" Foreground="{ThemeResource VolumeText}"
-                          MinWidth="38" TextAlignment="Right" VerticalAlignment="Center" />
+               <Grid x:Name="Readout" Grid.Column="2" MinWidth="38" VerticalAlignment="Center">
+                  <TextBlock Text="100%" Style="{StaticResource MeasureLabel}" />
+                  <TextBlock x:Name="VolumeReadout" Text="{x:Bind Model.VolumeLabel, Mode=OneWay}" Foreground="{ThemeResource VolumeText}"
+                             TextAlignment="Right" AutomationProperties.AutomationId="MiniVolumeReadout" />
+               </Grid>
             </Grid>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                <Button x:Name="Stay" Command="{x:Bind Model.StayCommand}" CornerRadius="18" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
@@ -60,7 +65,10 @@
                         <TextBlock Text="{x:Bind Model.HoldHelp, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
                      </ToolTip>
                   </ToolTipService.ToolTip>
-                  <TextBlock Text="{x:Bind Model.HoldLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
+                  <Grid>
+                     <TextBlock Text="{x:Bind core:PlayerViewModel.KeepHoldingText}" TextWrapping="Wrap" Style="{StaticResource MeasureLabel}" />
+                     <TextBlock Text="{x:Bind Model.HoldLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
+                  </Grid>
                </Button>
                <Button x:Name="MoveButton" Grid.Column="1" Command="{x:Bind Model.MoveCommand}" CornerRadius="18" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                        AutomationProperties.AutomationId="MiniMove" AutomationProperties.Name="{x:Bind Model.MoveLabel, Mode=OneWay}"
@@ -70,7 +78,10 @@
                         <TextBlock Text="{x:Bind Model.MoveHelp, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
                      </ToolTip>
                   </ToolTipService.ToolTip>
-                  <TextBlock Text="{x:Bind Model.MoveLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
+                  <Grid>
+                     <TextBlock Text="{x:Bind core:PlayerViewModel.MoveQueuedText}" TextWrapping="Wrap" Style="{StaticResource MeasureLabel}" />
+                     <TextBlock Text="{x:Bind Model.MoveLabel, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
+                  </Grid>
                </Button>
             </Grid>
          </StackPanel>
