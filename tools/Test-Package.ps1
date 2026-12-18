@@ -9,7 +9,7 @@ Build an unsigned, offline dev rehearsal and test the exact packaged player.
 Requires the Release native binaries, .NET SDK, pinned WindowsSigning module,
 and Velopack CLI. Creates a fresh output tree. Never signs, installs or uploads.
 .PARAMETER Offscreen
-Use a private WinUI host to verify the packaged build labels and controls without launching the player.
+Use a private WinUI host to verify the packaged visuals, build labels and controls without launching the player.
 .PARAMETER Reproducible
 Repeat the locked publish in another directory and compare every application filename and hash.
 .EXAMPLE
@@ -195,11 +195,12 @@ try
       }
       $env:UNDA22_LIVE_TEST = '0'
       dotnet test tests/Unda22.UiTests -c Release -p:Platform=x64 --no-restore --artifacts-path $buildDirectory `
-         "-p:Version=$version" --filter '(FullyQualifiedName~Unda22.UiTests.LayoutTests&Category=Prompt)|FullyQualifiedName~ShowsBrandedOverlays' `
+         "-p:Version=$version" --filter 'FullyQualifiedName~Unda22.UiTests.LayoutTests' `
          --logger 'trx;LogFileName=identity.trx' --results-directory $run
       $revision = (git rev-parse HEAD).Substring(0, 9)
       $date = $publishDate.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
-      Assert-UndaTestRun -Path "$run/identity.trx" -Minimum 13 -Layout -OverlayReceipt "Version $version  `u{00b7}  Build $revision | Published $date"
+      Assert-UndaTestRun -Path "$run/identity.trx" -Minimum 14 -Layout -Composition `
+         -OverlayReceipt "Version $version  `u{00b7}  Build $revision | Published $date"
    }
    if($Desktop)
    {

@@ -359,9 +359,17 @@ function Assert-UndaTestRun
       {
          foreach($style in 'spectrum', 'vu', 'eclipse')
          {
-            if($index -ge $lines.Count -or $lines[$index] -cnotmatch "^$place-$style ([1-9]\d*x[1-9]\d* ){2}[1-9]\d*(\.\d+)?$")
+            if($index -ge $lines.Count -or $lines[$index] -cnotmatch "^$place-$style ([1-9]\d*)x([1-9]\d*) ([1-9]\d*)x([1-9]\d*) [1-9]\d*(\.\d+)?$")
             {
                throw "Missing composition results for $place-$style in $Path."
+            }
+            # Match the WinUI host's one-pixel rounding tolerance. Only full-window panels must fill the client.
+            $widthGap = [int]$Matches[1] - [int]$Matches[3]
+            $heightGap = [int]$Matches[2] - [int]$Matches[4]
+            if($widthGap -lt -1 -or $heightGap -lt -1 -or
+               ($place -in 'surface', 'vertical' -and ($widthGap -gt 1 -or $heightGap -gt 1)))
+            {
+               throw "Invalid composition bounds for $place-$style in $Path."
             }
             ++$index
          }

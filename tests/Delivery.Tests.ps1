@@ -165,14 +165,24 @@ Describe 'Test evidence' {
       $report = Join-Path $TestDrive 'composition.trx'
       $lines = foreach($place in 'player', 'portrait', 'compact', 'wide', 'surface', 'vertical')
       {
-         foreach($style in 'spectrum', 'vu', 'eclipse') { "$place-$style 1142x1242 810x543 1.25" }
+         $size = switch($place)
+         {
+            'surface' { '2000x843 2000x843' }
+            'vertical' { '1080x1920 1080x1920' }
+            default { '1142x1242 810x543' }
+         }
+         foreach($style in 'spectrum', 'vu', 'eclipse') { "$place-$style $size 1.25" }
       }
       $case = "<UnitTestResult testName='Unda22.UiTests.LayoutTests.FitsComposedVisuals' outcome='Passed'><Output><StdOut>$($lines -join [Environment]::NewLine)</StdOut></Output></UnitTestResult>"
       $overlay = "<UnitTestResult testName='Unda22.UiTests.LayoutTests.ShowsBrandedOverlays' outcome='Passed'/>"
       $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='2' executed='2' passed='2'/></ResultSummary><Results>$case$overlay</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
       { Assert-UndaTestRun $report 2 -Composition } | Should -Not -Throw
+      Set-Content -LiteralPath $report -Value $xml.Replace('2000x843 2000x843', '2000x843 1999x844')
+      { Assert-UndaTestRun $report 2 -Composition } | Should -Not -Throw
       foreach($bad in $xml.Replace('ShowsBrandedOverlays', 'Other'), $xml.Replace('FitsComposedVisuals', 'Unrelated'), $xml.Replace($case, $case * 2),
+         $xml.Replace('2000x843 2000x843', '2000x843 1998x843'), $xml.Replace('1080x1920 1080x1920', '1080x1920 1080x1922'),
+         $xml.Replace('810x543', '1144x543'), $xml.Replace('810x543', '810x1244'),
          $xml.Replace('portrait-vu', 'player-vu'), $xml.Replace('810x543', '0x0'), $xml.Replace($lines[-1], ''))
       {
          Set-Content -LiteralPath $report -Value $bad
