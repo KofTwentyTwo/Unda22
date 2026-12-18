@@ -2,15 +2,23 @@
 
 [Project board](https://git.kof22.com/KofTwentyTwo/Unda22/projects/3) · [Issue index](Issue-index.md) · [1.0 release checklist](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31)
 
-**Current status.** Run the [native harness](../BUILDING.md#build-from-source) and [desktop tests](../BUILDING.md#build-and-test-the-windows-player) locally throughout pre-alpha. Gitea protects main with twelve push checks, verified signatures and up-to-date pull requests. Only the named maintainer can create release tags. Squash is the only enabled merge style. The Windows job runs only by manual dispatch. The [verification guide](Windows-verification.md) covers the local suite, a pinned unsigned dev rehearsal, dependency inventory and package verification. Trusted Gitea signing, updates and publication require separate evidence.
+Gitea protects main with twelve required checks. The maintainer verifies the signed main commit, the single `v*` rule and its allowlist before signing a release tag. Gitea builds and publishes through the [pinned Windows workflow](../.gitea/workflows/release.yaml). The [manual build](../.gitea/workflows/build.yaml) still runs without signing credentials. Run [desktop and hardware tests](Windows-verification.md) separately on an interactive machine.
 
-## First alpha trial
+## Release channels
 
-Keep the fast feedback loop local while developing the music. After the [30-minute listening decision](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10), decide explicitly whether to test an alpha candidate on Gitea. A passing listening test never starts a job by itself.
+| Installed copy | Release tag example | Updates |
+| --- | --- | --- |
+| Unda22 Nightly | `v1.0.0-nightly.20261218` | Later nightlies from `releases.nightly.json` |
+| Unda22 Dev | `v1.0.0-alpha.2` | Later numbered previews from `releases.dev.json`, including beta and rc |
+| Unda22 | `v1.0.0` | Later stable releases from `releases.stable.json` |
 
-Use the same command locally and on the Windows x64 runner for [issue 2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2). Run `./tools/Test-Windows.ps1` with the pinned toolchain. The first test needs neither a desktop session nor a sound device.
+Each channel has a separate application identity, settings directory and MSI upgrade code. A new signed installation checks at startup. The player verifies the Windows publisher, release manifest and embedded package. It rechecks the offer on **Quit** before launching the updater. Closing to the tray leaves music playing. The ZIP stays portable. See the [player guide](Windows-player.md#installation-and-updates) to disable automatic updates or install manually.
 
-Use the [shared Gitea Windows workflow](https://git.kof22.com/KofTwentyTwo/ci-workflows/src/branch/main/.gitea/workflows/windows.yaml) and the [Windows template](https://git.kof22.com/KofTwentyTwo/windows-app-template) as starting points. Check the runner image before relying on installed tools. For the managed and UI work, compare the [Windows architecture guide](https://git.kof22.com/KofTwentyTwo/standards/src/branch/main/architecture/windows-desktop-app.md) with the [existing Windows build](https://git.kof22.com/KofTwentyTwo/MarkdownViewr.Windows/src/branch/main/.gitea/workflows/build.yaml). Confirm Gitea-specific identity and publication behavior independently.
+## Nightly trigger
+
+On the maintainer's Windows host, run `./tools/Invoke-Nightly.ps1 -WhatIf` to check access and `./tools/Register-Nightly.ps1` to install or refresh the scheduled trigger after reviewing its source. Task Scheduler runs **Unda22 nightly release** at 03:22 local time, with catch-up for missed starts. The signed-in user needs network access, Git Credential Manager and their SSH signing agent. A locked signing agent can delay the trigger. The task runs at limited privilege. It keeps no credentials in the task or its files.
+
+The trigger reads the protected main tip, verifies the twelve checks, skips already published commits and creates at most one dated tag per UTC day. It uses a bare mirror without checking out or running application code. Inspect `%LOCALAPPDATA%\Unda22\Nightly\trigger.log` and [Gitea Actions](https://git.kof22.com/KofTwentyTwo/Unda22/actions) for results. To suspend new tags, disable the task. To recover a failed tag run, inspect its logs and rerun it only while its signed revision is current. Never move an existing release tag.
 
 ## Trigger and outcome
 
@@ -23,7 +31,7 @@ Use the [shared Gitea Windows workflow](https://git.kof22.com/KofTwentyTwo/ci-wo
 | Approved stable tag such as `v1.0.0` | Repeat required checks on the exact tagged commit, sign and verify the stable artifacts, then publish the complete Gitea release automatically. Smoke-test its downloaded bytes. | [Release decision](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) |
 | Failed verification, interrupted upload or duplicate run | Keep failed drafts out of the feed. Resume only a matching draft. Leave a published release intact. Rehearse recovery with a known-good package or a higher fixed version. | [Updates and recovery](https://git.kof22.com/KofTwentyTwo/Unda22/issues/27) |
 
-These tags illustrate the intended behavior. Creating the first real tag is part of the release decision. Keep untrusted fork code off the self-hosted Windows runner. Verify that each new required check exists before using its name in branch protection. Follow [K22-CI-16](https://git.kof22.com/KofTwentyTwo/standards/src/branch/main/standards/ci-cd.md) for signing. Use federation where supported. On Gitea only the shared release job on protected version tags may consume an organization signing secret. The current shared Windows build does not provide that job.
+The hosted build, verification, signing and publication jobs have separate checkouts on the organization's Windows runner. Job outputs carry the archive digests and attestation key fingerprint. Only the protected signing step receives the Azure credential. An independent job verifies the package and the complete draft before publication. It then fetches the public attachments anonymously. If any step fails, inspect the job and the actual release state before retrying.
 
 ## What should leave the runner
 
