@@ -45,7 +45,7 @@ try
       --filter 'FullyQualifiedName~UpdateFeedTests' --logger 'trx;LogFileName=feed.trx' --results-directory $work
    [xml]$report = Get-Content -LiteralPath "$work/feed.trx" -Raw
    $cases = @($report.TestRun.Results.UnitTestResult)
-   if($cases.Count -lt 50 -or @($cases.Where({ $_.outcome -cne 'Passed' })).Count)
+   if($cases.Count -lt 58 -or @($cases.Where({ $_.outcome -cne 'Passed' })).Count)
    {
       throw 'Incomplete update feed checks.'
    }

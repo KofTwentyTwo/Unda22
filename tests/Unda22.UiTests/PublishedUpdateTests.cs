@@ -248,7 +248,7 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
          installed = channel switch
          {
             "stable" => "0.0.0",
-            "dev" => "0.0.0-0",
+            "dev" => "0.0.0-alpha.0.1",
             "nightly" => "0.0.0-nightly.20000101",
             _ => throw new InvalidDataException("Unknown update channel."),
          };

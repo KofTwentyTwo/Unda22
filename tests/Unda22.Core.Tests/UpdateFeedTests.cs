@@ -5,6 +5,7 @@
 
 using System.Net;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit.Abstractions;
 
@@ -30,6 +31,83 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
       Assert.Equal("1.1.0", offer.Version);
       Assert.Equal(111, offer.Id);
       Assert.Equal(3, server.Requests);
+   }
+
+
+
+   /// <summary>An unsupported tag or MSI downgrade must not hide the newest eligible build.</summary>
+   [Theory]
+   [InlineData("stable", "1.0.0", "1.1.0", "v256.0.0")]
+   [InlineData("dev", "1.0.0-alpha.7", "1.0.0-beta.2", "v1.0.0-rc.200")]
+   [InlineData("nightly", "1.0.0-nightly.20261217", "1.0.0-nightly.20261218", "v1.0.0-nightly.20270229")]
+   [InlineData("nightly", "1.0.0-nightly.20261217", "1.0.0-nightly.20261218", "v1.0.1-nightly.20261217")]
+   [InlineData("nightly", "1.0.0-nightly.20261217", "1.0.1-nightly.20261218", "v1.0.2-nightly.20261216")]
+   [InlineData("nightly", "1.0.1-nightly.20261217", "1.1.0-nightly.20261217", "v1.1.0-nightly.20261232")]
+   public async Task FindsPublishableVersion(string channel, string previous, string expected, string unsupported)
+   {
+      bool preview = !string.Equals(channel, "stable", StringComparison.Ordinal);
+      string package = preview ? $"Unda22.{channel}" : "Unda22";
+      var installed = UpdateChannel.Installed(package, channel, previous, portable: false, trusted: true);
+      Assert.NotNull(installed);
+      using var server = new TestRelease();
+      if(preview)
+      {
+         server.Preview(channel, expected);
+      }
+      server.Before(Entry(42, unsupported, prerelease: preview));
+      using var feed = new UpdateFeed(server);
+      UpdateOffer? offer = await feed.FindAsync(installed, CancellationToken.None);
+      Assert.NotNull(offer);
+      Assert.Equal(expected, offer.Version);
+      Assert.Equal(111, offer.Id);
+      Assert.Equal(3, server.Requests);
+   }
+
+
+
+   /// <summary>The player and MSI builder share the same ordered version examples, including their limits.</summary>
+   [Fact]
+   public void MatchesWindowsInstallerVersions()
+   {
+      using Stream cases = typeof(UpdateFeedTests).Assembly.GetManifestResourceStream("windows-versions.json")!;
+      using var document = JsonDocument.Parse(cases);
+      foreach(string channel in new[] { "stable", "dev", "nightly" })
+      {
+         bool preview = !string.Equals(channel, "stable", StringComparison.Ordinal);
+         string package = preview ? $"Unda22.{channel}" : "Unda22";
+         UpdateChannel? installed = null;
+         foreach(JsonElement item in document.RootElement.GetProperty(channel).EnumerateArray())
+         {
+            string version = item.GetString()!;
+            if(installed is not null)
+            {
+               Assert.Equal(version, installed.NewerVersion($"v{version}", preview)?.ToFullString());
+            }
+            installed = UpdateChannel.Installed(package, channel, version, portable: false, trusted: true);
+            Assert.NotNull(installed);
+         }
+         foreach(JsonElement item in document.RootElement.GetProperty("invalid").EnumerateArray())
+         {
+            string version = item.GetString()!;
+            Assert.Null(UpdateChannel.Installed(package, channel, version, portable: false, trusted: true));
+         }
+      }
+   }
+
+
+
+   /// <summary>Once a supported release wins, damaged inventory must stop the check.</summary>
+   [Fact]
+   public async Task DoesNotFallBackFromDamagedLatestRelease()
+   {
+      using var server = new TestRelease();
+      JsonObject damaged = server.Release.DeepClone().AsObject();
+      damaged["id"] = 112;
+      damaged["tag_name"] = "v1.2.0";
+      server.Before(damaged);
+      using var feed = new UpdateFeed(server);
+      await Assert.ThrowsAsync<InvalidDataException>(() => feed.FindAsync(Stable, CancellationToken.None));
+      Assert.Equal(2, server.Requests);
    }
 
 
@@ -292,7 +370,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
    public async Task StagesDevelopmentSetup()
    {
       string? run = Environment.GetEnvironmentVariable("UNDA22_TEST_PACKAGE");
-      var installed = UpdateChannel.Installed("Unda22.dev", "dev", "0.0.0-0", portable: false, trusted: true);
+      var installed = UpdateChannel.Installed("Unda22.dev", "dev", "0.0.0-alpha.0.1", portable: false, trusted: true);
       Assert.NotNull(installed);
       using var server = new TestRelease();
       server.DevelopmentPackage(run);

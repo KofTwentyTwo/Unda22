@@ -119,30 +119,42 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
-   public void DevelopmentPackage(string? run)
+   /// <summary>Use the same complete set of attachments for the two prerelease channels.</summary>
+   public void Preview(string channel, string version)
    {
       Assets.Clear();
       _files.Clear();
       Release["prerelease"] = true;
+      Release["tag_name"] = $"v{version}";
+      string prefix = $"Unda22.{channel}-{channel}";
+      string stem = $"Unda22.{channel}-{version}";
+      string[] names = [$"{prefix}-Setup.exe", $"{prefix}-Portable.zip", $"{stem}-{channel}-full.nupkg",
+         $"releases.{channel}.json", $"{stem}-setup.cdx.json", $"{stem}-portable.cdx.json",
+         $"{stem}-full.cdx.json", $"{stem}.build.json",
+         $"{stem}-setup.cdx.sigstore.json", $"{stem}-portable.cdx.sigstore.json",
+         $"{stem}-full.cdx.sigstore.json", $"{stem}-provenance.sigstore.json",
+         $"{prefix}.msi", $"{stem}-msi.cdx.json", $"{stem}-msi.cdx.sigstore.json",
+         $"{stem}.md", "THIRD-PARTY-NOTICES.txt"];
+      foreach(string name in names)
+      {
+         Add(name, Encoding.UTF8.GetBytes(name));
+      }
+      Seal();
+   }
+
+
+
+   public void DevelopmentPackage(string? run)
+   {
       if(string.IsNullOrWhiteSpace(run))
       {
-         Release["tag_name"] = "v1.0.0-beta.2";
-         string[] names = ["Unda22.dev-dev-Setup.exe", "Unda22.dev-dev-Portable.zip", "Unda22.dev-1.0.0-beta.2-dev-full.nupkg",
-            "releases.dev.json", "Unda22.dev-1.0.0-beta.2-setup.cdx.json", "Unda22.dev-1.0.0-beta.2-portable.cdx.json",
-            "Unda22.dev-1.0.0-beta.2-full.cdx.json", "Unda22.dev-1.0.0-beta.2.build.json",
-            "Unda22.dev-1.0.0-beta.2-setup.cdx.sigstore.json", "Unda22.dev-1.0.0-beta.2-portable.cdx.sigstore.json",
-            "Unda22.dev-1.0.0-beta.2-full.cdx.sigstore.json", "Unda22.dev-1.0.0-beta.2-provenance.sigstore.json",
-            "Unda22.dev-dev.msi", "Unda22.dev-1.0.0-beta.2-msi.cdx.json", "Unda22.dev-1.0.0-beta.2-msi.cdx.sigstore.json",
-            "Unda22.dev-1.0.0-beta.2.md", "THIRD-PARTY-NOTICES.txt"];
-         foreach(string name in names)
-         {
-            Add(name, Encoding.UTF8.GetBytes(name));
-         }
-
-         Seal();
+         Preview("dev", "1.0.0-beta.2");
          return;
       }
 
+      Assets.Clear();
+      _files.Clear();
+      Release["prerelease"] = true;
       string folder = Path.Combine(run, "download");
       using var feed = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "releases.dev.json")));
       Release["tag_name"] = "v" + feed.RootElement.GetProperty(nameof(Assets))[0].GetProperty("Version").GetString();

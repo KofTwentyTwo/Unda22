@@ -71,53 +71,6 @@ function Assert-UndaShellIcon
 
 <#
 .SYNOPSIS
-Map an Unda22 release to the three fields Windows Installer actually compares.
-.DESCRIPTION
-Velopack writes four fields. Leave the ignored fourth at zero. Each dev patch
-has three ordered blocks of 300 values. Within each block, .0.N comes before .N.
-Stable has a separate UpgradeCode and needs no prerelease encoding.
-#>
-function Get-UndaMsiVersion
-{
-   [CmdletBinding()]
-   [OutputType([string])]
-   param([Parameter(Mandatory)] [psobject]$Release)
-
-   $core, $suffix = $Release.Version -split '-', 2
-   $numeric = $null
-   if(![version]::TryParse($core, [ref]$numeric) -or $numeric.Major -gt 255 -or $numeric.Minor -gt 255 -or $numeric.Build -gt 65535)
-   {
-      throw 'MSI version exceeds the Windows Installer limit of 255.255.65535.'
-   }
-   if($Release.Channel -ceq 'stable') { return "$core.0" }
-
-   if($Release.Channel -ceq 'nightly')
-   {
-      $date = [datetime]::ParseExact($suffix.Substring(8), 'yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
-      $day = ($date - [datetime]::new(2000, 1, 1)).Days
-      if($day -lt 0 -or $day -gt 65535) { throw 'Invalid nightly MSI version.' }
-      return "$($numeric.Major).$($numeric.Minor).$day.0"
-   }
-
-   if($numeric.Build -gt 64 -or $suffix -cnotmatch '\A(alpha|beta|rc)\.(?:(0)\.)?([1-9][0-9]{0,2})\z')
-   {
-      throw 'Unsupported dev MSI version. Use patch 0 through 64 and alpha, beta or rc with .0.N or .N.'
-   }
-   $offset = @{ alpha = 0; beta = 300; rc = 600 }[$Matches[1]]
-   $preview = $Matches.ContainsKey(2)
-   $number = [int]$Matches[3]
-   if(($preview -and $number -gt 99) -or $number -gt 199)
-   {
-      throw 'Dev MSI version must use .0.1 through .0.99 or .1 through .199.'
-   }
-   $build = $numeric.Build * 1000 + $offset + ($preview ? 0 : 100) + $number
-   return "$($numeric.Major).$($numeric.Minor).$build.0"
-}
-
-
-
-<#
-.SYNOPSIS
 Describe a fresh Setup installation or one verified update on Quit, before relaunch.
 .DESCRIPTION
 Root contains the independently verified target release. Velopack 1.2.161 keeps

@@ -55,6 +55,14 @@ Inspect **Activity log** and **Errors only**. A network outage produces a warnin
 
 [Discovery](../src/Unda22.Core/InstalledUpdates.cs) checks local identity and cached Windows trust. The [client](../src/Unda22.Core/UpdateFeed.cs) sends no credentials or cookies and follows no redirects. Verify that it selects the highest eligible version and rechecks the offer before downloading and before installation. Check the manifest digest, Setup publisher, embedded package and local helper. A changed offer or conflicting local package stops the update. An existing verified package may be reused after a failed handoff. A successful handoff alone cannot establish that the installed version changed.
 
+### Update version checks
+
+Run the [feed tests](../tests/Unda22.Core.Tests/UpdateFeedTests.cs) and [installer tests](../tests/WindowsPackage.Tests.ps1) when changing the release scheme. Both read the [same version examples](../tests/references/windows-versions.json). Add boundary examples for any new version format. The installed version and the offer must use a supported format for the same channel. The offer must advance both the semantic version and the Windows Installer version.
+
+For Nightly, Windows compares the major and minor version followed by the number of days since 2000-01-01 UTC. Within the same major and minor version, a higher patch with an unchanged or earlier day cannot upgrade the MSI. Test the year boundary and leap days. For numbered previews, keep the earlier `.0.N` releases before `.N` in each alpha, beta and rc series.
+
+An unsupported tag must leave the highest eligible release visible. Once an eligible release is selected, a failed inventory, checksum or publisher check must stop the update. Never silently choose a lower release after a verification failure.
+
 ## Gitea publisher contract
 
 Keep the publisher disconnected from the manual Windows alpha workflow. Before creating a candidate tag, check a specific reviewed commit using a SecureString supplied by the caller. This reads Gitea and requires no package, tag or write request.

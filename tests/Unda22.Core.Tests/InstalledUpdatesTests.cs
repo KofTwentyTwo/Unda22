@@ -758,7 +758,7 @@ public sealed class InstalledUpdatesTests : IDisposable
          return _local;
       }
       _server.DevelopmentPackage(run);
-      return _local with { Package = "Unda22.dev", Channel = "dev", InstalledVersion = "0.0.0-0", BuildVersion = "0.0.0-0" };
+      return _local with { Package = "Unda22.dev", Channel = "dev", InstalledVersion = "0.0.0-alpha.0.1", BuildVersion = "0.0.0-alpha.0.1" };
    }
 
 

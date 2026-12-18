@@ -142,6 +142,26 @@ Describe 'Windows Installer version ordering' {
       Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force
    }
 
+   It 'agrees with the player on supported releases and ordering in each channel' {
+      $cases = Get-Content -LiteralPath "$PSScriptRoot/references/windows-versions.json" -Raw | ConvertFrom-Json
+      foreach($channel in 'stable', 'dev', 'nightly')
+      {
+         $previous = $null
+         foreach($value in $cases.$channel)
+         {
+            $release = Get-UndaRelease "v$value"
+            $release.Channel | Should -BeExactly $channel -Because $value
+            $version = [version](Get-UndaMsiVersion $release)
+            if($previous) { $version.CompareTo($previous) | Should -Be 1 -Because $value }
+            $previous = $version
+         }
+      }
+      foreach($value in $cases.invalid)
+      {
+         { Get-UndaMsiVersion (Get-UndaRelease "v$value") } | Should -Throw -Because $value
+      }
+   }
+
    It 'uses an independent increasing MSI version across the nightly year boundary' {
       $first = Get-UndaRelease 'v1.0.0-nightly.20261231'
       $second = Get-UndaRelease 'v1.0.0-nightly.20270101'
@@ -149,6 +169,15 @@ Describe 'Windows Installer version ordering' {
       $first.Channel | Should -BeExactly 'nightly'
       [version](Get-UndaMsiVersion $second) | Should -BeGreaterThan ([version](Get-UndaMsiVersion $first))
       { Get-UndaMsiVersion (Get-UndaRelease 'v1.0.0-nightly.20260229') } | Should -Throw
+   }
+
+   It 'requires both semantic and Windows Installer versions to advance on the same Nightly channel' {
+      $current = 'v1.0.1-nightly.20261217'
+      Test-UndaUpgrade $current 'v1.0.2-nightly.20261216' | Should -BeFalse
+      Test-UndaUpgrade $current 'v1.0.2-nightly.20261217' | Should -BeFalse
+      Test-UndaUpgrade $current 'v1.0.0-nightly.20261218' | Should -BeFalse
+      Test-UndaUpgrade $current 'v1.0.2-nightly.20261218' | Should -BeTrue
+      Test-UndaUpgrade $current 'v1.1.0-nightly.20261217' | Should -BeTrue
    }
 
    It 'distinguishes the two development previews from legacy 1.0.0.0 using the first three fields' {

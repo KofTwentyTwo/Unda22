@@ -14,6 +14,7 @@
    <ItemGroup>
       <Using Include="Xunit" />
       <Compile Include="../LibraryEvidence.cs" Link="LibraryEvidence.cs" />
+      <EmbeddedResource Include="../references/windows-versions.json" LogicalName="windows-versions.json" />
    </ItemGroup>
 
    <ItemGroup>
