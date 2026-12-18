@@ -22,7 +22,11 @@ The trigger reads the protected main tip, verifies the twelve checks, skips alre
 
 ## Numbered releases
 
-For an alpha, beta or release candidate, review the exact tag in [ReleaseChannels.json](../tools/ReleaseChannels.json) through a pull request. After the Forge signs the protected merge and checks pass, use the approved tag with the trigger, for example `./tools/Invoke-Nightly.ps1 -Preview v1.0.0-alpha.6`. The task itself never passes this option. Gitea independently verifies the Forge signature, declared version, repository, push actor, triggering actor and run identity. The signed declaration allows one numbered preview and the dated nightly on its UTC day. A stable release still requires the maintainer's individually signed annotated tag and the 1.0 review.
+For an alpha, beta or release candidate, review the exact tag in [ReleaseChannels.json](../tools/ReleaseChannels.json) through a pull request. Put listener-facing changes and any upgrade instructions in a Markdown file named for that tag, such as [the Alpha 7 summary](releases/v1.0.0-alpha.7.md). The release job adds that summary before the player guide in both the downloadable notes and the Gitea release. Tags without a matching file get the guide alone.
+
+After the Forge signs the protected merge and checks pass, fetch the latest main commit into your checkout. Run `./tools/Invoke-Nightly.ps1 -Preview v1.0.0-alpha.7 -WhatIf` with the reviewed tag. For a new tag, the dry run checks for an active release, verifies the remote main signature using the local commit and reads the declaration from that commit. It leaves the mirror, log and tags untouched. Existing tags and previously published nightly revisions report a skip. Only remove `-WhatIf` when ready to publish. The scheduled task never passes `-Preview`.
+
+Gitea independently verifies the Forge signature, declared version, repository, push actor, triggering actor and run identity. The signed declaration allows one numbered preview and the dated nightly on its UTC day. A stable release still requires the maintainer's individually signed annotated tag and the 1.0 review.
 
 ## Trigger and outcome
 

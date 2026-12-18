@@ -33,6 +33,32 @@ BeforeAll {
    }
 }
 
+Describe 'Listener release notes' {
+   It 'introduces the changes in Alpha 7 before the player guide' {
+      $notes = Get-UndaReleaseNote (Get-UndaRelease 'v1.0.0-alpha.7')
+      $notes | Should -Match '^# Unda22 Dev 1\.0\.0-alpha\.7 for Windows 11 x64'
+      $notes | Should -Match 'Alpha 4'
+      $notes | Should -Match 'Listening guide'
+      $notes | Should -Match '(?s)## Changes in Alpha 7.+## Unda22 for Windows'
+   }
+
+   It 'rejects a preview presented as a stable release' {
+      $wrong = Get-UndaRelease 'v1.0.0-alpha.7'
+      $wrong.Channel = 'stable'
+      { Get-UndaReleaseNote $wrong } | Should -Throw '*match the product and channel*'
+   }
+
+   It 'keeps the Alpha 7 changes out of <Tag>' -ForEach @(
+      @{ Tag = 'v1.0.0-alpha.6' }
+      @{ Tag = 'v1.0.0-nightly.20261218' }
+      @{ Tag = 'v1.0.0' }
+   ) {
+      $notes = Get-UndaReleaseNote (Get-UndaRelease $Tag)
+      $notes | Should -Not -Match 'Changes in Alpha 7'
+      $notes | Should -Match '## Unda22 for Windows'
+   }
+}
+
 Describe 'Two-rate endpoint comparison' {
    BeforeEach {
       $script:MixReport = Join-Path $TestDrive 'mix.xml'

@@ -9,6 +9,7 @@ Push a protected nightly tag or the exact preview authorized in the signed main 
 Runs under the maintainer's Windows account with Git Credential Manager and
 the pinned Forge signing key. The bare mirror never checks out product code.
 Gitea builds, verifies, signs and publishes the tag through release.yaml.
+Run -WhatIf from a checkout containing the latest protected main commit.
 .EXAMPLE
 pwsh -NoProfile -File ./tools/Invoke-Nightly.ps1 -WhatIf
 #>
@@ -63,6 +64,26 @@ function Write-NightlyStatus
 
 
 
+<#
+.SYNOPSIS
+Read the declaration from the exact commit approved by the Forge signature.
+#>
+function Assert-ReleaseDeclaration
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Repository,
+      [Parameter(Mandatory)] [string]$Revision
+   )
+
+   git -C $Repository -c "gpg.ssh.allowedSignersFile=$PSScriptRoot/forge-signers" verify-commit $Revision
+   $approval = git -C $Repository show "$($Revision):tools/ReleaseChannels.json" | ConvertFrom-Json
+   $expected = $Preview ? $approval.preview : "$($approval.nightly).$day"
+   if($tag -cne $expected) { throw 'The signed release declaration does not approve this tag.' }
+}
+
+
+
 try
 {
    $env:GIT_TERMINAL_PROMPT = '0'
@@ -97,24 +118,29 @@ try
       }
    }
    $runs = (Invoke-RestMethod -Uri "$api/actions/runs?limit=50" @options).workflow_runs
-   if(!$previousPreference -and $runs.Where({ $_.path.StartsWith('release.yaml@refs/tags/') -and $_.status -ne 'completed' }).Count)
+   if($runs.Where({ $_.path.StartsWith('release.yaml@refs/tags/') -and $_.status -ne 'completed' }).Count)
    {
       throw 'A protected release is in progress.'
+   }
+   if($previousPreference)
+   {
+      # Verify the remote tip using local objects without creating or fetching into the scheduled mirror.
+      Assert-ReleaseDeclaration -Repository "$PSScriptRoot/.." -Revision $main
    }
    if(!$PSCmdlet.ShouldProcess("$tag at $main", 'Push the approved protected release tag')) { return }
    if(!(Test-Path -LiteralPath $mirror)) { git init --bare --quiet $mirror }
    git -C $mirror fetch --no-tags --quiet --depth=1 $remote refs/heads/main
    if((git -C $mirror rev-parse FETCH_HEAD) -cne $main) { throw 'Protected main moved during preflight.' }
-   git -C $mirror -c "gpg.ssh.allowedSignersFile=$PSScriptRoot/forge-signers" verify-commit $main
-   $approval = git -C $mirror show "$($main):tools/ReleaseChannels.json" | ConvertFrom-Json
-   $expected = $Preview ? $approval.preview : "$($approval.nightly).$day"
-   if($tag -cne $expected) { throw 'The signed release declaration does not approve this tag.' }
+   Assert-ReleaseDeclaration -Repository $mirror -Revision $main
    git -C $mirror push $remote "$($main):refs/tags/$tag"
    Write-NightlyStatus "Triggered the release workflow for $main."
 }
 catch
 {
-   if(Test-Path -LiteralPath $homeDir) { Write-NightlyStatus "Stopped at line $($_.InvocationInfo.ScriptLineNumber). See Task Scheduler for the result." }
+   if(!$previousPreference -and (Test-Path -LiteralPath $homeDir))
+   {
+      Write-NightlyStatus "Stopped at line $($_.InvocationInfo.ScriptLineNumber). See Task Scheduler for the result."
+   }
    throw
 }
 finally

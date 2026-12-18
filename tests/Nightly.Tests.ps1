@@ -29,13 +29,14 @@ Describe 'Maintainer nightly trigger' {
             '^credential fill' { 'password=fixture' }
             '^ls-remote' { $fixture.existingTags }
             'rev-parse FETCH_HEAD' { $fixture.tip }
+            ' verify-commit ' { if($fixture.invalid) { throw 'Invalid signature.' } }
             ' show ' { '{"nightly":"v1.0.0-nightly","preview":"v1.0.0-alpha.5"}' }
          }
       }
    }
 
    BeforeEach {
-      $fixture = @{ calls = [Collections.Generic.List[string]]::new(); tip = $sha; existingTags = @(); state = 'completed' }
+      $fixture = @{ calls = [Collections.Generic.List[string]]::new(); tip = $sha; existingTags = @(); state = 'completed'; invalid = $false }
       Mock Invoke-RestMethod {
          if($Uri -like '*/branches/main') { return @{ commit = @{ id = $sha } } }
          return @{ workflow_runs = @(@{ path = 'release.yaml@refs/tags/v1.0.0-alpha.2'; status = $fixture.state }) }
@@ -56,6 +57,27 @@ Describe 'Maintainer nightly trigger' {
    It 'refuses a numbered release outside the signed declaration' {
       { & $daily -Preview 'v1.0.0-alpha.6' } | Should -Throw '*does not approve*'
       @($fixture.calls | Where-Object { $_ -match ' push ' }).Count | Should -Be 0
+   }
+
+   It 'checks the signed main tree without changing the mirror, tag or log in a dry run' {
+      $log = Join-Path $TestDrive 'Unda22/Nightly/trigger.log'
+      Set-Content -LiteralPath $log -Value 'unchanged'
+      & $daily -Preview 'v1.0.0-alpha.5' -WhatIf
+      $fixture.calls.Count | Should -Be 4
+      $fixture.calls[-2] | Should -Match "verify-commit $sha"
+      $fixture.calls[-1] | Should -Match "show ${sha}:tools/ReleaseChannels.json"
+      Get-Content -LiteralPath $log | Should -BeExactly 'unchanged'
+   }
+
+   It 'rejects <Case> before a dry run can report readiness' -ForEach @(
+      @{ Case = 'an undeclared preview'; Preview = 'v1.0.0-alpha.6'; Invalid = $false; State = 'completed'; Message = '*does not approve*' }
+      @{ Case = 'an invalid signature'; Preview = 'v1.0.0-alpha.5'; Invalid = $true; State = 'completed'; Message = '*Invalid signature*' }
+      @{ Case = 'an active release'; Preview = 'v1.0.0-alpha.5'; Invalid = $false; State = 'in_progress'; Message = '*in progress*' }
+   ) {
+      $fixture.invalid = $Invalid
+      $fixture.state = $State
+      { & $daily -Preview $Preview -WhatIf } | Should -Throw $Message
+      @($fixture.calls | Where-Object { $_ -match '\b(init|fetch|push)\b' }).Count | Should -Be 0
    }
 
    It 'skips a second tag on the same day' {

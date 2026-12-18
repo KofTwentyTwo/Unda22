@@ -819,8 +819,21 @@ function Get-UndaReleaseNote
    [OutputType([string])]
    param([Parameter(Mandatory)] [psobject]$Release)
 
+   $tag = "v$($Release.Version)"
+   $identity = Get-UndaRelease -Tag $tag
+   if($identity.Channel -cne $Release.Channel -or $identity.Id -cne $Release.Id -or $identity.Title -cne $Release.Title)
+   {
+      throw 'Release notes must match the product and channel.'
+   }
    $guide = Get-Content -LiteralPath "$PSScriptRoot/../docs/Windows-player.md" -Raw
    $title = "# $($Release.Title) $($Release.Version) for Windows 11 x64"
+   $changes = "$PSScriptRoot/../docs/releases/$tag.md"
+   if(Test-Path -LiteralPath $changes -PathType Leaf)
+   {
+      $summary = Get-Content -LiteralPath $changes -Raw
+      if([string]::IsNullOrWhiteSpace($summary)) { throw 'Empty release summary.' }
+      return "$title`n`n$($summary.TrimEnd())`n`n$($guide.TrimEnd())"
+   }
    return "$title`n`n$($guide.TrimEnd())"
 }
 
