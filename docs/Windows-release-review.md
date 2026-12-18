@@ -130,7 +130,11 @@ If an upload is interrupted, preserve the original staged files and retry the sa
 
 ## Windows signing steps
 
-The local rehearsal runs the [same transfer code](../tools/WindowsTransfer.psm1) in separate folders and records the two archive digests in `transfer.json`. The [transfer tests](../tests/Transfer.Tests.ps1) exercise altered binaries, job identity, filename collisions and checkout changes. A trusted Windows job still needs a shared signer and a validated identity. No release workflow invokes it yet.
+The local rehearsal runs the [same transfer code](../tools/WindowsTransfer.psm1) in separate folders and records the two archive digests in `transfer.json`. The [transfer tests](../tests/Transfer.Tests.ps1) exercise altered binaries, job identity, filename collisions and checkout changes.
+
+The [hosted workflow](../.gitea/workflows/release.yaml) calls [Invoke-Release.ps1](../tools/Invoke-Release.ps1) through the shared Windows workflow. Today the jobs exchange files in a Windows profile directory named for the run and attempt. The publisher removes both ZIPs after successful publication. [Alpha 7](https://git.kof22.com/KofTwentyTwo/Unda22/actions/runs/9736) used a single runner for all four jobs. Separate checkouts on that runner do not demonstrate fresh VM isolation.
+
+Track [Windows runner qualification](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22#issuecomment-18718) before stable release. Confirm organization registration and disposal of each VM. Repeat the handoff with private storage scoped to the run and attempt, then verify the next job rejects missing files, other attempts and altered bytes. Confirm that anonymous visitors and ordinary repository readers cannot download unpublished packages.
 
 Each job starts with the same protected tag checked out cleanly. Import `./tools/WindowsTransfer.psm1` in each PowerShell session. Use private, run-scoped artifact storage and fresh local directories. Pass each digest through a trusted job output independently of the ZIP. Never take an expected hash from a downloaded file. Neither ZIP is a public release asset.
 

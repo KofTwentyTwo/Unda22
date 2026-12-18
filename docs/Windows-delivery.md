@@ -20,6 +20,8 @@ On the maintainer's Windows host, run `./tools/Invoke-Nightly.ps1 -WhatIf` to pr
 
 The trigger skips an existing tag before reading main. A skip confirms only that the tag exists. Check [Gitea Actions](https://git.kof22.com/KofTwentyTwo/Unda22/actions) and the [published releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases) to confirm delivery. For a new tag the trigger reads the protected main tip, verifies the twelve checks, skips already published commits and creates at most one dated tag per UTC day. It uses a bare mirror without checking out or running application code.
 
+Both Nightly and numbered previews check every page of the `release.yaml` workflow history before pushing a new tag. A retry on an old tag still counts as active. The trigger stops if any run is unfinished, a page repeats a run, the total changes or the listing ends early. Check [Gitea Actions](https://git.kof22.com/KofTwentyTwo/Unda22/actions) before retrying. This check cannot reserve a slot against a simultaneous start on another machine.
+
 The main lookup retries temporary connection failures and HTTP 408, 502, 503 and 504 after two and four seconds. Inspect `%LOCALAPPDATA%\Unda22\Nightly\trigger.log` for the error category or HTTP status. The script never retries a push. If the response was lost, check the remote tag and workflow before taking action. To suspend new tags, disable the task. To recover a failed tag run, inspect its logs and rerun it only while its signed revision is current. Never move an existing release tag.
 
 ## Numbered releases

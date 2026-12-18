@@ -119,6 +119,43 @@ function Get-MainRevision
 
 <#
 .SYNOPSIS
+Check every release attempt, including retries buried behind more recent pushes.
+#>
+function Assert-ReleaseIdle
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [hashtable]$Request)
+
+   $seen = [Collections.Generic.HashSet[long]]::new()
+   $page = 1
+   do
+   {
+      $uri = "$api/actions/workflows/release.yaml/runs?limit=50&page=$page"
+      $listing = Invoke-RestMethod -Uri $uri @Request -OperationTimeoutSeconds 30
+      if($page -eq 1) { $total = $listing.total_count }
+      if(($listing.total_count -isnot [long] -and $listing.total_count -isnot [int]) -or
+         $listing.total_count -ne $total -or $listing.workflow_runs -isnot [array] -or
+         $seen.Count + $listing.workflow_runs.Count -gt $total -or (!$listing.workflow_runs.Count -and $total))
+      {
+         throw 'Incomplete or changing release listing.'
+      }
+      foreach($run in $listing.workflow_runs)
+      {
+         if($run.path -cnotmatch '\Arelease\.yaml@refs/tags/v[^/]+\z' -or
+            $run.id -cnotmatch '\A[1-9][0-9]*\z' -or !$seen.Add($run.id))
+         {
+            throw 'Unexpected or duplicate run in release listing.'
+         }
+         if($run.status -cne 'completed') { throw 'A protected release is in progress.' }
+      }
+      $page++
+   } while($seen.Count -lt $total)
+}
+
+
+
+<#
+.SYNOPSIS
 Read the declaration from the exact commit approved by the Forge signature.
 #>
 function Assert-ReleaseDeclaration
@@ -170,11 +207,7 @@ try
          }
       }
    }
-   $runs = (Invoke-RestMethod -Uri "$api/actions/runs?limit=50" @options).workflow_runs
-   if($runs.Where({ $_.path.StartsWith('release.yaml@refs/tags/') -and $_.status -ne 'completed' }).Count)
-   {
-      throw 'A protected release is in progress.'
-   }
+   Assert-ReleaseIdle -Request $options
    if($previousPreference)
    {
       # Verify the remote tip using local objects without creating or fetching into the scheduled mirror.

@@ -42,6 +42,7 @@ Describe 'Maintainer nightly trigger' {
       $fixture.errors = @()
       $fixture.pushFailure = $null
       $fixture.revision = $sha
+      $fixture.pages = @()
       $script:activity = Join-Path $TestDrive 'Unda22/Nightly/trigger.log'
       Set-Content -LiteralPath $activity -Value 'start'
       Mock Start-Sleep {}
@@ -52,7 +53,15 @@ Describe 'Maintainer nightly trigger' {
             if($fixture.reads -le $fixture.errors.Count) { throw $fixture.errors[$fixture.reads - 1] }
             return @{ commit = @{ id = $fixture.revision } }
          }
-         return @{ workflow_runs = @(@{ path = 'release.yaml@refs/tags/v1.0.0-alpha.2'; status = $fixture.state }) }
+         if($Uri -cmatch '/actions/workflows/release\.yaml/runs\?limit=50&page=([1-9][0-9]*)$')
+         {
+            if($fixture.pages.Count) { return $fixture.pages[[int]$Matches[1] - 1] }
+            $run = @{ id = 123; path = 'release.yaml@refs/tags/v1.0.0-alpha.2'; status = $fixture.state }
+            return @{ total_count = 1; workflow_runs = @($run) }
+         }
+         # Unrelated pushes can fill the first page of the repository-wide listing.
+         if($Uri -like '*/actions/runs?limit=50') { return @{ workflow_runs = @() } }
+         throw 'Unexpected request.'
       }
       Mock Invoke-WebRequest {
          return @{ StatusCode = 200; Content = '{"draft":false,"prerelease":true,"tag_name":"v1.0.0-nightly.20251231"}' }
@@ -180,6 +189,52 @@ Describe 'Maintainer nightly trigger' {
    It 'does not race a versioned release' {
       $fixture.state = 'in_progress'
       { & $daily } | Should -Throw '*release is in progress*'
+      $fixture.calls.Count | Should -Be 2
+   }
+
+   It 'blocks <Trigger> when an earlier release is <State> on a later page' -ForEach @(
+      @{ Trigger = 'Nightly'; Parameters = @{}; State = 'queued' }
+      @{ Trigger = 'Dev'; Parameters = @{ Preview = 'v1.0.0-alpha.5' }; State = 'in_progress' }
+   ) {
+      $first = @(1..50 | ForEach-Object { @{ id = $_; path = "release.yaml@refs/tags/v1.0.0-alpha.$_"; status = 'completed' } })
+      $retry = @{ id = 51; path = 'release.yaml@refs/tags/v1.0.0-nightly.20251231'; status = $State }
+      $fixture.pages = @(
+         @{ total_count = 51; workflow_runs = $first }
+         @{ total_count = 51; workflow_runs = @($retry) }
+      )
+      { & $daily @Parameters } | Should -Throw '*release is in progress*'
+      $fixture.calls.Count | Should -Be 2
+   }
+
+   It 'only pushes after reading the complete release history with a smaller server page size' {
+      $fixture.pages = foreach($id in 1..2)
+      {
+         $run = @{ id = $id; path = "release.yaml@refs/tags/v1.0.0-alpha.$id"; status = 'completed' }
+         @{ total_count = 2; workflow_runs = @($run) }
+      }
+      & $daily
+      Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Uri -like '*/workflows/release.yaml/runs?limit=50&page=2' }
+      @($fixture.calls | Where-Object { $_ -match ' push ' }).Count | Should -Be 1
+   }
+
+   It 'refuses a <Fault> release listing before the mirror or tag can change' -ForEach @(
+      @{ Fault = 'truncated' }
+      @{ Fault = 'repeated' }
+      @{ Fault = 'changing' }
+      @{ Fault = 'misdirected' }
+   ) {
+      $run = @{ id = 1; path = 'release.yaml@refs/tags/v1.0.0-alpha.1'; status = 'completed' }
+      $second = @{ id = 2; path = 'release.yaml@refs/tags/v1.0.0-alpha.2'; status = 'completed' }
+      $next = @{ total_count = 2; workflow_runs = @($second) }
+      switch($Fault)
+      {
+         'truncated' { $next.workflow_runs = @() }
+         'repeated' { $second.id = $run.id }
+         'changing' { $next.total_count = 3 }
+         'misdirected' { $second.path = 'checks.yaml@refs/heads/main' }
+      }
+      $fixture.pages = @(@{ total_count = 2; workflow_runs = @($run) }, $next)
+      { & $daily } | Should -Throw '*release listing*'
       $fixture.calls.Count | Should -Be 2
    }
 
