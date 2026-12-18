@@ -118,6 +118,31 @@ Describe 'Private package transfer' {
       Should -Invoke -ModuleName WindowsTransfer dotnet -Times $Calls -Exactly
    }
 
+   It 'preserves Unicode discovery evidence and exact test names for both staged suites' {
+      $stage = Import-UndaTransfer @receive -Digest (Export-UndaTransfer @build)
+      $fixture = (New-Item -ItemType Directory -Path "$source/fixture").FullName
+      $caseName = "Notes.Matches(name: F`u{266F} `u{B7} G`u{266F}, level: `u{221E})"
+      Mock -ModuleName WindowsTransfer dotnet {
+         if('--list-tests' -in $args)
+         {
+            $suite = [IO.Path]::GetFileNameWithoutExtension($args[1])
+            'The following tests are available:'
+            "    $suite.$caseName"
+         }
+      }
+      Mock -ModuleName WindowsTransfer Assert-StagedResult {
+         $Discovered | Should -BeExactly @("Unda22.$Suite.Tests.$caseName")
+      }
+      Test-UndaStagedLibrary -Application "$folder/app" -LibraryHashes $stage.LibraryHashes -Results $source `
+         -CoreTests $fixture -GraphicsTests $fixture
+      foreach($suite in 'Core', 'Graphics')
+      {
+         $raw = [IO.File]::ReadAllLines("$source/$suite.list", [Text.UTF8Encoding]::new($false, $true))
+         $raw[1] | Should -BeExactly "    Unda22.$suite.Tests.$caseName"
+      }
+      Should -Invoke -ModuleName WindowsTransfer Assert-StagedResult -Times 2 -Exactly
+   }
+
    It 'passes the imported player to the desktop job and stops on its nonzero exit' {
       $tools = (New-Item -ItemType Directory -Path "$source/tools").FullName
       foreach($name in 'WindowsTransfer.psm1', 'Delivery.psm1', 'WindowsPackage.psm1')

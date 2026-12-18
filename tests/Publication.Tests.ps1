@@ -358,7 +358,7 @@ Describe 'Gitea publishing protocol' {
 
    It 'publishes the matching <Title> changes above the listener guide and proof' -ForEach @(
       @{ Tag = 'v1.0.0-alpha.7'; Title = 'Alpha 7' }
-      @{ Tag = 'v1.0.0-rc.1'; Title = 'RC1' }
+      @{ Tag = 'v1.0.0-rc.2'; Title = 'RC2' }
    ) {
       $fixture.tag = $Tag
       $parameters.Ref = "refs/tags/$($fixture.tag)"

@@ -491,7 +491,11 @@ function Test-UndaStagedLibrary
          $name = $suite.Name
          $bin = Join-Path $folder "$name-tests"
          $report = Join-Path $folder $suite.Report
-         if((Test-Path -LiteralPath $bin) -or (Test-Path -LiteralPath $report)) { throw 'Staged tests require a fresh workspace.' }
+         $listing = Join-Path $folder "$name.list"
+         if((Test-Path -LiteralPath $bin) -or (Test-Path -LiteralPath $report) -or (Test-Path -LiteralPath $listing))
+         {
+            throw 'Staged tests require a fresh workspace.'
+         }
          Copy-Item -LiteralPath $suite.Directory -Destination $bin -Recurse
          $expected = [ordered]@{}
          foreach($file in $suite.Files)
@@ -504,7 +508,10 @@ function Test-UndaStagedLibrary
          $env:UNDA22_TEST_PACKAGE = $suite.Receipt ? $package : $null
          $assembly = "Unda22.$name.Tests.dll"
          $filter = $name -ceq 'Graphics' ? (Get-UndaTestFilter) : 'Category!=Hardware'
-         $listed = dotnet test "$($suite.Directory)/$assembly" --filter $filter --list-tests
+         # PowerShell 7.4 preserves native stdout bytes on redirection. VSTest emits UTF-8
+         # even when the runner's console code page cannot represent musical symbols.
+         dotnet test "$($suite.Directory)/$assembly" --filter $filter --list-tests > $listing
+         $listed = [IO.File]::ReadAllLines($listing, [Text.UTF8Encoding]::new($false, $true))
          $discovered = @($listed.Trim() | Where-Object { $_.StartsWith("Unda22.$name.Tests.", [StringComparison]::Ordinal) })
          dotnet test "$bin/$assembly" --filter $filter --logger "trx;LogFileName=$($suite.Report)" --results-directory $folder | Out-Host
          Assert-StagedResult -Report $report -Suite $name -Hashes $expected -Discovered $discovered -StagingReceipt $suite.Receipt
