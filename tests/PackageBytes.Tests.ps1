@@ -9,6 +9,7 @@ BeforeAll `
 {
    $script:ProductXml = '<package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd"><metadata><id>Unda22</id><version>1.0.0</version><channel>stable</channel><rid>win-x64</rid><mainExe>Unda22.exe</mainExe></metadata></package>'
    $script:PackageByteGate = Join-Path $PSScriptRoot '../tools/Assert-PackageBytes.ps1'
+   $script:BrandSource = Join-Path $PSScriptRoot '../src/Unda22/Assets/Brand'
 }
 
 Describe 'Final package byte preservation' `
@@ -19,6 +20,8 @@ Describe 'Final package byte preservation' `
       New-Item -ItemType Directory -Path "$script:ByteFixture/source", "$script:ByteFixture/portable/current", "$script:ByteFixture/full/lib/app" | Out-Null
       foreach($directory in @('source', 'portable/current', 'full/lib/app'))
       {
+         $null = New-Item -ItemType Directory -Path "$script:ByteFixture/$directory/Assets"
+         Copy-Item -LiteralPath $script:BrandSource -Destination "$script:ByteFixture/$directory/Assets/Brand" -Recurse
          Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../LICENSE') -Destination "$script:ByteFixture/$directory/LICENSE.txt"
          Copy-Item -LiteralPath (Join-Path $PSHOME 'System.Runtime.dll') -Destination "$script:ByteFixture/$directory/Runtime.dll"
       }
@@ -26,10 +29,10 @@ Describe 'Final package byte preservation' `
       $null = New-Item -ItemType File -Path "$script:ByteFixture/portable/.portable"
       foreach($fixtureName in 'portable/Unda22.exe', 'portable/Update.exe', 'full/lib/app/Squirrel.exe', 'full/lib/app/Unda22_ExecutionStub.exe')
       {
-         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../LICENSE') -Destination "$script:ByteFixture/$directory/LICENSE.txt"
          Copy-Item -LiteralPath (Join-Path $PSHOME 'System.Runtime.dll') -Destination "$script:ByteFixture/$fixtureName"
       }
-      foreach($fixtureName in 'full/[Content_Types].xml', 'full/setup.ico', 'full/_rels/.rels')
+      Copy-Item -LiteralPath "$script:BrandSource/app.ico" -Destination "$script:ByteFixture/full/setup.ico"
+      foreach($fixtureName in 'full/[Content_Types].xml', 'full/_rels/.rels')
       {
          Set-Content -LiteralPath "$script:ByteFixture/$fixtureName" -Value 'fixture'
       }
@@ -52,6 +55,27 @@ Describe 'Final package byte preservation' `
       [IO.Compression.ZipFile]::CreateFromDirectory("$script:ByteFixture/portable", "$script:ByteFixture/portable.zip")
       [IO.Compression.ZipFile]::CreateFromDirectory("$script:ByteFixture/full", "$script:ByteFixture/full.nupkg")
       { & $script:PackageByteGate -Version '1.0.0' -PublishDirectory "$script:ByteFixture/source" -PortableArchive "$script:ByteFixture/portable.zip" -FullPackage "$script:ByteFixture/full.nupkg" } | Should -Throw '*repository license*'
+   }
+
+   It 'rejects a stale <File> even if the runtime archives agree' -ForEach @(
+      @{ File = 'app.ico' }
+      @{ File = 'app-icon.svg' }
+      @{ File = 'setup.ico' }
+   ) {
+      if($File -ceq 'setup.ico')
+      {
+         Set-Content -LiteralPath "$script:ByteFixture/full/setup.ico" -Value 'stale'
+      }
+      else
+      {
+         foreach($directory in 'source', 'portable/current', 'full/lib/app')
+         {
+            Set-Content -LiteralPath "$script:ByteFixture/$directory/Assets/Brand/$File" -Value 'stale'
+         }
+      }
+      [IO.Compression.ZipFile]::CreateFromDirectory("$script:ByteFixture/portable", "$script:ByteFixture/portable.zip")
+      [IO.Compression.ZipFile]::CreateFromDirectory("$script:ByteFixture/full", "$script:ByteFixture/full.nupkg")
+      { & $script:PackageByteGate -Version '1.0.0' -PublishDirectory "$script:ByteFixture/source" -PortableArchive "$script:ByteFixture/portable.zip" -FullPackage "$script:ByteFixture/full.nupkg" } | Should -Throw "*brand*$File*"
    }
 
    It 'rejects generated unlisted archive names before any extraction' {
@@ -89,7 +113,7 @@ Describe 'Final package byte preservation' `
    {
       [IO.Compression.ZipFile]::CreateFromDirectory("$script:ByteFixture/portable", "$script:ByteFixture/portable.zip")
       [IO.Compression.ZipFile]::CreateFromDirectory("$script:ByteFixture/full", "$script:ByteFixture/full.nupkg")
-      & $script:PackageByteGate -Version '1.0.0' -PublishDirectory "$script:ByteFixture/source" -PortableArchive "$script:ByteFixture/portable.zip" -FullPackage "$script:ByteFixture/full.nupkg" | Should -BeLike 'Verified 2 published files*'
+      & $script:PackageByteGate -Version '1.0.0' -PublishDirectory "$script:ByteFixture/source" -PortableArchive "$script:ByteFixture/portable.zip" -FullPackage "$script:ByteFixture/full.nupkg" | Should -BeLike 'Verified 4 published files*'
    }
 
    It 'requires generated helper <File>' -ForEach @(

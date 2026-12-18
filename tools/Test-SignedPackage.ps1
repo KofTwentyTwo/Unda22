@@ -56,7 +56,11 @@ try
    $entry = $archive.GetEntry("$($release.Title).exe")
    $copy = Join-Path ([IO.Path]::GetTempPath()) "unda22-launcher-$([guid]::NewGuid().ToString('N')).exe"
    [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $copy, $false)
-   try { Assert-WindowsSignature -Files @($copy) -ExpectedSubject $ExpectedSubject }
+   try
+   {
+      Assert-WindowsSignature -Files @($copy) -ExpectedSubject $ExpectedSubject
+      Assert-UndaShellIcon -File $setup.FullName, $copy, "$root/app/Unda22.exe"
+   }
    finally { Remove-Item -LiteralPath $copy -Force }
 }
 finally { $archive.Dispose() }

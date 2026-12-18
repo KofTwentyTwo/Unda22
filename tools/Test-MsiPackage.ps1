@@ -153,6 +153,56 @@ function Assert-InstallerIdentity
 
 <#
 .SYNOPSIS
+Both shortcuts and Installed apps must use the branded launcher for this channel.
+#>
+function Assert-InstallerBrand
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [psobject]$Product)
+
+   $launcher = "[INSTALLFOLDER]$($Product.Title).exe"
+   $shortcuts = @(Read-InstallerTable 'SELECT `Directory_`, `Name`, `Target`, `Arguments`, `Icon_` FROM `Shortcut`')
+   $destinations = @(foreach($item in $shortcuts)
+      {
+         if($item[1].Split('|')[-1] -ceq $Product.Title -and $item[2] -ceq $launcher -and !$item[3] -and !$item[4]) { $item[0] }
+      })
+   if($shortcuts.Count -ne 2 -or $destinations -cnotcontains 'DesktopFolder' -or $destinations -cnotcontains 'ProgramMenuFolder')
+   {
+      throw 'Incorrect MSI shell shortcuts.'
+   }
+   $key = "Software\Microsoft\Windows\CurrentVersion\Uninstall\MSI:$($Product.Id)"
+   $display = @(Read-InstallerTable 'SELECT `Root`, `Key`, `Value` FROM `Registry` WHERE `Name`=''DisplayIcon''')
+   if($display.Count -ne 1 -or $display[0][0] -cne '-1' -or $display[0][1] -cne $key -or $display[0][2] -cne $launcher)
+   {
+      throw 'Incorrect MSI Installed apps icon.'
+   }
+
+   $source = Get-Item -LiteralPath "$PSScriptRoot/../src/Unda22/Assets/Brand/app.ico"
+   $view = $database.OpenView('SELECT `Data` FROM `Icon` WHERE `Name`=''appicon''')
+   $record = $null
+   try
+   {
+      $null = $view.Execute()
+      $record = $view.Fetch()
+      if(!$record -or $record.DataSize(1) -ne $source.Length) { throw 'Missing or incorrect MSI eclipse icon.' }
+      $bytes = [Text.Encoding]::Latin1.GetBytes($record.ReadStream(1, [int]$source.Length, 1))
+      if([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) -cne (Get-FileHash -LiteralPath $source.FullName).Hash)
+      {
+         throw 'Missing or incorrect MSI eclipse icon.'
+      }
+   }
+   finally
+   {
+      if($record) { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($record) }
+      $null = $view.Close()
+      $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)
+   }
+}
+
+
+
+<#
+.SYNOPSIS
 Resolve the installed path of every file through the component and directory tables.
 #>
 function Get-InstallerFileMap
@@ -241,6 +291,7 @@ try
    try
    {
       Assert-InstallerIdentity -Product $Release
+      Assert-InstallerBrand -Product $Release
       $map = Get-InstallerFileMap
       Export-InstallerCabinet -Destination $cab
    }

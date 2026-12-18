@@ -20,10 +20,11 @@ public sealed class DistributionTests(ITestOutputHelper output)
 
    /// <summary>The commit suffix is provenance, independent of the selected channel.</summary>
    [Theory]
-   [InlineData("1.0.0+1234567", "unda22", "UNDA22_DATA_DIR")]
-   [InlineData("1.0.0-alpha.2+1234567", "unda22-dev", "UNDA22_DEV_DATA_DIR")]
-   [InlineData("1.0.0-dev", "unda22-dev", "UNDA22_DEV_DATA_DIR")]
-   public void IsolatesBuilds(string version, string expected, string variable)
+   [InlineData("1.0.0+1234567", "unda22", "UNDA22_DATA_DIR", "Unda22")]
+   [InlineData("1.0.0-alpha.2+1234567", "unda22-dev", "UNDA22_DEV_DATA_DIR", "Unda22 Dev")]
+   [InlineData("1.0.0-dev", "unda22-dev", "UNDA22_DEV_DATA_DIR", "Unda22 Dev")]
+   [InlineData("1.0.0-nightly.20261218+1234567", "unda22-nightly", "UNDA22_NIGHTLY_DATA_DIR", "Unda22 Nightly")]
+   public void IsolatesBuilds(string version, string expected, string variable, string title)
    {
       AppInfo info = Distribution.Identity(version);
       Assert.Equal(expected, info.Id);
@@ -33,6 +34,8 @@ public sealed class DistributionTests(ITestOutputHelper output)
       Assert.Contains("Blue Hour", info.Description, StringComparison.Ordinal);
       Assert.NotEmpty(info.Attributions);
       Assert.Equal(variable, info.DataDirectoryVariable);
-      Assert.Equal(string.Equals(expected, "unda22", StringComparison.Ordinal) ? "Unda22" : "Unda22 Dev", info.DisplayName);
+      Assert.Equal(title, info.DisplayName);
+      Assert.Equal("Assets/Brand/app.ico", info.Brand.IconIcoPath);
+      Assert.Equal("Assets/Brand/app-icon.svg", info.Brand.IconSvgPath);
    }
 }

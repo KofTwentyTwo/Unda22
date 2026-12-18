@@ -100,6 +100,9 @@ try
       'DELETE FROM `LaunchCondition`'                                                  = 'Missing MSI downgrade protection.'
       'DELETE FROM `InstallUISequence` WHERE `Action`=''FindRelatedProducts'''         = 'Incorrect MSI upgrade sequence in InstallUISequence.'
       'DELETE FROM `InstallExecuteSequence` WHERE `Action`=''RemoveExistingProducts''' = 'Incorrect MSI upgrade sequence in InstallExecuteSequence.'
+      'DELETE FROM `Icon` WHERE `Name`=''appicon'''                                    = 'Missing or incorrect MSI eclipse icon.'
+      'UPDATE `Shortcut` SET `Target`=''[INSTALLFOLDER]Update.exe'''                   = 'Incorrect MSI shell shortcuts.'
+      'DELETE FROM `Registry` WHERE `Name`=''DisplayIcon'''                            = 'Incorrect MSI Installed apps icon.'
    }
    foreach($case in $cases.GetEnumerator())
    {
@@ -132,7 +135,7 @@ try
       }
       finally { Remove-Item -LiteralPath $copy.FullName -Force }
    }
-   Write-Output 'Rejected a stale MSI version and broken upgrade rules, downgrade protection and installation sequences.'
+   Write-Output 'Rejected incorrect MSI version, upgrade rules, downgrade protection, installation sequences, icons and shortcuts.'
 
    # Compare the real cabinet to an independently altered copy of the same portable release.
    $changed = Join-Path $run 'mismatched.zip'
@@ -181,6 +184,7 @@ try
 
    $extracted = Join-Path $run 'portable'
    [IO.Compression.ZipFile]::ExtractToDirectory($portable.FullName, $extracted)
+   Assert-UndaShellIcon -File $setup.FullName, "$extracted/$($release.Title).exe", "$extracted/current/Unda22.exe"
 
    $env:UNDA22_TEST_PACKAGE = $run
    if($Offscreen -or $Hardware)

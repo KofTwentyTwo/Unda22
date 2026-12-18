@@ -10,6 +10,67 @@ Import-Module "$PSScriptRoot/Delivery.psm1"
 
 <#
 .SYNOPSIS
+Read the default Windows shell image at one size without launching the executable.
+#>
+function Get-UndaIconDigest
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param(
+      [Parameter(Mandatory)] [string]$Path,
+      [Parameter(Mandatory)] [int]$Size
+   )
+
+   $icon = [Drawing.Icon]::ExtractIcon($Path, 0, $Size)
+   if(!$icon) { throw "Missing icon in $Path." }
+   try
+   {
+      if($icon.Width -ne $Size -or $icon.Height -ne $Size) { throw "Incorrect icon size in $Path." }
+      $image = $icon.ToBitmap()
+      $buffer = [IO.MemoryStream]::new()
+      try
+      {
+         $image.Save($buffer, [Drawing.Imaging.ImageFormat]::Png)
+         return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($buffer.ToArray()))
+      }
+      finally
+      {
+         $buffer.Dispose()
+         $image.Dispose()
+      }
+   }
+   finally { $icon.Dispose() }
+}
+
+
+
+<#
+.SYNOPSIS
+Compare Windows-rendered icons using the same decoder for the source ICO and executable resources.
+#>
+function Assert-UndaShellIcon
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [string[]]$File)
+
+   $source = (Get-Item -LiteralPath "$PSScriptRoot/../src/Unda22/Assets/Brand/app.ico").FullName
+   foreach($size in 16, 20, 24, 32, 40, 48, 64, 128, 256)
+   {
+      $expected = Get-UndaIconDigest -Path $source -Size $size
+      foreach($path in $File)
+      {
+         if((Get-UndaIconDigest -Path $path -Size $size) -cne $expected)
+         {
+            throw "Unexpected $size px shell icon in $path."
+         }
+      }
+   }
+}
+
+
+
+<#
+.SYNOPSIS
 Map an Unda22 release to the three fields Windows Installer actually compares.
 .DESCRIPTION
 Velopack writes four fields. Leave the ignored fourth at zero. Each dev patch
@@ -341,4 +402,4 @@ function Assert-UndaHelperDigest
    }
 }
 
-Export-ModuleMember -Function Get-UndaMsiVersion, Get-UndaDesktopSnapshot, Assert-UndaNativeBuild, Get-UndaNativeRecord, Get-UndaSigningModule, Get-UndaPackageOrigin, Get-UndaStageDigest, Get-UndaHelper, Invoke-UndaSigner, Assert-UndaHelperDigest
+Export-ModuleMember -Function Get-UndaMsiVersion, Get-UndaDesktopSnapshot, Assert-UndaNativeBuild, Get-UndaNativeRecord, Get-UndaSigningModule, Get-UndaPackageOrigin, Get-UndaStageDigest, Get-UndaHelper, Invoke-UndaSigner, Assert-UndaHelperDigest, Assert-UndaShellIcon

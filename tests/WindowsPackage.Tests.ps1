@@ -6,6 +6,21 @@ BeforeAll {
    Import-Module (Join-Path $PSScriptRoot '../tools/Delivery.psm1') -Force
 }
 
+Describe 'Windows shell identity' -Skip:(!$IsWindows) {
+   BeforeAll {
+      Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force
+      $script:Icon = (Get-Item -LiteralPath "$PSScriptRoot/../src/Unda22/Assets/Brand/app.ico").FullName
+   }
+
+   It 'reads the eclipse at all nine Windows shell sizes' {
+      { Assert-UndaShellIcon -File $script:Icon } | Should -Not -Throw
+   }
+
+   It 'rejects a different executable icon even when the first file is correct' {
+      { Assert-UndaShellIcon -File $script:Icon, "$PSHOME/pwsh.exe" } | Should -Throw '*icon*pwsh.exe*'
+   }
+}
+
 Describe 'Windows Installer version ordering' {
    BeforeAll {
       Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force

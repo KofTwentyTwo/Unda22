@@ -27,6 +27,16 @@ if(!(Test-Path -LiteralPath $license -PathType Leaf) -or (Get-Item -LiteralPath 
 {
    throw 'The published folder must contain the exact repository license.'
 }
+$brand = Join-Path $PSScriptRoot '../src/Unda22/Assets/Brand'
+foreach($name in 'app.ico', 'app-icon.svg')
+{
+   $asset = Join-Path $source "Assets/Brand/$name"
+   if(!(Test-Path -LiteralPath $asset -PathType Leaf) -or (Get-Item -LiteralPath $asset).LinkType -or
+      (Get-FileHash -LiteralPath $asset).Hash -cne (Get-FileHash -LiteralPath "$brand/$name").Hash)
+   {
+      throw "Missing or incorrect published brand asset $name."
+   }
+}
 $files = @(Get-ChildItem -LiteralPath $source -File -Recurse | Where-Object {
       $_.Extension -ne '.pdb' -and $_.FullName -notmatch '[\\/]createdump[^\\/]*|\.vshost\.|\.nupkg$'
    })
@@ -128,6 +138,13 @@ foreach($specification in @(@{ path = $PortableArchive; prefix = 'current/' }, @
          if(!$allowed.Remove($name)) { throw "Unexpected package entry $name." }
          if($name -cnotin $extras) { continue }
          if(!$entry.Length -and $name -cne '.portable') { throw "Empty package entry $name." }
+         if($name -ceq 'setup.ico')
+         {
+            $stream = $entry.Open()
+            try { $icon = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
+            finally { $stream.Dispose() }
+            if($icon -cne (Get-FileHash -LiteralPath "$brand/app.ico").Hash) { throw 'Unexpected brand asset setup.ico.' }
+         }
          if($name -cin 'current/sq.version', 'lib/app/sq.version', "$PackageId.nuspec")
          {
             $stream = $entry.Open()
