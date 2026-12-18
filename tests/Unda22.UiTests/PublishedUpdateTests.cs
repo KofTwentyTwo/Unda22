@@ -14,9 +14,9 @@ using Xunit.Abstractions;
 
 namespace Unda22.UiTests;
 
-/// <summary>Exercise the public feed and Windows trust without starting Setup, the player or the updater.</summary>
+/// <summary>Exercise the public feed and Windows trust. Only the explicit private rehearsal runs the updater.</summary>
 [Trait("Category", "Published")]
-public sealed class PublishedUpdateTests(ITestOutputHelper output)
+public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
 {
    private delegate Task UpdateExercise(InstalledUpdates client, UpdateFeed feed, FileActivityLog log, UpdateOffer offer,
       Action<VelopackAsset> intercept, CancellationToken token);
@@ -49,8 +49,25 @@ public sealed class PublishedUpdateTests(ITestOutputHelper output)
 
    /// <summary>Use the actual startup contract of the selected signed player.</summary>
    [Fact]
-   public Task AutomaticQuit() => typeof(UpdatePreferences).Assembly.GetType("Unda22.Core.PendingUpdate") is null
-      ? CheckAsync(OriginalQuitAsync) : CheckAsync(PendingQuitAsync);
+   public Task AutomaticQuit() => CheckAsync(StartupExercise);
+
+
+
+   /// <summary>After Quit, test recovery and replacement against an independently pinned private copy.</summary>
+   [Fact]
+   public Task RehearsePrivateApply()
+   {
+      Assert.Equal("published", Environment.GetEnvironmentVariable("UNDA22_UPDATE_CLIENT"));
+      Assert.NotNull(Environment.GetEnvironmentVariable("UNDA22_PREVIOUS_RELEASE"));
+      string? digest = Environment.GetEnvironmentVariable("UNDA22_PREVIOUS_ZIP_HASH");
+      Assert.NotNull(digest);
+      return CheckAsync(StartupExercise, digest);
+   }
+
+
+
+   private static UpdateExercise StartupExercise => typeof(UpdatePreferences).Assembly.GetType("Unda22.Core.PendingUpdate") is null
+      ? OriginalQuitAsync : PendingQuitAsync;
 
 
 
@@ -160,7 +177,7 @@ public sealed class PublishedUpdateTests(ITestOutputHelper output)
 
 
    /// <summary>Use the earlier release's signed binaries when available. Keep writes in a private package directory.</summary>
-   private async Task CheckAsync(UpdateExercise exercise)
+   private async Task CheckAsync(UpdateExercise exercise, string? previousZipHash = null)
    {
       string root = Environment.GetEnvironmentVariable("UNDA22_VERIFIED_RELEASE") ?? throw new InvalidOperationException("Missing verified release.");
       Assert.True(Path.IsPathFullyQualified(root));
@@ -194,6 +211,10 @@ public sealed class PublishedUpdateTests(ITestOutputHelper output)
          var handoffs = new List<VelopackAsset>();
          await exercise(client, feed, log, offer, handoffs.Add, timeout.Token);
          CheckHandoff(local, offer, name, Assert.Single(handoffs));
+         if(previousZipHash is not null)
+         {
+            await ApplyInPrivateCopyAsync(scratch, local, root, previousZipHash, name, offer);
+         }
       }
       finally
       {

@@ -34,7 +34,7 @@ Use [the host-specific procedures](Windows-verification.md) for the automated po
 
 ## Public update verification
 
-For each channel, run the [public handoff checks](Windows-verification.md#published-update-handoff) with the verified download. Keep the client and package hashes with the results. These checks stop before installation. Record the following installed upgrade exercises separately.
+For each channel, run the [public handoff checks](Windows-verification.md#published-update-handoff) with the verified download. Keep the client and package hashes with the results. With an earlier signed client, run the [isolated update and recovery check](Windows-verification.md#isolated-update-and-recovery) to test file replacement and settings compatibility. Record the following installed upgrade exercises separately.
 
 Start with an earlier signed build that supports the current update format on the same channel. Alpha 4 requires a manual upgrade. Use separate clean profiles for MSI and Setup on each machine. Record both release IDs, hashes, channel, publisher, installed version, volume and window bounds. Confirm offline playback before and after each test.
 

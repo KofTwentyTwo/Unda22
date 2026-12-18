@@ -4,13 +4,15 @@
 
 <#
 .SYNOPSIS
-Exercise anonymous update discovery and signed handoff without running an installer.
+Exercise anonymous update discovery, signed handoff and optional isolated replacement.
 .DESCRIPTION
 Use a verified release folder containing SHA256SUMS, files and the extracted portable player.
 By default test the checkout. To test a shipped client, supply the independently approved
 Core digest and Windows publisher. Supply PreviousReleaseRoot to take the installed
 identity, helper and client from an earlier verified release on the same channel.
-The test runs in a private copy of the Windows suite.
+By default all handoffs are intercepted. ApplyWithPreviousZipHash opts into running the
+previous release's updater in a disposable portable directory without restarting the player.
+Use the independently verified SHA-256 of the previous portable ZIP.
 .EXAMPLE
 ./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified
 .EXAMPLE
@@ -22,6 +24,7 @@ The test runs in a private copy of the Windows suite.
 param(
    [Parameter(Mandatory)] [string]$ReleaseRoot,
    [Parameter(ParameterSetName = 'Published')] [ValidateNotNullOrEmpty()] [string]$PreviousReleaseRoot,
+   [Parameter(ParameterSetName = 'Published')] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string]$ApplyWithPreviousZipHash,
    [Parameter(Mandatory, ParameterSetName = 'Published')] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string]$PublishedCoreHash,
    [Parameter(Mandatory, ParameterSetName = 'Published')] [ValidateNotNullOrEmpty()] [string]$ExpectedSubject,
    [Parameter(ParameterSetName = 'Published')] [switch]$ManualOnly
@@ -37,6 +40,7 @@ $client = $PSCmdlet.ParameterSetName.ToLowerInvariant()
 $originalClient = $env:UNDA22_UPDATE_CLIENT
 $originalRelease = $env:UNDA22_VERIFIED_RELEASE
 $originalPrevious = $env:UNDA22_PREVIOUS_RELEASE
+$originalZip = $env:UNDA22_PREVIOUS_ZIP_HASH
 
 <#
 .SYNOPSIS
@@ -65,6 +69,11 @@ function Get-PublishedTag
 try
 {
    $env:UNDA22_PREVIOUS_RELEASE = $null
+   $env:UNDA22_PREVIOUS_ZIP_HASH = $null
+   if($ApplyWithPreviousZipHash -and (!$PreviousReleaseRoot -or $ManualOnly))
+   {
+      throw 'Isolated apply requires PreviousReleaseRoot and the automatic Quit test.'
+   }
    if($client -ceq 'published')
    {
       $clientRoot = $root
@@ -76,6 +85,15 @@ try
             throw 'Expected an earlier release on the same channel.'
          }
          $env:UNDA22_PREVIOUS_RELEASE = $clientRoot
+         if($ApplyWithPreviousZipHash)
+         {
+            $zip = @(Get-ChildItem -LiteralPath "$clientRoot/files" -File -Filter '*-Portable.zip')
+            if($zip.Count -ne 1 -or $zip[0].LinkType -or (Get-FileHash -LiteralPath $zip[0].FullName).Hash -ne $ApplyWithPreviousZipHash)
+            {
+               throw 'Expected one previous portable ZIP with the trusted SHA-256.'
+            }
+            $env:UNDA22_PREVIOUS_ZIP_HASH = $ApplyWithPreviousZipHash.ToUpperInvariant()
+         }
       }
       $core = Join-Path $clientRoot 'player/current/Unda22.Core.dll'
       if((Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash -ne $PublishedCoreHash)
@@ -105,7 +123,8 @@ try
    $env:UNDA22_UPDATE_CLIENT = $client
    $env:UNDA22_VERIFIED_RELEASE = $root
    $cases = @('Unda22.UiTests.PublishedUpdateTests.ManualRestart')
-   if(!$ManualOnly) { $cases += 'Unda22.UiTests.PublishedUpdateTests.AutomaticQuit' }
+   if($ApplyWithPreviousZipHash) { $cases += 'Unda22.UiTests.PublishedUpdateTests.RehearsePrivateApply' }
+   elseif(!$ManualOnly) { $cases += 'Unda22.UiTests.PublishedUpdateTests.AutomaticQuit' }
    $filter = ($cases | ForEach-Object { "FullyQualifiedName=$_" }) -join '|'
    dotnet test "$bin/Unda22.UiTests.dll" --filter $filter --logger 'trx;LogFileName=published.trx' --results-directory $run
    $report = Assert-UndaTestRun -Path "$run/published.trx" -Minimum $cases.Count -PassThru
@@ -113,12 +132,30 @@ try
    {
       throw 'Unexpected public update test results.'
    }
-   $scope = $ManualOnly ? 'manual restart only' : 'manual restart and automatic installation on Quit'
-   Write-Output "Verified $client client for $scope. Intercepted all handoffs. See $run/published.trx."
+   $scope = $ManualOnly ? 'intercepted manual restart' : 'intercepted manual restart and automatic Quit'
+   if($ApplyWithPreviousZipHash)
+   {
+      # Read the old settings with the actual replacement library in a fresh test process.
+      $updated = "$bin/rehearsal/Unda22.Core.dll"
+      $signature = Get-AuthenticodeSignature -LiteralPath $updated
+      if($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or $signature.SignerCertificate.Subject -cne $ExpectedSubject -or
+         (Get-FileHash -LiteralPath $updated).Hash -cne (Get-FileHash -LiteralPath "$root/player/current/Unda22.Core.dll").Hash)
+      {
+         throw 'Updated Core must match the verified target and expected Windows publisher.'
+      }
+      Copy-Item -LiteralPath $updated -Destination "$bin/Unda22.Core.dll" -Force
+      $readback = 'Unda22.UiTests.PublishedUpdateTests.ReadsPreviousPreferences'
+      dotnet test "$bin/Unda22.UiTests.dll" --filter "FullyQualifiedName=$readback" --logger 'trx;LogFileName=preferences.trx' --results-directory $run
+      $result = Assert-UndaTestRun -Path "$run/preferences.trx" -Minimum 1 -PassThru
+      if($result.TestRun.Results.UnitTestResult.testName -cne $readback) { throw 'Unexpected preference test result.' }
+      $scope = 'intercepted manual restart, isolated updater recovery on Quit and cross-version preferences'
+   }
+   Write-Output "Verified $client client for $scope. See $run/published.trx."
 }
 finally
 {
    $env:UNDA22_UPDATE_CLIENT = $originalClient
    $env:UNDA22_VERIFIED_RELEASE = $originalRelease
    $env:UNDA22_PREVIOUS_RELEASE = $originalPrevious
+   $env:UNDA22_PREVIOUS_ZIP_HASH = $originalZip
 }

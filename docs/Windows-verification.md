@@ -173,7 +173,7 @@ The source tests use the checkout. Desktop launch, recovery, restart and tray ch
 
 ## Published update handoff
 
-Run [Test-PublishedUpdate.ps1](../tools/Test-PublishedUpdate.ps1) on Windows after restoring the checkout. Use one independently verified download of the newest published version on the channel. In `$verified`, keep the original `SHA256SUMS` at the root, the other downloaded assets in `files` and the contents of the matching portable ZIP in `player`. The player and Update.exe supply reference signatures. The test never launches either executable.
+Run [Test-PublishedUpdate.ps1](../tools/Test-PublishedUpdate.ps1) on Windows after restoring the checkout. Use one independently verified download of the newest published version on the channel. In `$verified`, keep the original `SHA256SUMS` at the root, the other downloaded assets in `files` and the contents of the matching portable ZIP in `player`. The player and Update.exe supply reference signatures. The default checks stop before launching either executable.
 
 The first command checks the source client. To check the shipped client, obtain `$digest` from `current/Unda22.Core.dll` in the independently verified ZIP and `$publisher` from trusted signing configuration. The second command checks the digest, publisher and timestamp before loading the released Core library in a private test directory.
 
@@ -191,6 +191,19 @@ For an upgrade between two signed releases, use the verified target folder as `$
 The [Windows tests](../tests/Unda22.UiTests/PublishedUpdateTests.cs) contact the anonymous Gitea feed. The target version must see no update. The earlier client must select the expected version, revision, checksums, installer and full package. Without an earlier folder the test uses a simulated older identity and labels it in the report.
 
 Each case downloads Setup once. Manual installation requires download consent followed by restart consent. Automatic installation waits for Quit. Clients with the Install now option also exercise Later first. Alpha 6 and Nightly 20261218 use the original Quit callback. Both contracts allow six seconds for final verification. Each test must hand off exactly one matching package to a test callback. Keep the client and package SHA-256 values from `published.trx`. A successful handoff still requires a separate [installed upgrade](Windows-release-review.md#public-update-verification).
+
+### Isolated update and recovery
+
+To test the actual Windows updater, pass the SHA-256 of the **previous portable ZIP** from the independently verified release manifest. Keep one such ZIP in `$previous/files`. Review the earlier and target release signatures first. This option requires the earlier signed client and the automatic Quit case.
+
+```powershell
+./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified -PreviousReleaseRoot $previous `
+   -PublishedCoreHash $previousDigest -ExpectedSubject $publisher -ApplyWithPreviousZipHash $previousZipDigest
+```
+
+The [private rehearsal](../tests/Unda22.UiTests/PublishedUpdateTests.Apply.cs) runs the earlier Update.exe and its application hooks in a disposable extraction. It retains the portable marker and uses [silent apply without restart](https://docs.velopack.io/reference/cli/content/update-windows). Manual restart stays intercepted. The test requires a truncated package to fail without changing any runtime files. It then applies the full package from the Quit handoff and compares every file under `current` with the verified target by name and SHA-256.
+
+The earlier client also writes a separate test profile. A fresh process verifies the replaced Core library and reads back the volume, window bounds, sample rate, DJ notes, VU selection and update opt-out. Keep `published.trx` and `preferences.trx` together under `out/public-updates`. This exercises the helper and settings format. [Installed MSI and Setup checks](Windows-release-review.md#public-update-verification) still cover the real profile location, shortcuts, registration, launch and restart behavior. Listener portable copies continue to use manual ZIP replacement.
 
 ## Signed installation
 

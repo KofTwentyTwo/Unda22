@@ -386,6 +386,47 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw '*earlier release on the same channel*'
    }
 
+   It 'requires an explicit earlier release and automatic Quit for the private updater' {
+      $options = @{
+         ReleaseRoot              = $TestDrive
+         PublishedCoreHash        = 'A' * 64
+         ApplyWithPreviousZipHash = 'B' * 64
+         ExpectedSubject          = 'CN=Fixture'
+      }
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw '*requires PreviousReleaseRoot and the automatic Quit test*'
+      $options.PreviousReleaseRoot = $TestDrive
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options -ManualOnly } | Should -Throw '*requires PreviousReleaseRoot and the automatic Quit test*'
+   }
+
+   It 'refuses <Case> before loading an updater and restores the caller environment' -ForEach @(
+      @{ Case = 'a missing ZIP'; Count = 0 }
+      @{ Case = 'a changed ZIP'; Count = 1 }
+      @{ Case = 'two ZIPs'; Count = 2 }
+   ) {
+      $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+      foreach($version in '6', '7')
+      {
+         $files = New-Item -ItemType Directory -Path "$root/$version/files"
+         @{ release = Get-UndaRelease "v1.0.0-alpha.$version" } | ConvertTo-Json | Set-Content -LiteralPath "$files/player.build.json"
+      }
+      for($i = 0; $i -lt $Count; ++$i) { Set-Content -LiteralPath "$root/6/files/$i-Portable.zip" -Value 'changed' }
+      $options = @{
+         ReleaseRoot              = "$root/7"
+         PreviousReleaseRoot      = "$root/6"
+         PublishedCoreHash        = 'A' * 64
+         ApplyWithPreviousZipHash = 'B' * 64
+         ExpectedSubject          = 'CN=Fixture'
+      }
+      $original = $env:UNDA22_PREVIOUS_ZIP_HASH
+      try
+      {
+         $env:UNDA22_PREVIOUS_ZIP_HASH = 'unchanged'
+         { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw '*previous portable ZIP with the trusted SHA-256*'
+         $env:UNDA22_PREVIOUS_ZIP_HASH | Should -BeExactly 'unchanged'
+      }
+      finally { $env:UNDA22_PREVIOUS_ZIP_HASH = $original }
+   }
+
    It 'requires the earlier client digest and restores the previous environment after rejection' -Skip:(!$IsWindows) {
       $root = Join-Path $TestDrive 'digest'
       foreach($version in '6', '7')
