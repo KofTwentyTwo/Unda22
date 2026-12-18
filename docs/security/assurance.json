@@ -1,9 +1,10 @@
 {
    "schemaVersion": 1,
    "badge": {
-      "applicability": "not-applicable",
-      "reason": "Unda22 is an internal private project with no public release.",
-      "evidence": "docs/security/threat-model.md"
+      "applicability": "required",
+      "reason": "Unda22 publishes signed Windows previews from a public open-source Product repository.",
+      "projectUrl": null,
+      "evidence": "docs/security/best-practices.md"
    },
    "fuzzing": {
       "applicability": "required",

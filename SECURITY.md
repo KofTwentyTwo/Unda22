@@ -10,4 +10,4 @@ Follow the [KofTwentyTwo security program](https://git.kof22.com/KofTwentyTwo/st
 
 ## Supported versions
 
-Unda22 is public and in development. Security fixes target current `main`. There is no released version or long-term support line. Document support windows before the first release.
+Unda22 publishes [signed Windows previews](https://git.kof22.com/KofTwentyTwo/Unda22/releases). Security fixes target current `main`. Use the newest build on your installed channel and include the version and build from About when reporting a problem. See the [update guide](docs/Windows-player.md#installation-and-updates) for installer and portable copies. Stable and long-term support windows remain open decisions for the [1.0 review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31).

@@ -65,7 +65,15 @@ If **Updater couldn’t start** appears, your session stays open. Select **Done*
 
 Portable, unsigned and unverified copies use manual updates. Extract a new portable release to a fresh folder. If you prefer to update offline, use a verified installer for the same channel.
 
-For a distributed build, verify its checksum and trusted publisher before installation. Keep a verified previous installer and a backup of your settings. If an update fails, quit the player and use the last compatible installer. Remove an installed copy through Windows Settings. To remove a portable copy, quit and delete its extracted folder.
+Keep a verified previous installer and a backup of your settings. If an update fails, quit the player and use the last compatible installer. Remove an installed copy through Windows Settings. To remove a portable copy, quit and delete its extracted folder.
+
+### Verify your download
+
+1. Open the [release page](https://git.kof22.com/KofTwentyTwo/Unda22/releases) for the version you downloaded. Save its `SHA256SUMS` file.
+2. In the download folder, open PowerShell. Run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Unda22.dev-dev.msi'`, replacing the example filename with your MSI, Setup or ZIP filename. Compare the **Hash** with the full value next to that filename in `SHA256SUMS`.
+3. Right-click the installer in File Explorer. For a portable copy, extract the verified ZIP and right-click the Unda22 launcher in its top folder. Open **Properties → Digital Signatures**, select **James Maes** and choose **Details**. Windows should confirm the signature is valid.
+
+If the hash differs, the publisher is missing or Windows reports an invalid signature, leave the file unopened and [report the problem privately](../SECURITY.md).
 
 ### Troubleshooting
 
