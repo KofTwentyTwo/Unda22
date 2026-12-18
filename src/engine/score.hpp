@@ -72,6 +72,7 @@ struct Bar
    Line lead{};
    float energy = 0;
    int theme = 0;
+   Instrument instrument = Instrument::saw;
 
 
 
@@ -90,7 +91,7 @@ struct Bar
     ******************************************************************************/
    bool upper_pluck(size_t step) const noexcept
    {
-      return energy > 0.59f && pluck[step] && !lead[step] && (step == 0 || step == 6);
+      return energy > 0.59f && pluck[step] && pluck[step] <= 76 && !lead[step] && (step == 0 || step == 6);
    }
 };
 
@@ -191,6 +192,7 @@ class Score
       bar.chord = chord_at(index, direction);
       bar.energy = direction.energy;
       bar.theme = static_cast<int>(direction.theme);
+      bar.instrument = foreground(index);
       const auto notes = index < 8 ? bar.chord.outline : select_motif(bar.chord, direction, roll);
       const bool thinning = index == 59 || index == 148 || index == 149 || index == 269 || (index >= 356 && index < 360);
       if(!thinning)
@@ -212,12 +214,72 @@ class Score
             bar.pluck[8 + shift] = notes[1];
          }
          answer(bar, index, direction);
+         orchestrate(bar, index);
       }
       return bar;
    }
 
  private:
    uint64_t seed_;
+
+
+
+   /*******************************************************************************
+    ** Let one instrument carry three eight-bar phrases. After the written
+    ** opening alternate between close and wide voices. Within each pair the
+    ** choice is repeatable for the session, independent of render buffers.
+    ******************************************************************************/
+   Instrument foreground(uint64_t index) const noexcept
+   {
+      using enum Instrument;
+      constexpr std::array opening_parts{saw, keys, glass, saw, sustain, keys, glass, sustain, saw, keys, glass, sustain, saw, glass, keys};
+      const auto section = index / 24;
+      if(section < opening_parts.size())
+      {
+         return opening_parts[section];
+      }
+      const bool alternate = choice(seed_, section, Lane::rhythm) % 2 != 0;
+      return section % 2 ? (alternate ? sustain : glass) : (alternate ? keys : saw);
+   }
+
+
+
+   /*******************************************************************************
+    ** Leave room for the slower keys, raise the answering figure on glass,
+    ** and clear the pluck underneath a sustained response. Write these choices
+    ** into the score, so both the guide and the visual events hear them.
+    ******************************************************************************/
+   static void orchestrate(Bar& bar, uint64_t index) noexcept
+   {
+      if(bar.instrument == Instrument::keys && index % 2 == 0)
+      {
+         bar.pluck[3] = 0;
+         bar.pluck[9] = 0;
+         bar.pluck[10] = 0;
+      }
+      if(bar.instrument == Instrument::glass && index % 2 == 1)
+      {
+         for(auto& pitch : bar.pluck)
+         {
+            if(pitch && pitch <= 72)
+            {
+               pitch += 12;
+            }
+         }
+      }
+      if(bar.instrument == Instrument::sustain)
+      {
+         if(bar.lead == Line{} && index % 4 == 1)
+         {
+            bar.lead[2] = bar.chord.outline[1] + 12;
+            bar.lead[9] = bar.chord.outline[0] + 12;
+         }
+         if(bar.lead != Line{})
+         {
+            bar.pluck = {};
+         }
+      }
+   }
 
 
 

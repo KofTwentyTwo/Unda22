@@ -4,6 +4,24 @@
 
 Keep the feeling of a tune coming into focus over a beat that was there all along. The first thing to protect is the space between plucks. The second is the way the bass returns after each kick. The lead earns its place by answering a rhythm the listener already knows.
 
+## Instrument audition for the Windows player
+
+This branch is a listening candidate for [#10](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10). The CLI reports content revision 3. The original FLAC and the released version 2 reference stay unchanged. Keep the existing release check in place until a matched listening review supports replacing the baseline.
+
+Start a fresh performance and let it play without steering. The times below are for the player. The pulse, bass, pad and effect tails continue across the changes.
+
+| Time | What to listen for |
+| --- | --- |
+| 0:00 | The familiar plucked figure establishes the tune. |
+| 0:48 | Rounder keys take over and leave more space between notes. |
+| 1:36 | A brighter sound answers in a higher register on alternate bars. |
+| 2:24 | The opening pluck returns. Listen for how it sits against the bass. |
+| 3:12 | A wider, slower lead gets the foreground. The pluck leaves room while it sings. |
+
+Each instrument carries three eight-bar phrases. After the written opening, the seed chooses the next voice from alternating pairs. **Stay here** holds the current phrase and **Move on** changes the route, so the timing above can shift. The guide follows the notes actually in the score.
+
+For a quick comparison, keep the playback level fixed. Listen for the first change you notice and whether the sound helps you return to your work. Report any sharp notes, sense of repetition or moments when a change calls too much attention to itself.
+
 ## What is in the recording
 
 Times are from the FLAC. At 120 BPM in 4/4 each bar lasts two seconds. The sketch plays 96 bars in twelve eight-bar phrases. Each chord usually has two bars. The tonal center is F♯ minor even though the first bass note is D.

@@ -74,6 +74,17 @@ void listening_cues()
          require(static_cast<int>((word >> 4) & 15) == bars[2].chord.bass % 12 + 1, "Second bass");
          const auto leads = std::count_if(bars.begin(), bars.end(), [](const auto& bar)
                                           { return bar.lead != unda::Line{}; });
+         bool doubled = false;
+         for(const auto& bar : bars)
+         {
+            for(const auto step : {0u, 6u})
+            {
+               const bool octave = bar.energy > 0.59f && bar.pluck[step] && bar.pluck[step] <= 76 && !bar.lead[step];
+               require(octave == bar.upper_pluck(step), "Octave outside the playable register");
+               doubled |= octave;
+            }
+         }
+         require(((word >> 26) & 1) == doubled, "Guide predicted the wrong pluck octave");
          require(((word >> 22) & 1) == (leads > 0) && ((word >> 23) & 1) == (leads > 1), "Lead count");
          require(((word >> 27) & 3) == unda::subdivisions(bars[0].energy), "Percussion density");
          require((word >> 29) == static_cast<uint32_t>(bars[0].energy * 8), "Build contour");
@@ -91,6 +102,124 @@ void listening_cues()
             }
          }
          require(((word >> 8) & 4095) == notes, "Invented foreground pitches");
+      }
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Check audible writing decisions at three handoffs, independent of the
+ ** oscillator names. Protect the breathing space before the arrival.
+ ******************************************************************************/
+void foreground_changes()
+{
+   for(const auto seed : {22u, 271828u, 590477u})
+   {
+      const unda::Score score{seed};
+      const auto keys = score.write(24, {});
+      require(keys.pluck[0] && keys.pluck[6] && !keys.pluck[3] && !keys.pluck[10], "No room between the keys at 0:48");
+      const auto reply = score.write(53, {});
+      require(reply.pluck != unda::Line{}, "Missing answer at 1:46");
+      for(const int midi : reply.pluck)
+      {
+         require(midi == 0 || (midi >= 66 && midi <= 84), "Answer did not move into the upper register");
+      }
+      const auto held = score.write(97, {});
+      require(held.lead[2] && held.lead[9] && held.pluck == unda::Line{}, "Pluck did not yield to the sustained lead");
+      for(const auto index : {59u, 148u, 149u, 269u, 356u, 357u, 358u, 359u})
+      {
+         const auto gap = score.write(index, {});
+         require(gap.pluck == unda::Line{} && gap.lead == unda::Line{}, "Filled a written rest");
+      }
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Compare the same pitch through the real ensemble at equal timing.
+ ** Subtract the backing from each dry bus. A louder copy of one voice
+ ** cannot satisfy a normalized correlation check.
+ ******************************************************************************/
+template <int Scale>
+void instrument_contrast()
+{
+   using enum unda::Instrument;
+   constexpr std::array instruments{saw, keys, glass, sustain, saw};
+   constexpr auto count = instruments.size();
+   auto players = std::make_unique<std::array<unda::Ensemble<Scale>, count + 1>>();
+   std::array<std::array<double, count>, count> products{};
+   constexpr unda::Pulse onset{6000ULL * Scale, 1, 0, 0, 50};
+   const unda::Bar backing{.chord = unda::harmony[0], .energy = 0.65f};
+   players->back().start(onset, backing);
+   for(size_t i = 0; i < count; ++i)
+   {
+      auto bar = backing;
+      bar.instrument = instruments[i];
+      auto& line = i < 3 ? bar.pluck : bar.lead;
+      line[onset.step()] = 69;
+      (*players)[i].start(onset, bar);
+   }
+   for(int frame = 0; frame < 24000 * Scale; ++frame)
+   {
+      const auto reference = players->back().next().dry;
+      std::array<double, count> mono{};
+      for(size_t i = 0; i < count; ++i)
+      {
+         const auto sample = (*players)[i].next().dry;
+         mono[i] = ((sample.left - reference.left) + (sample.right - reference.right)) * 0.5;
+         for(size_t j = 0; j <= i; ++j)
+         {
+            products[i][j] += mono[i] * mono[j];
+         }
+      }
+   }
+   for(size_t i = 0; i < count; ++i)
+   {
+      require(products[i][i] > 1 && products[i][i] < 1000, "Invalid instrument level");
+      for(size_t j = 0; j < i; ++j)
+      {
+         const auto similarity = std::abs(products[i][j]) / std::sqrt(products[i][i] * products[j][j]);
+         std::printf("scale=%d pair=%zu/%zu correlation=%.3f\n", Scale, i, j, similarity);
+         require(similarity < 0.98, "Instrument change only altered gain");
+      }
+   }
+}
+
+
+
+/*******************************************************************************
+ ** At E5 the glass reply may still take an E6 doubling. One semitone
+ ** higher, the underlying pluck must play alone. Compare the actual mix
+ ** with independently triggered voices and the same percussion.
+ ******************************************************************************/
+template <int Scale>
+void octave_limit()
+{
+   constexpr unda::Pulse pulse{36000ULL * Scale, 6, 0, 0, 50};
+   for(const int pitch : {76, 77})
+   {
+      auto player = std::make_unique<unda::Ensemble<Scale>>();
+      unda::Bar bar{.chord = unda::harmony[0], .energy = 0.75f, .instrument = unda::Instrument::glass};
+      bar.pluck[6] = pitch;
+      player->start(pulse, bar);
+      unda::Rhythm<Scale> rhythm;
+      rhythm.start(bar.chord.bass, pulse, bar.energy);
+      unda::Voices<Scale> notes;
+      require(notes.strike({unda::Part::pluck, pitch, 0.199f, 0, bar.energy, unda::Instrument::glass}), "Missing glass reply");
+      if(pitch == 76)
+      {
+         require(notes.strike({unda::Part::pluck, 88, 0.053f, -0.17f, 0.14f}), "Missing E6");
+      }
+      for(int i = 0; i < 6000 * Scale; ++i)
+      {
+         const auto beat = rhythm.next();
+         const auto answer = notes.next().melody;
+         const auto mix = player->next().dry;
+         const float mono = beat.kick + beat.bass;
+         require(std::abs(mix.left - (mono + beat.drums.left + answer.left)) < 0.000001f && std::abs(mix.right - (mono + beat.drums.right + answer.right)) < 0.000001f,
+                 "Incorrect upper octave in the rendered reply");
       }
    }
 }
@@ -384,10 +513,13 @@ void long_form()
       int repeated = 0;
       int arrivals = 0;
       int previous = -1;
+      auto instrument = unda::Instrument::saw;
       std::array<unda::Bar, 360> opening{};
       for(size_t i = 0; i < 18000; ++i)
       {
          const auto bar = arrangement.next();
+         require((bar.instrument != instrument) == (i != 0 && i % 24 == 0), "Instrument handoff missed its phrase");
+         instrument = bar.instrument;
          if(i < 360)
          {
             opening[i] = bar;
@@ -723,6 +855,11 @@ int main(int argc, char** argv)
 try
 {
    const bool capture = argc == 2 && std::string_view(argv[1]) == "--capture";
+   foreground_changes();
+   instrument_contrast<1>();
+   instrument_contrast<2>();
+   octave_limit<1>();
+   octave_limit<2>();
    rhythm_section(capture);
    late_handoff(capture);
    arrival_mix(capture);

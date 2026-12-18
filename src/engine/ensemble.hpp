@@ -50,7 +50,8 @@ class Ensemble
       {
          const auto accent = step == 0 || step == 6 ? 1.0f : 0.78f;
          const float level = lead == 0 ? 0.199f : 0.105f;
-         voices_.strike({Part::pluck, midi, level * accent, pan, energy + shade});
+         const auto instrument = bar.instrument == Instrument::sustain ? Instrument::saw : bar.instrument;
+         voices_.strike({Part::pluck, midi, level * accent, pan, energy + shade, instrument});
          if(bar.upper_pluck(step))
          {
             voices_.strike({Part::pluck, midi + 12, 0.053f, -0.17f, 0.14f});
@@ -59,7 +60,9 @@ class Ensemble
       if(lead)
       {
          const float strength = std::clamp((energy - 0.24f) * 1.8f, 0.12f, 1.0f);
-         voices_.strike({Part::lead, lead, 0.149f * strength, -pan, energy});
+         const bool sustained = bar.instrument == Instrument::sustain;
+         const auto instrument = sustained ? Instrument::sustain : Instrument::saw;
+         voices_.strike({Part::lead, lead, 0.149f * (sustained ? std::max(0.72f, strength) : strength), -pan, energy, instrument});
          if(bar.upper_lead(step))
          {
             voices_.strike({Part::lead, lead + 12, 0.021f, -0.21f, 0.25f});

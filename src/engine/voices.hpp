@@ -8,6 +8,8 @@
 
 #include "rhythm.hpp"
 
+#include <initializer_list>
+
 namespace unda
 {
 using Voicing = std::array<int, 5>;
@@ -27,6 +29,20 @@ enum class Part : uint8_t
 
 
 /*******************************************************************************
+ ** A note retains its instrument through the end of its release. The next
+ ** phrase can change the foreground without retuning notes in flight.
+ ******************************************************************************/
+enum class Instrument : uint8_t
+{
+   saw,
+   keys,
+   glass,
+   sustain
+};
+
+
+
+/*******************************************************************************
  ** Gain and pan express a musical accent. Color changes the filter contour.
  ******************************************************************************/
 struct Note
@@ -36,6 +52,7 @@ struct Note
    float gain;
    float pan;
    float color;
+   Instrument instrument = Instrument::saw;
 };
 
 
@@ -65,15 +82,18 @@ struct Wave
    /*******************************************************************************
     ** Build once. The last sample repeats the first for interpolation.
     ******************************************************************************/
-   Wave() noexcept
+   explicit Wave(std::initializer_list<double> partials = {}) noexcept
    {
+      constexpr size_t limit = 14;
+      const auto count = partials.size() ? std::min(limit, partials.size()) : limit;
       for(size_t i = 0; i < length; ++i)
       {
          double sum = 0;
-         for(int harmonic = 1; harmonic <= 14; ++harmonic)
+         for(size_t harmonic = 1; harmonic <= count; ++harmonic)
          {
-            const auto taper = 1 - harmonic * harmonic / 225.0;
-            sum += taper * std::sin(tau * harmonic * static_cast<double>(i) / length) / harmonic;
+            const auto n = static_cast<double>(harmonic);
+            const auto sine = std::sin(tau * n * static_cast<double>(i) / length);
+            sum += partials.size() ? partials.begin()[harmonic - 1] * sine : (1 - n * n / 225.0) * sine / n;
          }
          table[i] = static_cast<float>(sum * 0.52);
       }
@@ -93,7 +113,16 @@ struct Wave
    }
 };
 
-inline const Wave wave{};
+/*******************************************************************************
+ ** Keep the original tapered saw for the rhythm of the pluck and upper
+ ** doublings. Keys favor the fundamental, glass the fourth and eighth,
+ ** and the sustained lead the odd harmonics.
+ ******************************************************************************/
+inline const std::array waves{
+   Wave{},
+   Wave{1.24, 0.22, 0.13, 0.04, 0, 0.035},
+   Wave{1.07, 0.08, 0.01, 0.26, 0.04, 0, 0, 0.09},
+   Wave{1.04, 0.15, 0.47, 0.07, 0.24, 0.03, 0.14, 0.01, 0.07}};
 
 
 
@@ -109,6 +138,7 @@ struct Voice
    double rate = 0;
    double spread = 0;
    float envelope = 0;
+   float attack = 0;
    float decay = 0;
    float brightness = 0;
    float focus = 0;
@@ -137,6 +167,30 @@ struct Voice
       focus = static_cast<float>(tau * rate);
       brightness = pad ? 0.0f : 1.0f;
       decay = pad ? 1.0f : (lead ? 0.999966f : 0.999895f + note.color * 0.000021f);
+      attack = pad ? 0.000072f : (lead ? 0.00072f : 0.015f);
+      switch(note.instrument)
+      {
+      case Instrument::keys:
+         spread = 0.00065;
+         attack = 0.004f;
+         decay = 0.99994f;
+         note.gain *= 0.87f;
+         break;
+      case Instrument::glass:
+         spread = 0.0022;
+         attack = 0.014f;
+         decay = 0.999925f;
+         note.gain *= 0.94f;
+         break;
+      case Instrument::sustain:
+         spread = 0.0041;
+         attack = 0.00029f;
+         decay = 0.999957f;
+         note.gain *= 1.12f;
+         break;
+      case Instrument::saw:
+         break;
+      }
       if constexpr(Scale == 2)
       {
          decay = std::sqrt(decay);
@@ -166,7 +220,7 @@ struct Voice
    {
       const bool pad = note.part == Part::pad;
       const bool lead = note.part == Part::lead;
-      const auto attack = pad ? 0.000072f : (lead ? 0.00072f : 0.015f);
+      const auto& wave = waves[static_cast<size_t>(note.instrument)];
       const auto target = (!pad || held) ? note.gain : 0.0f;
       envelope += (target - envelope) * response<Scale>(held ? attack : std::max(attack, 0.00014f));
       note.gain *= decay;
