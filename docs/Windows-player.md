@@ -101,7 +101,9 @@ If the hash differs, the publisher is missing or Windows reports an invalid sign
 
 ### Troubleshooting
 
-If you see **Audio components are missing or incompatible**, reinstall the verified Windows x64 package or extract the entire portable ZIP to a fresh folder. If the player asks you to close and reopen it, use **Ctrl+Q**, then launch it again.
+If you see **Audio components are missing or incompatible**, you can still open **Settings → Activity log**. Quit with **Ctrl+Q**. If you installed with Setup, run the verified Setup for the same version and channel again. For an MSI installation, repair or reinstall the verified MSI. For a portable copy, extract the entire ZIP to a fresh folder.
+
+If the player asks you to close and reopen it, use **Ctrl+Q**, then launch it again.
 
 If **Check your audio output** appears below Play, the session is paused. Confirm your headphones or speakers in Windows, then press **Play**. The clock continues from your place in the music. The output line shows the new Windows mix rate when playback resumes.
 

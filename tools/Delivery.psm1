@@ -280,7 +280,7 @@ function Get-UndaDesktopFilter
    }
    else
    {
-      'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=Reinstall&Category!=Published'
+      'Category!=Portable&Category!=Installed&Category!=InstalledFeed&Category!=InstalledRecovery&Category!=Reinstall&Category!=Published'
    }
    if(!$Hardware) { $filter += '&Category!=Composition&Category!=TrayPlayback&Category!=FullScreen' }
    return $filter

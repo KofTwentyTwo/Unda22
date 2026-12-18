@@ -50,7 +50,14 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
 
-   private void CheckInstallation(string? retention, bool checkFeed = false)
+   /// <summary>Observe a disposable signed installation prepared by the operator. Never move or alter installed files.</summary>
+   [Fact]
+   [Trait("Category", "InstalledRecovery")]
+   public void ExplainsMissingAdapterInSignedInstallation() => CheckInstallation(null, missingAdapter: true);
+
+
+
+   private void CheckInstallation(string? retention, bool checkFeed = false, bool missingAdapter = false)
    {
       string exe = RequiredPath("UNDA22_INSTALLED_PLAYER");
       using var document = JsonDocument.Parse(File.ReadAllBytes(RequiredPath("UNDA22_BUILD_RECORD")));
@@ -68,7 +75,12 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-installed-");
       try
       {
-         VerifyInstallation(exe, record, profile);
+         VerifyInstallation(exe, record, profile, missingAdapter);
+         if(missingAdapter)
+         {
+            InspectRecovery(exe, version, title, profile);
+            return;
+         }
          if(retention is not null)
          {
             CheckRetainedProfile(exe, version, channel, label, profile, retention);
@@ -171,7 +183,7 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
    /// <summary>Require matching Windows publishers and the declared channel before starting either process.</summary>
-   private static void VerifyInstallation(string exe, JsonElement record, DirectoryInfo profile)
+   private static void VerifyInstallation(string exe, JsonElement record, DirectoryInfo profile, bool missingAdapter)
    {
       JsonElement release = record.GetProperty("release");
       var player = new FileInfo(exe);
@@ -188,7 +200,14 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       Assert.Equal(release.GetProperty("Channel").GetString(), Field("channel"));
       Assert.Equal(player.Name, Field("mainExe"));
       Assert.Equal(record.GetProperty("nativeHash").GetString(), Digest("unda22_engine.dll"));
-      Assert.Equal(record.GetProperty("adapterHash").GetString(), Digest("unda22_player.dll"));
+      if(missingAdapter)
+      {
+         Assert.False(Path.Exists(Path.Combine(current, "unda22_player.dll")), "Expected a prepared test installation with no audio adapter.");
+      }
+      else
+      {
+         Assert.Equal(record.GetProperty("adapterHash").GetString(), Digest("unda22_player.dll"));
+      }
       var installation = new UpdateInstallation(Field("id"), Field("channel"), Field("version"), release.GetProperty("Version").GetString(),
          false, exe, Path.Combine(root, "Update.exe"), Path.Combine(root, "packages"));
       Assert.NotNull(InstalledUpdates.Open(installation, new FileActivityLog(profile.FullName, "discovery")));
@@ -198,6 +217,37 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
          using FileStream stream = File.OpenRead(Path.Combine(current, name));
          return Convert.ToHexString(SHA256.HashData(stream));
       }
+   }
+
+
+
+   /// <summary>Leave support and Quit available and preserve the listener's preferences through a failed startup.</summary>
+   private void InspectRecovery(string exe, string version, string title, DirectoryInfo profile)
+   {
+      string file = Path.Combine(profile.FullName, "settings.json");
+      File.WriteAllText(file, """{"Volume":26,"ShowSplashScreen":false,"CheckForUpdatesOnStartup":false}""");
+      RunIsolatedPlayer(IsolatedLaunch(exe, profile), version, title, window =>
+      {
+         CheckAudioRecovery(window);
+         WaitForActivity(profile, "Updates · Automatic checks disabled.");
+         using var automation = new UIA3Automation();
+         using var app = Application.Attach(window.Properties.ProcessId.Value);
+         Button settings = Find(window, "Settings").AsButton();
+         settings.Focus();
+         Assert.True(Retry.WhileFalse(() => settings.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(2)).Success);
+         settings.Invoke();
+         foreach(string id in new[] { "ActivityLog", "Support", "Issues", "ReportIssue" })
+         {
+            Assert.True(FindInPlayer(app, automation, id).IsEnabled);
+         }
+         settings.Invoke();
+      });
+      CheckPreferences(file);
+      string[] entries = profile.EnumerateFiles("*.log", SearchOption.AllDirectories).SelectMany(log => File.ReadLines(log.FullName)).ToArray();
+      Assert.NotEmpty(entries);
+      Assert.False(entries.Any(line => line.Contains("Transport · Starting", StringComparison.Ordinal) ||
+         line.Contains("Updates · Evaluating startup check.", StringComparison.Ordinal)), "Playback or a startup check began during recovery.");
+      output.WriteLine($"Signed {version} · Reinstall guidance, help commands, quiet exit and saved preferences verified.");
    }
 
 

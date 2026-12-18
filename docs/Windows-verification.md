@@ -420,6 +420,26 @@ Use a fresh standard user profile with no existing copy of the channel. Keep bot
 3. Expect one Setup entry with the correct removal commands and two shortcuts to `current\Unda22.exe`. The original helper and package stay in place. Verify the new launcher, runtime and cached update against the later release. Compare the exact build and publish date with About and Splash after relaunch. Check playback and saved preferences.
 4. Uninstall and confirm that the shortcuts, registration, installation directory and both cached packages are gone. Record [manual restart consent and recovery](Windows-release-review.md#public-update-verification) separately.
 
+### Recover a missing audio adapter in Setup
+
+Use a disposable installation on an unused channel under a standard Windows account. Never remove files from a listener's installation. Start with a fresh signed Setup and verify its inventory and shortcuts with `Test-SetupPackage.ps1` as above. Use the [signed installation](#signed-installation) paths for `$player` and `$record`. Quit the test player and make sure the updater is idle.
+
+Move only `current\unda22_player.dll` to a private backup outside the test installation. Check its SHA-256 against `adapterHash` in the verified build record. The following opt-in test observes the missing file. It refuses an intact installation before launch and never moves installed files.
+
+```powershell
+$run = New-Item -ItemType Directory -Path "out/installed-tests/$([guid]::NewGuid().ToString('N'))"
+dotnet test tests/Unda22.UiTests -c Release --no-restore --filter 'Category=InstalledRecovery' `
+   --environment "UNDA22_INSTALLED_PLAYER=$player" --environment "UNDA22_BUILD_RECORD=$record" `
+   --logger 'trx;LogFileName=recovery.trx' --results-directory $run.FullName
+if($LASTEXITCODE) { throw 'Installed recovery test failed.' }
+Import-Module ./tools/Delivery.psm1 -Force
+Assert-UndaTestRun -Path "$($run.FullName)/recovery.trx" -Minimum 1
+```
+
+Expect visible reinstall guidance, disabled playback and visual controls, working Settings and Quit, and enabled Activity log and support commands. The temporary profile must retain its volume and opt-outs. No playback or automatic update check should start.
+
+Even if the test fails, quit the test copy and run the **same verified Setup** again. Require exit code 0, the original adapter digest, and a complete inventory and shortcut check before relaunching. Run `Category=Installed` with a separate results directory to verify both healthy launches. Keep both TRX files private. If repair fails, retain the backup and record the failure. Remove the disposable installation and verify that its registration, shortcuts and files are gone.
+
 ### Retain preferences across removal
 
 Use a standard Windows test account with an unused channel and no AppKit data directory override. The opt-in `Reinstall` test writes to the channel's **ordinary profile**. It refuses to prepare an existing profile. Keep the desktop unlocked and close any player on that channel. Run once with MSI and separately with Setup on a fresh profile. Use the same verified version for both installations in each run.

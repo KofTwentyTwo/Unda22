@@ -794,16 +794,26 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
    {
       await RunPlayer("unda22_player.dll", (_, window) =>
       {
-         Assert.Contains("Reinstall Unda22", Find(window, "Status").Name, StringComparison.Ordinal);
-         Assert.Equal("Audio engine unavailable", Find(window, "Quality").Name);
-         foreach(string id in new[] { "Transport", "Mute", "Volume", "Stay", "Move", "Visuals" })
-         {
-            Assert.False(Find(window, id).IsEnabled, id);
-         }
-         Assert.True(Find(window, "Settings").IsEnabled);
-         Assert.True(Find(window, "Quit").IsEnabled);
+         CheckAudioRecovery(window);
          return Task.CompletedTask;
       });
+   }
+
+
+
+   /// <summary>The same recovery message and usable actions must survive a missing installed or portable adapter.</summary>
+   internal static void CheckAudioRecovery(Window window)
+   {
+      AutomationElement status = Find(window, "Status");
+      Assert.False(status.IsOffscreen);
+      Assert.Contains("Reinstall Unda22", status.Name, StringComparison.Ordinal);
+      Assert.Equal("Audio engine unavailable", Find(window, "Quality").Name);
+      foreach(string id in new[] { "Transport", "Mute", "Volume", "Stay", "Move", "Visuals" })
+      {
+         Assert.False(Find(window, id).IsEnabled, id);
+      }
+      Assert.True(Find(window, "Settings").IsEnabled);
+      Assert.True(Find(window, "Quit").IsEnabled);
    }
 
 
@@ -1115,7 +1125,7 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
 
 
    /// <summary>Attach to the newly created process by ID. Never signal an already running copy.</summary>
-   private static void RunIsolatedPlayer(ProcessStartInfo start, string version, string title, Action<Window> inspect)
+   internal static void RunIsolatedPlayer(ProcessStartInfo start, string version, string title, Action<Window> inspect)
    {
       using var automation = new UIA3Automation();
       RequireIdleChannel(version);
