@@ -78,7 +78,7 @@ public sealed partial class MainWindow
 
    private MenuFlyout SettingsMenu(Uri repository, Func<Uri, Task<bool>> openLink, Func<Task> showLog, Func<Task> showAbout)
    {
-      var menu = new MenuFlyout { MenuFlyoutPresenterStyle = (Style)Application.Current.Resources["SettingsPresenter"] };
+      MenuFlyout menu = PlayerMenu.Create();
       var theme = new MenuFlyoutSubItem { Text = "Theme" };
       AutomationProperties.SetAutomationId(theme, "PlayerTheme");
       foreach(AppTheme choice in Enum.GetValues<AppTheme>())

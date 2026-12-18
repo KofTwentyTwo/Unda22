@@ -75,6 +75,7 @@
    <!-- Keep menu labels readable over the player when the desktop acrylic backdrop is unavailable. -->
    <Style x:Key="SettingsPresenter" TargetType="MenuFlyoutPresenter">
       <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" />
+      <Setter Property="MaxWidth" Value="304" />
    </Style>
    <!-- Reserve room for the tooltip border when WinUI clamps a popup against a display edge. -->
    <Style TargetType="ToolTip" BasedOn="{StaticResource DefaultToolTipStyle}">

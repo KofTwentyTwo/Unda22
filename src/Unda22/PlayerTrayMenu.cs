@@ -33,7 +33,7 @@ internal sealed class PlayerTrayMenu
 
 
 
-   internal MenuFlyout Flyout { get; } = new();
+   internal MenuFlyout Flyout { get; } = PlayerMenu.Create();
 
 
 

@@ -10,7 +10,9 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
+using Windows.Graphics.Imaging;
 
 
 namespace Unda22;
@@ -38,10 +40,11 @@ public sealed partial class MainWindow
          throw new InvalidOperationException("Expected a single shared update command in the two menus.");
       }
       Verify(false);
-      await CheckSettingsLayoutAsync(settings, large: false);
+      await CheckMenuLayoutAsync(settings, "settings-compact");
+      await CheckMenuLayoutAsync(tray, "tray-compact");
       ShowUpdateNotice(pending.Version);
       Verify(true);
-      await CheckSettingsLayoutAsync(settings, large: true);
+      await CheckReadyMenusAsync(settings, tray);
       ShowUpdateNotice(null);
       Verify(false);
       ShowUpdateNotice(pending.Version);
@@ -82,65 +85,98 @@ public sealed partial class MainWindow
 
 
 
-   /// <summary>Keep the native popup inside an offscreen work area while checking the real menu templates.</summary>
-   private async Task CheckSettingsLayoutAsync(MenuFlyout menu, bool large)
+   /// <summary>Reopen the scrolled menus with a long version at normal and double text sizes.</summary>
+   private async Task CheckReadyMenusAsync(MenuFlyout settings, MenuFlyout tray)
+   {
+      await CheckMenuLayoutAsync(settings, "settings-ready");
+      await CheckMenuLayoutAsync(settings, "settings-ready-large", large: true);
+      await CheckMenuLayoutAsync(tray, "tray-ready-large", large: true);
+      await CheckMenuLayoutAsync(settings, "settings-large", large: true, tall: true);
+   }
+
+
+
+   /// <summary>Open the real menu templates at a private anchor, without registering a notification icon.</summary>
+   private async Task CheckMenuLayoutAsync(MenuFlyout menu, string sample, bool large = false, bool tall = false)
    {
       ((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
       PlayerRoot.RequestedTheme = large ? ElementTheme.Light : ElementTheme.Dark;
-      ResizeOverlay(large ? 540 : 340, large ? 720 : 360);
+      ResizeOverlay(tall ? 540 : 340, tall ? 720 : 360);
       await Task.Delay(160);
       menu.ShouldConstrainToRootBounds = true;
       menu.AreOpenCloseAnimationsEnabled = false;
       await SetFlyoutOpenAsync(SettingsButton, menu, true);
-      DependencyObject parent = _updatesItem;
+      DependencyObject parent = menu.Items[0];
       while(parent is not MenuFlyoutPresenter)
       {
-         parent = VisualTreeHelper.GetParent(parent) ?? throw new InvalidOperationException("Settings menu presenter missing.");
+         parent = VisualTreeHelper.GetParent(parent) ?? throw new InvalidOperationException("Menu presenter missing.");
       }
       var presenter = (MenuFlyoutPresenter)parent;
-      if(large)
+      TextBlock[] labels = large ? [.. Descendants(presenter).OfType<TextBlock>().Where(text => VisualTreeHelper.GetParent(text) is not FontIcon)] : [];
+      foreach(TextBlock label in labels)
       {
-         foreach(TextBlock text in Descendants(presenter).OfType<TextBlock>())
-         {
-            if(VisualTreeHelper.GetParent(text) is not FontIcon)
-            {
-               text.FontSize *= 2;
-            }
-         }
-         presenter.UpdateLayout();
+         label.FontSize *= 2;
       }
+      presenter.UpdateLayout();
       await Task.Delay(180);
-      string size = large ? "large" : "compact";
-      await CaptureFlyoutAsync("settings-" + size);
+      await CaptureMenuAsync(presenter, sample);
+      if(presenter.ActualWidth > PlayerRoot.ActualWidth || presenter.ActualHeight > PlayerRoot.ActualHeight)
+      {
+         throw new InvalidOperationException($"{sample} exceeds the player at {presenter.ActualWidth} × {presenter.ActualHeight}.");
+      }
       if(presenter.Background is not SolidColorBrush { Color.A: 255, Opacity: 1 })
       {
-         throw new InvalidOperationException("Settings needs an opaque surface when the desktop backdrop is unavailable.");
+         throw new InvalidOperationException($"{sample} needs an opaque surface when the desktop backdrop is unavailable.");
       }
       if(presenter.ActualTheme != PlayerRoot.ActualTheme || !ReferenceEquals(menu.Items[0], FocusManager.GetFocusedElement(PlayerRoot.XamlRoot)))
       {
-         throw new InvalidOperationException($"Incorrect theme or initial Settings focus at {size}.");
+         throw new InvalidOperationException($"Incorrect theme or initial focus at {sample}.");
       }
       foreach(MenuFlyoutItemBase item in menu.Items.Where(i => i is not MenuFlyoutSeparator))
       {
-         await CheckSettingsItemAsync(item, presenter);
+         await CheckMenuItemAsync(item, presenter);
+         if(item is MenuFlyoutItem action && ReferenceEquals(action.Command, _updatesItem.Command))
+         {
+            await CaptureMenuAsync(presenter, sample + "-update");
+         }
       }
-      await CaptureFlyoutAsync("settings-" + size + "-end");
+      await CaptureMenuAsync(presenter, sample + "-end");
+      foreach(TextBlock label in labels)
+      {
+         label.FontSize /= 2;
+      }
+      presenter.UpdateLayout();
       await SetFlyoutOpenAsync(SettingsButton, menu, false);
       if(!ReferenceEquals(SettingsButton, FocusManager.GetFocusedElement(PlayerRoot.XamlRoot)))
       {
-         throw new InvalidOperationException("Settings did not regain focus after dismissal.");
+         throw new InvalidOperationException($"The anchor did not regain focus after dismissing {sample}.");
+      }
+   }
+
+
+
+   /// <summary>Capture the flyout directly. Offscreen window capture can return a stale frame without the menu.</summary>
+   private static async Task CaptureMenuAsync(MenuFlyoutPresenter presenter, string name)
+   {
+      if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 })
+      {
+         var bitmap = new RenderTargetBitmap();
+         await bitmap.RenderAsync(presenter);
+         using var image = SoftwareBitmap.CreateCopyFromBuffer(await bitmap.GetPixelsAsync(),
+            BitmapPixelFormat.Bgra8, bitmap.PixelWidth, bitmap.PixelHeight, BitmapAlphaMode.Premultiplied);
+         await SaveAsync(image, name);
       }
    }
 
 
 
    /// <summary>The complete focused label must scroll into view and agree with the screen reader name.</summary>
-   private static async Task CheckSettingsItemAsync(MenuFlyoutItemBase item, MenuFlyoutPresenter presenter)
+   private static async Task CheckMenuItemAsync(MenuFlyoutItemBase item, MenuFlyoutPresenter presenter)
    {
       string name = FrameworkElementAutomationPeer.CreatePeerForElement(item).GetName();
       if(string.IsNullOrWhiteSpace(name) || !item.Focus(FocusState.Keyboard))
       {
-         throw new InvalidOperationException($"Settings command missing a name or keyboard focus: {AutomationProperties.GetAutomationId(item)}.");
+         throw new InvalidOperationException($"Menu command missing a name or keyboard focus: {AutomationProperties.GetAutomationId(item)}.");
       }
       TextBlock label = Descendants(item).OfType<TextBlock>().Single(text => string.Equals(text.Text, name, StringComparison.Ordinal));
       Rect bounds = default;
@@ -149,12 +185,12 @@ public sealed partial class MainWindow
          await Task.Delay(16);
          bounds = label.TransformToVisual(presenter).TransformBounds(new Rect(0, 0, label.ActualWidth, label.ActualHeight));
          if(ReferenceEquals(FocusManager.GetFocusedElement(item.XamlRoot), item) && !label.IsTextTrimmed &&
-            bounds.Width > 0 && bounds.Height > 0 && bounds.Left >= 0 && bounds.Top >= 0 &&
+            bounds.Width > 0 && bounds.Height > 0 && bounds.Left >= 0 && bounds.Top >= 0 && bounds.Height <= item.ActualHeight &&
             bounds.Right <= presenter.ActualWidth && bounds.Bottom <= presenter.ActualHeight)
          {
             return;
          }
       }
-      throw new InvalidOperationException($"Settings label {name} missing or clipped at {bounds} in {presenter.ActualWidth} × {presenter.ActualHeight}.");
+      throw new InvalidOperationException($"Menu label {name} missing or clipped at {bounds} in {presenter.ActualWidth} × {presenter.ActualHeight}.");
    }
 }
