@@ -37,7 +37,9 @@ The remaining work is listening review, usability, testing, fixes and signed rel
 - **Fits a workday.** Play eight hours without gaps while coding and compiling. Check memory over 24 hours. Enabling, hiding or losing the display never interrupts the beat.
 - **Works out of the box.** Install and play offline on the workstation and an ordinary Windows laptop. Check headphone removal and sleep recovery. Measure the [performance targets](Unda22-design.md#how-we-will-know) for the features that ship.
 
-The [public project](https://git.kof22.com/KofTwentyTwo/Unda22) includes the listening sample and source. Keep previews local. Publish signed stable packages, notes, checksums and provenance on [Releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases) after [the release review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31). Installed update checks are optional and use the public feed without an account.
+Try the [signed Windows previews](../README.md#install-unda22-on-windows-11-x64) or [browse the source](https://git.kof22.com/KofTwentyTwo/Unda22). Numbered previews and Nightly builds have separate profiles and update feeds. Signed installations check their own channel at startup. You can [turn off automatic updates](Windows-player.md#installation-and-updates). Portable users update by downloading a fresh ZIP.
+
+Keep routine development builds local. The [protected release workflow](Windows-delivery.md) publishes signed previews, checksums and provenance. Stable 1.0 follows the [release review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31).
 
 ## Proposed follow-ups
 

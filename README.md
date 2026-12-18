@@ -24,7 +24,9 @@ For a portable copy, extract the whole ZIP and open the launcher. Download a fre
 
 ### Other builds
 
-[Browse signed releases and checksums](https://git.kof22.com/KofTwentyTwo/Unda22/releases). **Unda22 Nightly** gives testers the latest verified changes. Nightly, numbered previews and stable releases each keep their own settings and receive updates only from their own channel. The first stable release is still in development.
+[Browse signed releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases) · [Verify your download](docs/Windows-player.md#verify-your-download)
+
+**Unda22 Nightly** gives testers the latest verified changes. Nightly, numbered previews and stable releases each keep their own settings and receive updates only from their own channel. The first stable release is still in development.
 
 ## How to use Unda22
 
@@ -45,4 +47,4 @@ Created by **James Maes · KofTwentyTwo**. [MIT license](LICENSE) · [Contribute
 
 On Windows 11 x64, use Visual Studio 2026 with MSVC v145, Windows SDK 10.0.26100.0 and CMake 4.2.3. Run `cmake --workflow --preset windows-x64` from the repository root to build and test the native engine. See the [build guide](BUILDING.md) for the exact toolchain. The Windows player also requires .NET 10 and the Windows App SDK.
 
-**Tier** · Internal during development, moving to Product before the first stable release. [KofTwentyTwo standards v1.2.1](https://git.kof22.com/KofTwentyTwo/standards/src/tag/v1.2.1)
+**Tier** · Product · [Security practices and open work](docs/security/best-practices.md) · [KofTwentyTwo standards v1.2.1](https://git.kof22.com/KofTwentyTwo/standards/src/tag/v1.2.1)

@@ -10,7 +10,7 @@ The native engine renders Blue Hour offline and the Windows adapter plays the sa
 
 ## Build from source
 
-From PowerShell, with Git access to the private repository, run
+Clone the public repository and build the native engine in PowerShell.
 
 ```powershell
 git clone https://git.kof22.com/KofTwentyTwo/Unda22.git
