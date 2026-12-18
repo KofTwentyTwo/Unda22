@@ -347,11 +347,14 @@ Describe 'Gitea publishing protocol' {
       Join-Path $run 'SHA256SUMS' | Should -Not -Exist
    }
 
-   It 'publishes the matching preview changes above the listener guide and proof' {
-      $fixture.tag = 'v1.0.0-alpha.7'
+   It 'publishes the matching Alpha <Number> changes above the listener guide and proof' -ForEach @(
+      @{ Number = 7 }
+      @{ Number = 8 }
+   ) {
+      $fixture.tag = "v1.0.0-alpha.$Number"
       $parameters.Ref = "refs/tags/$($fixture.tag)"
       (Publish-UndaRelease @parameters).Action | Should -BeExactly 'Complete'
-      $fixture.release.body | Should -Match '(?s)## Changes in Alpha 7.+## Unda22 for Windows.+Cosign public key'
+      $fixture.release.body | Should -Match "(?s)## Changes in Alpha $Number.+## Unda22 for Windows.+Cosign public key"
    }
 
    It 'confirms the same release on the anonymous listener feed for <Tag>' -ForEach @(

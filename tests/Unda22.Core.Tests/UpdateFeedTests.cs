@@ -35,6 +35,41 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Run the same feed rehearsal against the previous signed client and the candidate.</summary>
+   [Theory]
+   [InlineData("dev", "1.0.0-alpha.7", true)]
+   [InlineData("dev", "1.0.0-alpha.8", false)]
+   [InlineData("nightly", "1.0.0-nightly.20261218", false)]
+   [InlineData("stable", "1.0.0", false)]
+   public async Task OffersAlphaEightOnlyToEarlierDev(string channel, string current, bool eligible)
+   {
+      string package = channel is "stable" ? "Unda22" : $"Unda22.{channel}";
+      var installed = UpdateChannel.Installed(package, channel, current, portable: false, trusted: true);
+      Assert.NotNull(installed);
+      using var server = new TestRelease();
+      server.Preview("dev", "1.0.0-alpha.8");
+      server.Before(Entry(112, "v1.0.0-alpha.9", draft: true, prerelease: true),
+         Entry(110, "v1.0.0-nightly.20261218", prerelease: true), Entry(109, "v1.0.0-alpha.7", prerelease: true));
+      using var feed = new UpdateFeed(server);
+      UpdateOffer? offer = await feed.FindAsync(installed, CancellationToken.None);
+      await using FileStream client = File.OpenRead(typeof(UpdateFeed).Assembly.Location);
+      output.WriteLine($"Updater SHA-256 {Convert.ToHexString(await SHA256.HashDataAsync(client))}");
+      if(eligible)
+      {
+         Assert.NotNull(offer);
+         Assert.Equal("1.0.0-alpha.8", offer.Version);
+         Assert.Equal(111, offer.Id);
+         Assert.Equal(3, server.Requests);
+      }
+      else
+      {
+         Assert.Null(offer);
+         Assert.Equal(2, server.Requests);
+      }
+   }
+
+
+
    /// <summary>An unsupported tag or MSI downgrade must not hide the newest eligible build.</summary>
    [Theory]
    [InlineData("stable", "1.0.0", "1.1.0", "v256.0.0")]
