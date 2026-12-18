@@ -27,6 +27,14 @@ The separate pass uses Microsoft Code Coverage for native Debug and managed Rele
 
 Run `pwsh -NoProfile -NonInteractive -File ./tools/Test-Script.ps1` for the PowerShell gate alone. The analyzer runs the command lookup rules separately to avoid concurrent access to its command cache. The remaining rules run together. This preserves every rule and fails immediately on errors or findings. Negative fixtures in a temporary directory require the expected violations and failing process exits.
 
+### Windows promotion rehearsal
+
+After building the native Release targets, run `./tools/Test-PromotionGuards.ps1` locally. The script uses the committed revision in a private clone and the current native Release files. Supply `-SigningModule` if the pinned Windows signing helper lives outside the sibling standards checkout. No signing credentials, tag push or running player are needed.
+
+The first check injects a shader compiler error and requires the package command to stop before writing a stage record. The second adds a single failing Core assertion and requires the desktop command to return an error with exactly that failure in its test report. Each command must succeed after the fault is removed. Inspect the revision, logs and TRX reports under `out/guards`. A failed rehearsal leaves its clone there for diagnosis.
+
+The regular [publication tests](../tests/Publication.Tests.ps1) also simulate failed build and verification jobs on the correct run and require both signing and publication to stop before any release write.
+
 ## Audio and long runs
 
 Run `ctest --preset windows-study` for Pester including the short master, negative codec fixtures, listening packet, release metadata and archive checks. Run `ctest --preset windows-candidate` for the full Blue Hour reference and meter windows. See [the score](Blue-Hour.md) before reviewing any change to a fixture. Both runs print the new folder under `out/regression`. Keep `Blue-Hour.flac`, `Blue-Hour.json` and `measurements.json` together. The export records the render build, encoder and probe versions and hashes. The check records the seed, reference and rendered content versions, expected and decoded sample hashes and each measured window. For a failed meter check, use the named window's start and duration in seconds to replay the passage in the retained FLAC. A render failure can leave only the diagnostic report. Reviewing an existing file with `-Path` leaves it and its reports untouched.

@@ -64,6 +64,7 @@ Describe 'Gitea publishing protocol' {
          canPush  = $false
          writes   = [Collections.Generic.List[string]]::new()
          jobs     = @('build', 'verify', 'signing')
+         failed   = $null
          attempt  = 1
          status   = 'in_progress'
          result   = $null
@@ -267,7 +268,8 @@ Describe 'Gitea publishing protocol' {
                if($state.change -eq 'old release jobs') { --$attempt }
                $jobs = @(foreach($name in $state.jobs)
                   {
-                     @{ name = $name; run_id = 123; run_attempt = $attempt; status = 'completed'; conclusion = 'success'; head_sha = $state.sha }
+                     $result = $name -ceq $state.failed ? 'failure' : 'success'
+                     @{ name = $name; run_id = 123; run_attempt = $attempt; status = 'completed'; conclusion = $result; head_sha = $state.sha }
                   })
                return @{ jobs = $jobs; total_count = $jobs.Count }
             }
@@ -480,6 +482,17 @@ Describe 'Gitea publishing protocol' {
       $fixture.jobs = @('build', 'verify')
       $fixture.tag = 'v9.0.0'
       { Assert-UndaSigningRun -Token $token -Revision $revision -Tag $tag -WorkflowRun 123 -WorkflowAttempt 1 } | Should -Throw '*tag*'
+      $fixture.writes.Count | Should -Be 0
+   }
+
+   It 'withholds signing and publication when the <Job> job failed' -ForEach @(
+      @{ Job = 'build' }
+      @{ Job = 'verify' }
+   ) {
+      $fixture.failed = $Job
+      $reason = "*unsuccessful release job $Job.*"
+      { Assert-UndaSigningRun -Token $token -Revision $revision -Tag $tag -WorkflowRun 123 -WorkflowAttempt 1 } | Should -Throw $reason
+      { Publish-UndaRelease @parameters } | Should -Throw $reason
       $fixture.writes.Count | Should -Be 0
    }
 
