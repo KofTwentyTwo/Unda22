@@ -38,7 +38,8 @@ public sealed partial class MainWindow
       var surface = new SwapChainPanel();
       Grid.SetRowSpan(surface, 2);
       PlayerRoot.Children.Add(surface);
-      await CheckPanelAsync(surface, results, [("surface", 2000, 843), ("vertical", 1080, 1920)]);
+      await CheckPanelAsync(surface, results,
+         [("surface", 2000, 843), ("vertical", 1080, 1920), ("uhd", 3840, 2160), ("ultrawide", 5120, 2160)]);
       File.WriteAllLines(report, results);
    }
 
@@ -63,19 +64,23 @@ public sealed partial class MainWindow
             Math.Abs(PlayerRoot.ActualHeight * PlayerRoot.XamlRoot.RasterizationScale - height) > 1);
 
          RectInt32 bounds = WindowFrame.Bounds(this, panel);
+         if(AppWindow.ClientSize.Width != width || AppWindow.ClientSize.Height != height)
+         {
+            throw new InvalidOperationException($"Windows did not provide the requested {width}x{height} client.");
+         }
          if(panel != Artwork.Child && (Math.Abs(bounds.Width - width) > 1 || Math.Abs(bounds.Height - height) > 1))
          {
             throw new InvalidOperationException("The full-window panel did not fill the client area.");
          }
          long before = feed.Draws;
          feed.Publish(info, new SpectrumLevels(full, full, full, full, full, full));
-         await CheckAsync("spectrum", pixels => pixels.RequireSpectrum());
+         await CheckAsync("spectrum", PlayerScene.Spectrum);
          feed.Publish(info, needles: new Vector2(0.48f, 1.11f));
-         await CheckAsync("vu", pixels => pixels.RequireVu());
+         await CheckAsync("vu", PlayerScene.StereoVu);
          feed.Publish(info);
-         await CheckAsync("eclipse", pixels => pixels.RequireBlueHour());
+         await CheckAsync("eclipse", PlayerScene.BlueHour);
 
-         async Task CheckAsync(string style, Action<PanelPixels> check)
+         async Task CheckAsync(string style, PlayerScene scene)
          {
             do
             {
@@ -87,7 +92,7 @@ public sealed partial class MainWindow
                }
             } while(feed.Draws <= before || renderer.Bounds.Width != bounds.Width || renderer.Bounds.Height != bounds.Height);
             before = feed.Draws;
-            await CheckFrameAsync($"panel-{name}-{style}", bounds, check);
+            await CheckFrameAsync($"panel-{name}-{style}", bounds, pixels => pixels.RequireScene(scene));
             results.Add(FormattableString.Invariant($"{name}-{style} {width}x{height} {bounds.Width}x{bounds.Height} {panel.CompositionScaleX}"));
          }
       }

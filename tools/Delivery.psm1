@@ -420,7 +420,13 @@ function Assert-UndaTestRun
       }
       $lines = $receipts[0].InnerText.Trim() -split '\r?\n'
       $index = 0
-      foreach($place in 'player', 'portrait', 'compact', 'wide', 'surface', 'vertical')
+      $fullWindow = [ordered]@{
+         surface   = '2000x843'
+         vertical  = '1080x1920'
+         uhd       = '3840x2160'
+         ultrawide = '5120x2160'
+      }
+      foreach($place in @('player', 'portrait', 'compact', 'wide') + @($fullWindow.Keys))
       {
          foreach($style in 'spectrum', 'vu', 'eclipse')
          {
@@ -428,11 +434,16 @@ function Assert-UndaTestRun
             {
                throw "Missing composition results for $place-$style in $Path."
             }
+            # A smaller window and a matching panel cannot stand in for a native-resolution capture.
+            if($fullWindow.Contains($place) -and "$($Matches[1])x$($Matches[2])" -cne $fullWindow[$place])
+            {
+               throw "Unexpected composition size for $place-$style in $Path."
+            }
             # Match the WinUI host's one-pixel rounding tolerance. Only full-window panels must fill the client.
             $widthGap = [int]$Matches[1] - [int]$Matches[3]
             $heightGap = [int]$Matches[2] - [int]$Matches[4]
             if($widthGap -lt -1 -or $heightGap -lt -1 -or
-               ($place -in 'surface', 'vertical' -and ($widthGap -gt 1 -or $heightGap -gt 1)))
+               ($fullWindow.Contains($place) -and ($widthGap -gt 1 -or $heightGap -gt 1)))
             {
                throw "Invalid composition bounds for $place-$style in $Path."
             }

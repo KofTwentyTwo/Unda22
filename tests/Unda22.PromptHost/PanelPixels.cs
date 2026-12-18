@@ -33,9 +33,38 @@ internal sealed class PanelPixels
 
 
 
-   internal void RequireSpectrum()
+   /// <summary>Each frame must match exactly one scene, even during a switch from the previous style.</summary>
+   internal void RequireScene(PlayerScene expected)
    {
-      RequireDarkMargins();
+      string? spectrum = SpectrumError();
+      string? vu = VuError();
+      string? eclipse = EclipseError(checkWater: true);
+      string? error = expected switch
+      {
+         PlayerScene.Spectrum => spectrum,
+         PlayerScene.StereoVu => vu,
+         PlayerScene.BlueHour => eclipse,
+         _ => throw new ArgumentOutOfRangeException(nameof(expected)),
+      };
+      if(error is not null)
+      {
+         throw new InvalidOperationException(error);
+      }
+      if(new[] { spectrum, vu, eclipse }.Count(result => result is null) != 1)
+      {
+         throw new InvalidOperationException($"Ambiguous {expected} frame at {_panel.Width}x{_panel.Height}. " +
+            $"Matches spectrum {spectrum is null}, VU {vu is null}, eclipse {eclipse is null}.");
+      }
+   }
+
+
+
+   private string? SpectrumError()
+   {
+      if(MarginError() is { } error)
+      {
+         return error;
+      }
       for(int band = 0; band < 24; ++band)
       {
          for(int row = 0; row < 28; ++row)
@@ -45,15 +74,16 @@ internal sealed class PanelPixels
             int offset = Offset(x, y);
             if(_pixels[offset + 2] < 135 || _pixels[offset] > 210)
             {
-               throw new InvalidOperationException($"Missing spectrum cell {band}, {row} at {x}, {y} in {_panel.X}, {_panel.Y}, {_panel.Width}x{_panel.Height}.");
+               return $"Missing spectrum cell {band}, {row} at {x}, {y} in {_panel.X}, {_panel.Y}, {_panel.Width}x{_panel.Height}.";
             }
          }
       }
+      return null;
    }
 
 
 
-   private void RequireDarkMargins()
+   private string? MarginError()
    {
       int w = _panel.Width;
       int h = _panel.Height;
@@ -61,17 +91,21 @@ internal sealed class PanelPixels
       {
          if(_pixels[Offset(x, y) + 2] >= 130)
          {
-            throw new InvalidOperationException($"Expected a dark margin at {x}, {y}.");
+            return $"Expected a dark margin at {x}, {y}.";
          }
       }
+      return null;
    }
 
 
 
    /// <summary>Both paper faces must fit inside the glass, with similar illuminated areas.</summary>
-   internal void RequireVu()
+   private string? VuError()
    {
-      RequireDarkMargins();
+      if(MarginError() is { } error)
+      {
+         return error;
+      }
       int w = _panel.Width;
       int h = _panel.Height;
       bool stacked = w < 1.28 * h;
@@ -81,7 +115,8 @@ internal sealed class PanelPixels
          for(int x = 0; x < w; ++x)
          {
             int pixel = Offset(x, y);
-            if(_pixels[pixel + 1] > 140 && _pixels[pixel + 2] > 180 && _pixels[pixel] < 210)
+            // Cream paper has substantially more blue than the amber spectrum cells.
+            if(_pixels[pixel + 1] > 140 && _pixels[pixel + 2] > 180 && _pixels[pixel] is > 95 and < 210)
             {
                ++faces[(stacked ? y < h / 2 : x < w / 2) ? 0 : 1];
             }
@@ -89,14 +124,26 @@ internal sealed class PanelPixels
       }
       if(faces.Min() < 0.04 * w * h || faces.Min() < 0.95 * faces.Max())
       {
-         throw new InvalidOperationException($"Unequal or missing VU faces in {w}x{h}. Found {faces[0]} and {faces[1]} pixels.");
+         return $"Unequal or missing VU faces in {w}x{h}. Found {faces[0]} and {faces[1]} pixels.";
+      }
+      return null;
+   }
+
+
+
+   /// <summary>The splash and About panels cover the water with a text scrim.</summary>
+   internal void RequireBlueHour()
+   {
+      if(EclipseError(checkWater: false) is { } error)
+      {
+         throw new InvalidOperationException(error);
       }
    }
 
 
 
-   /// <summary>Look for the dark disc and light on each side in the paused opening scene.</summary>
-   internal void RequireBlueHour()
+   /// <summary>Look for the dark disc and light on each side in the opening scene.</summary>
+   private string? EclipseError(bool checkWater)
    {
       int w = _panel.Width;
       int h = _panel.Height;
@@ -104,10 +151,17 @@ internal sealed class PanelPixels
       int cx = (int)(w * 0.5 + 0.098 * h * Math.Clamp(aspect - 0.93, 0, 1.5));
       int cy = (int)(h * (aspect < 1.2 ? 0.44 : 0.4));
       int reach = (int)(Math.Min(w, h) * 0.33);
-      if(_pixels[Offset(cx, cy) + 2] > 60 || !Lit(-1) || !Lit(1))
+      int radius = Math.Min(w, h) / 16;
+      if(_pixels[Offset(cx, cy) + 2] > 60 || _pixels[Offset(cx - radius, cy - radius) + 2] > 60 ||
+         _pixels[Offset(cx + radius, cy + radius) + 2] > 60 || !Lit(-1) || !Lit(1))
       {
-         throw new InvalidOperationException($"Missing eclipse in {w}x{h}.");
+         return $"Missing eclipse in {w}x{h}.";
       }
+      if(checkWater && (!Reflected(cx, 0.78) || !Reflected(cx, 0.92)))
+      {
+         return $"Missing water reflection below the eclipse in {w}x{h}.";
+      }
+      return null;
 
       bool Lit(int sign)
       {
@@ -121,6 +175,32 @@ internal sealed class PanelPixels
          }
          return false;
       }
+   }
+
+
+
+   /// <summary>Compare reflected light with the water on both sides. Average over ripples instead of one glint.</summary>
+   private bool Reflected(int center, double depth)
+   {
+      int span = Math.Min(_panel.Width, _panel.Height);
+      int side = span / 3;
+      int left = 0;
+      int middle = 0;
+      int right = 0;
+      const int Rows = 16;
+      const int Columns = 15;
+      for(int row = 0; row < Rows; ++row)
+      {
+         int y = (int)(_panel.Height * (depth + 0.04 * row / Rows));
+         for(int column = 0; column < Columns; ++column)
+         {
+            int x = center + (column - Columns / 2) * span / (10 * Columns);
+            left += _pixels[Offset(x - side, y) + 2];
+            middle += _pixels[Offset(x, y) + 2];
+            right += _pixels[Offset(x + side, y) + 2];
+         }
+      }
+      return middle > Math.Max(left, right) + 20 * Rows * Columns;
    }
 
 

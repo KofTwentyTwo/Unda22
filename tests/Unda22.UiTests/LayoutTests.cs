@@ -55,7 +55,7 @@ public sealed class LayoutTests(ITestOutputHelper output)
    public void FitsComposedVisuals()
    {
       string[] results = Measure(913, 100, "composition");
-      string[] placements = ["player", "portrait", "compact", "wide", "surface", "vertical"];
+      string[] placements = ["player", "portrait", "compact", "wide", "surface", "vertical", "uhd", "ultrawide"];
       string[] styles = ["spectrum", "vu", "eclipse"];
       string[] expected = [.. placements.SelectMany(place => styles.Select(style => $"{place}-{style}"))];
       Assert.Equal(expected, results.Select(line => line.Split(' ')[0]), StringComparer.Ordinal);

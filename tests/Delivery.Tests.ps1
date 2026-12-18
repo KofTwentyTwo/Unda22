@@ -182,12 +182,14 @@ Describe 'Test evidence' {
 
    It 'requires the real composition result and a complete size and scene matrix' {
       $report = Join-Path $TestDrive 'composition.trx'
-      $lines = foreach($place in 'player', 'portrait', 'compact', 'wide', 'surface', 'vertical')
+      $lines = foreach($place in 'player', 'portrait', 'compact', 'wide', 'surface', 'vertical', 'uhd', 'ultrawide')
       {
          $size = switch($place)
          {
             'surface' { '2000x843 2000x843' }
             'vertical' { '1080x1920 1080x1920' }
+            'uhd' { '3840x2160 3840x2160' }
+            'ultrawide' { '5120x2160 5120x2160' }
             default { '1142x1242 810x543' }
          }
          foreach($style in 'spectrum', 'vu', 'eclipse') { "$place-$style $size 1.25" }
@@ -201,6 +203,9 @@ Describe 'Test evidence' {
       { Assert-UndaTestRun $report 2 -Composition } | Should -Not -Throw
       foreach($bad in $xml.Replace('ShowsBrandedOverlays', 'Other'), $xml.Replace('FitsComposedVisuals', 'Unrelated'), $xml.Replace($case, $case * 2),
          $xml.Replace('2000x843 2000x843', '2000x843 1998x843'), $xml.Replace('1080x1920 1080x1920', '1080x1920 1080x1922'),
+         $xml.Replace('3840x2160', '1920x1080'), $xml.Replace('5120x2160', '3840x2160'),
+         $xml.Replace('3840x2160 3840x2160', '3840x2160 3840x2158'), $xml.Replace('5120x2160 5120x2160', '5120x2160 5118x2160'),
+         $xml.Replace('ultrawide-vu', 'uhd-vu'), $xml.Replace('2000x843', '800x600'), $xml.Replace('1080x1920', '720x1280'),
          $xml.Replace('810x543', '1144x543'), $xml.Replace('810x543', '810x1244'),
          $xml.Replace('portrait-vu', 'player-vu'), $xml.Replace('810x543', '0x0'), $xml.Replace($lines[-1], ''))
       {
