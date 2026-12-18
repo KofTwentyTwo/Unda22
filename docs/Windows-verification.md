@@ -235,6 +235,21 @@ The [installed player test](../tests/Unda22.UiTests/InstalledPlayerTests.cs) com
 
 Automatic checks start disabled in the test profile. The test turns them on and back off in Settings, disables the splash and changes volume. A second launch verifies all three preferences. The test removes its temporary profile. Keep the TRX private and share only the result and version labels. Repeat with the other installer on a clean profile. Use the [upgrade matrix](Windows-release-review.md#public-update-verification) for live downloads, installation on Quit, recovery and preservation of an existing profile.
 
+### Verify a Windows Installer upgrade
+
+Use a standard Windows test account with no existing registration, installation directory or shortcuts for this channel. Use two signed releases of the same channel with increasing MSI versions. For each release, verify the MSI, portable ZIP and build record against the trusted release inventory before using them. Save installer logs privately. Run the entire sequence before opening the installed player so the test can detect extra files left behind by an upgrade.
+
+1. Install the older MSI quietly. For a private directory, pass [Velopack's documented `VELOPACK_INSTALLDIR` property](https://docs.velopack.io/packaging/installer) to `msiexec` with the absolute path. Windows Installer can overwrite `INSTALLFOLDER` with its per-user default during a quiet installation. Confirm the actual directory in the log and registration.
+2. Require exit code 0. Set `$directory` to that install root and `$msi`, `$portable` and `$record` to the paths of the corresponding release files. Run the read-only check below. It verifies the MSI and cabinet, the single registered product and version, Installed apps entry, uninstall command, both shortcuts and every installed file.
+3. Install the newer MSI into the same location. Require exit code 0. Run the check with the newer release files. Confirm that the earlier product is absent and that the old release files now fail the installed product check.
+4. Try the older MSI again. Require the launch condition to reject the downgrade. Confirm the log identifies the newer ProductCode in `WIX_DOWNGRADE_DETECTED`. A generic failure code alone is insufficient. Repeat the check against the newer release and require the same registration, shortcuts and payload.
+5. Remove the test installation. Verify that both product registrations, the install directory, Installed apps entry and shortcuts are gone. Record the [AppKit upgrade](Windows-release-review.md#public-update-verification) separately.
+
+```powershell
+$release = (Get-Content -LiteralPath $record -Raw | ConvertFrom-Json).release
+./tools/Test-MsiPackage.ps1 -Msi $msi -Portable $portable -Release $release -InstalledDirectory $directory
+```
+
 ### Retain preferences across removal
 
 Use a standard Windows test account with an unused channel and no AppKit data directory override. The opt-in `Reinstall` test writes to the channel's **ordinary profile**. It refuses to prepare an existing profile. Keep the desktop unlocked and close any player on that channel. Run once with MSI and separately with Setup on a fresh profile. Use the same verified version for both installations in each run.

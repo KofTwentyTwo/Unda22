@@ -8,12 +8,14 @@ Inspect the per-user Windows Installer database without starting an installation
 .DESCRIPTION
 Read the MSI tables and its single embedded cabinet. Compare every destination
 and every content digest to the independently verified portable distribution.
+With InstalledDirectory, also check a quiet installation before its first launch.
 #>
 [CmdletBinding()]
 param(
    [Parameter(Mandatory)] [IO.FileInfo]$Msi,
    [Parameter(Mandatory)] [IO.FileInfo]$Portable,
-   [Parameter(Mandatory)] [psobject]$Release
+   [Parameter(Mandatory)] [psobject]$Release,
+   [IO.DirectoryInfo]$InstalledDirectory
 )
 
 Set-StrictMode -Version Latest
@@ -96,11 +98,45 @@ function Assert-InstallerUpgrade
 
 <#
 .SYNOPSIS
+Require a quiet install to honor the test directory before Windows resolves destinations.
+#>
+function Assert-InstallerDestination
+{
+   [CmdletBinding()]
+   param([Parameter(Mandatory)] [hashtable]$Properties)
+
+   $actions = @(Read-InstallerTable 'SELECT `Action`, `Type`, `Source`, `Target` FROM `CustomAction`')
+   $override = $actions.Where({ $_[0] -ceq 'SetINSTALLFOLDER' })
+   $default = $actions.Where({ $_[0] -ceq 'SetQuietDefaultInstallFolder' })
+   if($Properties.SecureCustomProperties.Split(';') -cnotcontains 'VELOPACK_INSTALLDIR' -or
+      $override.Count -ne 1 -or ($override[0] -join '|') -cne 'SetINSTALLFOLDER|51|INSTALLFOLDER|[VELOPACK_INSTALLDIR]' -or
+      $default.Count -ne 1 -or ($default[0] -join '|') -cne 'SetQuietDefaultInstallFolder|51|INSTALLFOLDER|[LocalAppDataFolder][ApplicationFolderName]')
+   {
+      throw 'Incorrect MSI installation directory properties.'
+   }
+   $sequence = @(Read-InstallerTable 'SELECT `Action`, `Condition`, `Sequence` FROM `InstallExecuteSequence`')
+   $set = $sequence.Where({ $_[0] -ceq 'SetINSTALLFOLDER' })
+   $fallback = $sequence.Where({ $_[0] -ceq 'SetQuietDefaultInstallFolder' })
+   $cost = $sequence.Where({ $_[0] -ceq 'CostFinalize' })
+   if($set.Count -ne 1 -or $set[0][1] -cne 'VELOPACK_INSTALLDIR' -or
+      $fallback.Count -ne 1 -or $fallback[0][1] -cne 'NOT Installed AND NOT VELOPACK_INSTALLDIR AND UILevel<5' -or
+      $cost.Count -ne 1 -or [int]$set[0][2] -le 0 -or [int]$set[0][2] -ge [int]$cost[0][2] -or
+      [int]$fallback[0][2] -le 0 -or [int]$fallback[0][2] -ge [int]$cost[0][2])
+   {
+      throw 'Incorrect MSI quiet destination sequence.'
+   }
+}
+
+
+
+<#
+.SYNOPSIS
 Reject another identity, install scope, version or missing license.
 #>
 function Assert-InstallerIdentity
 {
    [CmdletBinding()]
+   [OutputType([hashtable])]
    param([Parameter(Mandatory)] [psobject]$Product)
 
    $properties = @{}
@@ -128,6 +164,7 @@ function Assert-InstallerIdentity
    }
    if($properties.ProductVersion -cne (Get-UndaMsiVersion $Product)) { throw 'Incorrect MSI property ProductVersion.' }
    Assert-InstallerUpgrade -Properties $properties
+   Assert-InstallerDestination -Properties $properties
    $summary = $database.SummaryInformation(0)
    try { $platform = $summary.Property(7) }
    finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($summary) }
@@ -147,6 +184,7 @@ function Assert-InstallerIdentity
    {
       throw 'Expected one complete embedded MSI cabinet.'
    }
+   return $properties
 }
 
 
@@ -281,6 +319,71 @@ function Export-InstallerCabinet
 
 
 
+<#
+.SYNOPSIS
+Verify one registered per-user product and its exact cold payload after a Windows Installer operation.
+#>
+function Assert-InstalledMsi
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [IO.DirectoryInfo]$Directory,
+      [Parameter(Mandatory)] [hashtable]$Properties
+   )
+
+   $code = $Properties.ProductCode
+   $related = @($installer.RelatedProducts($Properties.UpgradeCode))
+   if($related.Count -ne 1 -or $related[0] -cne $code -or $installer.ProductState($code) -ne 5 -or
+      $installer.ProductInfo($code, 'VersionString') -cne $Properties.ProductVersion)
+   {
+      throw 'Expected only this MSI version in the installed upgrade family.'
+   }
+   $title = $Properties.ProductName
+   $launcher = Join-Path $Directory.FullName "$title.exe"
+   $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MSI:$($Properties.ApplicationFolderName)"
+   $entry = Get-ItemProperty -LiteralPath $key
+   if($entry.DisplayName -cne $title -or $entry.DisplayVersion -cne $Properties.RustAppVersion -or
+      $entry.DisplayIcon -ine $launcher -or $entry.UninstallString -ine "msiexec.exe /x $code")
+   {
+      throw 'Incorrect installed MSI registration.'
+   }
+
+   $shell = New-Object -ComObject WScript.Shell
+   try
+   {
+      foreach($location in 'DesktopDirectory', 'Programs')
+      {
+         $link = Join-Path ([Environment]::GetFolderPath($location)) "$title.lnk"
+         if(!(Test-Path -LiteralPath $link -PathType Leaf)) { throw 'Missing installed MSI shortcut.' }
+         $shortcut = $shell.CreateShortcut($link)
+         try
+         {
+            if($shortcut.TargetPath -ine $launcher -or $shortcut.Arguments) { throw 'Incorrect installed MSI shortcut.' }
+         }
+         finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) }
+      }
+   }
+   finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
+
+   if(!$Directory.Exists -or $Directory.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw 'Invalid MSI install root.' }
+   $count = 0
+   foreach($item in Get-ChildItem -LiteralPath $Directory.FullName -Force -Recurse)
+   {
+      if($item.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw 'Unexpected installed MSI link.' }
+      if($item.PSIsContainer) { continue }
+      $name = [IO.Path]::GetRelativePath($Directory.FullName, $item.FullName).Replace('\', '/')
+      if(!$expected.ContainsKey($name) -or (Get-FileHash -LiteralPath $item.FullName).Hash -cne $expected[$name])
+      {
+         throw 'Unexpected or changed installed MSI file.'
+      }
+      $count++
+   }
+   if($count -ne $expected.Count) { throw 'Incomplete installed MSI payload.' }
+   Write-Output "Verified $title $($entry.DisplayVersion), one registered product, both shortcuts and $count installed files."
+}
+
+
+
 $expected = Get-UndaMsiEntry -Archive $Portable
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $temp = [IO.Directory]::CreateTempSubdirectory('unda22-msi-')
@@ -290,7 +393,7 @@ try
    $database = $installer.OpenDatabase($Msi.FullName, 0)
    try
    {
-      Assert-InstallerIdentity -Product $Release
+      $identity = Assert-InstallerIdentity -Product $Release
       Assert-InstallerBrand -Product $Release
       $map = Get-InstallerFileMap
       Export-InstallerCabinet -Destination $cab
@@ -313,6 +416,7 @@ try
       if($digest -cne $expected[$map[$id]]) { throw "MSI payload mismatch for $($map[$id])." }
    }
    Write-Output "Verified the per-user x64 MSI identity, upgrade rules, license and all $($map.Count) embedded files."
+   if($InstalledDirectory) { Assert-InstalledMsi -Directory $InstalledDirectory -Properties $identity }
 }
 finally
 {

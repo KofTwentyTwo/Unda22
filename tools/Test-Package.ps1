@@ -100,6 +100,8 @@ try
       'DELETE FROM `LaunchCondition`'                                                  = 'Missing MSI downgrade protection.'
       'DELETE FROM `InstallUISequence` WHERE `Action`=''FindRelatedProducts'''         = 'Incorrect MSI upgrade sequence in InstallUISequence.'
       'DELETE FROM `InstallExecuteSequence` WHERE `Action`=''RemoveExistingProducts''' = 'Incorrect MSI upgrade sequence in InstallExecuteSequence.'
+      'DELETE FROM `CustomAction` WHERE `Action`=''SetINSTALLFOLDER'''                 = 'Incorrect MSI installation directory properties.'
+      'DELETE FROM `InstallExecuteSequence` WHERE `Action`=''SetINSTALLFOLDER'''       = 'Incorrect MSI quiet destination sequence.'
       'DELETE FROM `Icon` WHERE `Name`=''appicon'''                                    = 'Missing or incorrect MSI eclipse icon.'
       'UPDATE `Shortcut` SET `Target`=''[INSTALLFOLDER]Update.exe'''                   = 'Incorrect MSI shell shortcuts.'
       'DELETE FROM `Registry` WHERE `Name`=''DisplayIcon'''                            = 'Incorrect MSI Installed apps icon.'
