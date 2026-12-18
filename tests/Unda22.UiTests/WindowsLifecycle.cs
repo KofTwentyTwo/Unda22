@@ -41,7 +41,7 @@ internal sealed partial class WindowsLifecycle
       uint scan = MapVirtualKeyW((uint)key, 0);
       Assert.NotEqual(0u, scan);
       uint state = (scan << 16) | 1u;
-      if(key is Windows.System.VirtualKey.Right or Windows.System.VirtualKey.Left)
+      if(key is Windows.System.VirtualKey.Right or Windows.System.VirtualKey.Left or Windows.System.VirtualKey.PageDown)
       {
          state |= 1u << 24;
       }

@@ -281,8 +281,8 @@ function Get-UndaSuiteMinimum
       Warp            = 53
       Hardware        = 11
       Offscreen       = 33
-      Desktop         = 35
-      DesktopHardware = 37
+      Desktop         = 36
+      DesktopHardware = 38
    }
 }
 
@@ -482,6 +482,12 @@ function Assert-UndaTestRun
          if(($layouts -join ' ') -cne 'normal compact')
          {
             throw "Missing keyboard traversal in both player layouts in $Path."
+         }
+         $guide = "//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LaunchTests.ReadsListeningGuideWithKeyboard']"
+         $results = $report.SelectNodes($guide)
+         if($results.Count -ne 1 -or $results[0].outcome -cne 'Passed')
+         {
+            throw "Missing, duplicate or failed Listening guide keyboard test in $Path."
          }
       }
    }

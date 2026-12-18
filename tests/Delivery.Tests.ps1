@@ -291,9 +291,15 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       $log = 'Activity log - two requests, one live window, released on Quit'
       $receipt += "`r`n$activation`r`n$size`r`n$restart`r`n$log"
       $receipt += "`r`n" + ($hashes -join "`r`n")
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='1' executed='1' passed='1'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$(Get-GraphicsFixture)</Results></TestRun>"
+      $guide = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.ReadsListeningGuideWithKeyboard' outcome='Passed'/>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='2' executed='2' passed='2'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$guide$(Get-GraphicsFixture)</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
       { Assert-UndaTestRun $report 1 -Player $player } | Should -Not -Throw
+      foreach($replacement in '', "$guide$guide", $guide.Replace('Passed', 'Failed'))
+      {
+         Set-Content -LiteralPath $report -Value $xml.Replace($guide, $replacement)
+         { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*Listening guide*'
+      }
       foreach($file in $files)
       {
          $path = Join-Path $TestDrive $file

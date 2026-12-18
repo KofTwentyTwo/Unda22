@@ -45,9 +45,7 @@ public sealed partial class MainWindow
       await TogglePreferencesAsync(menu);
       trace.Add("saved");
 
-      ((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
-      ResizeOverlay(340, 360);
-      await CheckGuideAsync(menu);
+      await CheckCompactGuidesAsync(menu);
       trace.Add("guide");
       response = () => Task.FromResult(false);
       await CheckCopyLinkAsync(menu, "Support");
@@ -203,20 +201,36 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>A compact player hides the notes panel. Keep the guide available unless the listener opted out.</summary>
+   private async Task CheckCompactGuidesAsync(MenuFlyout menu)
+   {
+      ((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
+      ResizeOverlay(340, 360);
+      await CheckGuideAsync(menu);
+      _settings.ShowNotes = true;
+      _sample.Snapshot = Cue(112, 0) with { CurrentMusic = 0x41152a5c, UpcomingMusic = 0x41552a23 };
+      Model.Refresh();
+      await CheckGuideAsync(menu);
+   }
+
+
+
    /// <summary>Exercise the reverse ordering too. An open guide must prevent a network check.</summary>
    private async Task CheckGuideAsync(MenuFlyout menu)
    {
       Task guide = Command(menu, "Guide");
       await Task.Delay(500);
       if(!DialogGuard.IsDialogOpen || _helpDialog is not { Content: ScrollViewer { Content: StackPanel body } scroll } dialog ||
-         dialog.ActualTheme != PlayerRoot.ActualTheme || body.Children.Count != 8 || scroll.ScrollableHeight <= 0 || scroll.VerticalOffset > 1 ||
+         dialog.ActualTheme != PlayerRoot.ActualTheme || scroll.ScrollableHeight <= 0 || scroll.VerticalOffset > 1 ||
          !body.Children.OfType<TextBlock>().Any(text => text.Text.Contains("listening time", StringComparison.Ordinal)))
       {
          throw new InvalidOperationException("Guide missing, incorrectly themed or not scrollable.");
       }
       using SoftwareBitmap image = await WindowFrame.ReadAsync(this);
-      await SaveAsync(image, "guide-compact");
+      string prefix = ShowNotes ? "guide-notes" : "guide";
+      await SaveAsync(image, prefix + "-compact");
       CheckGuideHelp(body);
+      CheckPassage(body);
       bool attempted = false;
       using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
       await prompt.ShowAsync((_, _) =>
@@ -230,7 +244,7 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("Another command displaced the guide.");
       }
-      await CheckGuideScrollAsync(scroll, body, "guide-end");
+      await CheckGuideScrollAsync(scroll, body, prefix + "-end");
       double originalHeight = scroll.ScrollableHeight;
       foreach(TextBlock text in body.Children.OfType<TextBlock>())
       {
@@ -241,9 +255,44 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("Doubling the text did not reflow the guide.");
       }
-      await CheckGuideScrollAsync(scroll, body, "guide-large-end");
+      await CheckGuideScrollAsync(scroll, body, prefix + "-large-end");
       CloseGuide(dialog);
       await guide.WaitAsync(TimeSpan.FromSeconds(2));
+   }
+
+
+
+   /// <summary>The guide holds the passage the listener opened, even as the underlying tooltip changes.</summary>
+   private void CheckPassage(StackPanel body)
+   {
+      TextBlock? detail = body.Children.OfType<TextBlock>().SingleOrDefault(text =>
+         string.Equals(AutomationProperties.GetAutomationId(text), "GuideNotes", StringComparison.Ordinal));
+      if(!ShowNotes)
+      {
+         if(detail is not null || body.Children.OfType<TextBlock>().Any(text => text.Text is "DJ notes"))
+         {
+            throw new InvalidOperationException("The guide ignored the DJ notes preference.");
+         }
+         return;
+      }
+      if(body.Children[0] is not TextBlock { Text: "DJ notes" } || detail is null || !ReferenceEquals(body.Children[1], detail) ||
+         ToolTipService.GetToolTip(NotesPanel) is not ToolTip { Content: TextBlock tip } ||
+         !string.Equals(detail.Text, tip.Text, StringComparison.Ordinal) || !string.Equals(tip.Text, Model.Notes.Detail, StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("The guide must start with the current DJ note from the player.");
+      }
+      string original = detail.Text;
+      AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(detail);
+      if(!peer.GetName().Contains("A, C sharp, E", StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("The guide must spell out the pitches for a screen reader.");
+      }
+      _sample.Snapshot = Cue(120, 0) with { Held = 1 };
+      Model.Refresh();
+      if(!string.Equals(detail.Text, original, StringComparison.Ordinal) || string.Equals(tip.Text, original, StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("A new phrase must update the player and leave the open guide still.");
+      }
    }
 
 

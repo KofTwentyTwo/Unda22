@@ -73,6 +73,67 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Use the actual WinUI keyboard path in both player layouts without starting playback.</summary>
+   [Fact]
+   public void ReadsListeningGuideWithKeyboard()
+   {
+      string exe = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Missing player.");
+      string version = FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? throw new InvalidOperationException("Missing version.");
+      DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-guide-");
+      try
+      {
+         File.WriteAllText(Path.Combine(profile.FullName, "settings.json"),
+            """{"Volume":0,"ShowSplashScreen":false,"CheckForUpdatesOnStartup":false,"Visual":null}""");
+         RunQuietPlayer(IsolatedLaunch(exe, profile), version, Distribution.Identity(version).DisplayName, window =>
+         {
+            Assert.False(Find(window, "Now").IsOffscreen);
+            ReadGuide(window, "normal");
+            CheckCompactOutput(window, Find(window, "Volume").AsSlider(), live: false);
+            Assert.True(Retry.WhileFalse(() => window.FindFirstDescendant(cf => cf.ByAutomationId("Now")) is null or { IsOffscreen: true },
+               TimeSpan.FromSeconds(3)).Success);
+            ReadGuide(window, "compact");
+         });
+      }
+      finally
+      {
+         Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
+      }
+   }
+
+
+
+   /// <summary>Address only the active input child of our own test window.</summary>
+   private void ReadGuide(Window window, string layout)
+   {
+      using var automation = new UIA3Automation();
+      using var running = Process.GetProcessById(window.Properties.ProcessId.Value);
+      using var app = Application.Attach(running.Id);
+      var signals = new WindowsLifecycle(running);
+      nint handle = window.Properties.NativeWindowHandle.Value;
+      Button settings = Find(window, "Settings").AsButton();
+      settings.Focus();
+      settings.Invoke();
+      FindInPlayer(app, automation, "Guide").AsMenuItem().Invoke();
+      AutomationElement guide = Find(window, "ListeningGuide");
+      Assert.True(Retry.WhileFalse(() => guide.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(3)).Success, "Guide focus");
+      Assert.Equal(ListeningNotes.From(default).Detail, Find(window, "GuideNotes").Name);
+      IScrollPattern scroll = guide.Patterns.Scroll.Pattern;
+      Assert.True(scroll.VerticallyScrollable.Value);
+      Assert.False(scroll.HorizontallyScrollable.Value);
+      Assert.Equal(0, scroll.VerticalScrollPercent.Value);
+      signals.Press(handle, Windows.System.VirtualKey.PageDown);
+      Assert.True(Retry.WhileFalse(() => scroll.VerticalScrollPercent.Value > 0, TimeSpan.FromSeconds(2)).Success, "Page Down");
+      signals.Press(handle, Windows.System.VirtualKey.Tab);
+      Assert.True(Retry.WhileFalse(() => window.FindFirstDescendant(cf => cf.ByName("Done")) is { } done &&
+         done.Properties.HasKeyboardFocus.ValueOrDefault && !done.IsOffscreen, TimeSpan.FromSeconds(2)).Success, "Tab to Done");
+      signals.Press(handle, Windows.System.VirtualKey.Enter);
+      Assert.True(Retry.WhileFalse(() => window.FindFirstDescendant(cf => cf.ByAutomationId("ListeningGuide")) is null &&
+         settings.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(3)).Success, "Enter to return to Settings");
+      output.WriteLine($"Guide {layout} - DJ notes, Page Down, Tab, Enter, Settings");
+   }
+
+
+
    /// <summary>At the minimum size, keep the active output line and the volume thumb in reach after a wake.</summary>
    private static void CheckCompactOutput(Window window, Slider volume, bool live)
    {
@@ -909,6 +970,38 @@ public sealed class LaunchTests(ITestOutputHelper output)
       using var document = JsonDocument.Parse(File.ReadAllText(file));
       Assert.Equal(35, document.RootElement.GetProperty("Volume").GetDouble());
       await CheckRestartAsync(start, expected, document.RootElement.GetProperty("Bounds"), file);
+   }
+
+
+
+   /// <summary>Attach to the newly created process by ID. Never signal an already running copy.</summary>
+   internal static void RunQuietPlayer(ProcessStartInfo start, string version, string title, Action<Window> inspect)
+   {
+      using var automation = new UIA3Automation();
+      RequireIdleChannel(version);
+      using Process process = Process.Start(start) ?? throw new InvalidOperationException("Player did not start.");
+      try
+      {
+         using var app = Application.Attach(process.Id);
+         Window window = app.GetMainWindow(automation, TimeSpan.FromSeconds(12)) ?? throw new InvalidOperationException("No player window.");
+         Assert.Equal(title, window.Title);
+         WindowsLifecycle.ShowForInspection(process, window.Properties.NativeWindowHandle.Value);
+         inspect(window);
+         Assert.Equal("Ready", Find(window, "Status").Name);
+         Assert.Equal("Play", Find(window, "Transport").Name);
+         Assert.Equal("Elapsed listening time 0:00:00", Find(window, "Elapsed").Name);
+         Find(window, "Quit").AsButton().Invoke();
+         Assert.True(process.WaitForExit(8000));
+         Assert.Equal(0, process.ExitCode);
+      }
+      finally
+      {
+         if(!process.HasExited)
+         {
+            process.Kill();
+            process.WaitForExit(5000);
+         }
+      }
    }
 
 

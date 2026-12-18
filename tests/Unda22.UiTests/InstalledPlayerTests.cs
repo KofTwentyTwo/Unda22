@@ -47,9 +47,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
          string file = Path.Combine(profile.FullName, "settings.json");
          File.WriteAllText(file, """{"Volume":17,"CheckForUpdatesOnStartup":false}""");
          ProcessStartInfo start = IsolatedLaunch(exe, profile);
-         Run(start, version, title, window => CheckFirstLaunch(window, channel, label, profile));
+         RunQuietPlayer(start, version, title, window => CheckFirstLaunch(window, channel, label, profile));
          CheckPreferences(file);
-         Run(start, version, title, window => CheckSecondLaunch(window, profile));
+         RunQuietPlayer(start, version, title, window => CheckSecondLaunch(window, profile));
          CheckPreferences(file);
          CheckActivity(profile);
          output.WriteLine($"Signed installation · {channel} · {label} · Splash and About matched. Both eclipse frames presented.");
@@ -100,38 +100,6 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       {
          using FileStream stream = File.OpenRead(Path.Combine(current, name));
          return Convert.ToHexString(SHA256.HashData(stream));
-      }
-   }
-
-
-
-   /// <summary>Attach to the newly created process by ID. Never signal an already running copy.</summary>
-   private static void Run(ProcessStartInfo start, string version, string title, Action<Window> inspect)
-   {
-      using var automation = new UIA3Automation();
-      RequireIdleChannel(version);
-      using Process process = Process.Start(start) ?? throw new InvalidOperationException("Installed player did not start.");
-      try
-      {
-         using var app = Application.Attach(process.Id);
-         Window window = app.GetMainWindow(automation, TimeSpan.FromSeconds(12)) ?? throw new InvalidOperationException("No installed player window.");
-         Assert.Equal(title, window.Title);
-         WindowsLifecycle.ShowForInspection(process, window.Properties.NativeWindowHandle.Value);
-         inspect(window);
-         Assert.Equal("Ready", Find(window, "Status").Name);
-         Assert.Equal("Play", Find(window, "Transport").Name);
-         Assert.Equal("Elapsed listening time 0:00:00", Find(window, "Elapsed").Name);
-         Find(window, "Quit").AsButton().Invoke();
-         Assert.True(process.WaitForExit(8000));
-         Assert.Equal(0, process.ExitCode);
-      }
-      finally
-      {
-         if(!process.HasExited)
-         {
-            process.Kill();
-            process.WaitForExit(5000);
-         }
       }
    }
 
