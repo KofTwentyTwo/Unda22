@@ -144,6 +144,113 @@ public sealed class PlaybackActivityTests
 
 
 
+   /// <summary>The consumer can still own the old stream when the power notification arrives.</summary>
+   [Fact]
+   public void InterruptionIsInformationalAndClosesTheStreamOnce()
+   {
+      var log = new Journal();
+      var activity = new PlaybackActivity(log);
+      var playing = new PlaybackInfo { State = PlaybackState.Playing, Active = 1, SourceRate = 96000, Position = 96000 };
+      activity.Observe(playing, 20, 0);
+      PlaybackInfo interrupted = playing with { State = PlaybackState.Lost };
+      activity.Observe(interrupted, 20, 10);
+      activity.Observe(interrupted with { Active = 0 }, 20, 20);
+      activity.Observe(interrupted with { Active = 0 }, 20, 30);
+      Assert.Single(log.Entries, line => line.Contains("interrupted at frame 96000", StringComparison.Ordinal));
+      Assert.Single(log.Entries, line => line.Contains("Stream 1 · Output closed", StringComparison.Ordinal));
+      Assert.DoesNotContain(log.Entries, line => line.StartsWith("error", StringComparison.Ordinal) || line.Contains("0x", StringComparison.Ordinal));
+      activity.Observe(playing with { Active = 0 }, 20, 40);
+      Assert.DoesNotContain(log.Entries, line => line.Contains("recovered", StringComparison.Ordinal));
+      activity.Observe(playing, 20, 50);
+      activity.Observe(playing with { Position = 97000 }, 20, 60);
+      Assert.Single(log.Entries, line => line.Contains("recovered", StringComparison.Ordinal));
+   }
+
+
+
+   /// <summary>Preserve the exact HRESULT and a useful next step even if shutdown spans two polls.</summary>
+   [Theory]
+   [InlineData(0x88890004u, "changed or became unavailable")]
+   [InlineData(0x88890008u, "audio format")]
+   [InlineData(0x8889000Au, "Another app")]
+   [InlineData(0x88890010u, "Windows Audio service")]
+   [InlineData(0x80070490u, "default output")]
+   [InlineData(0x80004005u, "Check your audio output")]
+   public void DeviceFailureIsActionableAndReportedOnce(uint code, string guidance)
+   {
+      var log = new Journal();
+      var activity = new PlaybackActivity(log);
+      var lost = new PlaybackInfo { State = PlaybackState.Lost, Active = 1, SourceRate = 48000, Position = 1234, DeviceError = unchecked((int)code) };
+      activity.Observe(lost, 20, 0);
+      activity.Observe(lost with { Active = 0 }, 20, 10);
+      activity.Observe(lost with { Active = 0 }, 20, 20);
+      string failure = Assert.Single(log.Entries, line => line.StartsWith("error", StringComparison.Ordinal));
+      Assert.Contains($"0x{code:X8}", failure, StringComparison.Ordinal);
+      Assert.Contains("frame 1234", failure, StringComparison.Ordinal);
+      Assert.Contains(guidance, failure, StringComparison.Ordinal);
+      Assert.Contains("Press Play", failure, StringComparison.Ordinal);
+   }
+
+
+
+   /// <summary>Read a real native interruption without opening or changing the Windows output.</summary>
+   [Fact]
+   public void NativeInterruptWithoutDeviceFailureDoesNotPolluteErrorsOnly()
+   {
+      var log = new Journal();
+      var player = NativePlayer.Open(1234);
+      using var model = new PlayerViewModel(() => player, 0, log);
+      player.Interrupt();
+      model.Refresh();
+      model.MediaRequest(playing: true);
+      Assert.Equal(PlaybackState.Lost, model.Snapshot.State);
+      Assert.Equal(0, model.Snapshot.DeviceError);
+      Assert.True(model.NeedsOutputCheck);
+      Assert.Single(log.Entries, line => line.Contains(PlayerViewModel.OutputAdvice, StringComparison.Ordinal));
+      Assert.DoesNotContain(log.Entries, line => line.StartsWith("error", StringComparison.Ordinal));
+   }
+
+
+
+   /// <summary>Even a failed retry that finishes between polls deserves its own diagnostic.</summary>
+   [Fact]
+   public void ChangedFailureAndImmediateRetryAreSeparateReports()
+   {
+      var log = new Journal();
+      var activity = new PlaybackActivity(log);
+      var lost = new PlaybackInfo { State = PlaybackState.Lost, SourceRate = 48000 };
+      PlaybackInfo fault = lost with { DeviceError = -1 };
+      activity.Observe(lost, 20, 0);
+      activity.Observe(fault, 20, 10);
+      activity.Observe(fault, 20, 20);
+      Assert.Single(log.Entries, line => line.StartsWith("error", StringComparison.Ordinal));
+      activity.Observe(fault, 20, 30, playRequested: true);
+      activity.Observe(fault, 20, 40);
+      Assert.Equal(2, log.Entries.Count(line => line.StartsWith("error", StringComparison.Ordinal)));
+      Assert.DoesNotContain(log.Entries, line => line.Contains("recovered", StringComparison.Ordinal));
+   }
+
+
+
+   /// <summary>A quick retry can observe Active on the old stream until the next audio packet.</summary>
+   [Fact]
+   public void RetiringStreamDoesNotProveRecovery()
+   {
+      var log = new Journal();
+      var activity = new PlaybackActivity(log);
+      var playing = new PlaybackInfo { State = PlaybackState.Playing, Active = 1, SourceRate = 48000, Position = 48000 };
+      activity.Observe(playing, 20, 0);
+      activity.Observe(playing with { State = PlaybackState.Lost, DeviceError = -1 }, 20, 10);
+      activity.Observe(playing, 20, 20);
+      activity.Observe(playing, 20, 30);
+      Assert.DoesNotContain(log.Entries, line => line.Contains("recovered", StringComparison.Ordinal));
+      activity.Observe(playing with { Position = 49000 }, 20, 40);
+      activity.Observe(playing with { Position = 50000 }, 20, 50);
+      Assert.Single(log.Entries, line => line.Contains("recovered", StringComparison.Ordinal));
+   }
+
+
+
    [Fact]
    public void ReportsChangesWithoutWritingEveryRefresh()
    {

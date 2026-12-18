@@ -52,7 +52,69 @@ internal sealed class PlaybackActivity(IActivityLog log)
 
 
 
-   internal void Observe(PlaybackInfo info, double volume, long now)
+   /// <summary>Explain known Windows audio failures without inferring which endpoint was selected.</summary>
+   private static string OutputAdvice(int error) => unchecked((uint)error) switch
+   {
+      0x88890004 => "The output changed or became unavailable. Check the selected device.",
+      0x88890008 => "The output cannot use this audio format. Check the format in Windows Sound settings.",
+      0x8889000A => "Another app is using the device. Close that app or select a different output.",
+      0x88890010 => "Check that the Windows Audio service is running.",
+      0x80070490 => "Check that Windows has a default output.",
+      _ => "Check your audio output.",
+   };
+
+
+
+   /// <summary>Interrupting playback for sleep sets Lost without a failing HRESULT.</summary>
+   private void ReportLoss(PlaybackInfo info)
+   {
+      _recovering = true;
+      if(info.DeviceError < 0)
+      {
+         log.Error($"Audio · Output lost (0x{info.DeviceError:X8}) at frame {info.Position}. {OutputAdvice(info.DeviceError)} Press Play to retry.");
+      }
+      else
+      {
+         log.Info($"Audio · Output interrupted at frame {info.Position}. {PlayerViewModel.OutputAdvice}");
+      }
+   }
+
+
+
+   /// <summary>Loss and stream teardown are separate observations. Only a fresh attempt or a changed fault warrants another report.</summary>
+   private void ObserveTransport(PlaybackInfo previous, PlaybackInfo info, bool playRequested)
+   {
+      if(info.State == PlaybackState.Lost)
+      {
+         if(playRequested || previous.State != PlaybackState.Lost || previous.DeviceError != info.DeviceError)
+         {
+            ReportLoss(info);
+         }
+         return;
+      }
+
+      // The old endpoint may still be active on a fast retry. Wait for a new stream or submitted audio.
+      bool playing = info.State == PlaybackState.Playing && info.Active != 0;
+      bool newStream = playing && (previous.Active == 0 || previous.MixRate != info.MixRate ||
+         previous.MixChannels != info.MixChannels || previous.MixBits != info.MixBits);
+      bool recovered = _recovering && (newStream || (playing && info.Position > previous.Position));
+      if(_last is null || previous.State != info.State || previous.Active != info.Active || recovered)
+      {
+         bool starting = info.State == PlaybackState.Playing && (!playing || (_recovering && !recovered));
+         string state = starting ? "Starting" : info.State.ToString();
+         log.Info($"Transport · {state} at frame {info.Position}.");
+      }
+      if(newStream || recovered)
+      {
+         string action = recovered ? "recovered" : "active";
+         _recovering = false;
+         log.Info($"Audio · Shared WASAPI {action}. Windows mix {info.MixRate} Hz, {info.MixChannels} channels, {info.MixBits} bits.");
+      }
+   }
+
+
+
+   internal void Observe(PlaybackInfo info, double volume, long now, bool playRequested = false)
    {
       PlaybackInfo previous = _last.GetValueOrDefault();
       if(_last is null)
@@ -60,26 +122,7 @@ internal sealed class PlaybackActivity(IActivityLog log)
          log.Info($"Audio · Blue Hour synth ready at {info.SourceRate} Hz, stereo float. Volume {volume:0}%.");
          _reported = _gain = volume;
       }
-      if(_last is null || previous.State != info.State || previous.Active != info.Active || previous.DeviceError != info.DeviceError)
-      {
-         if(info.State == PlaybackState.Lost)
-         {
-            _recovering = true;
-            log.Error($"Audio · Output lost (0x{info.DeviceError:X8}). Check the device and press Play to resume.");
-         }
-         else
-         {
-            string state = info.State == PlaybackState.Playing && info.Active == 0 ? "Starting" : info.State.ToString();
-            log.Info($"Transport · {state} at frame {info.Position}.");
-         }
-      }
-      if(info.State == PlaybackState.Playing && info.Active != 0 && (previous.Active == 0 || previous.MixRate != info.MixRate || previous.MixBits != info.MixBits ||
-         previous.MixChannels != info.MixChannels || previous.State == PlaybackState.Lost))
-      {
-         string action = _recovering ? "recovered" : "active";
-         _recovering = false;
-         log.Info($"Audio · Shared WASAPI {action}. Windows mix {info.MixRate} Hz, {info.MixChannels} channels, {info.MixBits} bits.");
-      }
+      ObserveTransport(previous, info, playRequested);
       if(previous.LateRenders < info.LateRenders || previous.Underruns < info.Underruns)
       {
          log.Warning($"Audio · {info.LateRenders} late renders and {info.Underruns} underruns so far at frame {info.Position}.");

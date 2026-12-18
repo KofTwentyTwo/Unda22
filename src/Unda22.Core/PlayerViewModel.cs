@@ -231,7 +231,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          _output?.SetPlaying(true);
          _mediaArmed = _output is not null;
       }
-      Refresh();
+      RefreshPlayback(playRequested: true);
    }
 
 
@@ -298,7 +298,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
    /// <summary>Reflect worker state without driving the sample clock from a timer.</summary>
-   public void Refresh()
+   public void Refresh() => RefreshPlayback(playRequested: false);
+
+
+
+   /// <summary>A failed retry can return the same snapshot before the first poll.</summary>
+   private void RefreshPlayback(bool playRequested)
    {
       PlaybackInfo previous = Snapshot;
       bool armed;
@@ -311,7 +316,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          Snapshot = _output.Read();
          armed = _mediaArmed && Snapshot.State != PlaybackState.Lost;
       }
-      _activity?.Observe(Snapshot, Volume, Environment.TickCount64);
+      _activity?.Observe(Snapshot, Volume, Environment.TickCount64, playRequested);
       UpdateElapsed();
       UpdateDirection(previous.Pending);
       if(ListeningNotes.Changed(previous, Snapshot))
