@@ -14,6 +14,9 @@ By default all handoffs are intercepted. ApplyWithPreviousZipHash opts into runn
 previous release's updater in a disposable portable directory without restarting the player.
 Use the independently verified SHA-256 of the previous portable ZIP.
 VerifyOverlays adds private WinUI checks of Splash and About before and after that replacement.
+VerifyPlayerZipHash launches the actual signed portable player on an idle channel. Supply the
+independent target ZIP digest. Alone it checks cold start and reopen without invoking the feed or updater.
+With ApplyWithPreviousZipHash it checks the private copy before and after the real replacement.
 PreparedRestartOnly checks Later followed by restart approval on a client with Install now.
 It intercepts the handoff and cannot run the updater.
 .EXAMPLE
@@ -30,6 +33,7 @@ param(
    [Parameter(ParameterSetName = 'Published')] [ValidateNotNullOrEmpty()] [string]$PreviousReleaseRoot,
    [Parameter(ParameterSetName = 'Published')] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string]$ApplyWithPreviousZipHash,
    [Parameter(ParameterSetName = 'Published')] [switch]$VerifyOverlays,
+   [Parameter(ParameterSetName = 'Published')] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string]$VerifyPlayerZipHash,
    [Parameter(Mandatory, ParameterSetName = 'Published')] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string]$PublishedCoreHash,
    [Parameter(Mandatory, ParameterSetName = 'Published')] [ValidateNotNullOrEmpty()] [string]$ExpectedSubject,
    [Parameter(ParameterSetName = 'Published')] [switch]$ManualOnly
@@ -46,6 +50,7 @@ $originalClient = $env:UNDA22_UPDATE_CLIENT
 $originalRelease = $env:UNDA22_VERIFIED_RELEASE
 $originalPrevious = $env:UNDA22_PREVIOUS_RELEASE
 $originalZip = $env:UNDA22_PREVIOUS_ZIP_HASH
+$originalPlayerZip = $env:UNDA22_PLAYER_ZIP_HASH
 $originalHost = $env:UNDA22_PROMPT_HOST
 
 <#
@@ -72,12 +77,63 @@ function Get-PublishedTag
 
 
 
+<#
+.SYNOPSIS
+Check the independent archive digest before selecting or extracting executable files.
+#>
+function Assert-PortableArchive
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Directory,
+      [Parameter(Mandatory)] [string]$Digest,
+      [switch]$Previous
+   )
+
+   $zip = @(Get-ChildItem -LiteralPath "$Directory/files" -File -Filter '*-Portable.zip')
+   if($zip.Count -ne 1 -or $zip[0].LinkType -or (Get-FileHash -LiteralPath $zip[0].FullName).Hash -ne $Digest)
+   {
+      if($Previous) { throw 'Expected one previous portable ZIP with the trusted SHA-256.' }
+      throw 'Expected one portable player ZIP with the trusted SHA-256.'
+   }
+}
+
+
+
+<#
+.SYNOPSIS
+Verify the published client or all six owned binaries when launching a private copy.
+#>
+function Assert-PublishedPlayer
+{
+   [CmdletBinding()]
+   param(
+      [Parameter(Mandatory)] [string]$Directory,
+      [Parameter(Mandatory)] [string]$Publisher,
+      [switch]$CoreOnly
+   )
+
+   $files = if($CoreOnly) { 'Unda22.Core.dll' }
+   else { 'Unda22.exe', 'Unda22.dll', 'Unda22.Core.dll', 'Unda22.Graphics.dll', 'unda22_player.dll', 'unda22_engine.dll' }
+   foreach($file in $files)
+   {
+      $signature = Get-AuthenticodeSignature -LiteralPath "$Directory/player/current/$file"
+      if($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or $signature.SignerCertificate.Subject -cne $Publisher)
+      {
+         throw "Published player requires the expected Windows publisher and timestamp on $file."
+      }
+   }
+}
+
+
+
 try
 {
    $env:UNDA22_PREVIOUS_RELEASE = $null
    $env:UNDA22_PREVIOUS_ZIP_HASH = $null
+   $env:UNDA22_PLAYER_ZIP_HASH = $null
    $env:UNDA22_PROMPT_HOST = $null
-   if($PreparedRestartOnly -and ($ManualOnly -or $ApplyWithPreviousZipHash -or $VerifyOverlays))
+   if($PreparedRestartOnly -and ($ManualOnly -or $ApplyWithPreviousZipHash -or $VerifyOverlays -or $VerifyPlayerZipHash))
    {
       throw 'PreparedRestartOnly requires an intercepted startup check without other exercises.'
    }
@@ -88,6 +144,10 @@ try
    if($ApplyWithPreviousZipHash -and (!$PreviousReleaseRoot -or $ManualOnly))
    {
       throw 'Isolated apply requires PreviousReleaseRoot and the automatic Quit test.'
+   }
+   if($VerifyPlayerZipHash -and ($ManualOnly -or ($PreviousReleaseRoot -and !$ApplyWithPreviousZipHash)))
+   {
+      throw 'VerifyPlayerZipHash requires a single release or a private apply with both ZIP hashes.'
    }
    if($client -ceq 'published')
    {
@@ -102,24 +162,26 @@ try
          $env:UNDA22_PREVIOUS_RELEASE = $clientRoot
          if($ApplyWithPreviousZipHash)
          {
-            $zip = @(Get-ChildItem -LiteralPath "$clientRoot/files" -File -Filter '*-Portable.zip')
-            if($zip.Count -ne 1 -or $zip[0].LinkType -or (Get-FileHash -LiteralPath $zip[0].FullName).Hash -ne $ApplyWithPreviousZipHash)
-            {
-               throw 'Expected one previous portable ZIP with the trusted SHA-256.'
-            }
+            Assert-PortableArchive -Directory $clientRoot -Digest $ApplyWithPreviousZipHash -Previous
             $env:UNDA22_PREVIOUS_ZIP_HASH = $ApplyWithPreviousZipHash.ToUpperInvariant()
          }
+      }
+      if($VerifyPlayerZipHash)
+      {
+         Assert-PortableArchive -Directory $root -Digest $VerifyPlayerZipHash
+         Assert-PublishedPlayer -Directory $root -Publisher $ExpectedSubject
+         if($ApplyWithPreviousZipHash)
+         {
+            Assert-PublishedPlayer -Directory $clientRoot -Publisher $ExpectedSubject
+         }
+         $env:UNDA22_PLAYER_ZIP_HASH = $VerifyPlayerZipHash.ToUpperInvariant()
       }
       $core = Join-Path $clientRoot 'player/current/Unda22.Core.dll'
       if((Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash -ne $PublishedCoreHash)
       {
          throw 'Published update client differs from the trusted digest.'
       }
-      $signature = Get-AuthenticodeSignature -LiteralPath $core
-      if($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or $signature.SignerCertificate.Subject -cne $ExpectedSubject)
-      {
-         throw 'Published update client requires the expected Windows publisher and timestamp.'
-      }
+      if(!$VerifyPlayerZipHash) { Assert-PublishedPlayer -Directory $clientRoot -Publisher $ExpectedSubject -CoreOnly }
    }
 
    dotnet build $project -c Release --no-restore
@@ -146,6 +208,7 @@ try
    $cases = @('Unda22.UiTests.PublishedUpdateTests.ManualRestart')
    if($PreparedRestartOnly) { $cases = @('Unda22.UiTests.PublishedUpdateTests.PreparedRestart') }
    elseif($ApplyWithPreviousZipHash) { $cases += 'Unda22.UiTests.PublishedUpdateTests.RehearsePrivateApply' }
+   elseif($VerifyPlayerZipHash) { $cases = @('Unda22.UiTests.PublishedUpdateTests.MatchesPublishedPlayer') }
    elseif(!$ManualOnly) { $cases += 'Unda22.UiTests.PublishedUpdateTests.AutomaticQuit' }
    $filter = ($cases | ForEach-Object { "FullyQualifiedName=$_" }) -join '|'
    # Confine inspection of interrupted downloads to this test process, away from the listener's temp files.
@@ -185,6 +248,12 @@ try
          $scope += ', Splash and About on both versions'
       }
    }
+   if($VerifyPlayerZipHash)
+   {
+      Import-Module "$PSScriptRoot/WindowsPackage.psm1"
+      Assert-UndaPortableIdentity -Report $report -ReleaseRoot $root -PreviousReleaseRoot $PreviousReleaseRoot
+      $scope = $ApplyWithPreviousZipHash ? "$scope, real player before and after replacement" : 'real player cold start and reopen'
+   }
    Write-Output "Verified $client client for $scope. See $run/published.trx."
 }
 finally
@@ -193,5 +262,6 @@ finally
    $env:UNDA22_VERIFIED_RELEASE = $originalRelease
    $env:UNDA22_PREVIOUS_RELEASE = $originalPrevious
    $env:UNDA22_PREVIOUS_ZIP_HASH = $originalZip
+   $env:UNDA22_PLAYER_ZIP_HASH = $originalPlayerZip
    $env:UNDA22_PROMPT_HOST = $originalHost
 }

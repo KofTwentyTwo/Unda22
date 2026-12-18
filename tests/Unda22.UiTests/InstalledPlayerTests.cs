@@ -205,9 +205,7 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
    /// <summary>Read the live splash before skipping it. Inspect support actions without opening any links.</summary>
    private static void CheckFirstLaunch(Window window, string channel, string label, DirectoryInfo profile)
    {
-      CheckLabel(window, label);
-      WaitForActivity(profile, "Visuals · Blue Hour eclipse presented in the splash.");
-      Find(window, "SkipSplash").AsButton().Invoke();
+      SkipVerifiedSplash(window, label, profile);
       using var automation = new UIA3Automation();
       using var app = Application.Attach(window.Properties.ProcessId.Value);
       Button settings = Find(window, "Settings").AsButton();
@@ -220,13 +218,7 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
          Assert.True(FindInPlayer(app, automation, id).IsEnabled);
       }
       FindInPlayer(app, automation, "About").AsMenuItem().Invoke();
-      Assert.Equal($"ABOUT UNDA22  ·  {channel.ToUpperInvariant()}", Find(window, "StartupStage").Name);
-      CheckLabel(window, label);
-      AutomationElement creator = Find(window, "AboutCreator");
-      Assert.False(creator.IsOffscreen);
-      Assert.Equal("Created by James Maes  ·  KofTwentyTwo", creator.Name);
-      WaitForActivity(profile, "Visuals · Blue Hour eclipse presented in About.");
-      Find(window, "CloseAbout").AsButton().Invoke();
+      VerifyAbout(window, channel, label, profile);
       ChooseUpdatePreference(window, app, automation, "Turn on");
       WaitForActivity(profile, "Updates · Startup checks enabled.");
       ChooseUpdatePreference(window, app, automation, "Turn off");
@@ -234,6 +226,30 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       settings.Invoke();
       FindInPlayer(app, automation, "ShowSplash").Patterns.Toggle.Pattern.Toggle();
       WaitForActivity(profile, "Settings · Show splash at startup off.");
+   }
+
+
+
+   /// <summary>Inspect the startup identity and wait for the first actual shader frame before skipping.</summary>
+   internal static void SkipVerifiedSplash(Window window, string label, DirectoryInfo profile, int occurrence = 1)
+   {
+      CheckLabel(window, label);
+      WaitForActivity(profile, "Visuals · Blue Hour eclipse presented in the splash.", occurrence);
+      Find(window, "SkipSplash").AsButton().Invoke();
+   }
+
+
+
+   /// <summary>Check the open About screen against the same release and close it through the visible control.</summary>
+   internal static void VerifyAbout(Window window, string channel, string label, DirectoryInfo profile, int occurrence = 1)
+   {
+      Assert.Equal($"ABOUT UNDA22  ·  {channel.ToUpperInvariant()}", Find(window, "StartupStage").Name);
+      CheckLabel(window, label);
+      AutomationElement creator = Find(window, "AboutCreator");
+      Assert.False(creator.IsOffscreen);
+      Assert.Equal("Created by James Maes  ·  KofTwentyTwo", creator.Name);
+      WaitForActivity(profile, "Visuals · Blue Hour eclipse presented in About.", occurrence);
+      Find(window, "CloseAbout").AsButton().Invoke();
    }
 
 

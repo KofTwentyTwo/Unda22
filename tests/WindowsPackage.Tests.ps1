@@ -21,6 +21,57 @@ Describe 'Windows shell identity' -Skip:(!$IsWindows) {
    }
 }
 
+Describe 'Published portable player identity' {
+   BeforeAll {
+      Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force
+      $dot = [char]0xB7
+      foreach($version in 6, 7)
+      {
+         $files = New-Item -ItemType Directory -Path "$TestDrive/$version/files"
+         $record = @{
+            release     = @{ Channel = 'dev'; Version = "1.0.0-alpha.$version" }
+            revision    = "$version" * 40
+            publishDate = "2026-12-1$version"
+         }
+         $record | ConvertTo-Json | Set-Content -LiteralPath "$files/player.build.json"
+      }
+      $script:OverlayBefore = "Portable before $dot DEV $dot Version 1.0.0-alpha.6  $dot  Build 666666666 | Published 2026-12-16 $dot Splash and About matched. Both eclipse frames presented."
+      $script:OverlayAfter = "Portable after $dot DEV $dot Version 1.0.0-alpha.7  $dot  Build 777777777 | Published 2026-12-17 $dot Splash and About matched. Both eclipse frames presented."
+      $script:OverlayStart = "<TestRun><UnitTestResult testName='Unda22.UiTests.PublishedUpdateTests.RehearsePrivateApply' outcome='Passed'><Output><StdOut>"
+      $script:OverlayEnd = '</StdOut></Output></UnitTestResult></TestRun>'
+   }
+
+   It 'distinguishes a restart on one version from an actual upgrade' {
+      $cold = $script:OverlayAfter.Replace('Portable after', 'Portable cold')
+      $again = $script:OverlayAfter.Replace('Portable after', 'Portable reopen')
+      $xml = "$($script:OverlayStart.Replace('RehearsePrivateApply', 'MatchesPublishedPlayer'))$cold`n$again$script:OverlayEnd"
+      Assert-UndaPortableIdentity -Report $xml -ReleaseRoot "$TestDrive/7" | Should -Be @($cold, $again)
+      { Assert-UndaPortableIdentity -Report $xml -ReleaseRoot "$TestDrive/7" -PreviousReleaseRoot "$TestDrive/6" } | Should -Throw '*RehearsePrivateApply*'
+   }
+
+   It 'requires both matching observations in order under the successful apply test' {
+      $options = @{ ReleaseRoot = "$TestDrive/7"; PreviousReleaseRoot = "$TestDrive/6" }
+      $xml = "$script:OverlayStart$script:OverlayBefore`r`r`n$script:OverlayAfter$script:OverlayEnd"
+      Assert-UndaPortableIdentity -Report $xml @options | Should -Be @($script:OverlayBefore, $script:OverlayAfter)
+      $bad = @(
+         $xml.Replace($script:OverlayBefore, ''),
+         $xml.Replace($script:OverlayAfter, ''),
+         "$script:OverlayStart$script:OverlayAfter`n$script:OverlayBefore$script:OverlayEnd",
+         "$script:OverlayStart$script:OverlayBefore`n$script:OverlayAfter`n$script:OverlayAfter$script:OverlayEnd",
+         $xml.Replace('Build 777777777', 'Build 666666666'),
+         $xml.Replace('2026-12-16', '2026-12-17'),
+         $xml.Replace('alpha.7', 'alpha.6'),
+         $xml.Replace('DEV', 'NIGHTLY'),
+         $xml.Replace('Both eclipse frames presented.', '')
+      )
+      foreach($invalid in $bad)
+      {
+         { Assert-UndaPortableIdentity -Report $invalid @options } | Should -Throw '*portable player overlay evidence*'
+      }
+      { Assert-UndaPortableIdentity -Report $xml.Replace('Passed', 'Failed') @options } | Should -Throw '*RehearsePrivateApply*'
+   }
+}
+
 Describe 'AppKit update after a fresh installation' {
    BeforeAll {
       Import-Module (Join-Path $PSScriptRoot '../tools/WindowsPackage.psm1') -Force

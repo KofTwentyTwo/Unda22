@@ -128,7 +128,7 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
-   private static (string Channel, string Label) ReleaseIdentity(string directory)
+   internal static (string Channel, string Label) ReleaseIdentity(string directory)
    {
       string record = Assert.Single(Directory.GetFiles(directory, "*.build.json"));
       using var document = JsonDocument.Parse(File.ReadAllBytes(record));

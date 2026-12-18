@@ -525,6 +525,56 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options -ManualOnly } | Should -Throw '*requires PreviousReleaseRoot and the automatic Quit test*'
    }
 
+   It 'never launches a portable player as part of a check for manual updates or an intercepted handoff' {
+      $options = @{
+         ReleaseRoot         = $TestDrive
+         PublishedCoreHash   = 'A' * 64
+         ExpectedSubject     = 'CN=Fixture'
+         VerifyPlayerZipHash = 'B' * 64
+      }
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options -ManualOnly } | Should -Throw '*single release or a private apply*'
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options -PreviousReleaseRoot $TestDrive } | Should -Throw '*both ZIP hashes*'
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options -PreparedRestartOnly } | Should -Throw '*intercepted startup check*'
+   }
+
+   It 'rejects <Case> before executing a published portable player and restores the environment' -ForEach @(
+      @{ Case = 'a missing player ZIP'; Count = 0 }
+      @{ Case = 'an untrusted player ZIP'; Count = 1 }
+      @{ Case = 'duplicate player ZIPs'; Count = 2 }
+   ) {
+      $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+      $files = New-Item -ItemType Directory -Path "$root/files"
+      for($i = 0; $i -lt $Count; ++$i) { Set-Content -LiteralPath "$files/$i-Portable.zip" -Value 'changed' }
+      $options = @{
+         ReleaseRoot         = $root
+         PublishedCoreHash   = 'A' * 64
+         ExpectedSubject     = 'CN=Fixture'
+         VerifyPlayerZipHash = 'B' * 64
+      }
+      $original = $env:UNDA22_PLAYER_ZIP_HASH
+      try
+      {
+         $env:UNDA22_PLAYER_ZIP_HASH = 'unchanged'
+         { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw '*portable player ZIP with the trusted SHA-256*'
+         $env:UNDA22_PLAYER_ZIP_HASH | Should -BeExactly 'unchanged'
+      }
+      finally { $env:UNDA22_PLAYER_ZIP_HASH = $original }
+   }
+
+   It 'rejects an unsigned player even with the expected archive digest' -Skip:(!$IsWindows) {
+      $root = Join-Path $TestDrive 'untrusted-player'
+      $null = New-Item -ItemType Directory -Path "$root/files", "$root/player/current"
+      Set-Content -LiteralPath "$root/player/current/Unda22.exe" -Value 'unsigned'
+      Set-Content -LiteralPath "$root/files/client-Portable.zip" -Value 'archive'
+      $options = @{
+         ReleaseRoot         = $root
+         PublishedCoreHash   = 'A' * 64
+         ExpectedSubject     = 'CN=Fixture'
+         VerifyPlayerZipHash = (Get-FileHash -LiteralPath "$root/files/client-Portable.zip").Hash
+      }
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw '*publisher and timestamp on Unda22.exe*'
+   }
+
    It 'keeps prepared restart verification separate from a manual-only check or applying an update' {
       $options = @{
          ReleaseRoot         = $TestDrive

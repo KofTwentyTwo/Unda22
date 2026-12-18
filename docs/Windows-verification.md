@@ -269,6 +269,23 @@ On a Windows desktop with the native Release targets built, add `-VerifyOverlays
 
 Check the About channel and both screens’ version, first nine revision digits and UTC publication date in `published.trx`. The `tests/rehearsal/before` and `tests/rehearsal/after` folders beside that report contain both screens at four window sizes plus enlarged text, creator links and device pages.
 
+### Signed portable player on a Windows desktop
+
+Use an idle release channel. Numbered Alphas and local previews both use the Dev channel. The test opens the real player, checks its screens through UI Automation and quits through the player. It never starts playback. Supply the target portable ZIP SHA-256 from the independently verified release manifest.
+
+```powershell
+# Cold start and reopen on the same private profile, without checking the update feed.
+./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified -PublishedCoreHash $digest `
+   -ExpectedSubject $publisher -VerifyPlayerZipHash $targetZipDigest
+
+# Start the earlier player, quit, exercise private recovery and replacement, then start the updated player.
+./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified -PreviousReleaseRoot $previous `
+   -PublishedCoreHash $previousDigest -ExpectedSubject $publisher `
+   -ApplyWithPreviousZipHash $previousZipDigest -VerifyPlayerZipHash $targetZipDigest
+```
+
+Keep `published.trx`. Look for `cold` and `reopen` on one release, or `before` and `after` on an upgrade. Each launch must show its own version, build and publication date from the matching build record on both Splash and About. Both screens must present a new eclipse frame. The private profile keeps zero volume and startup checks disabled across launches. Only the portable copy is exercised. Record installed MSI and Setup results separately.
+
 ## Signed installation
 
 On a Windows 11 x64 test desktop, install one verified MSI or Setup package under a standard account. Close the player on that channel. Use the matching `.build.json` from the verified release assets. Set `$player` to the absolute path of the installed `current\Unda22.exe` and `$record` to the absolute path of the build record. From the restored checkout, run the following in PowerShell.

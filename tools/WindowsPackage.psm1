@@ -492,4 +492,43 @@ function Assert-UndaHelperDigest
    }
 }
 
-Export-ModuleMember -Function Get-UndaMsiVersion, Get-UndaInstalledRelease, Assert-UndaShortcutTarget, Assert-UndaInstalledPayload, Get-UndaDesktopSnapshot, Assert-UndaNativeBuild, Get-UndaNativeRecord, Get-UndaSigningModule, Get-UndaPackageOrigin, Get-UndaStageDigest, Get-UndaHelper, Invoke-UndaSigner, Assert-UndaHelperDigest, Assert-UndaShellIcon
+
+
+<#
+.SYNOPSIS
+Require both launches in order and bind each screen observation to its own build record.
+#>
+function Assert-UndaPortableIdentity
+{
+   [CmdletBinding()]
+   [OutputType([string[]])]
+   param(
+      [Parameter(Mandatory)] [xml]$Report,
+      [Parameter(Mandatory)] [string]$ReleaseRoot,
+      [string]$PreviousReleaseRoot
+   )
+
+   $case = $PreviousReleaseRoot ? 'RehearsePrivateApply' : 'MatchesPublishedPlayer'
+   $name = "Unda22.UiTests.PublishedUpdateTests.$case"
+   $results = $Report.SelectNodes("//*[local-name()='UnitTestResult' and @testName='$name']")
+   if($results.Count -ne 1 -or $results[0].outcome -cne 'Passed') { throw "Expected one passing $case result." }
+   $log = $results[0].SelectNodes("./*[local-name()='Output']/*[local-name()='StdOut']")
+   if($log.Count -ne 1) { throw "Missing $case output." }
+   $stages = if($PreviousReleaseRoot) { 'before', 'after' } else { 'cold', 'reopen' }
+   $dot = [char]0xB7
+   $expected = foreach($stage in $stages)
+   {
+      $root = $stage -ceq 'before' ? $PreviousReleaseRoot : $ReleaseRoot
+      $file = @(Get-ChildItem -LiteralPath "$root/files" -Filter '*.build.json' -File)
+      if($file.Count -ne 1 -or $file[0].LinkType) { throw 'Expected one portable build record.' }
+      $record = Get-Content -LiteralPath $file[0].FullName -Raw | ConvertFrom-Json
+      $channel = $record.release.Channel.ToUpperInvariant()
+      $label = "Version $($record.release.Version)  $dot  Build $($record.revision.Substring(0, 9)) | Published $($record.publishDate)"
+      "Portable $stage $dot $channel $dot $label $dot Splash and About matched. Both eclipse frames presented."
+   }
+   $actual = $log[0].InnerText -split '[\r\n]+' -cmatch '^Portable\b'
+   if(($actual -join "`n") -cne ($expected -join "`n")) { throw 'Missing or incorrect portable player overlay evidence.' }
+   return $actual
+}
+
+Export-ModuleMember -Function Get-UndaMsiVersion, Get-UndaInstalledRelease, Assert-UndaShortcutTarget, Assert-UndaInstalledPayload, Get-UndaDesktopSnapshot, Assert-UndaNativeBuild, Get-UndaNativeRecord, Get-UndaSigningModule, Get-UndaPackageOrigin, Get-UndaStageDigest, Get-UndaHelper, Invoke-UndaSigner, Assert-UndaHelperDigest, Assert-UndaShellIcon, Assert-UndaPortableIdentity

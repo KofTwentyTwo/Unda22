@@ -248,6 +248,11 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
       string files = Path.Combine(root, "files");
       string player = Path.Combine(root, "player", "current", "Unda22.exe");
       (string id, string channel, string version, string revision) = ReadRelease(files, player);
+      if(Environment.GetEnvironmentVariable("UNDA22_PLAYER_ZIP_HASH") is { Length: > 0 })
+      {
+         // Avoid downloading an update for an occupied channel. Check again immediately before each launch.
+         LaunchTests.RequireIdleChannel(version);
+      }
       DirectoryInfo scratch = Directory.CreateTempSubdirectory("unda22-feed-");
       try
       {
