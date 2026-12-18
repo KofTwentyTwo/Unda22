@@ -24,6 +24,8 @@
          <SolidColorBrush x:Key="SliderTrackValueFill" Color="#F5BB79" />
          <SolidColorBrush x:Key="PlayFill" Color="#F5BB79" />
          <SolidColorBrush x:Key="PlayText" Color="#161416" />
+         <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="PlayFill" />
+         <StaticResource x:Key="ToggleButtonForegroundChecked" ResourceKey="PlayText" />
       </ResourceDictionary>
       <ResourceDictionary x:Key="Light">
          <SolidColorBrush x:Key="PlayerSurface" Color="#F7F6F3" />
@@ -44,6 +46,8 @@
          <SolidColorBrush x:Key="SliderTrackValueFill" Color="#A04909" />
          <SolidColorBrush x:Key="PlayFill" Color="#924208" />
          <SolidColorBrush x:Key="PlayText" Color="#FFFFFF" />
+         <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="PlayFill" />
+         <StaticResource x:Key="ToggleButtonForegroundChecked" ResourceKey="PlayText" />
       </ResourceDictionary>
       <ResourceDictionary x:Key="HighContrast">
          <SolidColorBrush x:Key="PlayerSurface" Color="{ThemeResource SystemColorWindowColor}" />
@@ -64,6 +68,8 @@
          <SolidColorBrush x:Key="SliderTrackValueFill" Color="{ThemeResource SystemColorHighlightColor}" />
          <SolidColorBrush x:Key="PlayFill" Color="{ThemeResource SystemColorHighlightColor}" />
          <SolidColorBrush x:Key="PlayText" Color="{ThemeResource SystemColorHighlightTextColor}" />
+         <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="PlayFill" />
+         <StaticResource x:Key="ToggleButtonForegroundChecked" ResourceKey="PlayText" />
       </ResourceDictionary>
    </ResourceDictionary.ThemeDictionaries>
    <!-- Keep menu labels readable over the player when the desktop acrylic backdrop is unavailable. -->

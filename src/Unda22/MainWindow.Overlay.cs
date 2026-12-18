@@ -5,7 +5,6 @@
 
 
 using KofTwentyTwo.AppKit.Logging;
-using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -40,9 +39,9 @@ public sealed partial class MainWindow
          ShowOverlay(about: false, discovery);
       }
 
-      static Task ShowLog()
+      Task ShowLog()
       {
-         LogWindow.ShowSingle(Activity, Program.Product);
+         ShowActivityLog(Program.Product);
          return Task.CompletedTask;
       }
    }

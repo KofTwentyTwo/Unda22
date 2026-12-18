@@ -109,4 +109,15 @@ Describe 'Windows player contrast' {
          Measure-Contrast $brushes.Light[$key] $brushes.Light.PlayerSurface | Should -BeGreaterOrEqual 3 -Because $key
       }
    }
+
+   It 'uses the tested primary color pair for selected Activity log controls in every theme' {
+      [xml]$application = Get-Content -LiteralPath "$PSScriptRoot/../src/Unda22/App.xaml" -Raw
+      $application.SelectNodes("//*[@Source='ms-appx:///PlayerTheme.xaml']").Count | Should -Be 1
+      foreach($theme in 'Default', 'Light', 'HighContrast')
+      {
+         $dictionary = $player.SelectSingleNode("//*[local-name()='ResourceDictionary' and @*[local-name()='Key']='$theme' and *[@*[local-name()='Key']='PlayFill']]")
+         $dictionary.SelectSingleNode("*[@*[local-name()='Key']='ToggleButtonBackgroundChecked']").ResourceKey | Should -BeExactly 'PlayFill'
+         $dictionary.SelectSingleNode("*[@*[local-name()='Key']='ToggleButtonForegroundChecked']").ResourceKey | Should -BeExactly 'PlayText'
+      }
+   }
 }

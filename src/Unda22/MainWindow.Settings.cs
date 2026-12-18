@@ -4,6 +4,7 @@
  */
 
 using CommunityToolkit.Mvvm.Input;
+using KofTwentyTwo.AppKit;
 using KofTwentyTwo.AppKit.Settings;
 using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
@@ -77,7 +78,7 @@ public sealed partial class MainWindow
 
    private MenuFlyout SettingsMenu(Uri repository, Func<Uri, Task<bool>> openLink, Func<Task> showLog, Func<Task> showAbout)
    {
-      var menu = new MenuFlyout { MenuFlyoutPresenterStyle = (Style)PlayerRoot.Resources["SettingsPresenter"] };
+      var menu = new MenuFlyout { MenuFlyoutPresenterStyle = (Style)Application.Current.Resources["SettingsPresenter"] };
       var theme = new MenuFlyoutSubItem { Text = "Theme" };
       AutomationProperties.SetAutomationId(theme, "PlayerTheme");
       foreach(AppTheme choice in Enum.GetValues<AppTheme>())
@@ -221,6 +222,33 @@ public sealed partial class MainWindow
       }
       _saveFailed = _confirmRate = false;
       return true;
+   }
+
+
+
+   /// <summary>Keep AppKit in charge of the log, its filter state and single-window activation.</summary>
+   private LogWindow ShowActivityLog(AppInfo product)
+   {
+      var viewer = LogWindow.ShowSingle(Activity, product);
+      if(viewer.Content is FrameworkElement root && root.GetBindingExpression(FrameworkElement.RequestedThemeProperty) is null)
+      {
+         Bind(FrameworkElement.RequestedThemeProperty, nameof(PlayerRoot.RequestedTheme));
+         if(root is Panel)
+         {
+            Bind(Panel.BackgroundProperty, nameof(PlayerRoot.Background));
+         }
+
+         void Bind(DependencyProperty property, string source)
+         {
+            root.SetBinding(property, new Microsoft.UI.Xaml.Data.Binding
+            {
+               Source = PlayerRoot,
+               Path = new PropertyPath(source),
+               Mode = Microsoft.UI.Xaml.Data.BindingMode.OneWay,
+            });
+         }
+      }
+      return viewer;
    }
 
 

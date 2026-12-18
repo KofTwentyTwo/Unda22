@@ -7,9 +7,6 @@
    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
    xmlns:core="using:Unda22.Core">
    <Grid x:Name="Root" KeyDown="OnKeyDown">
-      <Grid.Resources>
-         <ResourceDictionary Source="ms-appx:///PlayerTheme.xaml" />
-      </Grid.Resources>
       <ScrollViewer Background="{ThemeResource PlayerSurface}" VerticalScrollBarVisibility="Auto" IsTabStop="False">
          <StackPanel x:Name="Deck" VerticalAlignment="Top" Padding="18,12,18,18" Spacing="12" AutomationProperties.AutomationId="MiniPlayer">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">

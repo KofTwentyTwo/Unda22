@@ -5,9 +5,6 @@
    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
    xmlns:core="using:Unda22.Core">
    <Grid x:Name="PlayerRoot" RowDefinitions="48,*">
-      <Grid.Resources>
-         <ResourceDictionary Source="ms-appx:///PlayerTheme.xaml" />
-      </Grid.Resources>
       <Grid.Style>
          <Style TargetType="Grid">
             <Setter Property="Background" Value="{ThemeResource PlayerSurface}" />

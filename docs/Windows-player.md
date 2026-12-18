@@ -49,7 +49,9 @@ The splash shows the built-in synthesizer, Windows audio and visual renderer. It
 
 **Settings → About Unda22** brings back the eclipse. Select [James Maes](https://kof22.com/about) for the creator profile or [KofTwentyTwo](https://kof22.com/) for the website. Select **Project** to visit the repository or **Credits and licenses** for copyright, the license and dependencies. Both screens identify the version, Git build and UTC package publish date. A source build shows **Unpublished**. The eclipse follows the playing set and uses a quiet idle animation when paused. Turning off Windows animations keeps the image still.
 
-**Settings → Activity log** opens a local timeline. Select **Follow** for live events or **Errors only** to isolate failures. The log lists each available Windows input and output, its role and its configured audio format when available. Discovery runs even if you skip or disable the splash. **Remove personal device names before sharing log excerpts.**
+**Settings → Activity log** opens a local timeline. Turn **Follow** off to read an earlier entry while the music continues. Turn it back on to catch up. **Errors only** shows failures together with their technical details. Select **Activity log** again to bring the same window back if you minimized it.
+
+The log lists each available Windows input and output, its role and its configured audio format when available. Discovery runs even if you skip or disable the splash. **Remove personal device names and file paths before sharing log excerpts.**
 
 The log also identifies the Blue Hour seed, tempo, key, musical phrases, controls and playback interruptions. Each output stream shows the source and Windows mix formats. Buffer entries show queued source frames and their duration at stream changes, on underruns and every 30 seconds while active. This queue keeps music ready ahead of playback. It does not measure speaker latency.
 

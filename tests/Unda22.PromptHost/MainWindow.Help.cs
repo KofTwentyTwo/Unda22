@@ -93,7 +93,17 @@ public sealed partial class MainWindow
       await Command(menu, "Support");
       await Command(menu, "Issues");
       await Command(menu, "ReportIssue");
-      await TogglePreferencesAsync(menu);
+      LogWindow log = ShowActivityLog(OverlayBuild.Product);
+      try
+      {
+         await CheckLogThemeAsync(log, ElementTheme.Dark);
+         await TogglePreferencesAsync(menu);
+         await CheckLogThemeAsync(log, ElementTheme.Light);
+      }
+      finally
+      {
+         log.Close();
+      }
       trace.Add("saved");
 
       await CheckCompactGuidesAsync(menu);
@@ -120,6 +130,25 @@ public sealed partial class MainWindow
       trace.Add("released");
       PlayerRoot.ActualThemeChanged -= OnThemeChanged;
       File.WriteAllLines(report, trace);
+   }
+
+
+
+   /// <summary>Use the actual AppKit viewer with a blank test log. Never capture real device or account details.</summary>
+   private async Task CheckLogThemeAsync(LogWindow log, ElementTheme theme)
+   {
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+      while(log.Content is not Panel { IsLoaded: true } root || root.ActualTheme != theme ||
+         root.Background is not Microsoft.UI.Xaml.Media.SolidColorBrush background ||
+         PlayerRoot.Background is not Microsoft.UI.Xaml.Media.SolidColorBrush player || background.Color != player.Color)
+      {
+         await Task.Delay(16, timeout.Token);
+      }
+      // Allow the selected Follow button's background transition to finish.
+      await Task.Delay(320);
+      var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+      await bitmap.RenderAsync(log.Content);
+      await CaptureAsync(bitmap, $"log-{theme}");
    }
 
 

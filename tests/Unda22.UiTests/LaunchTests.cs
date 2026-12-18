@@ -1011,7 +1011,7 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
 
 
    /// <summary>Keep the real log window open through Quit. Observe its text without exporting device details.</summary>
-   private static void CheckLogLifetime(Application app, UIA3Automation automation, Window player)
+   private static void CheckLogLifetime(Application app, UIA3Automation automation, Window player, Action<Window, AutomationElement>? inspect = null)
    {
       nint? original = null;
       for(int request = 1; request <= 2; ++request)
@@ -1020,16 +1020,21 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
          settings.Focus();
          settings.Invoke();
          FindInPlayer(app, automation, "ActivityLog").AsMenuItem().Invoke();
-         AutomationElement log = FindInPlayer(app, automation, "LogText");
+         Window viewer = LogViewer(app, automation);
+         Assert.True(Retry.WhileFalse(() => viewer.Patterns.Window.Pattern.WindowVisualState.Value == WindowVisualState.Normal,
+            TimeSpan.FromSeconds(3)).Success, "Selecting Activity log left the existing window minimized.");
+         AutomationElement log = LogText(viewer);
          int count = request;
          Assert.True(Retry.WhileFalse(() => log.Name.Split("Selected Activity log.", StringSplitOptions.None).Length == count + 1,
             TimeSpan.FromSeconds(6), ignoreException: true).Success, "Activity log did not follow the menu requests.");
-         Window viewer = Assert.Single(app.GetAllTopLevelWindows(automation),
-            window => window.FindFirstDescendant(cf => cf.ByAutomationId("LogText")) is not null);
          nint handle = viewer.Properties.NativeWindowHandle.Value;
          Assert.NotEqual(0, handle);
          original ??= handle;
          Assert.Equal(original.Value, handle);
+         if(request == 1)
+         {
+            inspect?.Invoke(viewer, log);
+         }
       }
    }
 
