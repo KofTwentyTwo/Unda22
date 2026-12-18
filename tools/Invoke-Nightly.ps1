@@ -66,6 +66,59 @@ function Write-NightlyStatus
 
 <#
 .SYNOPSIS
+Describe a failure without recording response bodies, URLs or credentials.
+#>
+function Get-NightlyFailure
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([Parameter(Mandatory)] [Exception]$Failure)
+
+   if($Failure -is [Net.Http.HttpRequestException])
+   {
+      if($Failure.StatusCode) { return "HTTP $([int]$Failure.StatusCode)" }
+      return $Failure.HttpRequestError.ToString()
+   }
+   return $Failure.GetType().Name
+}
+
+
+
+<#
+.SYNOPSIS
+Retry only temporary failures reading the main tip, before approval or any write.
+#>
+function Get-MainRevision
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([Parameter(Mandatory)] [hashtable]$Request)
+
+   for($attempt = 1; $attempt -le 3; $attempt++)
+   {
+      try
+      {
+         $tip = (Invoke-RestMethod -Uri "$api/branches/main" @Request -OperationTimeoutSeconds 30).commit.id
+         if($tip -isnot [string] -or $tip -cnotmatch '\A[0-9a-f]{40}\z') { throw 'Invalid main revision.' }
+         return $tip
+      }
+      catch [Net.Http.HttpRequestException]
+      {
+         $failure = $_.Exception
+         $temporaryHttp = [int]$failure.StatusCode -in 408, 502, 503, 504
+         $interrupted = !$failure.StatusCode -and $failure.HttpRequestError -in 'ConnectionError', 'NameResolutionError', 'ResponseEnded'
+         if($attempt -eq 3 -or !($temporaryHttp -or $interrupted)) { throw }
+         $reason = Get-NightlyFailure -Failure $failure
+         Write-NightlyStatus "Main lookup attempt $attempt failed ($reason). Retrying." | Write-Verbose
+         Start-Sleep -Seconds (2 * $attempt)
+      }
+   }
+}
+
+
+
+<#
+.SYNOPSIS
 Read the declaration from the exact commit approved by the Forge signature.
 #>
 function Assert-ReleaseDeclaration
@@ -88,12 +141,6 @@ try
 {
    $env:GIT_TERMINAL_PROMPT = '0'
    $env:GCM_INTERACTIVE = 'Never'
-   Import-Module "$PSScriptRoot/GiteaRelease.psm1"
-   $token = Get-MaintainerToken
-   $options = @{ Authentication = 'Bearer'; Token = $token; MaximumRedirection = 0; ConnectionTimeoutSeconds = 20 }
-   $main = (Invoke-RestMethod -Uri "$api/branches/main" @options).commit.id
-   $policy = Get-UndaReleasePolicy -Revision $main -Token $token
-   if($policy.RequiredChecks -ne 12) { throw 'Unexpected release policy.' }
    $pattern = $Preview ? "refs/tags/$tag" : 'refs/tags/v1.0.0-nightly.*'
    $tags = @(git ls-remote --tags $remote $pattern)
    if($tags -cmatch "\srefs/tags/$([regex]::Escape($tag))$")
@@ -101,6 +148,12 @@ try
       Write-NightlyStatus 'Already tagged.'
       return
    }
+   Import-Module "$PSScriptRoot/GiteaRelease.psm1"
+   $token = Get-MaintainerToken
+   $options = @{ Authentication = 'Bearer'; Token = $token; MaximumRedirection = 0; ConnectionTimeoutSeconds = 20 }
+   $main = Get-MainRevision -Request $options
+   $policy = Get-UndaReleasePolicy -Revision $main -Token $token
+   if($policy.RequiredChecks -ne 12) { throw 'Unexpected release policy.' }
    foreach($record in $tags)
    {
       if($record -cmatch "^$main\srefs/tags/(v1\.0\.0-nightly\.[0-9]{8})(?:\^\{\})?$")
@@ -139,7 +192,8 @@ catch
 {
    if(!$previousPreference -and (Test-Path -LiteralPath $homeDir))
    {
-      Write-NightlyStatus "Stopped at line $($_.InvocationInfo.ScriptLineNumber). See Task Scheduler for the result."
+      $reason = Get-NightlyFailure -Failure $_.Exception
+      Write-NightlyStatus "Stopped at line $($_.InvocationInfo.ScriptLineNumber) ($reason). See Task Scheduler for the result."
    }
    throw
 }

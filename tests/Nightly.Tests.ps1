@@ -28,6 +28,7 @@ Describe 'Maintainer nightly trigger' {
          {
             '^credential fill' { 'password=fixture' }
             '^ls-remote' { $fixture.existingTags }
+            ' push ' { if($fixture.pushFailure) { throw $fixture.pushFailure } }
             'rev-parse FETCH_HEAD' { $fixture.tip }
             ' verify-commit ' { if($fixture.invalid) { throw 'Invalid signature.' } }
             ' show ' { '{"nightly":"v1.0.0-nightly","preview":"v1.0.0-alpha.5"}' }
@@ -37,8 +38,20 @@ Describe 'Maintainer nightly trigger' {
 
    BeforeEach {
       $fixture = @{ calls = [Collections.Generic.List[string]]::new(); tip = $sha; existingTags = @(); state = 'completed'; invalid = $false }
+      $fixture.reads = 0
+      $fixture.errors = @()
+      $fixture.pushFailure = $null
+      $fixture.revision = $sha
+      $script:activity = Join-Path $TestDrive 'Unda22/Nightly/trigger.log'
+      Set-Content -LiteralPath $activity -Value 'start'
+      Mock Start-Sleep {}
       Mock Invoke-RestMethod {
-         if($Uri -like '*/branches/main') { return @{ commit = @{ id = $sha } } }
+         if($Uri -like '*/branches/main')
+         {
+            $fixture.reads++
+            if($fixture.reads -le $fixture.errors.Count) { throw $fixture.errors[$fixture.reads - 1] }
+            return @{ commit = @{ id = $fixture.revision } }
+         }
          return @{ workflow_runs = @(@{ path = 'release.yaml@refs/tags/v1.0.0-alpha.2'; status = $fixture.state }) }
       }
       Mock Invoke-WebRequest {
@@ -80,9 +93,81 @@ Describe 'Maintainer nightly trigger' {
       @($fixture.calls | Where-Object { $_ -match '\b(init|fetch|push)\b' }).Count | Should -Be 0
    }
 
-   It 'skips a second tag on the same day' {
-      $fixture.existingTags = @("$sha refs/tags/v1.0.0-nightly.$today")
-      & $daily | Should -Match 'Already tagged'
+   It 'skips an existing <Tag> before authenticating or reading main' -ForEach @(
+      @{ Tag = 'nightly'; Parameters = @{} }
+      @{ Tag = 'preview'; Parameters = @{ Preview = 'v1.0.0-alpha.5' } }
+   ) {
+      $name = $Tag -eq 'nightly' ? "v1.0.0-nightly.$today" : $Parameters.Preview
+      $fixture.existingTags = @("$('2' * 40) refs/tags/$name")
+      $fixture.errors = @([Net.Http.HttpRequestException]::new('unavailable'))
+      & $daily @Parameters | Should -Match 'Already tagged'
+      $fixture.calls.Count | Should -Be 1
+      $fixture.calls[0] | Should -Match '^ls-remote'
+      $fixture.reads | Should -Be 0
+   }
+
+   It 'recovers from interrupted reads with exactly one verified push' {
+      $fixture.errors = @(
+         [Net.Http.HttpRequestException]::new([Net.Http.HttpRequestError]::ConnectionError, 'private', $null, $null)
+         [Microsoft.PowerShell.Commands.HttpResponseException]::new('private', [Net.Http.HttpResponseMessage]::new(503))
+      )
+      & $daily
+      $fixture.reads | Should -Be 3
+      Should -Invoke Start-Sleep -Times 2 -Exactly
+      @($fixture.calls | Where-Object { $_ -match ' push ' }).Count | Should -Be 1
+      $fixture.calls[-3] | Should -Match "verify-commit $sha"
+      $log = Get-Content -LiteralPath $activity -Raw
+      $log | Should -Match 'ConnectionError'
+      $log | Should -Match 'HTTP 503'
+      $log | Should -Not -Match 'private|fixture'
+   }
+
+   It 'stops after <Reads> main reads on HTTP <Code> and records only safe details' -ForEach @(
+      @{ Code = 401; Reads = 1 }
+      @{ Code = 403; Reads = 1 }
+      @{ Code = 429; Reads = 1 }
+      @{ Code = 502; Reads = 3 }
+   ) {
+      $fixture.errors = @([Microsoft.PowerShell.Commands.HttpResponseException]::new('private', [Net.Http.HttpResponseMessage]::new($Code))) * 4
+      { & $daily } | Should -Throw
+      $fixture.reads | Should -Be $Reads
+      Should -Invoke Start-Sleep -Times ($Reads - 1) -Exactly
+      @($fixture.calls | Where-Object { $_ -match '\b(init|fetch|push)\b' }).Count | Should -Be 0
+      $log = Get-Content -LiteralPath $activity -Raw
+      $log | Should -Match "HTTP $Code"
+      $log | Should -Not -Match 'private|fixture'
+   }
+
+   It 'does not retry a failed secure connection' {
+      $fixture.errors = @([Net.Http.HttpRequestException]::new([Net.Http.HttpRequestError]::SecureConnectionError, 'private', $null, $null))
+      { & $daily } | Should -Throw
+      $fixture.reads | Should -Be 1
+      Should -Invoke Start-Sleep -Times 0 -Exactly
+      $fixture.calls.Count | Should -Be 2
+      Get-Content -LiteralPath $activity -Raw | Should -Match 'SecureConnectionError'
+   }
+
+   It 'rejects an invalid main identity before fetching anything' {
+      $fixture.revision = 'invalid'
+      { & $daily } | Should -Throw '*main revision*'
+      Should -Invoke Start-Sleep -Times 0 -Exactly
+      $fixture.calls.Count | Should -Be 2
+   }
+
+   It 'never retries the tag push after an ambiguous failure' {
+      $fixture.pushFailure = [Net.Http.HttpRequestException]::new('private', $null, 502)
+      { & $daily } | Should -Throw
+      $fixture.reads | Should -Be 1
+      Should -Invoke Start-Sleep -Times 0 -Exactly
+      @($fixture.calls | Where-Object { $_ -match ' push ' }).Count | Should -Be 1
+      Get-Content -LiteralPath $activity -Raw | Should -Not -Match 'private|fixture|Triggered'
+   }
+
+   It 'leaves no log or mirror changes on a failed dry run' {
+      $fixture.errors = @([Net.Http.HttpRequestException]::new('private', $null, 504)) * 4
+      { & $daily -WhatIf } | Should -Throw
+      $fixture.reads | Should -Be 3
+      Get-Content -LiteralPath $activity | Should -BeExactly 'start'
       $fixture.calls.Count | Should -Be 2
    }
 
