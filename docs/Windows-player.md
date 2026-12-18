@@ -81,7 +81,9 @@ If you see **Update needs a manual install** or **Local package conflict** in th
 
 Portable, unsigned and unverified copies use manual updates. Extract a new portable release to a fresh folder. If you prefer to update offline, use a verified installer for the same channel.
 
-If you used an MSI and later updated through Unda22, Windows Installer still knows the original MSI. To repair the updated player, quit and run the latest signed MSI for your channel. Repairing with the original MSI can restore older files.
+If files are missing after an in-app update, Windows Installer may still have the original MSI registered. To repair an MSI installation, choose **Quit** in Unda22, then download and verify the latest signed MSI for the same channel. Run it in the original install location. Choose **Repair** if the installer offers it. Using an older MSI can restore older files.
+
+Reopen **Settings → About Unda22** and compare the full version and build with the release you downloaded. If the version is wrong or audio or visuals are still unavailable, open **Settings → Activity log** and [report the problem](https://git.kof22.com/KofTwentyTwo/Unda22/issues). Remove device names and personal paths before sharing any log excerpts.
 
 Keep a verified previous installer and a backup of your settings. To roll back, quit the player, uninstall it through Windows Settings and run the last compatible signed installer for the same channel. To remove a portable copy, quit and delete its extracted folder.
 

@@ -88,13 +88,22 @@ function Assert-InstallerUpgrade
    foreach($table in 'InstallUISequence', 'InstallExecuteSequence')
    {
       $steps = @('FindRelatedProducts', 'LaunchConditions')
-      if($table -ceq 'InstallExecuteSequence') { $steps += 'InstallValidate', 'RemoveExistingProducts', 'InstallInitialize' }
+      if($table -ceq 'InstallExecuteSequence')
+      {
+         # InstallFiles must also run during maintenance. A complete cabinet alone cannot prove repair.
+         $steps += 'InstallValidate', 'RemoveExistingProducts', 'InstallInitialize', 'ProcessComponents',
+         'RemoveFiles', 'InstallFiles', 'CreateShortcuts', 'WriteRegistryValues', 'RegisterProduct', 'InstallFinalize'
+      }
       $query = 'SELECT `Action`, `Condition`, `Sequence` FROM `' + $table + '` ORDER BY `Sequence`'
+      $last = 0
       $found = @(foreach($row in Read-InstallerTable $query)
          {
-            if($row[0] -cin $steps -and !$row[1] -and [int]$row[2] -gt 0) { $row[0] }
+            if($row[0] -cnotin $steps) { continue }
+            if($row[1] -or [int]$row[2] -le $last) { throw "Incorrect MSI action sequence in $table." }
+            $last = [int]$row[2]
+            $row[0]
          })
-      if(($found -join ',') -cne ($steps -join ',')) { throw "Incorrect MSI upgrade sequence in $table." }
+      if(($found -join ',') -cne ($steps -join ',')) { throw "Incorrect MSI action sequence in $table." }
    }
 }
 
@@ -245,6 +254,31 @@ function Assert-InstallerBrand
 
 <#
 .SYNOPSIS
+Read the file components available for repair through the single default Velopack feature.
+#>
+function Get-RepairComponent
+{
+   [CmdletBinding()]
+   [OutputType([Collections.Generic.HashSet[string]])]
+   param()
+
+   $features = @(Read-InstallerTable 'SELECT `Feature`, `Feature_Parent`, `Level`, `Attributes` FROM `Feature`')
+   if($features.Count -ne 1 -or $features[0][1] -or $features[0][2] -cne '1' -or $features[0][3] -cne '0')
+   {
+      throw 'Incorrect MSI default feature.'
+   }
+   $members = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+   foreach($row in Read-InstallerTable 'SELECT `Feature_`, `Component_` FROM `FeatureComponents`')
+   {
+      if($row[0] -cne $features[0][0] -or !$members.Add($row[1])) { throw 'Incorrect MSI feature membership.' }
+   }
+   Write-Output -NoEnumerate -InputObject $members
+}
+
+
+
+<#
+.SYNOPSIS
 Resolve the installed path of every file through the component and directory tables.
 #>
 function Get-InstallerFileMap
@@ -256,11 +290,22 @@ function Get-InstallerFileMap
    $directories = @{}
    foreach($row in Read-InstallerTable 'SELECT * FROM `Directory`') { $directories.Add($row[0], $row) }
    $files = @{}
-   $query = 'SELECT `File`.`File`, `File`.`FileName`, `Component`.`Directory_` FROM `File`, `Component` WHERE `File`.`Component_`=`Component`.`Component`'
+   $members = Get-RepairComponent
+   $identities = [Collections.Generic.HashSet[guid]]::new()
+   $query = 'SELECT `File`.`File`, `File`.`FileName`, `Component`.`Directory_`, `Component`.`Component`, ' +
+   '`Component`.`ComponentId`, `Component`.`Attributes`, `Component`.`Condition`, `Component`.`KeyPath` ' +
+   'FROM `File`, `Component` WHERE `File`.`Component_`=`Component`.`Component`'
    $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
    foreach($row in Read-InstallerTable $query)
    {
-      $id, $name, $folder = $row
+      $id, $name, $folder, $component, $identity, $attributes, $condition, $key = $row
+      # The pinned x64 package gives each file its own unconditional component and file key path.
+      $code = [guid]::Empty
+      if(!$members.Contains($component) -or $attributes -cne '256' -or $condition -or $key -cne $id -or
+         ![guid]::TryParse($identity, [ref]$code) -or $code -eq [guid]::Empty -or !$identities.Add($code))
+      {
+         throw 'Incorrect MSI file repair component.'
+      }
       $path = $name.Split('|')[-1]
       for($depth = 0; $folder -cne 'INSTALLFOLDER'; ++$depth)
       {

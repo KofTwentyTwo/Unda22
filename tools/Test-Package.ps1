@@ -94,12 +94,18 @@ try
 
    # Corrupt only private copies of the generated MSI. The verifier must reject each for its specific defect.
    $installer = New-Object -ComObject WindowsInstaller.Installer
+   $firstInstallOnly = 'UPDATE `InstallExecuteSequence` SET `Condition`=''NOT Installed'' WHERE `Action`=''InstallFiles'''
    $cases = [ordered]@{
       'UPDATE `Property` SET `Value`=''0.0.0.0'' WHERE `Property`=''ProductVersion'''  = 'Incorrect MSI property ProductVersion.'
       'DELETE FROM `Upgrade`'                                                          = 'Incorrect MSI upgrade rules.'
       'DELETE FROM `LaunchCondition`'                                                  = 'Missing MSI downgrade protection.'
-      'DELETE FROM `InstallUISequence` WHERE `Action`=''FindRelatedProducts'''         = 'Incorrect MSI upgrade sequence in InstallUISequence.'
-      'DELETE FROM `InstallExecuteSequence` WHERE `Action`=''RemoveExistingProducts''' = 'Incorrect MSI upgrade sequence in InstallExecuteSequence.'
+      'DELETE FROM `InstallUISequence` WHERE `Action`=''FindRelatedProducts'''         = 'Incorrect MSI action sequence in InstallUISequence.'
+      'DELETE FROM `InstallExecuteSequence` WHERE `Action`=''RemoveExistingProducts''' = 'Incorrect MSI action sequence in InstallExecuteSequence.'
+      $firstInstallOnly                                                                = 'Incorrect MSI action sequence in InstallExecuteSequence.'
+      'UPDATE `Feature` SET `Level`=0'                                                 = 'Incorrect MSI default feature.'
+      'DELETE FROM `FeatureComponents`'                                                = 'Incorrect MSI file repair component.'
+      'UPDATE `Component` SET `KeyPath`=''MissingFile'' WHERE `Attributes`=256'        = 'Incorrect MSI file repair component.'
+      'UPDATE `Component` SET `Condition`=''NOT Installed'' WHERE `Attributes`=256'    = 'Incorrect MSI file repair component.'
       'DELETE FROM `CustomAction` WHERE `Action`=''SetINSTALLFOLDER'''                 = 'Incorrect MSI installation directory properties.'
       'DELETE FROM `InstallExecuteSequence` WHERE `Action`=''SetINSTALLFOLDER'''       = 'Incorrect MSI quiet destination sequence.'
       'DELETE FROM `Icon` WHERE `Name`=''appicon'''                                    = 'Missing or incorrect MSI eclipse icon.'
@@ -137,7 +143,7 @@ try
       }
       finally { Remove-Item -LiteralPath $copy.FullName -Force }
    }
-   Write-Output 'Rejected incorrect MSI version, upgrade rules, downgrade protection, installation sequences, icons and shortcuts.'
+   Write-Output 'Rejected incorrect MSI version, upgrade rules, downgrade protection, repair components, installation sequences, icons and shortcuts.'
 
    # Compare the real cabinet to an independently altered copy of the same portable release.
    $changed = Join-Path $run 'mismatched.zip'

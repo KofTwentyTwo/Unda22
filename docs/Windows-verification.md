@@ -347,6 +347,18 @@ Windows Installer still owns the original product code, version and uninstall co
 
 Reopen the player and compare Splash and About to the new build record. Check playback and saved preferences. Uninstall through the original entry, then confirm that the product registration, both shortcuts, installation folder and cached package are gone. Record [restart consent and offline recovery](Windows-release-review.md#public-update-verification) separately.
 
+### Repair an MSI installation after an AppKit update
+
+Use a separate disposable installation for this recovery case. Start from the verified state immediately after the [MSI update on Quit](#verify-an-appkit-update-on-a-fresh-msi-installation). Keep the player closed and both verified MSI and portable release pairs outside the test installation. This case changes the Windows Installer owner, so also keep the preceding uninstall test on the original owner.
+
+1. Record the registered product version and the updated player build. Check the SHA-256 of `current\Unda22.Graphics.dll` against the newer portable release. Move only that test file to a private backup folder outside the installation.
+2. Install the **newer** signed MSI on the same channel into the same directory. For a custom destination use `VELOPACK_INSTALLDIR`. Require exit code 0 and a single registered product with the newer MSI version.
+3. Run `Test-MsiPackage.ps1` with the **newer** MSI, portable ZIP, release and `-InstalledDirectory`. Omit `-UpdatedReleaseRoot`. Both shortcuts, the complete file inventory and the restored DLL must match. Check its publisher, timestamp and digest against the backup.
+4. Repeat the missing-file check with `current\unda22_player.dll` and the same newer MSI using [Windows Installer repair](https://learn.microsoft.com/en-us/windows/win32/msi/reinstallmode) with `/fomus`. Keep the original destination. Require exit code 0 and repeat the complete check.
+5. Uninstall through the newer product. Confirm both product codes, shortcuts, registration, cached package and test installation are gone. Verify the listener settings digest is unchanged.
+
+The package suite checks the pinned x64 layout for an unconditional [InstallFiles action](https://learn.microsoft.com/en-us/windows/win32/msi/installfiles-action), membership in the default feature and a distinct [file key path](https://learn.microsoft.com/en-us/windows/win32/msi/component-table) per component. It inspects altered copies without installing them. Record the Windows repair results separately.
+
 ### Verify an AppKit update on a fresh Setup installation
 
 Use a fresh standard user profile with no existing copy of the channel. Keep both independently verified release directories outside the installation. Set `$source` and `$updated` to the earlier and later release roots containing `SHA256SUMS` and `files`. Set `$directory` to the installed folder. For a quiet test installation, [Setup supports a separate destination](https://docs.velopack.io/reference/cli/content/setup-windows) with `--silent --installto`.
