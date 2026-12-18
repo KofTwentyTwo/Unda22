@@ -35,14 +35,10 @@ $origin = Get-UndaPackageOrigin -Gitea -Tag $tag
 $runId = $origin.workflowRun
 $api = 'https://git.kof22.com/api/v1/repos/KofTwentyTwo/Unda22'
 $active = Invoke-RestMethod -Uri "$api/actions/runs/$runId" -Authentication Bearer -Token $token -MaximumRedirection 0
-$attempt = [long]$active.run_attempt
-if($active.id -ne $runId -or $attempt -lt 1 -or $active.head_sha -cne $origin.revision -or
-   $active.event -cne 'push' -or $active.path -cne "release.yaml@refs/tags/$tag" -or $active.status -cne 'in_progress')
-{
-   throw 'Unexpected workflow or inactive release.'
-}
+$identity = Get-UndaTransferIdentity -Tag $tag -Origin $origin -Active $active -JobAttempt $env:UNDA22_WORKFLOW_ATTEMPT
+$attempt = $identity.WorkflowAttempt
 $null = Get-UndaReleasePolicy -Revision $origin.revision -Token $token -Tag $tag
-$pin = '8d04c686234ea7181b64c147df37f8ab84e76136'
+$pin = '4c573dbaceb9c699e9367fd18c866f759cfdd1b5'
 $builder = "https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/$pin/.gitea/workflows/release-windows.yaml"
 $base = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'KofTwentyTwo/Unda22-transfers'
 $transfer = Join-Path $base "$runId-$attempt"
@@ -73,8 +69,8 @@ switch($Phase)
       & "$PSScriptRoot/Invoke-Alpha.ps1" -CompileOnly -Action {
          cmake --preset windows-x64
          cmake --build --preset windows-x64
-         $built = & ./tools/New-PackageStage.ps1 -Gitea -Tag $tag -SigningModule $verifier
-         $digest = Export-UndaTransfer -Run $built.Run -StageHash $built.StageHash -Tag $tag -Gitea -Archive $application
+         $built = & ./tools/New-PackageStage.ps1 @identity -SigningModule $verifier
+         $digest = Export-UndaTransfer @identity -Run $built.Run -StageHash $built.StageHash -Archive $application
          Write-Output "Staged application SHA-256 $digest."
          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "application=$digest"
       }
@@ -82,7 +78,7 @@ switch($Phase)
    'Verify'
    {
       & "$PSScriptRoot/Invoke-Alpha.ps1" -Action {
-         $digest = Test-UndaTransfer -Archive $application -Digest $env:UNDA_APPLICATION -Gitea -Tag $tag -Destination "$work/test"
+         $digest = Test-UndaTransfer @identity -Archive $application -Digest $env:UNDA_APPLICATION -Destination "$work/test"
          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "verified=$digest"
       }
    }
@@ -106,29 +102,23 @@ switch($Phase)
    }
    'Sign'
    {
-      $stage = Import-UndaTransfer -Archive $application -Digest $env:UNDA_VERIFIED -Tag $tag -Gitea -Destination "$work/sign"
+      $stage = Import-UndaTransfer @identity -Archive $application -Digest $env:UNDA_VERIFIED -Destination "$work/sign"
       & "$PSScriptRoot/Invoke-Alpha.ps1" -SdkOnly -Action {
          & ./tools/Invoke-HostedPackage.ps1 -Stage $stage -Tag $tag -SigningModule $verifier `
             -SigningKey $credential -Token $token -Attempt $attempt
       }
       $credential.Dispose()
-      $digest = Export-UndaTransfer -Run $stage.Run -Tag $tag -Gitea -Distribution -Archive $distribution
-      $key = & "$PSScriptRoot/Protect-Distribution.ps1" -Run $stage.Run -Origin $origin -Product $product -Builder $builder -Destination $transfer
+      $key = & "$PSScriptRoot/Protect-Distribution.ps1" -Run $stage.Run -Origin $origin -Product $product -Builder $builder -Destination $stage.Run
+      $digest = Export-UndaTransfer @identity -Run $stage.Run -Distribution -Archive $distribution
+      Remove-Item -LiteralPath $application
       Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value @("distribution=$digest", "fingerprint=$key")
    }
    'Publish'
    {
-      $stage = Import-UndaTransfer -Archive $distribution -Digest $env:UNDA_DISTRIBUTION -Distribution `
-         -Tag $tag -Gitea -Destination "$work/publish"
-      $trust = @{ Builder = $builder; PublicKey = "$transfer/key.pub"; KeyHash = $env:UNDA_FINGERPRINT }
-      $proofs = (New-Item -ItemType Directory -Path "$($stage.Run)/attestations").FullName
-      foreach($file in Get-ChildItem -LiteralPath "$transfer/attestations" -Force)
-      {
-         if($file.LinkType -or $file.PSIsContainer -or $file.Length -gt 10MB) { throw 'Unexpected release proof.' }
-         Copy-Item -LiteralPath $file.FullName -Destination $proofs
-      }
+      $stage = Import-UndaTransfer @identity -Archive $distribution -Digest $env:UNDA_DISTRIBUTION -Distribution -Destination "$work/publish"
+      $trust = @{ Builder = $builder; PublicKey = "$($stage.Run)/key.pub"; KeyHash = $env:UNDA_FINGERPRINT }
       Publish-UndaRelease -Run $stage.Run -Ref $env:GITHUB_REF -Revision $origin.revision -WorkflowRun $runId `
          -WorkflowAttempt $attempt -Token $token -Trust $trust -SigningModule $verifier -ExpectedSubject $env:ARTIFACT_SIGNING_SUBJECT
-      Remove-Item -LiteralPath $application, $distribution
+      Remove-Item -LiteralPath $distribution
    }
 }

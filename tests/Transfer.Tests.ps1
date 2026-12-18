@@ -248,7 +248,145 @@ exit 17
       Mock -ModuleName WindowsTransfer Get-UndaPackageOrigin {
          @{ revision = 'a' * 40; build = 'Gitea Actions'; dirty = $false; workflowRun = 312 }
       }
-      { Import-UndaTransfer @receive -Digest $digest -Gitea } | Should -Throw '*workflow*'
+      { Import-UndaTransfer @receive -Digest $digest -Gitea -WorkflowAttempt 1 } | Should -Throw '*workflow*'
+   }
+
+   Context 'Hosted release attempts' {
+      BeforeEach {
+         $origin = @{ revision = 'a' * 40; build = 'Gitea Actions'; dirty = $false; workflowRun = 312 }
+         $script:job = @{
+            Tag    = $tag
+            Origin = $origin
+            Active = @{
+               id = 312L; run_attempt = 2L; head_sha = $origin.revision
+               event = 'push'; path = "release.yaml@refs/tags/$tag"; status = 'in_progress'
+            }
+         }
+         Mock -ModuleName WindowsTransfer Get-UndaPackageOrigin {
+            @{ revision = 'a' * 40; build = 'Gitea Actions'; dirty = $false; workflowRun = 312 }
+         }
+         @{ tag = $tag; origin = $origin; native = $native; workflowAttempt = 2 } |
+            ConvertTo-Json | Set-Content -LiteralPath "$source/stage.json"
+         $build.StageHash = Get-UndaStageDigest $source
+         $build.Gitea = $true
+         $receive.Gitea = $true
+      }
+
+      It 'uses only the attempt the job was assigned' {
+         $identity = Get-UndaTransferIdentity @job -JobAttempt '2'
+         $identity.Gitea | Should -BeTrue
+         $identity.Tag | Should -BeExactly $tag
+         $identity.WorkflowAttempt | Should -Be 2
+         foreach($invalid in '', '1', '3', '0', '02', '2.0', "2`n")
+         {
+            { Get-UndaTransferIdentity @job -JobAttempt $invalid } | Should -Throw '*job attempt*'
+         }
+      }
+
+      It 'rejects a matching attempt on an unexpected <Field>' -ForEach @(
+         @{ Field = 'id'; Value = 313L }
+         @{ Field = 'head_sha'; Value = 'b' * 40 }
+         @{ Field = 'event'; Value = 'workflow_dispatch' }
+         @{ Field = 'path'; Value = 'release.yaml@refs/heads/main' }
+         @{ Field = 'status'; Value = 'completed' }
+      ) {
+         $job.Active[$Field] = $Value
+         { Get-UndaTransferIdentity @job -JobAttempt '2' } | Should -Throw '*inactive release*'
+      }
+
+      It 'rejects a missing or different attempt even with a valid stage digest' {
+         { Export-UndaTransfer @build } | Should -Throw '*attempt*'
+         { Export-UndaTransfer @build -WorkflowAttempt 1 } | Should -Throw '*attempt*'
+         Test-Path $archive | Should -BeFalse
+      }
+
+      It 'rejects a previous attempt before extraction or desktop verification' {
+         $digest = Export-UndaTransfer @build -WorkflowAttempt 2
+         Mock -ModuleName WindowsTransfer Invoke-StageSuite {}
+         { Test-UndaTransfer @receive -Digest $digest -WorkflowAttempt 3 } | Should -Throw '*attempt*'
+         { Import-UndaTransfer @receive -Digest $digest } | Should -Throw '*attempt*'
+         Should -Invoke -ModuleName WindowsTransfer Invoke-StageSuite -Times 0 -Exactly
+         Test-Path $folder | Should -BeFalse
+      }
+
+      It 'returns the original digest after verifying the same attempt in a different folder' {
+         $identity = Get-UndaTransferIdentity @job -JobAttempt '2'
+         $hash = Export-UndaTransfer @identity -Archive $archive -Run $source -StageHash $build.StageHash
+         Mock -ModuleName WindowsTransfer Invoke-StageSuite {
+            @{ engine = 1; content = 2; engineSHA256 = (Get-FileHash -LiteralPath "$Run/app/unda22_engine.dll").Hash }
+         }
+         Test-UndaTransfer @identity -Archive $archive -Digest $hash -Destination $folder | Should -BeExactly $hash
+         Should -Invoke -ModuleName WindowsTransfer Invoke-StageSuite -Exactly -Times 1 -ParameterFilter { $Run -eq $folder }
+      }
+
+      Context 'Signing to publication' {
+         BeforeEach {
+            $digest = Export-UndaTransfer @build -WorkflowAttempt 2
+            $sign = Import-UndaTransfer @receive -Digest $digest -WorkflowAttempt 2
+            $root = $sign.Run
+            foreach($directory in 'hooks', 'artifacts', 'evidence', 'attestations')
+            {
+               $null = New-Item -ItemType Directory -Path "$root/$directory"
+            }
+            $script:proofs = foreach($item in 'provenance', 'setup.cdx', 'portable.cdx', 'full.cdx', 'msi.cdx')
+            {
+               $file = "attestations/Unda22.dev-1.0.0-alpha.0.1-$item.sigstore.json"
+               Set-Content -LiteralPath "$root/$file" -Value $item
+               $file
+            }
+            Set-Content -LiteralPath "$root/key.pub" -Value 'public key fixture'
+            Set-Content -LiteralPath "$root/private.key" -Value 'must stay local'
+            $script:bundle = Join-Path $source 'sealed.zip'
+            $script:publish = Join-Path $source 'publisher'
+            $script:seal = @{ Run = $root; Archive = $bundle; Tag = $tag; Gitea = $true; Distribution = $true; WorkflowAttempt = 2 }
+            $script:open = @{ Archive = $bundle; Tag = $tag; Gitea = $true; Distribution = $true; Destination = $publish }
+            # Test the transfer boundary with tiny files. Real signatures are checked by the publisher.
+            Mock -ModuleName WindowsTransfer Assert-TransferContent {}
+         }
+
+         It 'restores the public key and all five proofs from the distribution alone' {
+            $hash = Export-UndaTransfer @seal
+            $expected = @{}
+            foreach($name in $proofs + 'key.pub') { $expected[$name] = (Get-FileHash "$folder/$name").Hash }
+            Rename-Item -LiteralPath $folder -NewName 'offline'
+            $stage = Import-UndaTransfer @open -Digest $hash -WorkflowAttempt 2
+            foreach($name in $expected.Keys)
+            {
+               (Get-FileHash "$($stage.Run)/$name").Hash | Should -BeExactly $expected[$name]
+            }
+            Test-Path "$publish/private.key" | Should -BeFalse
+            (Get-Content "$publish/stage.json" -Raw | ConvertFrom-Json).workflowAttempt | Should -Be 2
+         }
+
+         It 'rejects distribution replay on another attempt before extraction' {
+            $hash = Export-UndaTransfer @seal
+            { Import-UndaTransfer @open -Digest $hash -WorkflowAttempt 3 } | Should -Throw '*attempt*'
+            Test-Path $publish | Should -BeFalse
+         }
+
+         It 'rejects invalid proof files (<_>) even with a new archive digest' -ForEach 'missing', 'extra', 'empty', 'oversized key' {
+            $null = Export-UndaTransfer @seal
+            $zip = [IO.Compression.ZipFile]::Open($bundle, [IO.Compression.ZipArchiveMode]::Update)
+            try
+            {
+               switch($_)
+               {
+                  'missing' { $zip.GetEntry($proofs[0]).Delete() }
+                  'extra' { $null = $zip.CreateEntry('attestations/other.sigstore.json') }
+                  'empty' { $zip.GetEntry($proofs[1]).Delete(); $null = $zip.CreateEntry($proofs[1]) }
+                  'oversized key'
+                  {
+                     $stream = $zip.GetEntry('key.pub').Open()
+                     try { $stream.SetLength(4097) }
+                     finally { $stream.Dispose() }
+                  }
+               }
+            }
+            finally { $zip.Dispose() }
+            { Import-UndaTransfer @open -WorkflowAttempt 2 -Digest (Get-FileHash $bundle).Hash } | Should -Throw '*proof*'
+            Test-Path $publish | Should -BeFalse
+         }
+      }
    }
 
    It 'never overwrites the previous transfer or an existing workspace' {

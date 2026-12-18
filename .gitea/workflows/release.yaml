@@ -12,6 +12,6 @@ jobs:
   release:
     permissions:
       contents: write
-    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/release-windows.yaml@8d04c686234ea7181b64c147df37f8ab84e76136
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/release-windows.yaml@4c573dbaceb9c699e9367fd18c866f759cfdd1b5
     secrets:
       AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}

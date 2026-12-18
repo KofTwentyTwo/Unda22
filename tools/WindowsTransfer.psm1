@@ -11,6 +11,35 @@ Import-Module "$PSScriptRoot/WindowsPackage.psm1"
 
 <#
 .SYNOPSIS
+Bind the transfer to the attempt assigned at job start. A superseded job cannot adopt a newer attempt.
+#>
+function Get-UndaTransferIdentity
+{
+   [CmdletBinding()]
+   [OutputType([hashtable])]
+   param(
+      [Parameter(Mandatory)] [string]$Tag,
+      [Parameter(Mandatory)] [hashtable]$Origin,
+      [Parameter(Mandatory)] [psobject]$Active,
+      [Parameter(Mandatory)] [AllowEmptyString()] [string]$JobAttempt
+   )
+
+   if($JobAttempt -cnotmatch '\A[1-9][0-9]{0,17}\z' -or $Active.run_attempt -ne [long]$JobAttempt)
+   {
+      throw 'Missing or superseded release job attempt.'
+   }
+   if($Active.id -ne $Origin.workflowRun -or $Active.head_sha -cne $Origin.revision -or $Active.event -cne 'push' -or
+      $Active.path -cne "release.yaml@refs/tags/$Tag" -or $Active.status -cne 'in_progress')
+   {
+      throw 'Unexpected workflow or inactive release.'
+   }
+   return @{ Gitea = $true; Tag = $Tag; WorkflowAttempt = [long]$JobAttempt }
+}
+
+
+
+<#
+.SYNOPSIS
 Validate a package against the checkout of the receiving job. Never trust paths from another host.
 #>
 function Assert-TransferOrigin
@@ -19,7 +48,8 @@ function Assert-TransferOrigin
    param(
       [Parameter(Mandatory)] [psobject]$Record,
       [Parameter(Mandatory)] [string]$Tag,
-      [Parameter(Mandatory)] [hashtable]$Origin
+      [Parameter(Mandatory)] [hashtable]$Origin,
+      [long]$WorkflowAttempt
    )
 
    if($Record.tag -cne $Tag -or $Record.origin.revision -cne $Origin.revision -or
@@ -28,6 +58,14 @@ function Assert-TransferOrigin
    {
       throw 'The package transfer does not match this checkout and workflow.'
    }
+   if($Origin.workflowRun)
+   {
+      if($WorkflowAttempt -lt 1 -or $Record.workflowAttempt -isnot [long] -or $Record.workflowAttempt -ne $WorkflowAttempt)
+      {
+         throw 'The package transfer does not match this workflow attempt.'
+      }
+   }
+   elseif($WorkflowAttempt) { throw 'A local rehearsal cannot claim a workflow attempt.' }
 }
 
 
@@ -60,14 +98,48 @@ function Assert-TransferContent
 
 <#
 .SYNOPSIS
+Limit the private hosted distribution to the public verification key and five expected Sigstore bundles.
+#>
+function Get-TransferProofLimit
+{
+   [CmdletBinding()]
+   [OutputType([Collections.Generic.Dictionary[string, long]])]
+   param([Parameter(Mandatory)] [psobject]$Release)
+
+   $limits = [Collections.Generic.Dictionary[string, long]]::new([StringComparer]::Ordinal)
+   $limits.Add('key.pub', 4096)
+   foreach($kind in 'provenance', 'setup.cdx', 'portable.cdx', 'full.cdx', 'msi.cdx')
+   {
+      $limits.Add("attestations/$($Release.Id)-$($Release.Version)-$kind.sigstore.json", 8MB)
+   }
+   return $limits
+}
+
+
+
+<#
+.SYNOPSIS
 Allow only ordinary Windows filenames and the exact directories needed by this job.
 #>
 function Assert-TransferEntry
 {
    [CmdletBinding()]
-   param([Parameter(Mandatory)] [string]$Name, [switch]$Distribution)
+   param(
+      [Parameter(Mandatory)] [string]$Name,
+      [switch]$Distribution,
+      [Collections.Generic.Dictionary[string, long]]$Proofs,
+      [long]$Length
+   )
 
    if($Name -ceq 'catalog.json') { return }
+   if($Name -ceq 'key.pub' -or $Name.StartsWith('attestations/', [StringComparison]::Ordinal))
+   {
+      if(!$Proofs -or !$Proofs.ContainsKey($Name) -or $Length -lt 1 -or $Length -gt $Proofs[$Name])
+      {
+         throw "Unexpected or invalid release proof entry $Name."
+      }
+      return
+   }
    if(!$Name.StartsWith('app/', [StringComparison]::Ordinal) -and
       !($Distribution -and $Name -cmatch '\A(?:hooks|evidence|artifacts)/[^/]+\z'))
    {
@@ -102,6 +174,7 @@ function Export-UndaTransfer
       [Parameter(Mandatory)] [string]$Archive,
       [Parameter(Mandatory, ParameterSetName = 'Build')] [ValidatePattern('\A[0-9A-Fa-f]{64}\z')] [string]$StageHash,
       [Parameter(Mandatory, ParameterSetName = 'Packed')] [switch]$Distribution,
+      [long]$WorkflowAttempt,
       [switch]$Gitea
    )
 
@@ -110,7 +183,7 @@ function Export-UndaTransfer
    $origin = Get-UndaPackageOrigin -Tag $Tag -Gitea:$Gitea
    if(!$Distribution -and (Get-UndaStageDigest $root) -ne $StageHash) { throw 'The application stage changed.' }
    $stage = Get-Content -LiteralPath "$root/stage.json" -Raw | ConvertFrom-Json
-   Assert-TransferOrigin -Record $stage -Tag $Tag -Origin $origin
+   Assert-TransferOrigin -Record $stage -Tag $Tag -Origin $origin -WorkflowAttempt $WorkflowAttempt
    Assert-TransferContent -Run $root -Release $product -Revision $origin.revision -Distribution:$Distribution
    $catalog = Get-Content -LiteralPath "$root/preserved.json" -Raw | ConvertFrom-Json
    $record = [ordered]@{
@@ -120,6 +193,8 @@ function Export-UndaTransfer
       distribution = [bool]$Distribution
       files        = @($catalog | Select-Object relativePath, owned, sha256)
    }
+   if($Gitea) { $record.workflowAttempt = $WorkflowAttempt }
+   $proofs = if($Gitea -and $Distribution) { Get-TransferProofLimit $product }
    $folders = @('app')
    if($Distribution) { $folders += 'hooks', 'artifacts', 'evidence' }
    $files = foreach($folder in $folders)
@@ -131,6 +206,21 @@ function Export-UndaTransfer
          if($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked transfer input.' }
          if(!$item.PSIsContainer) { $item }
       }
+   }
+   if($proofs)
+   {
+      if((Get-Item -LiteralPath "$root/attestations").Attributes -band [IO.FileAttributes]::ReparsePoint)
+      {
+         throw 'Linked transfer proof folder.'
+      }
+      # Pick individual public files. Never enumerate the signing workspace for keys.
+      $proofFiles = foreach($name in $proofs.Keys)
+      {
+         $file = Get-Item -LiteralPath "$root/$name" -Force
+         if($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Invalid transfer proof.' }
+         $file
+      }
+      $files = @($files) + @($proofFiles)
    }
    $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Archive)
    $stream = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
@@ -145,7 +235,7 @@ function Export-UndaTransfer
          foreach($item in $files)
          {
             $name = [IO.Path]::GetRelativePath($root, $item.FullName).Replace('\', '/')
-            Assert-TransferEntry -Name $name -Distribution:$Distribution
+            Assert-TransferEntry -Name $name -Distribution:$Distribution -Proofs $proofs -Length $item.Length
             $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $item.FullName, $name, [IO.Compression.CompressionLevel]::Fastest)
          }
       }
@@ -182,7 +272,9 @@ function Write-LocalCatalog
    }
    $files | ConvertTo-Json -AsArray | Set-Content -LiteralPath "$Root/preserved.json"
    $files | Where-Object { $_.owned } | ForEach-Object { $_.relativePath.Replace('/', '\') } | Set-Content -LiteralPath "$Root/owned.txt"
-   [ordered]@{ tag = $Record.tag; origin = $Record.origin; native = Get-UndaNativeRecord -Probe $Record.native } | ConvertTo-Json | Set-Content -LiteralPath "$Root/stage.json"
+   $stage = [ordered]@{ tag = $Record.tag; origin = $Record.origin; native = Get-UndaNativeRecord -Probe $Record.native }
+   if($Record.origin.workflowRun) { $stage.workflowAttempt = $Record.workflowAttempt }
+   $stage | ConvertTo-Json | Set-Content -LiteralPath "$Root/stage.json"
 }
 
 
@@ -204,6 +296,7 @@ function Import-UndaTransfer
       [Parameter(Mandatory)] [string]$Tag,
       [Parameter(Mandatory)] [string]$Destination,
       [switch]$Distribution,
+      [long]$WorkflowAttempt,
       [switch]$Gitea
    )
 
@@ -226,16 +319,24 @@ function Import-UndaTransfer
          try { $record = $reader.ReadToEnd() | ConvertFrom-Json }
          finally { $reader.Dispose() }
          if($record.distribution -isnot [bool] -or $record.distribution -ne [bool]$Distribution) { throw 'Incorrect transfer phase.' }
-         Assert-TransferOrigin -Record $record -Tag $Tag -Origin $origin
+         Assert-TransferOrigin -Record $record -Tag $Tag -Origin $origin -WorkflowAttempt $WorkflowAttempt
+         $proofs = if($Gitea -and $Distribution) { Get-TransferProofLimit $product }
          $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
          $size = 0L
          foreach($entry in $zip.Entries)
          {
-            Assert-TransferEntry -Name $entry.FullName -Distribution:$Distribution
+            Assert-TransferEntry -Name $entry.FullName -Distribution:$Distribution -Proofs $proofs -Length $entry.Length
             $size += $entry.Length
             if(!$seen.Add($entry.FullName) -or $size -gt 2GB -or $seen.Count -gt 4096)
             {
                throw 'Duplicate or oversized transfer entry.'
+            }
+         }
+         if($proofs)
+         {
+            foreach($name in $proofs.Keys)
+            {
+               if(!$seen.Contains($name)) { throw "Missing release proof $name." }
             }
          }
          $root = (New-Item -ItemType Directory -Path $Destination -ErrorAction Stop).FullName
@@ -472,12 +573,13 @@ function Test-UndaTransfer
       [Parameter(Mandatory)] [ValidatePattern('\A[0-9A-Fa-f]{64}\z')] [string]$Digest,
       [Parameter(Mandatory)] [string]$Tag,
       [Parameter(Mandatory)] [string]$Destination,
+      [long]$WorkflowAttempt,
       [switch]$Gitea
    )
 
    if($env:AZURE_CLIENT_SECRET) { throw 'Keep signing credentials out of verification.' }
    if(!$Gitea -and (Get-UndaRelease $Tag).Channel -cne 'dev') { throw 'Local verification requires a prerelease tag.' }
-   $check = Import-UndaTransfer -Archive $Archive -Digest $Digest -Tag $Tag -Destination $Destination -Gitea:$Gitea
+   $check = Import-UndaTransfer -Archive $Archive -Digest $Digest -Tag $Tag -Destination $Destination -Gitea:$Gitea -WorkflowAttempt $WorkflowAttempt
    $root = $check.Run
    $stage = Get-Content -LiteralPath "$root/stage.json" -Raw | ConvertFrom-Json
    $take = Invoke-StageSuite -Run $root -LibraryHashes $check.LibraryHashes -Headless:($Gitea -and (Get-Process -Id $PID).SessionId -eq 0)
@@ -489,8 +591,8 @@ function Test-UndaTransfer
       throw 'The candidate render does not match the staged engine or content.'
    }
    $origin = Get-UndaPackageOrigin -Tag $Tag -Gitea:$Gitea
-   Assert-TransferOrigin -Record $stage -Tag $Tag -Origin $origin
+   Assert-TransferOrigin -Record $stage -Tag $Tag -Origin $origin -WorkflowAttempt $WorkflowAttempt
    return $Digest
 }
 
-Export-ModuleMember -Function Export-UndaTransfer, Import-UndaTransfer, Test-UndaTransfer, Test-UndaStagedLibrary
+Export-ModuleMember -Function Get-UndaTransferIdentity, Export-UndaTransfer, Import-UndaTransfer, Test-UndaTransfer, Test-UndaStagedLibrary

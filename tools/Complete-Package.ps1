@@ -39,7 +39,8 @@ if((Get-UndaStageDigest $root) -ne $StageHash) { throw 'The verified application
 $origin = Get-UndaPackageOrigin -Tag $Tag -Gitea:$Gitea
 $stage = Get-Content -LiteralPath "$root/stage.json" -Raw | ConvertFrom-Json
 if($stage.tag -cne $Tag -or $stage.origin.revision -cne $origin.revision -or $stage.origin.dirty -ne $origin.dirty -or
-   $stage.origin.build -cne $origin.build -or $stage.origin.workflowRun -ne $origin.workflowRun)
+   $stage.origin.build -cne $origin.build -or $stage.origin.workflowRun -ne $origin.workflowRun -or
+   ($Gitea -and ($stage.workflowAttempt -isnot [long] -or $stage.workflowAttempt -ne $WorkflowAttempt)))
 {
    throw 'The package stage does not match this checkout and workflow.'
 }

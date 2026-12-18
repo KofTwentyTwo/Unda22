@@ -13,6 +13,7 @@ Pass the resulting archive digest to verification independently of the staged fi
 param(
    [Parameter(Mandatory)] [string]$Tag,
    [switch]$Gitea,
+   [long]$WorkflowAttempt,
    [DateTimeOffset]$PublishDate = [DateTimeOffset]::UtcNow,
    [string]$SigningModule = (Join-Path $PSScriptRoot '../../standards/tools/WindowsSigning.psm1')
 )
@@ -24,6 +25,7 @@ Import-Module (Join-Path $PSScriptRoot 'Delivery.psm1') -Force
 $release = Get-UndaRelease -Tag $Tag
 Import-Module "$PSScriptRoot/WindowsPackage.psm1" -Force
 if(!$Gitea -and $release.Channel -cne 'dev') { throw 'Local packaging requires a prerelease tag.' }
+if(($Gitea -and $WorkflowAttempt -lt 1) -or (!$Gitea -and $WorkflowAttempt)) { throw 'Invalid workflow attempt for the package stage.' }
 $null = Get-UndaMsiVersion $release
 if($env:AZURE_CLIENT_SECRET) { throw 'Keep signing credentials out of the build process.' }
 Import-Module (Get-UndaSigningModule $SigningModule) -Scope Local
@@ -77,6 +79,7 @@ try
    Assert-UndaNativeBuild -PublishDirectory $publish -NativeDirectory $nativeDirectory
    $probe = & "$nativeDirectory/unda22.exe" --smoke | ConvertFrom-Json
    $record = [ordered]@{ tag = $Tag; origin = $origin; native = Get-UndaNativeRecord -Probe $probe }
+   if($Gitea) { $record.workflowAttempt = $WorkflowAttempt }
    $record | ConvertTo-Json | Set-Content -LiteralPath "$run/stage.json"
    [pscustomobject]@{ Run = $run; BuildDirectory = $build; StageHash = Get-UndaStageDigest -Run $run }
 }

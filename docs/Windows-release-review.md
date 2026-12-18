@@ -132,25 +132,25 @@ If an upload is interrupted, preserve the original staged files and retry the sa
 
 The local rehearsal runs the [same transfer code](../tools/WindowsTransfer.psm1) in separate folders and records the two archive digests in `transfer.json`. The [transfer tests](../tests/Transfer.Tests.ps1) exercise altered binaries, job identity, filename collisions and checkout changes.
 
-The [hosted workflow](../.gitea/workflows/release.yaml) calls [Invoke-Release.ps1](../tools/Invoke-Release.ps1) through the shared Windows workflow. Today the jobs exchange files in a Windows profile directory named for the run and attempt. The publisher removes both ZIPs after successful publication. [Alpha 7](https://git.kof22.com/KofTwentyTwo/Unda22/actions/runs/9736) used a single runner for all four jobs. Separate checkouts on that runner do not demonstrate fresh VM isolation.
+The [hosted workflow](../.gitea/workflows/release.yaml) calls [Invoke-Release.ps1](../tools/Invoke-Release.ps1) through the shared Windows workflow. Today the jobs exchange two private archives in a Windows profile directory named for the run and attempt. The signer removes the application ZIP after sealing the distribution. The publisher removes the distribution ZIP after successful publication. [Alpha 7](https://git.kof22.com/KofTwentyTwo/Unda22/actions/runs/9736) used a single runner for all four jobs. Separate checkouts on that runner do not demonstrate fresh VM isolation.
 
 Track [Windows runner qualification](https://git.kof22.com/KofTwentyTwo/Unda22/issues/22#issuecomment-18718) before stable release. Confirm organization registration and disposal of each VM. Repeat the handoff with private storage scoped to the run and attempt, then verify the next job rejects missing files, other attempts and altered bytes. Confirm that anonymous visitors and ordinary repository readers cannot download unpublished packages.
 
-Each job starts with the same protected tag checked out cleanly. Import `./tools/WindowsTransfer.psm1` in each PowerShell session. Use private, run-scoped artifact storage and fresh local directories. Pass each digest through a trusted job output independently of the ZIP. Never take an expected hash from a downloaded file. Neither ZIP is a public release asset.
+Each job starts with the same protected tag checked out cleanly. Import `./tools/WindowsTransfer.psm1` in each PowerShell session. Use private storage scoped to the run and attempt and fresh local directories. In the examples, `$attempt` comes from the job's `UNDA22_WORKFLOW_ATTEMPT` after `Get-UndaTransferIdentity` verifies it against the active Gitea run, revision and tag. Both ZIP catalogs must match that attempt before extraction. Pass each digest through a trusted job output independently of the ZIP. Never take an expected hash from a downloaded file. Neither ZIP is a public release asset.
 
 ### Build and verification
 
 Build the Release native targets first. Use the pinned signing verifier from standards. The build job checks the published DLLs against the native build, records the smoke result and exports one self-contained application.
 
 ```powershell
-$build = ./tools/New-PackageStage.ps1 -Tag $tag -Gitea
-$buildDigest = Export-UndaTransfer -Run $build.Run -StageHash $build.StageHash -Tag $tag -Archive $appZip -Gitea
+$build = ./tools/New-PackageStage.ps1 -Tag $tag -Gitea -WorkflowAttempt $attempt -SigningModule $verifier
+$buildDigest = Export-UndaTransfer -Run $build.Run -StageHash $build.StageHash -Tag $tag -Archive $appZip -Gitea -WorkflowAttempt $attempt
 ```
 
 The verification job requires an interactive Windows desktop and the [Windows test tools](Windows-verification.md#choose-a-test-host). Keep the signing identity off this host. The verifier imports the original ZIP, runs the source gates and launches the transferred player with an isolated profile. It checks the desktop results against the six shipped binaries and repeats the Core and software graphics suites in private test folders with the transferred DLLs. Check the [loaded library evidence](Windows-verification.md#portable-rehearsal) in `tests/Core.trx` and `tests/Graphics.trx` against the imported application. The 30-minute render uses the imported engine DLL beside a separate test CLI. The verifier compares the audio report with the staged engine and content, then checks the checkout, local stage and archive again.
 
 ```powershell
-$verifiedDigest = Test-UndaTransfer -Archive $appZip -Digest $buildDigest -Tag $tag -Destination $verifyFolder -Gitea
+$verifiedDigest = Test-UndaTransfer -Archive $appZip -Digest $buildDigest -Tag $tag -Destination $verifyFolder -Gitea -WorkflowAttempt $attempt
 ```
 
 Only forward the returned digest after the verification job succeeds. Keep the original ZIP for signing. Retain the desktop TRX, coverage, audio measurements and build logs with the job. The separate hardware, listening and signed installation checks remain part of candidate approval.
@@ -163,7 +163,7 @@ The shared signer accepts a single absolute `-FilePath`, signs in place with SHA
 
 ```powershell
 Import-Module ./tools/Delivery.psm1
-$stage = Import-UndaTransfer -Archive $appZip -Digest $verifiedDigest -Tag $tag -Destination $signFolder -Gitea
+$stage = Import-UndaTransfer -Archive $appZip -Digest $verifiedDigest -Tag $tag -Destination $signFolder -Gitea -WorkflowAttempt $attempt
 $version = (Get-UndaRelease $tag).Version
 dotnet restore Unda22.slnx --locked-mode -p:Platform=x64 "-p:Version=$version" --artifacts-path "$($stage.Run).build"
 if($LASTEXITCODE) { throw 'Package restore failed.' }
@@ -172,25 +172,25 @@ $pack = @{
    StageHash       = $stage.StageHash
    Tag             = $tag
    Token           = $readToken
-   WorkflowAttempt = [long]$env:UNDA22_WORKFLOW_ATTEMPT
+   WorkflowAttempt = $attempt
    Signer          = $sharedSignerPath
    SignerHash      = $reviewedSignerHash
    ExpectedSubject = $publisher
 }
 ./tools/Complete-Package.ps1 @pack -Gitea
-$signedDigest = Export-UndaTransfer -Run $stage.Run -Tag $tag -Archive $signedZip -Distribution -Gitea
 ```
 
 The publisher and the update reader expect 18 filenames. The twelve primary downloads are Setup, MSI, portable ZIP, full package, channel feed, four versioned [CycloneDX 1.6](https://cyclonedx.org/schema/bom-1.6.schema.json) documents, build record, listener guide and `THIRD-PARTY-NOTICES.txt`. Five Sigstore bundles accompany the files. `SHA256SUMS` covers all seventeen downloads. The publisher verifies the signatures. The player checks the attachment inventory and checksum manifest and verifies the Windows publisher before installation. It does not independently fetch or verify the five attestations.
 
 The [attestation module](../tools/ReleaseAttestation.psm1) generates five in-toto v1 statements. The versioned `-provenance.sigstore.json` bundle signs [SLSA provenance](https://slsa.dev/spec/v1.1/provenance) covering all twelve primary downloads in ordinal filename order. The predicate records the application repository, version tag, resolved source commit, Gitea run and builder. The other bundles end in `-setup.cdx.sigstore.json`, `-msi.cdx.sigstore.json`, `-portable.cdx.sigstore.json` and `-full.cdx.sigstore.json`. Each binds one compiled download to the exact corresponding JSON inventory with predicate type `https://cyclonedx.org/bom`.
 
-The protected shared job must resolve the actual builder permalink from its checked-out shared workflow. The accepted form is `https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/<40 lowercase hex characters>/.gitea/workflows/<filename>.yaml`. Supply the published PEM public key and the SHA-256 of its raw file through independent protected configuration. Never accept a key, digest or builder selected by a downloaded archive. The public key in the release notes is for comparison against the shared repository.
+The protected shared job must resolve the actual builder permalink from its checked-out shared workflow. The accepted form is `https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/<40 lowercase hex characters>/.gitea/workflows/<filename>.yaml`. The signer returns the SHA-256 of the raw PEM public key through a protected job output. Verify the key against that fingerprint before trusting it. Never accept an expected fingerprint, archive digest or builder selected by the downloaded archive.
 
 After Windows signing and verification, reconstruct the statement inputs on the trusted host.
 
 ```powershell
 Import-Module ./tools/Delivery.psm1
+Import-Module ./tools/WindowsPackage.psm1
 Import-Module ./tools/ReleaseAttestation.psm1
 $product = Get-UndaRelease $tag
 $primary = @(Get-UndaPayload $product "$($stage.Run)/artifacts")
@@ -205,15 +205,22 @@ $statementInputs = @{
 $statements = @(Get-UndaAttestationPlan @statementInputs)
 ```
 
-The shared signer must independently check the subjects and builder against the protected run before signing. Write each `Content` as UTF-8 without BOM or trailing newline. Use [Cosign 3.1.6](https://github.com/sigstore/cosign/releases/tag/v3.1.6) `attest-blob --statement` to emit the v0.3 Sigstore bundle under its exact `Name`. Only the shared job can access the signing key. Keep the five bundles in a separate private job artifact and retain the original bytes for a retry. The publication job reconstructs all five statements from the verified distribution, checks their exact payloads, verifies signatures with the pinned key and quotes the public key in the notes.
+The shared signer must independently check the subjects and builder against the protected run before signing. [Protect-Distribution.ps1](../tools/Protect-Distribution.ps1) uses [Cosign 3.1.6](https://github.com/sigstore/cosign/releases/tag/v3.1.6) to sign and verify all five statements before export. Only the shared job can access the signing key. Include the five named bundles and the public key in the private distribution. The publication job reconstructs all five statements, checks their exact payloads, verifies signatures with the independently pinned key and quotes the public key in the notes.
+
+```powershell
+$origin = Get-UndaPackageOrigin -Gitea -Tag $tag
+$fingerprint = ./tools/Protect-Distribution.ps1 -Run $stage.Run -Origin $origin -Product $product -Builder $sharedWorkflowPermalink -Destination $stage.Run
+$signedDigest = Export-UndaTransfer -Run $stage.Run -Tag $tag -Archive $signedZip -Distribution -Gitea -WorkflowAttempt $attempt
+```
 
 The rehearsal uses key-based verification offline. Public transparency logging and timestamp services for attestations are disabled. There is no transparency-log inclusion proof. Windows Authenticode timestamps remain required. The shared signing job, published key, protected run evidence and review of the fixed channel filenames against [K22-REL-03 through K22-REL-07](https://git.kof22.com/KofTwentyTwo/standards/src/branch/main/standards/releases.md#integrity-and-provenance) remain prerequisites for release.
 
 After the signing job passes `Test-SignedPackage.ps1`, give the publication job the private distribution and its trusted digest. Only that job receives the release write token.
 
 ```powershell
-$received = Import-UndaTransfer -Archive $signedZip -Digest $signedDigest -Tag $tag -Destination $publishFolder -Distribution -Gitea
+$received = Import-UndaTransfer -Archive $signedZip -Digest $signedDigest -Tag $tag -Destination $publishFolder -Distribution -Gitea -WorkflowAttempt $attempt
 $stagingRoot = $received.Run
+$trust = @{ Builder = $sharedWorkflowPermalink; PublicKey = "$stagingRoot/key.pub"; KeyHash = $fingerprint }
 ```
 
-Place the five job-provided bundles in a fresh `$stagingRoot/attestations` folder before running `Publish-UndaRelease` above. Publication repeats the signature checks. Retry an interrupted upload with the same verified distribution. A failed signing attempt requires a fresh stage. Keep unsigned rehearsal results separate from trusted signing evidence.
+The import restores `$stagingRoot/attestations` and `$stagingRoot/key.pub`. Pass the same trusted job outputs to `Publish-UndaRelease` above. Publication repeats the signature checks. Retry an interrupted upload with the same verified distribution within that attempt. A new workflow attempt requires a fresh build. Keep unsigned rehearsal results separate from trusted signing evidence.
