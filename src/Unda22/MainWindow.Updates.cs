@@ -76,14 +76,10 @@ public sealed partial class MainWindow
             _installOnQuit = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             Activity.Info($"Updates · {version} verified. Waiting for Quit.");
             ShowUpdateNotice(version);
-            return _installOnQuit.Task.WaitAsync(cancellation.Token);
+            return _installOnQuit.Task;
          }
          await access.CheckAtStartupAsync(_updates, feed, Activity, cancellation.Token, WaitForQuit,
             asset => LaunchUpdate(asset, restart: false));
-      }
-      catch(OperationCanceledException) when(cancellation.IsCancellationRequested)
-      {
-         Activity.Info("Updates · Automatic installation canceled.");
       }
       catch(Exception)
       {

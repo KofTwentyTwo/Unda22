@@ -20,7 +20,7 @@ Compile two HLSL stages with the pinned Windows SDK before embedding the bytecod
 
 ## Template choices
 
-Only x64 is in scope. Use the AppKit opt-out and duration for an in-window splash sharing its WinUI layout, build identity and shader with About. Query Windows audio endpoint metadata with a bounded wait. Do not open capture streams. Leave initial update checks off until configured. The listening path has no download, service, account, model or external player. Deployment and update policy remain separate work. The optional renderer can fail independently. Release its worker on dismissal and keep a readable background when graphics are unavailable.
+Only x64 is in scope. Use the AppKit opt-out and duration for an in-window splash sharing its WinUI layout, build identity and shader with About. Query Windows audio endpoint metadata with a bounded wait. Do not open capture streams. A new signed installation checks its release channel at startup and prepares verified updates for explicit Quit. Honor saved opt-outs. Portable and unsigned copies skip installed update checks. The [update policy](../Windows-player.md#installation-and-updates) keeps network access separate from offline listening. The optional renderer can fail independently. Release its worker on dismissal and keep a readable background when graphics are unavailable.
 
 ## Verification
 

@@ -53,11 +53,35 @@ public sealed class UpdatePreferences(PlayerSettings settings, Func<bool> save)
       }
 
       Task<bool> Decide(UpdateOffer update, UpdateStep step) =>
-         step == UpdateStep.Download ? Task.FromResult(true) : waitForQuit(update.Version);
+         step == UpdateStep.Download ? Task.FromResult(true) : waitForQuit(update.Version).WaitAsync(cancellationToken);
 
       log.Info($"Updates · Downloading and verifying {offer.Version} for installation on Quit.");
-      UpdateResult outcome = await installed.ApplyAsync(feed, offer, Decide, install, cancellationToken);
-      log.Info($"Updates · Automatic handoff for {offer.Version} returned {outcome}.");
+      try
+      {
+         UpdateResult outcome = await installed.ApplyAsync(feed, offer, Decide, install, cancellationToken);
+         if(outcome == UpdateResult.LaunchFailed)
+         {
+            log.Error("Updates · Updater could not start on Quit. Check again to retry.");
+         }
+         else
+         {
+            log.Info(outcome == UpdateResult.Restarting
+               ? $"Updates · Verified {offer.Version} handed to the updater on Quit."
+               : "Updates · Automatic installation postponed.");
+         }
+      }
+      catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
+      {
+         log.Info("Updates · Automatic installation canceled.");
+      }
+      catch(Exception error) when(error is OperationCanceledException or HttpRequestException)
+      {
+         log.Warning("Updates · Could not reach the release service. The installed version is unchanged.");
+      }
+      catch(Exception)
+      {
+         log.Error("Updates · Could not verify or prepare the automatic update. The installed version is unchanged.");
+      }
       return null;
    }
 }
