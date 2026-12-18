@@ -302,13 +302,21 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       $receipt += "`r`n$activation`r`n$size`r`n$restart`r`n$log"
       $receipt += "`r`n" + ($hashes -join "`r`n")
       $guide = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.ReadsListeningGuideWithKeyboard' outcome='Passed'/>"
-      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='2' executed='2' passed='2'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$guide$(Get-GraphicsFixture)</Results></TestRun>"
+      $eclipse = 'About eclipse - Escape and Close returned focus to Settings'
+      $fallback = 'About fallback - Escape and Close returned focus to Settings'
+      $about = "<UnitTestResult testName='Unda22.UiTests.LaunchTests.DismissesAboutAndRestoresFocus' outcome='Passed'><Output><StdOut>$eclipse`r`n$fallback</StdOut></Output></UnitTestResult>"
+      $xml = "<TestRun><ResultSummary outcome='Completed'><Counters total='3' executed='3' passed='3'/></ResultSummary><Results><UnitTestResult testName='Unda22.UiTests.LaunchTests.OpensOneQuietPlayer' outcome='Passed'><Output><StdOut>$receipt</StdOut></Output></UnitTestResult>$guide$about$(Get-GraphicsFixture)</Results></TestRun>"
       Set-Content -LiteralPath $report -Value $xml
       { Assert-UndaTestRun $report 1 -Player $player } | Should -Not -Throw
       foreach($replacement in '', "$guide$guide", $guide.Replace('Passed', 'Failed'))
       {
          Set-Content -LiteralPath $report -Value $xml.Replace($guide, $replacement)
          { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*Listening guide*'
+      }
+      foreach($replacement in '', "$about$about", $about.Replace('Passed', 'Failed'), $about.Replace($eclipse, ''), $about.Replace($fallback, $eclipse))
+      {
+         Set-Content -LiteralPath $report -Value $xml.Replace($about, $replacement)
+         { Assert-UndaTestRun $report 1 -Player $player } | Should -Throw '*About*'
       }
       foreach($file in $files)
       {

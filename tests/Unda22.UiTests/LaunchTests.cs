@@ -102,6 +102,71 @@ public sealed class LaunchTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Exercise the actual player’s Escape accelerator and Close button, including the renderer fallback.</summary>
+   [Fact]
+   public void DismissesAboutAndRestoresFocus()
+   {
+      string exe = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Missing player.");
+      string version = FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? throw new InvalidOperationException("Missing version.");
+      string title = Distribution.Identity(version).DisplayName;
+      foreach(bool fallback in new[] { false, true })
+      {
+         DirectoryInfo profile = Directory.CreateTempSubdirectory("unda22-about-");
+         try
+         {
+            string player = fallback ? IncompleteCopy(exe, profile, "Unda22.Graphics.dll") : exe;
+            string file = Path.Combine(profile.FullName, "settings.json");
+            File.WriteAllText(file, """{"Volume":0,"ShowSplashScreen":false,"CheckForUpdatesOnStartup":false,"Visual":null}""");
+            RunQuietPlayer(IsolatedLaunch(player, profile), version, title, window => CheckAboutFocus(window, file, fallback));
+            Assert.Equal(2, CountEvents(file, "About · Opening the credits."));
+            Assert.Equal(2, CountEvents(file, "About · Closed the credits."));
+            Assert.Equal(0, CountEvents(file, "Transport · Starting"));
+            output.WriteLine($"About {(fallback ? "fallback" : "eclipse")} - Escape and Close returned focus to Settings");
+         }
+         finally
+         {
+            Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
+         }
+      }
+   }
+
+
+
+   /// <summary>Reopen from the same button and require a fresh presentation or fallback on each visit.</summary>
+   private static void CheckAboutFocus(Window window, string file, bool fallback)
+   {
+      using var automation = new UIA3Automation();
+      using var running = Process.GetProcessById(window.Properties.ProcessId.Value);
+      using var app = Application.Attach(running.Id);
+      var signals = new WindowsLifecycle(running);
+      Button settings = Find(window, "Settings").AsButton();
+      string activity = fallback ? "Visuals · Eclipse unavailable. Using the in-window fallback." : "Visuals · Blue Hour eclipse presented in About.";
+      for(int visit = 1; visit <= 2; ++visit)
+      {
+         settings.Focus();
+         settings.Invoke();
+         FindInPlayer(app, automation, "About").AsMenuItem().Invoke();
+         Assert.True(Retry.WhileFalse(() => CountEvents(file, activity) == visit, TimeSpan.FromSeconds(5)).Success, activity);
+         Button close = Find(window, "CloseAbout").AsButton();
+         Assert.Equal("Created by James Maes  ·  KofTwentyTwo", Find(window, "AboutCreator").Name);
+         Assert.False(Find(window, "AboutVersionText").IsOffscreen);
+         if(visit == 1)
+         {
+            close.Focus();
+            signals.Press(window.Properties.NativeWindowHandle.Value, Windows.System.VirtualKey.Escape);
+         }
+         else
+         {
+            close.Invoke();
+         }
+         Assert.True(Retry.WhileFalse(() => window.FindFirstDescendant(cf => cf.ByAutomationId("CloseAbout")) is null &&
+            !settings.IsOffscreen && settings.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(3)).Success,
+            $"About visit {visit} did not restore Settings focus.");
+      }
+   }
+
+
+
    /// <summary>Address only the active input child of our own test window.</summary>
    private void ReadGuide(Window window, string layout)
    {

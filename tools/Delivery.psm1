@@ -281,8 +281,8 @@ function Get-UndaSuiteMinimum
       Warp            = 53
       Hardware        = 11
       Offscreen       = 33
-      Desktop         = 36
-      DesktopHardware = 38
+      Desktop         = 37
+      DesktopHardware = 39
    }
 }
 
@@ -496,6 +496,17 @@ function Assert-UndaTestRun
          if($results.Count -ne 1 -or $results[0].outcome -cne 'Passed')
          {
             throw "Missing, duplicate or failed Listening guide keyboard test in $Path."
+         }
+         $about = $report.SelectNodes("//*[local-name()='UnitTestResult' and @testName='Unda22.UiTests.LaunchTests.DismissesAboutAndRestoresFocus']")
+         if($about.Count -ne 1 -or $about[0].outcome -cne 'Passed')
+         {
+            throw "Missing, duplicate or failed About keyboard test in $Path."
+         }
+         $log = $about[0].SelectNodes("./*[local-name()='Output']/*[local-name()='StdOut']")
+         $expected = 'About eclipse - Escape and Close returned focus to Settings', 'About fallback - Escape and Close returned focus to Settings'
+         if($log.Count -ne 1 -or (($log[0].InnerText -split '\r?\n' -cmatch '^About\b') -join "`n") -cne ($expected -join "`n"))
+         {
+            throw "Missing or incorrect About dismissal evidence in $Path."
          }
       }
    }
