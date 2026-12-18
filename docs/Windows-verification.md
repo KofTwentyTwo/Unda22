@@ -174,9 +174,15 @@ The first command checks the source client. To check the shipped client, obtain 
 ./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified -PublishedCoreHash $digest -ExpectedSubject $publisher
 ```
 
-The [Windows tests](../tests/Unda22.UiTests/PublishedUpdateTests.cs) contact the anonymous Gitea feed. A current identity must see no update. A simulated older identity must select the expected version, revision, checksum file, installer and full package. Each case downloads Setup once. The manual case approves download and restart in order. The automatic case chooses Later, then Quit without restart. Each must hand off exactly one matching package to a test callback. Keep the client and package SHA-256 values from `published.trx`.
+For an upgrade between two signed releases, use the verified target folder as `$verified` and supply the earlier folder as `$previous`. Pass the trusted Core digest from the **earlier** archive. The previous player, helper and client library must match the earlier release. Equal versions, downgrades and channel changes fail before loading the client.
 
-Alpha 6 and Nightly 20261218 shipped before the current automatic update interface. When testing those two released libraries, add `-ManualOnly` to the second command and record only the manual result. Run both cases on the current checkout. A successful handoff still requires a separate [installed upgrade](Windows-release-review.md#public-update-verification).
+```powershell
+./tools/Test-PublishedUpdate.ps1 -ReleaseRoot $verified -PreviousReleaseRoot $previous -PublishedCoreHash $previousDigest -ExpectedSubject $publisher
+```
+
+The [Windows tests](../tests/Unda22.UiTests/PublishedUpdateTests.cs) contact the anonymous Gitea feed. The target version must see no update. The earlier client must select the expected version, revision, checksums, installer and full package. Without an earlier folder the test uses a simulated older identity and labels it in the report.
+
+Each case downloads Setup once. Manual installation requires download consent followed by restart consent. Automatic installation waits for Quit. Clients with the Install now option also exercise Later first. Alpha 6 and Nightly 20261218 use the original Quit callback. Both contracts allow six seconds for final verification. Each test must hand off exactly one matching package to a test callback. Keep the client and package SHA-256 values from `published.trx`. A successful handoff still requires a separate [installed upgrade](Windows-release-review.md#public-update-verification).
 
 ## Signed installation
 

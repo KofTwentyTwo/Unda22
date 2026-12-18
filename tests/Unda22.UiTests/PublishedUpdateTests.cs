@@ -4,6 +4,7 @@
  */
 
 using System.Diagnostics;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using KofTwentyTwo.AppKit.Logging;
@@ -46,9 +47,59 @@ public sealed class PublishedUpdateTests(ITestOutputHelper output)
 
 
 
-   /// <summary>Keep the verified download after Later. Only Quit may hand it off, without a restart.</summary>
+   /// <summary>Use the actual startup contract of the selected signed player.</summary>
    [Fact]
-   public Task AutomaticQuit() => CheckAsync(async (client, feed, log, offer, intercept, token) =>
+   public Task AutomaticQuit() => typeof(UpdatePreferences).Assembly.GetType("Unda22.Core.PendingUpdate") is null
+      ? CheckAsync(OriginalQuitAsync) : CheckAsync(PendingQuitAsync);
+
+
+
+   /// <summary>Alpha 6 and the first Nightly expose a wait-for-Quit callback without an Install now action.</summary>
+   private static async Task OriginalQuitAsync(InstalledUpdates client, UpdateFeed feed, FileActivityLog log, UpdateOffer offer,
+      Action<VelopackAsset> intercept, CancellationToken token)
+   {
+      var preferences = new UpdatePreferences(new PlayerSettings(), () => true);
+      MethodInfo method = typeof(UpdatePreferences).GetMethod(nameof(UpdatePreferences.CheckAtStartupAsync))
+         ?? throw new MissingMethodException("Missing startup update contract.");
+      OriginalStartup check = method.CreateDelegate<OriginalStartup>(preferences);
+      var ready = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+      var quit = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+      using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
+      Task<string?> completion = check(client, feed, log, lifetime.Token, version =>
+      {
+         ready.SetResult(version);
+         return quit.Task.WaitAsync(lifetime.Token);
+      }, asset =>
+      {
+         Assert.True(quit.Task.IsCompletedSuccessfully);
+         intercept(asset);
+      });
+      try
+      {
+         Assert.Same(ready.Task, await Task.WhenAny(ready.Task, completion));
+         Assert.Equal(offer.Version, await ready.Task);
+         Assert.False(completion.IsCompleted);
+         lifetime.CancelAfter(TimeSpan.FromSeconds(6));
+         quit.SetResult(true);
+         Assert.Null(await completion);
+      }
+      finally
+      {
+         quit.TrySetResult(false);
+         await completion;
+      }
+   }
+
+
+
+   private delegate Task<string?> OriginalStartup(InstalledUpdates installed, UpdateFeed feed, FileActivityLog log,
+      CancellationToken token, Func<string, Task<bool>> waitForQuit, Action<VelopackAsset> install);
+
+
+
+   /// <summary>Keep the verified download after Later. Only Quit may hand it off, without a restart.</summary>
+   private static async Task PendingQuitAsync(InstalledUpdates client, UpdateFeed feed, FileActivityLog log, UpdateOffer offer,
+      Action<VelopackAsset> intercept, CancellationToken token)
    {
       var preferences = new UpdatePreferences(new PlayerSettings(), () => true);
       var ready = new TaskCompletionSource<PendingUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -87,7 +138,7 @@ public sealed class PublishedUpdateTests(ITestOutputHelper output)
          await lifetime.CancelAsync();
          await check;
       }
-   });
+   }
 
 
 
@@ -108,35 +159,26 @@ public sealed class PublishedUpdateTests(ITestOutputHelper output)
 
 
 
-   /// <summary>Use signed reference binaries with a simulated older version and a private package directory.</summary>
+   /// <summary>Use the earlier release's signed binaries when available. Keep writes in a private package directory.</summary>
    private async Task CheckAsync(UpdateExercise exercise)
    {
       string root = Environment.GetEnvironmentVariable("UNDA22_VERIFIED_RELEASE") ?? throw new InvalidOperationException("Missing verified release.");
       Assert.True(Path.IsPathFullyQualified(root));
       string files = Path.Combine(root, "files");
       string player = Path.Combine(root, "player", "current", "Unda22.exe");
-      string helper = Path.Combine(root, "player", "Update.exe");
       (string id, string channel, string version, string revision) = ReadRelease(files, player);
-      CheckClient(root);
-      string previous = channel switch
-      {
-         "stable" => "0.0.0",
-         "dev" => "0.0.0-0",
-         "nightly" => "0.0.0-nightly.20000101",
-         _ => throw new InvalidDataException("Unknown update channel."),
-      };
       DirectoryInfo scratch = Directory.CreateTempSubdirectory("unda22-feed-");
       try
       {
          var log = new FileActivityLog(scratch.FullName, "update");
          string packages = Path.Combine(scratch.FullName, "packages");
-         var local = new UpdateInstallation(id, channel, previous, previous, false, player, helper, packages);
+         UpdateInstallation local = ReferenceInstallation(root, id, channel, version, packages);
          var client = InstalledUpdates.Open(local, log);
          Assert.NotNull(client);
          using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
          using var feed = new UpdateFeed();
          var current = UpdateChannel.Installed(id, channel, version, portable: false, trusted: true);
-         var older = UpdateChannel.Installed(id, channel, previous, portable: false, trusted: true);
+         var older = UpdateChannel.Installed(id, channel, local.InstalledVersion, portable: false, trusted: true);
          Assert.NotNull(current);
          Assert.NotNull(older);
          Assert.Null(await feed.FindAsync(current, timeout.Token));
@@ -157,6 +199,41 @@ public sealed class PublishedUpdateTests(ITestOutputHelper output)
       {
          scratch.Delete(recursive: true);
       }
+   }
+
+
+
+   /// <summary>Keep the previous client identity separate from the expected target and its checksums.</summary>
+   private UpdateInstallation ReferenceInstallation(string target, string id, string channel, string version, string packages)
+   {
+      string? previous = Environment.GetEnvironmentVariable("UNDA22_PREVIOUS_RELEASE");
+      string root = previous ?? target;
+      string player = Path.Combine(root, "player", "current", "Unda22.exe");
+      string helper = Path.Combine(root, "player", "Update.exe");
+      CheckClient(root);
+      string installed;
+      if(previous is not null)
+      {
+         (string Id, string Channel, string Version, string Revision) source = ReadRelease(Path.Combine(root, "files"), player);
+         Assert.Equal(id, source.Id);
+         Assert.Equal(channel, source.Channel);
+         installed = source.Version;
+         Assert.True(SemanticVersion.Parse(installed) < SemanticVersion.Parse(version));
+         Assert.Equal($"{installed}+{source.Revision}", FileVersionInfo.GetVersionInfo(typeof(UpdateFeed).Assembly.Location).ProductVersion);
+         output.WriteLine($"Released client · {installed} at {source.Revision} to {version}");
+      }
+      else
+      {
+         installed = channel switch
+         {
+            "stable" => "0.0.0",
+            "dev" => "0.0.0-0",
+            "nightly" => "0.0.0-nightly.20000101",
+            _ => throw new InvalidDataException("Unknown update channel."),
+         };
+         output.WriteLine($"Simulated older identity · {installed} to {version}");
+      }
+      return new UpdateInstallation(id, channel, installed, installed, false, player, helper, packages);
    }
 
 

@@ -354,6 +354,55 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
       { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw $Message
    }
 
+   It 'rejects a <Case> previous release before loading any client' -ForEach @(
+      @{ Case = 'same version'; Version = '1.0.0-alpha.7' }
+      @{ Case = 'newer version'; Version = '1.0.0-alpha.8' }
+      @{ Case = 'nightly'; Version = '1.0.0-nightly.20261218' }
+      @{ Case = 'stable'; Version = '1.0.0' }
+   ) {
+      $folder = Join-Path $TestDrive $Case
+      foreach($part in 'current', 'previous')
+      {
+         $files = New-Item -ItemType Directory -Path "$folder/$part/files"
+         $tag = $part -ceq 'current' ? 'v1.0.0-alpha.7' : "v$Version"
+         @{ release = Get-UndaRelease $tag } | ConvertTo-Json | Set-Content -LiteralPath "$files/player.build.json"
+      }
+      $options = @{
+         ReleaseRoot         = "$folder/current"
+         PreviousReleaseRoot = "$folder/previous"
+         PublishedCoreHash   = 'A' * 64
+         ExpectedSubject     = 'CN=Fixture'
+      }
+      { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw '*earlier release on the same channel*'
+   }
+
+   It 'requires the earlier client digest and restores the previous environment after rejection' -Skip:(!$IsWindows) {
+      $root = Join-Path $TestDrive 'digest'
+      foreach($version in '6', '7')
+      {
+         $files = New-Item -ItemType Directory -Path "$root/$version/files"
+         @{ release = Get-UndaRelease "v1.0.0-alpha.$version" } | ConvertTo-Json | Set-Content -LiteralPath "$files/player.build.json"
+         $bin = New-Item -ItemType Directory -Path "$root/$version/player/current"
+         Set-Content -LiteralPath "$bin/Unda22.Core.dll" -Value "client $version"
+      }
+      $options = @{
+         ReleaseRoot         = "$root/7"
+         PreviousReleaseRoot = "$root/6"
+         PublishedCoreHash   = (Get-FileHash -LiteralPath "$root/7/player/current/Unda22.Core.dll").Hash
+         ExpectedSubject     = 'CN=Fixture'
+      }
+      $original = $env:UNDA22_PREVIOUS_RELEASE
+      try
+      {
+         $env:UNDA22_PREVIOUS_RELEASE = 'unchanged'
+         { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw '*trusted digest*'
+         $env:UNDA22_PREVIOUS_RELEASE | Should -BeExactly 'unchanged'
+         $options.PublishedCoreHash = (Get-FileHash -LiteralPath "$root/6/player/current/Unda22.Core.dll").Hash
+         { & "$PSScriptRoot/../tools/Test-PublishedUpdate.ps1" @options } | Should -Throw '*publisher and timestamp*'
+      }
+      finally { $env:UNDA22_PREVIOUS_RELEASE = $original }
+   }
+
    It 'requires an explicit live desktop for the <Script> pointer test' -ForEach @(
       @{ Script = 'Test-Windows'; Options = @{} }
       @{ Script = 'Test-Desktop'; Options = @{ Hardware = $true } }
