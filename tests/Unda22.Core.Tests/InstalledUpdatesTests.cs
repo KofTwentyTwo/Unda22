@@ -313,7 +313,7 @@ public sealed class InstalledUpdatesTests : IDisposable
       var settings = new PlayerSettings();
       string path = Path.Combine(_root.FullName, "settings.json");
       var store = new KofTwentyTwo.AppKit.Settings.SettingsStore<PlayerSettings>(path, PlayerJsonContext.Default.PlayerSettings);
-      var access = new UpdatePreferences(settings, () => store.Save(settings));
+      var access = new UpdatePreferences(settings, () => settings.TrySave(store.Save));
       var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       void Ready(PendingUpdate _) => ready.SetResult();
       Task<string?> pending = access.CheckAtStartupAsync(Open(), _feed, _log, cancel.Token, Ready, (asset, _) => _launches.Add(asset));
@@ -359,7 +359,7 @@ public sealed class InstalledUpdatesTests : IDisposable
       var settings = new PlayerSettings { CheckForUpdatesOnStartup = false };
       string path = Path.Combine(_root.FullName, "settings.json");
       var store = new KofTwentyTwo.AppKit.Settings.SettingsStore<PlayerSettings>(path, PlayerJsonContext.Default.PlayerSettings);
-      var access = new UpdatePreferences(settings, () => store.Save(settings));
+      var access = new UpdatePreferences(settings, () => settings.TrySave(store.Save));
       Assert.Null(await access.CheckAtStartupAsync(Open(), _feed, _log, default));
       Assert.True(access.SetEnabled(true));
       Assert.True(store.Load().CheckForUpdatesOnStartup);

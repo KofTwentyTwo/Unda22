@@ -45,6 +45,16 @@ public sealed class PlayerSettings : ShellSettings
 
 
 
+   /// <summary>Retry one rejected AppKit file replacement immediately, including the last save on Quit.</summary>
+   /// <param name="replace">The store's atomic Save operation. A false result leaves the previous file intact.</param>
+   public bool TrySave(Func<PlayerSettings, bool> replace)
+   {
+      ArgumentNullException.ThrowIfNull(replace);
+      return replace(this) || replace(this);
+   }
+
+
+
    /// <summary>Discard nonsensical values from a damaged or hand-edited preferences file.</summary>
    public override void Sanitize()
    {

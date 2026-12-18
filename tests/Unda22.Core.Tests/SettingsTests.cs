@@ -26,6 +26,29 @@ public sealed class SettingsTests
 
 
 
+   /// <summary>Replace the same snapshot once more after a failed save. Never repeat a successful save.</summary>
+   [Theory]
+   [InlineData(0, true, 1)]
+   [InlineData(1, true, 2)]
+   [InlineData(2, false, 2)]
+   public void BoundsPreferenceWrites(int failures, bool saved, int attempts)
+   {
+      var settings = new PlayerSettings { Volume = 0, CheckForUpdatesOnStartup = false };
+      int calls = 0;
+      Assert.Equal(saved, settings.TrySave(Replace));
+      Assert.Equal(attempts, calls);
+
+      bool Replace(PlayerSettings snapshot)
+      {
+         Assert.Same(settings, snapshot);
+         Assert.Equal(0, snapshot.Volume);
+         Assert.False(snapshot.CheckForUpdatesOnStartup);
+         return ++calls > failures;
+      }
+   }
+
+
+
    /// <summary>Recover from a corrupt document, invalid values and a removed display.</summary>
    [Fact]
    public void MaintainsSafePreferences()
@@ -40,7 +63,7 @@ public sealed class SettingsTests
          File.WriteAllText(path, "{");
          Assert.Null(store.Load().Bounds);
          var settings = new PlayerSettings { Volume = double.NaN, Bounds = new WindowBounds(int.MaxValue, 1, 100, 100) };
-         Assert.True(store.Save(settings));
+         Assert.True(settings.TrySave(store.Save));
          Assert.Null(store.Load().Bounds);
          Assert.Equal(20, store.Load().Volume);
          Assert.True(store.Load().CheckForUpdatesOnStartup);
@@ -48,7 +71,7 @@ public sealed class SettingsTests
          settings.Volume = 0;
          settings.CheckForUpdatesOnStartup = true;
          settings.Bounds = saved;
-         Assert.True(store.Save(settings));
+         Assert.True(settings.TrySave(store.Save));
          Assert.Equal(0, store.Load().Volume);
          Assert.True(store.Load().CheckForUpdatesOnStartup);
          Assert.Equal(saved, store.Load().Bounds);
