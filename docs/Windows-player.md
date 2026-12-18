@@ -59,6 +59,8 @@ Unda22 generates stereo in 32-bit floating point at 96 kHz by default. For lower
 
 **Source** shows the native synthesis rate. **Windows mix** is the shared audio rate Windows reports for this output. When the rates differ, Windows resamples the music. A higher Windows mix rate by itself adds no detail. Neither number tells you the physical output precision or Bluetooth codec.
 
+Hover over the output line or open **Settings → Listening guide** to see how your rates compare. For example, a 96 kHz source and a 96 kHz Windows mix need no rate conversion. With a 44.1 kHz mix, Windows converts the same source to 44.1 kHz. The guide updates the output advice while you read, even when the DJ notes stay on the passage you opened.
+
 A media key can resume playback on the same output. After sleep or a change of output while paused, playback stays stopped even if you press a media key. Check the selected output in Windows, then press **Play** in Unda22 to use it.
 
 ### Installation and updates

@@ -257,11 +257,53 @@ public sealed partial class MainWindow
    {
       ((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
       ResizeOverlay(340, 360);
+      await CheckToolTipsAsync();
       await CheckGuideAsync(menu);
       _settings.ShowNotes = true;
       _sample.Snapshot = Cue(112, 0) with { CurrentMusic = 0x41152a5c, UpcomingMusic = 0x41552a23 };
       Model.Refresh();
       await CheckGuideAsync(menu);
+   }
+
+
+
+   /// <summary>Measure the real popups in the compact player without taking over the desktop pointer.</summary>
+   private async Task CheckToolTipsAsync()
+   {
+      foreach(TextBlock label in new[] { Heading, Flow, Tempo, KeyLabel, ElapsedTime, QualityLabel })
+      {
+         var popup = (ToolTip)ToolTipService.GetToolTip(label);
+         var content = (TextBlock)popup.Content;
+         double fontSize = content.FontSize;
+         popup.PlacementTarget = label;
+         popup.IsOpen = true;
+         try
+         {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            while(!content.IsLoaded || content.ActualHeight <= 0)
+            {
+               await Task.Delay(16, timeout.Token);
+            }
+            double previousHeight = 0;
+            foreach(int scale in new[] { 1, 2 })
+            {
+               content.FontSize = fontSize * scale;
+               popup.UpdateLayout();
+               if(!popup.IsOpen || content.IsTextTrimmed || content.ActualWidth <= 0 || content.ActualHeight <= previousHeight ||
+                  content.ActualWidth > popup.ActualWidth + 1 || content.ActualHeight > popup.ActualHeight + 1 ||
+                  popup.ActualWidth > PlayerRoot.ActualWidth + 1 || popup.ActualHeight > PlayerRoot.ActualHeight + 1)
+               {
+                  throw new InvalidOperationException($"{label.Name} at {scale}x has {content.ActualWidth} × {content.ActualHeight} text in a {popup.ActualWidth} × {popup.ActualHeight} tip.");
+               }
+               previousHeight = content.ActualHeight;
+            }
+         }
+         finally
+         {
+            popup.IsOpen = false;
+            content.FontSize = fontSize;
+         }
+      }
    }
 
 
@@ -282,6 +324,7 @@ public sealed partial class MainWindow
       await SaveAsync(image, prefix + "-compact");
       CheckGuideHelp(body);
       CheckPassage(body);
+      CheckOutputHelp(body);
       bool attempted = false;
       using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
       await prompt.ShowAsync((_, _) =>
@@ -343,6 +386,41 @@ public sealed partial class MainWindow
       if(!string.Equals(detail.Text, original, StringComparison.Ordinal) || string.Equals(tip.Text, original, StringComparison.Ordinal))
       {
          throw new InvalidOperationException("A new phrase must update the player and leave the open guide still.");
+      }
+   }
+
+
+
+   /// <summary>Change the route while the guide is open. The music passage stays still, but output advice must stay current.</summary>
+   private void CheckOutputHelp(StackPanel body)
+   {
+      PlaybackInfo original = _sample.Snapshot;
+      Check(original with { SourceRate = 96000, MixRate = 44100, State = PlaybackState.Playing }, "44.1 kHz");
+      Check(original with { SourceRate = 96000, MixRate = 96000, State = PlaybackState.Playing }, "matches");
+      _sample.Snapshot = original with { State = PlaybackState.Lost, Active = 0 };
+      Model.Refresh();
+      body.UpdateLayout();
+      if(QualityLabel.Visibility != Visibility.Collapsed || OutputAdvice.Visibility != Visibility.Visible ||
+         FrameworkElementAutomationPeer.CreatePeerForElement(OutputAdvice)?.GetName() is not PlayerViewModel.OutputAdvice ||
+         !body.Children.OfType<TextBlock>().Any(text => text.Text is PlayerViewModel.OutputAdvice))
+      {
+         throw new InvalidOperationException("The guide and output row must replace the previous rate with the recovery action.");
+      }
+      _sample.Snapshot = original;
+      Model.Refresh();
+      body.UpdateLayout();
+      CheckGuideHelp(body);
+
+      void Check(PlaybackInfo info, string expected)
+      {
+         _sample.Snapshot = info;
+         Model.Refresh();
+         body.UpdateLayout();
+         CheckGuideHelp(body);
+         if(!AutomationProperties.GetHelpText(QualityLabel).Contains(expected, StringComparison.Ordinal))
+         {
+            throw new InvalidOperationException($"Expected current output help about {expected}.");
+         }
       }
    }
 

@@ -188,9 +188,49 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   private string SourceRate => Snapshot.SourceRate == 96000 ? "96 kHz" : "48 kHz";
+
+
+
+   private string MixRate => (Snapshot.MixRate / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);
+
+
+
    /// <summary>Describe the shared-mode mix only after Windows reports it.</summary>
-   [ObservableProperty]
-   public partial string Quality { get; private set; } = "Audio engine unavailable";
+   public string Quality => Snapshot.MixRate switch
+   {
+      _ when !HasEngine => "Audio engine unavailable",
+      0 => $"Source {SourceRate}  ·  32-bit float stereo",
+      _ => $"Source {SourceRate} float  ·  Windows\u00A0mix {MixRate}\u00A0kHz",
+   };
+
+
+
+   /// <summary>Explain the current route, even when the listener has chosen a different rate for next launch.</summary>
+   public string QualityHelp
+   {
+      get
+      {
+         if(!HasEngine)
+         {
+            return Status;
+         }
+         if(NeedsOutputCheck)
+         {
+            return OutputAdvice;
+         }
+         if(Snapshot.MixRate == 0)
+         {
+            return $"Unda22 generates stereo at {SourceRate}. The Windows mix rate appears when the audio output opens.";
+         }
+         if(Snapshot.SourceRate == Snapshot.MixRate)
+         {
+            return $"The Windows mix matches the {SourceRate} source. No sample rate conversion is needed for this output.";
+         }
+         string conversion = $"Windows resamples the {SourceRate} source to {MixRate} kHz for this output.";
+         return Snapshot.MixRate > Snapshot.SourceRate ? conversion + " A higher mix rate adds no detail." : conversion;
+      }
+   }
 
 
 
@@ -325,6 +365,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       }
       IsPlaying = Snapshot.State == PlaybackState.Playing;
       MediaKeysEnabled = armed;
+      bool wasChecking = NeedsOutputCheck;
       NeedsOutputCheck = Snapshot.State == PlaybackState.Lost || (!armed && Snapshot.Position > 0);
       Status = Snapshot.State switch
       {
@@ -334,10 +375,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
          _ when Snapshot.Position > 0 => "Paused",
          _ => "Ready",
       };
-      string source = Snapshot.SourceRate == 96000 ? "96 kHz" : "48 kHz";
-      Quality = Snapshot.MixRate == 0
-         ? $"Source {source}  ·  32-bit float stereo"
-         : string.Create(CultureInfo.InvariantCulture, $"Source {source} float  ·  Windows\u00A0mix {Snapshot.MixRate / 1000.0:0.###}\u00A0kHz");
+      bool formatChanged = previous.SourceRate != Snapshot.SourceRate || previous.MixRate != Snapshot.MixRate;
+      if(formatChanged)
+      {
+         OnPropertyChanged(nameof(Quality));
+      }
+      if(wasChecking != NeedsOutputCheck || (formatChanged && !NeedsOutputCheck))
+      {
+         OnPropertyChanged(nameof(QualityHelp));
+      }
    }
 
 

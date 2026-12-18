@@ -163,7 +163,14 @@
                      <FontIcon x:Name="OutputGlyph" Glyph="&#xE7F6;" FontSize="14" Foreground="{ThemeResource OutputIcon}" AutomationProperties.AccessibilityView="Raw" />
                      <TextBlock x:Name="QualityLabel" Grid.Column="1" Text="{x:Bind Model.Quality, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
                                 Visibility="{x:Bind Model.ShowQuality, Mode=OneWay}"
-                                FontSize="13" Foreground="{ThemeResource QualityText}" AutomationProperties.AutomationId="Quality" />
+                                FontSize="13" Foreground="{ThemeResource QualityText}" AutomationProperties.AutomationId="Quality"
+                                AutomationProperties.HelpText="{x:Bind Model.QualityHelp, Mode=OneWay}">
+                        <ToolTipService.ToolTip>
+                           <ToolTip>
+                              <TextBlock Text="{x:Bind Model.QualityHelp, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
+                           </ToolTip>
+                        </ToolTipService.ToolTip>
+                     </TextBlock>
                      <TextBlock x:Name="OutputAdvice" Grid.Column="1" Text="{x:Bind core:PlayerViewModel.OutputAdvice}" TextWrapping="Wrap" VerticalAlignment="Center"
                                 Visibility="{x:Bind Model.NeedsOutputCheck, Mode=OneWay}" FontSize="13"
                                 Foreground="{ThemeResource Emphasis}" AutomationProperties.AutomationId="OutputAdvice" />

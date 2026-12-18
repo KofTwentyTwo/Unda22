@@ -24,6 +24,7 @@ public sealed class PlayerTests
       model.MediaRequest(playing: true);
       Assert.Equal(PlaybackState.Lost, model.Snapshot.State);
       Assert.Contains("Check your audio output", model.Status, StringComparison.Ordinal);
+      Assert.Equal(PlayerViewModel.OutputAdvice, model.QualityHelp);
       Assert.True(model.HasEngine);
       Assert.True(model.ToggleCommand.CanExecute(null));
       Assert.True(model.ToggleMuteCommand.CanExecute(null));
@@ -141,10 +142,6 @@ public sealed class PlayerTests
       audio.Connected = true;
       model.Refresh();
       Assert.Equal("Playing", model.Status);
-      Assert.Equal("Source 48 kHz float  ·  Windows\u00A0mix 44.1\u00A0kHz", model.Quality);
-      audio.Rate = 96000;
-      model.Refresh();
-      Assert.Equal("Source 48 kHz float  ·  Windows\u00A0mix 96\u00A0kHz", model.Quality);
       model.Pause();
       Assert.Equal("Paused", model.Status);
       model.Play();
@@ -170,6 +167,51 @@ public sealed class PlayerTests
       Assert.True(audio.IsDisposed);
       model.Play();
       model.Refresh();
+   }
+
+
+
+   /// <summary>Announce new formats once per change, even when the transport stays in Playing.</summary>
+   [Fact]
+   public void OutputHelpFollowsTheCurrentMix()
+   {
+      var audio = new MemoryPlayer();
+      using var model = new PlayerViewModel(() => audio, 20);
+      Assert.Contains("48 kHz", model.QualityHelp, StringComparison.Ordinal);
+      Assert.Contains("when the audio output opens", model.QualityHelp, StringComparison.Ordinal);
+      model.Play();
+      var changes = new List<string>();
+      model.PropertyChanged += (_, args) =>
+      {
+         if(args.PropertyName is nameof(PlayerViewModel.QualityHelp))
+         {
+            changes.Add(model.QualityHelp);
+         }
+      };
+      audio.Connected = true;
+      model.Refresh();
+      Assert.Equal("Playing", model.Status);
+      Assert.Equal("Source 48 kHz float  ·  Windows\u00A0mix 44.1\u00A0kHz", model.Quality);
+      Assert.Equal("Windows resamples the 48 kHz source to 44.1 kHz for this output.", Assert.Single(changes));
+      audio.Rate = 96000;
+      model.Refresh();
+      model.Refresh();
+      Assert.Equal("Source 48 kHz float  ·  Windows\u00A0mix 96\u00A0kHz", model.Quality);
+      Assert.Equal(2, changes.Count);
+      Assert.Contains("48 kHz source to 96 kHz", changes[1], StringComparison.Ordinal);
+      Assert.Contains("adds no detail", changes[1], StringComparison.Ordinal);
+      audio.Connected = false;
+      audio.Interrupt();
+      model.Refresh();
+      Assert.Equal(3, changes.Count);
+      Assert.Equal(PlayerViewModel.OutputAdvice, changes[2]);
+      audio.Connected = true;
+      model.Play();
+      Assert.Equal(4, changes.Count);
+      Assert.Equal(changes[1], changes[3]);
+      audio.Rate = audio.SourceRate;
+      model.Refresh();
+      Assert.Contains("matches the 48 kHz source", model.QualityHelp, StringComparison.Ordinal);
    }
 
 
@@ -219,6 +261,7 @@ public sealed class PlayerTests
       Assert.False(model.MoveCommand.CanExecute(null));
       Assert.False(model.IsPlaying);
       Assert.Equal("Audio engine unavailable", model.Quality);
+      Assert.Equal(model.Status, model.QualityHelp);
       Assert.Contains(failure == 4 ? "Close and reopen Unda22" : "Reinstall Unda22", model.Status, StringComparison.Ordinal);
       model.Refresh();
       model.Play();
