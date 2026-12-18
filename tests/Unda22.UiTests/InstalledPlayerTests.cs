@@ -11,6 +11,7 @@ using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Tools;
 using FlaUI.UIA3;
+using KofTwentyTwo.AppKit;
 using KofTwentyTwo.AppKit.Logging;
 using Xunit.Abstractions;
 using static Unda22.UiTests.LaunchTests;
@@ -25,7 +26,24 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
    /// <summary>Use an independent release record for both labels. Never initiate a download or play music.</summary>
    [Fact]
    [Trait("Category", "Installed")]
-   public void MatchesReleaseAcrossColdStartAndOptOut()
+   public void MatchesReleaseAcrossColdStartAndOptOut() => CheckInstallation(null);
+
+
+
+   /// <summary>Use an unused channel on a test account. The operator uninstalls and reinstalls between invocations.</summary>
+   [Fact]
+   [Trait("Category", "Reinstall")]
+   public void RetainsPreferencesAcrossReinstall()
+   {
+      string expected = Environment.GetEnvironmentVariable("UNDA22_REINSTALL_PROFILE")
+         ?? throw new InvalidOperationException("Specify new or the original test settings SHA-256.");
+      Assert.Matches("\\A(new|[0-9A-F]{64})\\z", expected);
+      CheckInstallation(expected);
+   }
+
+
+
+   private void CheckInstallation(string? retention)
    {
       string exe = RequiredPath("UNDA22_INSTALLED_PLAYER");
       using var document = JsonDocument.Parse(File.ReadAllBytes(RequiredPath("UNDA22_BUILD_RECORD")));
@@ -44,6 +62,11 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       try
       {
          VerifyInstallation(exe, record, profile);
+         if(retention is not null)
+         {
+            CheckRetainedProfile(exe, version, channel, label, profile, retention);
+            return;
+         }
          string file = Path.Combine(profile.FullName, "settings.json");
          File.WriteAllText(file, """{"Volume":17,"CheckForUpdatesOnStartup":false}""");
          ProcessStartInfo start = IsolatedLaunch(exe, profile);
@@ -59,6 +82,44 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       {
          Retry.WhileException(() => profile.Delete(recursive: true), TimeSpan.FromSeconds(5), throwOnTimeout: true);
       }
+   }
+
+
+
+   /// <summary>Use the default profile on both sides of removal. Never delete or replace an existing profile.</summary>
+   private void CheckRetainedProfile(string exe, string version, string channel, string label, DirectoryInfo scratch, string expected)
+   {
+      RequireIdleChannel(version);
+      AppInfo product = Distribution.Identity(version);
+      Assert.True(string.IsNullOrEmpty(Environment.GetEnvironmentVariable(product.DataDirectoryVariable)), "Remove the profile override.");
+      var paths = new AppPaths(product);
+      var profile = new DirectoryInfo(paths.DataRoot);
+      var start = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };
+      if(expected is "new")
+      {
+         Assert.False(profile.Exists, "The channel already has a profile. Use a fresh test account.");
+         // Move the seed as a unit so a concurrent launch cannot have its preferences overwritten.
+         DirectoryInfo seed = scratch.CreateSubdirectory("seed");
+         File.WriteAllText(Path.Combine(seed.FullName, "settings.json"), """{"Volume":17,"CheckForUpdatesOnStartup":false}""");
+         Directory.Move(seed.FullName, profile.FullName);
+         RunQuietPlayer(start, version, product.DisplayName, window => CheckFirstLaunch(window, channel, label, profile));
+         CheckPreferences(paths.SettingsFile);
+         output.WriteLine($"Prepared {channel} · {label} · Settings SHA-256 {SettingsHash()}");
+         return;
+      }
+
+      Assert.True(profile.Exists, "The ordinary profile did not survive removal.");
+      Assert.False(profile.Attributes.HasFlag(FileAttributes.ReparsePoint));
+      Assert.False(File.GetAttributes(paths.SettingsFile).HasFlag(FileAttributes.ReparsePoint));
+      Assert.Equal(expected, SettingsHash());
+      CheckPreferences(paths.SettingsFile);
+      int previous = profile.EnumerateFiles("*.log", SearchOption.AllDirectories).SelectMany(file => File.ReadLines(file.FullName))
+         .Count(line => line.Contains("Updates · Automatic checks disabled.", StringComparison.Ordinal));
+      RunQuietPlayer(start, version, product.DisplayName, window => CheckSecondLaunch(window, profile, previous + 1));
+      CheckPreferences(paths.SettingsFile);
+      output.WriteLine($"Reinstalled {channel} · {label} · Original settings matched. Volume 26, splash off, startup checks off.");
+
+      string SettingsHash() => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(paths.SettingsFile)));
    }
 
 
@@ -153,12 +214,12 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
    /// <summary>A real restart must read the saved opt-out and volume before any transport action.</summary>
-   private static void CheckSecondLaunch(Window window, DirectoryInfo profile)
+   private static void CheckSecondLaunch(Window window, DirectoryInfo profile, int count = 2)
    {
       Assert.Equal(26, Find(window, "Volume").AsSlider().Value);
       Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("SkipSplash")));
-      WaitForActivity(profile, "Updates · Automatic checks disabled.", count: 2);
-      WaitForActivity(profile, " OUTPUT", count: 2);
+      WaitForActivity(profile, "Updates · Automatic checks disabled.", count);
+      WaitForActivity(profile, " OUTPUT", count);
    }
 
 

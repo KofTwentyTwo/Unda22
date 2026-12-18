@@ -259,7 +259,7 @@ function Get-UndaDesktopFilter
    [OutputType([string])]
    param([switch]$Hardware)
 
-   $filter = 'Category!=Portable&Category!=Installed&Category!=Published'
+   $filter = 'Category!=Portable&Category!=Installed&Category!=Reinstall&Category!=Published'
    if(!$Hardware) { $filter += '&Category!=Composition' }
    return $filter
 }

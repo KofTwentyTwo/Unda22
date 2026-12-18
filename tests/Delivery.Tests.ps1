@@ -373,8 +373,8 @@ ABOUT UNDA22  `u{00b7}  $Channel | $label</StdOut></Output></UnitTestResult></Re
    }
 
    It 'keeps public updates and dedicated package tests out of desktop and coverage runs' {
-      Get-UndaDesktopFilter -Hardware | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=Published'
-      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=Published&Category!=Composition'
+      Get-UndaDesktopFilter -Hardware | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=Reinstall&Category!=Published'
+      Get-UndaDesktopFilter | Should -BeExactly 'Category!=Portable&Category!=Installed&Category!=Reinstall&Category!=Published&Category!=Composition'
    }
 
    It 'rejects a <Case> public client before loading any release code' -Skip:(!$IsWindows) -ForEach @(

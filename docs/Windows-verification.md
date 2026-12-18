@@ -235,6 +235,46 @@ The [installed player test](../tests/Unda22.UiTests/InstalledPlayerTests.cs) com
 
 Automatic checks start disabled in the test profile. The test turns them on and back off in Settings, disables the splash and changes volume. A second launch verifies all three preferences. The test removes its temporary profile. Keep the TRX private and share only the result and version labels. Repeat with the other installer on a clean profile. Use the [upgrade matrix](Windows-release-review.md#public-update-verification) for live downloads, installation on Quit, recovery and preservation of an existing profile.
 
+### Retain preferences across removal
+
+Use a standard Windows test account with an unused channel and no AppKit data directory override. The opt-in `Reinstall` test writes to the channel's **ordinary profile**. It refuses to prepare an existing profile. Keep the desktop unlocked and close any player on that channel. Run once with MSI and separately with Setup on a fresh profile. Use the same verified version for both installations in each run.
+
+Install the first copy. Record its Windows registration and resolve the desktop and Start menu shortcuts. Verify both targets in the actual installation folder. On Nightly 20261218 the MSI shortcuts opened the channel launcher and Setup shortcuts opened `current\Unda22.exe`. Confirm the installed path even if a folder was supplied to the installer.
+
+Set `$player` and `$record` as in [Signed installation](#signed-installation). Run this block in PowerShell from the restored checkout.
+
+```powershell
+$run = New-Item -ItemType Directory -Path "out/installed-tests/$([guid]::NewGuid().ToString('N'))"
+$channel = (Get-Content -LiteralPath $record -Raw | ConvertFrom-Json).release.Channel
+$profileName = @{ dev = 'unda22-dev'; nightly = 'unda22-nightly'; stable = 'unda22' }[$channel]
+if(!$profileName) { throw 'Unknown release channel.' }
+$settings = Join-Path $env:LOCALAPPDATA "$profileName/settings.json"
+
+function Test-UndaRetention([string]$step, [string]$expected) {
+   dotnet test tests/Unda22.UiTests -c Release --no-restore --filter 'Category=Reinstall' `
+      --environment "UNDA22_INSTALLED_PLAYER=$player" --environment "UNDA22_BUILD_RECORD=$record" `
+      --environment "UNDA22_REINSTALL_PROFILE=$expected" `
+      --logger "trx;LogFileName=$step.trx" --results-directory $run.FullName
+   if($LASTEXITCODE) { throw "Retention check failed at $step." }
+   Import-Module ./tools/Delivery.psm1 -Force
+   Assert-UndaTestRun -Path "$($run.FullName)/$step.trx" -Minimum 1
+}
+
+Test-UndaRetention before new
+$original = (Get-FileHash -LiteralPath $settings -Algorithm SHA256).Hash
+```
+
+The player starts at 17% with automatic checks disabled. The test changes volume to 26%, toggles the startup check on and off, disables the splash and quits. Uninstall this test copy. Wait for Windows to remove its registration and shortcuts and for any delayed cleanup to finish. Save the uninstaller result and run the following **before reinstalling**.
+
+```powershell
+if(Test-Path -LiteralPath $player) { throw 'The original player is still installed.' }
+if((Get-FileHash -LiteralPath $settings -ErrorAction Stop).Hash -cne $original) {
+   throw 'Uninstall changed the test profile.'
+}
+```
+
+Reinstall from the same installer, verify registration and shortcuts again, then run `Test-UndaRetention after $original`. The test compares the settings digest before launch, checks the volume slider and splash opt-out, and requires a fresh log entry confirming that automatic checks stayed off. It quits without starting playback. Preserve both TRX files with the separate removal evidence. Two launches alone cannot establish that removal occurred. Remove the test installation and retire the test profile before the other installer rehearsal. Keep logs and settings private.
+
 ## Portable rehearsal
 
 The [package test](../tools/Test-Package.ps1) accepts prerelease tags such as `v1.0.0-alpha.0.1` as version inputs. It creates no Git tag. It uses Velopack 1.2.161, Syft 1.54.1 and [the pinned WindowsSigning module](https://git.kof22.com/KofTwentyTwo/standards/src/commit/f896215ec96854b18883191759259fd9866ee9be/tools/WindowsSigning.psm1). Place the standards checkout beside Unda22 or pass the module path with `-SigningModule`. The script verifies the module digest before importing it. The archive gate and its fixtures build on [the Windows template](https://git.kof22.com/KofTwentyTwo/windows-app-template/src/commit/2c8816b187b3a9a540f28daea20e0b1b061e8c5b/build/Assert-PackageBytes.ps1).
