@@ -63,7 +63,15 @@ Start with **Ready**. Move active cards through **In progress**, **Verification*
 | [#53 · Translate a request into validated Studio changes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/53) | [#39](https://git.kof22.com/KofTwentyTwo/Unda22/issues/39), [#52](https://git.kof22.com/KofTwentyTwo/Unda22/issues/52) |
 | [#54 · Preview, edit, apply and undo a local suggestion](https://git.kof22.com/KofTwentyTwo/Unda22/issues/54) | [#53](https://git.kof22.com/KofTwentyTwo/Unda22/issues/53) |
 | [#102 · Phrase optional DJ notes with the bundled in-process model](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102) | [#52](https://git.kof22.com/KofTwentyTwo/Unda22/issues/52) |
-| [#55 · Release 2.0 · Studio and offline AI for Windows and macOS](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) | [#54](https://git.kof22.com/KofTwentyTwo/Unda22/issues/54), [#102](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102) |
+| [#215 · Document the 2.0 flow studies and publish the listening guide](https://git.kof22.com/KofTwentyTwo/Unda22/issues/215) | — |
+| [#216 · Establish a reproducible Blue Hour rhythm and envelope baseline](https://git.kof22.com/KofTwentyTwo/Unda22/issues/216) | — |
+| [#217 · Compare tempo and syncopation during different coding tasks](https://git.kof22.com/KofTwentyTwo/Unda22/issues/217) | [#216](https://git.kof22.com/KofTwentyTwo/Unda22/issues/216) |
+| [#218 · Let a returning phrase change instruments without breaking the pulse](https://git.kof22.com/KofTwentyTwo/Unda22/issues/218) | [#47](https://git.kof22.com/KofTwentyTwo/Unda22/issues/47), [#202](https://git.kof22.com/KofTwentyTwo/Unda22/issues/202) |
+| [#219 · Compare untreated music with gentle 8 and 16 Hz modulation](https://git.kof22.com/KofTwentyTwo/Unda22/issues/219) | [#216](https://git.kof22.com/KofTwentyTwo/Unda22/issues/216) |
+| [#220 · Review binaural and monaural beats, 40 Hz and alternative tuning](https://git.kof22.com/KofTwentyTwo/Unda22/issues/220) | — |
+| [#221 · Evaluate entry, sustained attention and re-engagement while coding](https://git.kof22.com/KofTwentyTwo/Unda22/issues/221) | [#217](https://git.kof22.com/KofTwentyTwo/Unda22/issues/217), [#218](https://git.kof22.com/KofTwentyTwo/Unda22/issues/218), [#219](https://git.kof22.com/KofTwentyTwo/Unda22/issues/219), [#220](https://git.kof22.com/KofTwentyTwo/Unda22/issues/220) |
+| [#222 · Turn listening results into reversible Studio choices](https://git.kof22.com/KofTwentyTwo/Unda22/issues/222) | [#221](https://git.kof22.com/KofTwentyTwo/Unda22/issues/221), [#49](https://git.kof22.com/KofTwentyTwo/Unda22/issues/49) |
+| [#55 · Release 2.0 · Studio and offline AI for Windows and macOS](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) | [#54](https://git.kof22.com/KofTwentyTwo/Unda22/issues/54), [#102](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102), [#222](https://git.kof22.com/KofTwentyTwo/Unda22/issues/222) |
 
 ## Deferred work
 

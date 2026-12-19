@@ -71,6 +71,17 @@ Render two fresh seeds per study. Match loudness, hide the names, and ask which 
 
 **2.0 · Give the DJ a longer memory.** [Local phrasing](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102) can connect a returning idea to an earlier moment or explain what a direction changed. Supply verified score events, discard stale responses and keep the short offline cues available.
 
+## Desktop 2.0 · Music for programming
+
+Can a listener hear the music evolve when they listen for it and still follow a difficult piece of code? Keep the familiar 120 BPM performance available. Start with musical changes and test one variable at a time. The [research brief](Flow-research.md) separates developer studies, attention experiments and measurements of the music.
+
+1. **Establish the baseline.** Publish the [listening guide](https://git.kof22.com/KofTwentyTwo/Unda22/issues/215) and [measure existing rhythm](https://git.kof22.com/KofTwentyTwo/Unda22/issues/216) across seeds, passages and sample rates. Keep pitch, pulse, modulation and sample rate distinct.
+2. **Start, sustain and return.** Compare [tempo and offbeat accents](https://git.kof22.com/KofTwentyTwo/Unda22/issues/217) separately from [instrument handoffs](https://git.kof22.com/KofTwentyTwo/Unda22/issues/218). Try a familiar opening, let the same phrase return in another voice and give Move on a recognizable answer. Respect Stay here and Deep Focus.
+3. **Test the claim.** Compare [8 and 16 Hz modulation](https://git.kof22.com/KofTwentyTwo/Unda22/issues/219) with an untreated passage. [Review binaural beats, 40 Hz and tuning](https://git.kof22.com/KofTwentyTwo/Unda22/issues/220) before considering further work. Keep these experiments out of the default mix.
+4. **Decide what belongs in Studio.** Compare [reported absorption and actual task outcomes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/221) separately. Record [keep, revise or defer decisions](https://git.kof22.com/KofTwentyTwo/Unda22/issues/222) in the [desktop release review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55). A decision to keep the current sound is valid.
+
+Manual choices must work offline on Windows and macOS without the model. Keep feedback local and optional. Cross-session learning stays with [the separate privacy review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60). The player should never infer someone’s mental state from elapsed time.
+
 ## The local AI decision
 
 The music engine works independently of AI in every release. Its own composition rules, instruments and effects generate the sound. The language model can describe a verified musical change or suggest Studio settings. The player falls back to authored DJ notes for missing, slow or inaccurate replies. For example, “Give me 90 minutes with warmer chords and fewer lead notes” becomes a suggested duration, warmth and melody level. A listener can review or undo the change.
