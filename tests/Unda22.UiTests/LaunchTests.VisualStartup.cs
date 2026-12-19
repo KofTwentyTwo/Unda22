@@ -12,6 +12,7 @@ using FlaUI.UIA3;
 
 namespace Unda22.UiTests;
 
+/// <summary>Check the saved visual choice across player restarts.</summary>
 public sealed partial class LaunchTests
 {
    /// <summary>Confirm that a healthy full-screen scene releases its native window before quitting the player.</summary>
@@ -89,6 +90,9 @@ public sealed partial class LaunchTests
             Assert.Equal(0, CountEvents(file, "Transport · Starting"));
             Assert.Equal(0, CountEvents(file, "Transport · Playing"));
 
+            /////////////////////////////////////////////////////
+            // Start a fresh process for the selected profile. //
+            /////////////////////////////////////////////////////
             void Launch(string? expected, string? next = null)
             {
                int binds = CountEvents(file, "Visuals · Bound Direct3D surface");

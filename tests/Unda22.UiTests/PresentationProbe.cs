@@ -17,7 +17,12 @@ namespace Unda22.UiTests;
 /// <summary>Measure successive presentations and real submitted samples on the isolated application.</summary>
 internal sealed partial class PresentationProbe(string profile, ITestOutputHelper output)
 {
+   /// <summary>Identify performance entries in the local activity log.</summary>
    private const string Marker = "[INFO] Performance ";
+
+
+
+   /// <summary>Sample presentation activity without changing the scene.</summary>
    private readonly record struct Sample(long Milliseconds, long Frames, long Draws, long Underruns, long Late, string State, int Width, int Height, int Target);
 
 

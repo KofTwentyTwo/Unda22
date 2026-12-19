@@ -362,6 +362,9 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
             Assert.Equal("Unmute", controls[1].Name);
             output.WriteLine($"Keyboard volume {layout} - 0%, 25%, 74%, 100%, muted");
 
+            /////////////////////////////////////////////////////////////
+            // Change a control through the supported automation path. //
+            /////////////////////////////////////////////////////////////
             void Adjust(int expected)
             {
                int change = expected - (int)volume.Value;
@@ -431,6 +434,7 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Check the initial scene before applying a choice.</summary>
    private static void CheckInitialVisual(Window window)
    {
       Assert.Equal("Blue Hour", Find(window, "Performance").Name);
@@ -469,6 +473,7 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Select one scene through the visible picker.</summary>
    private static void Choose(Application process, UIA3Automation automation, Button button, string id, bool fullScreen = false)
    {
       button.Invoke();
@@ -483,6 +488,7 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Wait for the requested scene to become active.</summary>
    private static void ExpectVisual(Button button, string? status)
    {
       Assert.True(Retry.WhileFalse(() => button.Name is "Visuals" &&
@@ -896,6 +902,9 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
          var windows = new WindowsLifecycle(player);
          nint handle = window.Properties.NativeWindowHandle.Value;
          windows.RequireOnlyPlayerWindow(handle);
+         ////////////////////////////////////////////////////////////
+         // Exercise the available scenes during the same session. //
+         ////////////////////////////////////////////////////////////
          void TryVisuals()
          {
             using var announcements = new LiveRegionProbe(window);

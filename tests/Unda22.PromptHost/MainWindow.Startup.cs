@@ -15,6 +15,7 @@ using Windows.Graphics.Imaging;
 
 namespace Unda22;
 
+/// <summary>Verify startup behavior using the isolated player profile.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>Report each startup scenario only after it completes.</summary>

@@ -14,15 +14,32 @@ namespace Unda22;
 /// <summary>One dialog per foreground check. Cancel or closing the player retires any pending request.</summary>
 internal sealed class UpdatePrompt : IDisposable
 {
+   /// <summary>Let the update operation request explicit approval at each step.</summary>
    internal delegate Task<UpdateResult> Check(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken cancellationToken);
 
 
 
+   /// <summary>Cancel work when the prompt is withdrawn.</summary>
    private readonly CancellationTokenSource _lifetime = new();
+
+
+
    /// <summary>Report exceptional dialog failures without logging untrusted content.</summary>
    private readonly IActivityLog _log;
+
+
+
+   /// <summary>Keep the same dialog through each stage of approval.</summary>
    private readonly UpdateDialog _dialog;
+
+
+
+   /// <summary>Complete one outstanding decision from the UI thread.</summary>
    private TaskCompletionSource<bool>? _answer;
+
+
+
+   /// <summary>Distinguish an active transfer from a pending decision.</summary>
    private bool _downloading;
 
 
@@ -43,6 +60,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Explain the scope of automatic update checks.</summary>
    internal static ContentDialog Options(FrameworkElement root, bool enabled)
    {
       var dialog = new UpdateDialog
@@ -128,6 +146,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Choose the prompt appropriate to the current stage of the offer.</summary>
    private async Task<bool> ConfirmAsync(UpdateOffer offer, UpdateStep step, bool prepared)
    {
       _downloading = false;
@@ -162,6 +181,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Wait for the user to accept or dismiss one proposed action.</summary>
    private Task<bool> AskAsync(string content, string action)
    {
       _lifetime.Token.ThrowIfCancellationRequested();
@@ -174,6 +194,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Complete only the decision currently displayed.</summary>
    private void OnConfirm(ContentDialog sender, ContentDialogButtonClickEventArgs args)
    {
       args.Cancel = true;
@@ -184,6 +205,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Show progress while a second action would be unsafe.</summary>
    private void Busy(string message)
    {
       _dialog.PrimaryButtonText = "";
@@ -193,6 +215,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Replace progress with a final result.</summary>
    private void Finish(string title, string message)
    {
       _downloading = false;
@@ -207,6 +230,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Resolve outstanding decisions when the dialog closes.</summary>
    private void OnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
    {
       _lifetime.Cancel();
@@ -215,6 +239,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Withdraw approval and interrupt outstanding work.</summary>
    internal void Cancel()
    {
       _lifetime.Cancel();
@@ -223,6 +248,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Release cancellation resources after the prompt ends.</summary>
    public void Dispose()
    {
       _dialog.PrimaryButtonClick -= OnConfirm;

@@ -16,11 +16,17 @@ namespace Unda22.Core;
 public sealed class UpdateSession(InstalledUpdates? installed, UpdateFeed feed, IActivityLog log,
    Func<UpdateOffer, UpdateStep, Task<bool>>? confirm = null, Action<VelopackAsset>? launch = null) : IUpdateService
 {
+   /// <summary>Public failure text that omits private response details.</summary>
    private const string Unavailable = "Unda22 couldn’t verify the update.";
+
+
+
+   /// <summary>Keep only the foreground offer eligible for approval.</summary>
    private UpdateOffer? _offer;
 
 
 
+   /// <summary>Expose the offer tied to the current decision.</summary>
    internal UpdateOffer? Offer => _offer;
 
 

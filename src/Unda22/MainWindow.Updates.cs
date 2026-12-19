@@ -14,10 +14,20 @@ using Velopack.Sources;
 
 namespace Unda22;
 
+/// <summary>Coordinate update prompts with window and tray lifetime.</summary>
 public sealed partial class MainWindow
 {
+   /// <summary>Enable updates only after verifying the installation.</summary>
    private InstalledUpdates? _updates;
+
+
+
+   /// <summary>Keep startup discovery behind the saved preference.</summary>
    private UpdatePreferences? _updatePreferences;
+
+
+
+   /// <summary>Retain the active options prompt for coordinated shutdown.</summary>
    private ContentDialog? _updateOptions;
 
 
@@ -64,6 +74,9 @@ public sealed partial class MainWindow
       {
          using var feed = new UpdateFeed();
          Activity.Info(_settings.CheckForUpdatesOnStartup ? "Updates · Evaluating startup check." : "Updates · Automatic checks disabled.");
+         ////////////////////////////////////////////////////////////////////////
+         // Publish a ready offer to the player without interrupting playback. //
+         ////////////////////////////////////////////////////////////////////////
          void Ready(PendingUpdate update)
          {
             _pendingUpdate = update;
@@ -119,6 +132,9 @@ public sealed partial class MainWindow
          _startupCheck?.Cancel();
          Activity.Info("Updates · Opened manual check.");
          using var feed = new UpdateFeed();
+         ///////////////////////////////////////////////////////////////
+         // Await the update operation before releasing its UI state. //
+         ///////////////////////////////////////////////////////////////
          async Task<UpdateResult> RunAsync(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken ct)
          {
             var service = new UpdateSession(_updates, feed, Activity, confirm, asset => LaunchUpdate(asset, restart: true));

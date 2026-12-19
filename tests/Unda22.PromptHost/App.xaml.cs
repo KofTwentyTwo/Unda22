@@ -13,13 +13,27 @@ namespace Unda22;
 /// <summary>Exercise the real update dialog without network access, credentials, disk writes or a helper process.</summary>
 public sealed partial class PromptApp : Application
 {
+   /// <summary>Select the isolated prompt scenario.</summary>
    private readonly string _scenario = Environment.GetCommandLineArgs().Last();
+
+
+
+   /// <summary>Retain the fixture window for the duration of the check.</summary>
    private Window? _window;
+
+
+
+   /// <summary>Default to cancellation unless the scenario explicitly approves.</summary>
    private string _outcome = "cancel";
+
+
+
+   /// <summary>Hold the active prompt until the scenario completes.</summary>
    private UpdatePrompt? _prompt;
 
 
 
+   /// <summary>Host the real prompts in an isolated WinUI process.</summary>
    public PromptApp()
    {
       InitializeComponent();
@@ -27,6 +41,7 @@ public sealed partial class PromptApp : Application
 
 
 
+   /// <summary>Route the requested scenario after WinUI initializes.</summary>
    protected override void OnLaunched(LaunchActivatedEventArgs args)
    {
       if(_scenario is "layout" or "resize" or "picker" or "composition" or "overlay" or "audio" or "help" or "hover" or "drag" or "preferences" or "staged" or "downloading" or "consent")
@@ -46,6 +61,7 @@ public sealed partial class PromptApp : Application
 
 
 
+   /// <summary>Keep the test window alive while the scenario runs.</summary>
    private async void Show(object sender, RoutedEventArgs args)
    {
       var root = (Grid)sender;
@@ -74,6 +90,7 @@ public sealed partial class PromptApp : Application
 
 
 
+   /// <summary>Drive the prompt with deterministic responses.</summary>
    private async Task<UpdateResult> SimulateAsync(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken cancellationToken)
    {
       if(_scenario is "cancel")

@@ -11,11 +11,32 @@ namespace Unda22.Graphics;
 /// <summary>Two rectified movements driven by submitted samples. A 0.2 peak sine reads 0 VU.</summary>
 public sealed class StereoVu
 {
+   /// <summary>Reuse the stereo analysis window.</summary>
    private readonly float[] _samples;
+
+
+
+   /// <summary>Convert frame counts to elapsed source time.</summary>
    private readonly uint _rate;
+
+
+
+   /// <summary>Use the reduced-motion response when requested.</summary>
    private readonly bool _reduced;
+
+
+
+   /// <summary>Current channel deflections.</summary>
    private Vector2 _level;
+
+
+
+   /// <summary>Needle velocity carried into the next update.</summary>
    private Vector2 _velocity;
+
+
+
+   /// <summary>Previous observation used to advance the response.</summary>
    private ulong? _previous;
 
 
@@ -62,6 +83,7 @@ public sealed class StereoVu
 
 
 
+   /// <summary>Average the selected sample window separately for each channel.</summary>
    private Vector2 Mean(int start, int count)
    {
       Vector2 total = default;

@@ -234,6 +234,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Save pointer state before a controlled hover test.</summary>
    private string? PointerState(PointerPoint expected, PointerPoint next) =>
       PointerState(WinRT.Interop.WindowNative.GetWindowHandle(this), expected, next, dragging: false);
 
@@ -264,6 +265,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Match the screen coordinates expected by the Windows input APIs.</summary>
    [StructLayout(LayoutKind.Sequential)]
    private readonly record struct PointerPoint(int X, int Y);
 
@@ -283,64 +285,84 @@ public sealed partial class MainWindow
       };
       return SendInput(1, in input, Marshal.SizeOf<MouseInput>()) == 1;
 
+      ////////////////////////////////////////////////////////////////
+      // Convert display coordinates into the absolute input range. //
+      ////////////////////////////////////////////////////////////////
       static int Normalize(int position, int origin, int length) => (int)((position - origin + 0.5) * 65536 / length);
    }
 
 
 
-   // Windows x64 INPUT with type INPUT_MOUSE (zero). Wheel and time fields remain zero.
+   /// <summary>Match Windows x64 INPUT_MOUSE and leave wheel and time fields zero.</summary>
    [StructLayout(LayoutKind.Explicit, Size = 40)]
    private struct MouseInput
    {
+      /// <summary>Horizontal pointer position in screen coordinates.</summary>
       [FieldOffset(8)] public int X;
+
+
+
+      /// <summary>Vertical pointer position in screen coordinates.</summary>
       [FieldOffset(12)] public int Y;
+
+
+
+      /// <summary>Native flags describing the simulated pointer motion.</summary>
       [FieldOffset(20)] public uint Flags;
    }
 
 
 
+   /// <summary>Submit the bounded motion to Windows.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial uint SendInput(uint count, in MouseInput input, int size);
 
 
 
+   /// <summary>Read display bounds for coordinate normalization.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int GetSystemMetrics(int index);
 
 
 
+   /// <summary>Remember the pointer position before the test moves it.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int GetCursorPos(out PointerPoint point);
 
 
 
+   /// <summary>Return the pointer to its original position.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int SetCursorPos(int x, int y);
 
 
 
+   /// <summary>Check the foreground owner before injecting motion.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial nint GetForegroundWindow();
 
 
 
+   /// <summary>Resolve the top-level owner of the hit window.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial nint GetAncestor(nint window, uint flags);
 
 
 
+   /// <summary>Confirm the pointer target belongs to the fixture.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial nint WindowFromPoint(PointerPoint point);
 
 
 
+   /// <summary>Detect user input that should interrupt the test.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial short GetAsyncKeyState(int key);

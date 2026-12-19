@@ -12,6 +12,7 @@ namespace Unda22;
 /// <summary>Keep the version and decision readable while the actions stay in the dialog footer.</summary>
 public sealed partial class UpdateDialog : ContentDialog
 {
+   /// <summary>Load the shared dialog layout before presenting an offer.</summary>
    internal UpdateDialog()
    {
       InitializeComponent();

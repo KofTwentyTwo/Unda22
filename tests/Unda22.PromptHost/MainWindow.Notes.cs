@@ -13,6 +13,7 @@ using Windows.Foundation;
 
 namespace Unda22;
 
+/// <summary>Measure listening notes against the production controls.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>Exercise silence, direction requests, scored changes and long clocks.</summary>
@@ -228,6 +229,9 @@ public sealed partial class MainWindow
          Feedback.UnregisterPropertyChangedCallback(AutomationProperties.NameProperty, token);
       }
 
+      /////////////////////////////////////////////////////////////////
+      // Check the displayed wording for the supplied musical state. //
+      /////////////////////////////////////////////////////////////////
       void Check(uint error, string hint)
       {
          changes = 0;

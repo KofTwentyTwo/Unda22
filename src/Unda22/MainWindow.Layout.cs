@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Unda22;
 
+/// <summary>Adapt the controls and artwork to available space and text scale.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>Reflow when either the available space or the measured text size changes.</summary>
@@ -136,6 +137,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Recompute remaining artwork space after the details reflow.</summary>
    private void OnDetailsSizeChanged(object sender, SizeChangedEventArgs args) => FitArtwork(PlayerRoot.ActualHeight);
 
 

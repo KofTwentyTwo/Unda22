@@ -16,6 +16,7 @@ namespace Unda22.UiTests;
 [Collection("Player desktop")]
 public sealed class UpdatePromptTests
 {
+   /// <summary>Require separate approval for each consequential action.</summary>
    [Theory]
    [Trait("Category", "Prompt")]
    [InlineData("cancel")]
@@ -76,6 +77,7 @@ public sealed class UpdatePromptTests
 
 
 
+   /// <summary>Drive the intended dialog action through automation.</summary>
    private static void Respond(Window window, string scenario)
    {
       if(scenario is "close")
@@ -135,6 +137,7 @@ public sealed class UpdatePromptTests
 
 
 
+   /// <summary>Locate the control by its accessible name.</summary>
    private static AutomationElement Named(Window window, string name)
    {
       return Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName(name)), TimeSpan.FromSeconds(4)).Result

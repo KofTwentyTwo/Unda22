@@ -16,20 +16,62 @@ namespace Unda22;
 /// <summary>Publish the chosen scene and track visibility independently of the graphics worker.</summary>
 internal sealed class PresentationSurface : IDisposable
 {
+   /// <summary>Own the swap chain worker for this surface.</summary>
    private readonly PanelRenderer _renderer;
+
+
+
+   /// <summary>Send only the latest presentation data across threads.</summary>
    private readonly SceneFeed _feed = new();
+
+
+
+   /// <summary>Respect the system animation preference.</summary>
    private readonly bool _reduced = !new UISettings().AnimationsEnabled;
+
+
+
+   /// <summary>Check visibility against the owning window handle.</summary>
    private readonly nint _window;
+
+
+
+   /// <summary>Use the same submitted timeline as the transport.</summary>
    private readonly PlayerViewModel _player;
+
+
+
+   /// <summary>Allocate channel analysis only for the meter scene.</summary>
    private StereoVu? _vu;
+
+
+
+   /// <summary>Retain the simulated needle positions between draws.</summary>
    private Vector2 _needles;
+
+
+
+   /// <summary>Allocate frequency analysis only for the spectrum.</summary>
    private SpectrumMeter? _meter;
+
+
+
+   /// <summary>Avoid analyzing the same submitted frame twice.</summary>
    private ulong? _meterPosition;
+
+
+
+   /// <summary>Keep the most recent frequency bands for paused redraws.</summary>
    private SpectrumLevels _levels;
+
+
+
+   /// <summary>Bound the frequency of window coverage checks.</summary>
    private long _nextVisibilityCheck;
 
 
 
+   /// <summary>Connect the presentation window to the shared playback model.</summary>
    internal PresentationSurface(Window owner, SwapChainPanel panel, Action failure, PlayerViewModel player, PlayerScene choice)
    {
       _window = WinRT.Interop.WindowNative.GetWindowHandle(owner);
@@ -54,15 +96,18 @@ internal sealed class PresentationSurface : IDisposable
 
 
 
+   /// <summary>Expose draw counts for hidden-window verification.</summary>
    internal long Draws => _feed.Draws;
 
 
 
+   /// <summary>Report the presentation state and dimensions together.</summary>
    internal (string State, int Width, int Height, int Rate) Presentation =>
       (PresentationState(), _renderer.Bounds.Width, _renderer.Bounds.Height, _feed.TargetRate);
 
 
 
+   /// <summary>Describe the current presentation for diagnostics.</summary>
    private string PresentationState()
    {
       if(!_renderer.Active || SceneVisibility.Hidden(_window))
@@ -74,6 +119,7 @@ internal sealed class PresentationSurface : IDisposable
 
 
 
+   /// <summary>Forward a submitted snapshot to the presentation feed.</summary>
    internal void Publish(PlaybackInfo info)
    {
       if(_renderer.Active && Environment.TickCount64 >= _nextVisibilityCheck)
@@ -99,13 +145,16 @@ internal sealed class PresentationSurface : IDisposable
 
 
 
+   /// <summary>Start drawing relative to the selected display origin.</summary>
    internal void Start(PointInt32 origin) => _renderer.Start(origin);
 
 
 
+   /// <summary>Suspend drawing while retaining the presentation owner.</summary>
    internal void Stop() => _renderer.Stop();
 
 
 
+   /// <summary>Release the renderer with the presentation surface.</summary>
    public void Dispose() => _renderer.Dispose();
 }

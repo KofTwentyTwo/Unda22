@@ -16,6 +16,7 @@ using Windows.Graphics.Imaging;
 
 namespace Unda22;
 
+/// <summary>Exercise composition through the player layout.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>Exercise both panel placements without activating a physical display or opening audio.</summary>
@@ -45,6 +46,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Validate the presentation at each requested size.</summary>
    private async Task CheckPanelAsync(SwapChainPanel panel, List<string> results, (string Name, int Width, int Height)[] sizes)
    {
       var info = new PlaybackInfo { Position = 22, SourceRate = 96000, State = PlaybackState.Paused };
@@ -80,6 +82,9 @@ public sealed partial class MainWindow
          feed.Publish(info);
          await CheckAsync("eclipse", PlayerScene.BlueHour);
 
+         /////////////////////////////////////////////////////
+         // Compare a single panel with the expected scene. //
+         /////////////////////////////////////////////////////
          async Task CheckAsync(string style, PlayerScene scene)
          {
             do
@@ -125,6 +130,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Retain a frame for diagnosing layout failures.</summary>
    private static async Task SaveAsync(SoftwareBitmap image, string name)
    {
       if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 } folder)

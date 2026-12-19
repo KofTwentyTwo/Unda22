@@ -15,31 +15,67 @@ namespace Unda22.Core.Tests;
 /// <summary>Keep the real transport code under test. Only the HTTP responses come from fixtures.</summary>
 internal sealed class TestRelease : HttpMessageHandler
 {
+   /// <summary>Map simulated attachment IDs to exact response bytes.</summary>
    private readonly Dictionary<Guid, byte[]> _files = [];
+
+
+
+   /// <summary>Control the order of paginated release responses.</summary>
    private readonly List<JsonArray> _pages = [];
+
+
+
+   /// <summary>Serve the installer from the selected fixture path.</summary>
    private (Guid Id, string Path)? _installer;
 
+
+
+   /// <summary>Stable installer name used by the fixture.</summary>
    public const string Setup = "Unda22-stable-Setup.exe";
 
+
+
+   /// <summary>Mutable release metadata for negative cases.</summary>
    public JsonObject Release { get; }
 
+
+
+   /// <summary>Change the attachment list independently of the package.</summary>
    public JsonArray Assets => Release["assets"]!.AsArray();
 
+
+
+   /// <summary>Inject an HTTP response status.</summary>
    public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
+
+
+   /// <summary>Count requests to detect unexpected retries.</summary>
    public int Requests { get; private set; }
 
+
+
+   /// <summary>Override the advertised release count.</summary>
    public int? Total { get; set; }
+
+
 
    /// <summary>Simulate a timeout or cancellation after the request reaches the service.</summary>
    public Action? OnRequest { get; set; }
 
+
+
+   /// <summary>Inject a change after the first body write.</summary>
    public Action? AfterFirstWrite { get; set; }
 
+
+
+   /// <summary>Simulate early termination of the response.</summary>
    public bool Interrupt { get; set; }
 
 
 
+   /// <summary>Keep feed metadata and downloadable assets under test control.</summary>
    public TestRelease()
    {
       Release = new JsonObject
@@ -71,10 +107,12 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
+   /// <summary>Run the fixture hook before serving a response.</summary>
    public void Before(params JsonObject[] entries) => _pages.Insert(0, new JsonArray(entries));
 
 
 
+   /// <summary>Substitute a single release input for a negative case.</summary>
    public void Replace(string name, string content)
    {
       _files[Id(name)] = Encoding.UTF8.GetBytes(content);
@@ -82,6 +120,7 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
+   /// <summary>Construct a package with controlled contents.</summary>
    public void Bundle(string fault = "valid")
    {
       byte[] package = UpdateBundleTests.Archive(fault);
@@ -95,6 +134,7 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
+   /// <summary>Finalize the fixture before exposing it to the client.</summary>
    public void Seal(string extra = "", int skip = 0, Func<string, string>? rewrite = null)
    {
       const string Manifest = "SHA256SUMS";
@@ -144,6 +184,7 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
+   /// <summary>Build a development asset for channel validation.</summary>
    public void DevelopmentPackage(string? run)
    {
       if(string.IsNullOrWhiteSpace(run))
@@ -179,6 +220,7 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
+   /// <summary>Update the published digest independently of the payload.</summary>
    private void SetDigest(byte[] bytes)
    {
       Release["body"] = $"Release notes\n\nCommit `{new string('c', 40)}` / SHA256SUMS `{Digest(bytes)}`";
@@ -186,6 +228,7 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
+   /// <summary>Associate a release asset with its simulated download.</summary>
    private void Add(string name, byte[] content)
    {
       var uuid = Guid.NewGuid();
@@ -201,6 +244,7 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
+   /// <summary>Provide the attachment identifier used in the fake feed.</summary>
    private Guid Id(string name)
    {
       return Assets.Single(node => string.Equals(node!["name"]!.GetValue<string>(), name, StringComparison.Ordinal))!["uuid"]!.GetValue<Guid>();
@@ -208,10 +252,12 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
+   /// <summary>Compute the digest over the exact fixture bytes.</summary>
    private static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
 
 
+   /// <summary>Resolve feed requests entirely in memory.</summary>
    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
    {
       cancellationToken.ThrowIfCancellationRequested();
@@ -255,8 +301,10 @@ internal sealed class TestRelease : HttpMessageHandler
 
 
 
+   /// <summary>Simulate an incomplete download after headers arrive.</summary>
    private sealed class InterruptedBody(byte[] bytes, Action interrupt) : MemoryStream(bytes)
    {
+      /// <summary>Interrupt body consumption during the test.</summary>
       public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
       {
          if(Position != 0)

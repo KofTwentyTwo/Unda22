@@ -9,29 +9,44 @@ using KofTwentyTwo.AppKit.Logging;
 
 namespace Unda22.Core.Tests;
 
+/// <summary>Verify local playback diagnostics without capturing audio.</summary>
 public sealed class PlaybackActivityTests
 {
+   /// <summary>Collect messages in memory for assertions.</summary>
    private sealed class Journal : IActivityLog
    {
+      /// <summary>Keep diagnostic messages in emission order.</summary>
       public List<string> Entries { get; } = [];
+
+
+
+      /// <summary>Supply the journal directory expected by the logging interface.</summary>
       public string LogDirectory => "";
+
+
+
+      /// <summary>Expose the active test log location.</summary>
       public string CurrentLogFilePath => "";
 
 
 
+      /// <summary>Retain informational events in observation order.</summary>
       public void Info(string message) => Entries.Add(message);
 
 
 
+      /// <summary>Preserve warnings for comparison with normal transitions.</summary>
       public void Warning(string message) => Entries.Add("warning " + message);
 
 
 
+      /// <summary>Record failure messages without a real log sink.</summary>
       public void Error(string message, Exception? exception = null) => Entries.Add("error " + message);
    }
 
 
 
+   /// <summary>Keep launch preferences separate from a live performance.</summary>
    [Fact]
    public void FirstLaunchShowsBlueHourAndRestoresOnlyTheVisualStyle()
    {
@@ -54,6 +69,7 @@ public sealed class PlaybackActivityTests
 
 
 
+   /// <summary>Verify the session identity before the first audible frame.</summary>
    [Fact]
    public void OpeningTheRealPlayerDescribesItsSessionInSilence()
    {
@@ -66,6 +82,7 @@ public sealed class PlaybackActivityTests
 
 
 
+   /// <summary>Use actual source time when reporting the queue.</summary>
    [Theory]
    [InlineData(48000u)]
    [InlineData(96000u)]
@@ -251,6 +268,7 @@ public sealed class PlaybackActivityTests
 
 
 
+   /// <summary>Suppress duplicate messages between meaningful changes.</summary>
    [Fact]
    public void ReportsChangesWithoutWritingEveryRefresh()
    {

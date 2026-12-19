@@ -14,8 +14,10 @@ using Windows.Graphics;
 
 namespace Unda22;
 
+/// <summary>Coordinate the embedded and full-screen scene owners.</summary>
 public sealed partial class MainWindow
 {
+   /// <summary>Keep the in-window renderer separate from full screen.</summary>
    private PresentationSurface? _embedded;
 
 
@@ -57,6 +59,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Handle a drawing failure without interrupting the transport.</summary>
    private void OnEmbeddedFailure()
    {
       StopEmbedded();
@@ -68,6 +71,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Release the embedded renderer before switching surfaces.</summary>
    private void StopEmbedded()
    {
       if(_embedded is null)
@@ -87,11 +91,17 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Track the visible choice independently of saved preferences.</summary>
    private PlayerScene? _activeVisual;
+
+
+
+   /// <summary>Remember the destination while presentation is active.</summary>
    private DisplayArea? _display;
 
 
 
+   /// <summary>Share scene choices between presentation and player controls.</summary>
    private Flyout CreatePicker() => VisualPicker.Create(() => (_activeVisual, _display), (style, display) =>
    {
       ChangeVisual(style, display);
@@ -164,6 +174,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Describe the selected scene for control feedback.</summary>
    private void DescribeVisual(PlayerScene style, DisplayArea? area)
    {
       _display = area;
@@ -178,6 +189,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Stop active presentation work before shutdown.</summary>
    private void StopVisuals()
    {
       if(_scene is { } previous)
@@ -192,6 +204,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Restore the player after a presentation change.</summary>
    private void ResetVisuals()
    {
       if(_activeVisual is { } previous)

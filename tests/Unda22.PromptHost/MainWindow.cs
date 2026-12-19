@@ -20,11 +20,17 @@ namespace Unda22;
 /// <summary>Measure the linked player markup in an isolated WinUI process, without an audio session or system changes.</summary>
 public sealed partial class MainWindow : Window, IDisposable
 {
+   /// <summary>Control the submitted state without an audio device.</summary>
    private readonly LayoutSample _sample = new();
+
+
+
+   /// <summary>Keep the requested scenario and dimensions together.</summary>
    private readonly string[] _args = Environment.GetCommandLineArgs();
 
 
 
+   /// <summary>Measure the shipping window without changing desktop settings.</summary>
    public MainWindow()
    {
       // Use the single-use report file for the preferences round trip before writing the final result.
@@ -217,6 +223,9 @@ public sealed partial class MainWindow : Window, IDisposable
       await Choose("VisualStereoVu", null, PlayerScene.StereoVu, 0);
       await Choose("VisualOff", null, null, 0);
 
+      ////////////////////////////////////////////////////////
+      // Route a simulated scene choice through the player. //
+      ////////////////////////////////////////////////////////
       async Task Choose(string? id, int? select, PlayerScene? expected, int destination)
       {
          int before = changes;
@@ -320,6 +329,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
 
+   /// <summary>Verify adjacent controls retain enough separation.</summary>
    private void CheckSpacing(int w, int h, bool embedded, List<string> failures)
    {
       CheckLayout();
@@ -414,16 +424,21 @@ public sealed partial class MainWindow : Window, IDisposable
          }
       }
 
+      ///////////////////////////////////////////////////////////
+      // Compare controls in the same visual coordinate space. //
+      ///////////////////////////////////////////////////////////
       Rect Bounds(FrameworkElement item) => item.TransformToVisual(root).TransformBounds(new Rect(0, 0, item.ActualWidth, item.ActualHeight));
    }
 
 
 
+   /// <summary>Detect reflow after changing the available space.</summary>
    private static bool BoundsChanged(Rect start, Rect box) =>
       Math.Abs(box.X - start.X) > 1 || Math.Abs(box.Y - start.Y) > 1 || Math.Abs(box.Width - start.Width) > 1 || Math.Abs(box.Height - start.Height) > 1;
 
 
 
+   /// <summary>Keep a snapshot of the measured layout.</summary>
    private async Task CaptureAsync(RenderTargetBitmap bitmap, string position)
    {
       if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 } folder)
@@ -507,6 +522,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
 
+   /// <summary>Traverse the realized visual tree to include template children.</summary>
    internal static IEnumerable<FrameworkElement> Descendants(DependencyObject parent)
    {
       for(int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); ++index)

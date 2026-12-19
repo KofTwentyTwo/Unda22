@@ -17,18 +17,47 @@ namespace Unda22.Core.Tests;
 [SupportedOSPlatform("windows")]
 public sealed class InstalledUpdatesTests : IDisposable
 {
+   /// <summary>Limit fixture writes to a private directory.</summary>
    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("Unda22-check-");
+
+
+
+   /// <summary>Simulate the installed application and its package store.</summary>
    private readonly UpdateInstallation _local;
+
+
+
+   /// <summary>Serve test releases without a network connection.</summary>
    private readonly TestRelease _server = new();
+
+
+
+   /// <summary>Run production feed logic against the fixture.</summary>
    private readonly UpdateFeed _feed;
+
+
+
    /// <summary>Read the same severity and text that AppKit displays.</summary>
    private readonly FileActivityLog _log;
+
+
+
+   /// <summary>Record consent steps in presentation order.</summary>
    private readonly List<UpdateStep> _prompts = [];
+
+
+
+   /// <summary>Capture attempted installer handoffs.</summary>
    private readonly List<VelopackAsset> _launches = [];
+
+
+
+   /// <summary>Attach verification details to the current test.</summary>
    private readonly ITestOutputHelper _output;
 
 
 
+   /// <summary>Exercise update consent against an isolated installation.</summary>
    public InstalledUpdatesTests(ITestOutputHelper output)
    {
       _output = output;
@@ -44,6 +73,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Remove only the installation created for this test.</summary>
    public void Dispose()
    {
       _feed.Dispose();
@@ -67,6 +97,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Supply a consistent publisher without contacting a certificate service.</summary>
    private InstalledUpdates Open() => InstalledUpdates.Open(_local, (_, _) => "publisher")!;
 
 
@@ -81,6 +112,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Record which decision the installer requested before approving it.</summary>
    private Task<bool> Accept(UpdateOffer offer, UpdateStep step)
    {
       Assert.Equal("1.1.0", offer.Version);
@@ -91,6 +123,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Run the check with a controllable consent callback and cancellation token.</summary>
    private async Task<UpdateResult> Run(InstalledUpdates app, Func<UpdateOffer, UpdateStep, Task<bool>>? consent = null, CancellationToken token = default)
    {
       UpdateOffer? offer = await app.FindAsync(_feed, token);
@@ -99,6 +132,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Verify a declined or failed operation left the installation intact.</summary>
    private void Unchanged()
    {
       Assert.Empty(_launches);
@@ -150,6 +184,9 @@ public sealed class InstalledUpdatesTests : IDisposable
       PendingUpdate update = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
       using var dialog = new CancellationTokenSource();
       int requests = _server.Requests;
+      ////////////////////////////////////////////////////////
+      // Choose a response for each stage of this scenario. //
+      ////////////////////////////////////////////////////////
       Task<bool> Decide(UpdateOffer _, UpdateStep step)
       {
          Assert.Equal(UpdateStep.Restart, step);
@@ -214,6 +251,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Keep automatic installation behind verification and an explicit exit.</summary>
    [Theory]
    [InlineData(true)]
    [InlineData(false)]
@@ -265,6 +303,9 @@ public sealed class InstalledUpdatesTests : IDisposable
    public async Task AutomaticLaunchFailureCanBeRetriedOnNextQuit()
    {
       UpdatePreferences access = StartupChecks();
+      ////////////////////////////////////////////////////
+      // Simulate an ordinary exit with an offer ready. //
+      ////////////////////////////////////////////////////
       static void Quit(PendingUpdate update) => update.TryInstallOnQuit();
       await access.CheckAtStartupAsync(Open(), _feed, _log, default, Quit, (_, _) => throw new IOException("private-path"));
       Assert.EndsWith("[ERROR] Updates · Updater could not start on Quit. Check again to retry.",
@@ -288,6 +329,9 @@ public sealed class InstalledUpdatesTests : IDisposable
       var app = InstalledUpdates.Open(_local, (file, offline) =>
          !offline && !withdrawn && string.Equals(file.Name, _local.Helper, StringComparison.Ordinal) ? "unexpected-publisher" : "publisher");
       Assert.NotNull(app);
+      /////////////////////////////////////////////////
+      // Inspect pending state at the point of exit. //
+      /////////////////////////////////////////////////
       void Quit(PendingUpdate update)
       {
          if(withdrawn)
@@ -315,6 +359,9 @@ public sealed class InstalledUpdatesTests : IDisposable
       var store = new KofTwentyTwo.AppKit.Settings.SettingsStore<PlayerSettings>(path, PlayerJsonContext.Default.PlayerSettings);
       var access = new UpdatePreferences(settings, () => settings.TrySave(store.Save));
       var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      ////////////////////////////////////////////////////
+      // Signal when the background check has an offer. //
+      ////////////////////////////////////////////////////
       void Ready(PendingUpdate _) => ready.SetResult();
       Task<string?> pending = access.CheckAtStartupAsync(Open(), _feed, _log, cancel.Token, Ready, (asset, _) => _launches.Add(asset));
       await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -338,6 +385,9 @@ public sealed class InstalledUpdatesTests : IDisposable
    [Fact]
    public async Task OfflineAtQuitDiscardsDownloadAndWarns()
    {
+      //////////////////////////////////////////////////
+      // Exercise the exit path with a pending offer. //
+      //////////////////////////////////////////////////
       void Quit(PendingUpdate update)
       {
          _server.Status = System.Net.HttpStatusCode.ServiceUnavailable;
@@ -353,6 +403,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Keep advisory discovery independent of staging.</summary>
    [Fact]
    public async Task AdvisoryChecksRespectOptOutAndNeverDownload()
    {
@@ -384,6 +435,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Keep the prompt closed when no eligible installer is available.</summary>
    [Fact]
    public async Task AppKitReportsUnsupportedAndCurrentWithoutOfferingADownload()
    {
@@ -403,6 +455,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Tie consent to a single current foreground offer.</summary>
    [Fact]
    public async Task OnlyForegroundApprovalCanUseTheLatestOfferOnce()
    {
@@ -429,6 +482,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Keep failure details private and reject a replaced offer.</summary>
    [Fact]
    public async Task RedactsFailuresAndDoesNotApplyChangedOffers()
    {
@@ -570,6 +624,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Avoid a network request when local preferences or cancellation prevent one.</summary>
    [Fact]
    public async Task PreferenceFailuresAndCancellationStayOffline()
    {
@@ -592,6 +647,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Require local evidence of a supported signed installation.</summary>
    [Fact]
    public void DetectionIsLocalAndRequiresMatchingSignedBinaries()
    {
@@ -609,6 +665,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Leave startup checks free of package writes.</summary>
    [Theory]
    [InlineData(UpdateStep.Download)]
    [InlineData(UpdateStep.Restart)]
@@ -627,6 +684,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Avoid requesting consent with nothing to install.</summary>
    [Fact]
    public async Task AlreadyCurrentNeedsNoPrompts()
    {
@@ -638,6 +696,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Verify the installer receives precisely the approved bytes across retries.</summary>
    [Fact]
    public async Task HandsOffTheExactFullPackageOnConsentAndCanRetry()
    {
@@ -662,6 +721,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Stop before handoff when the signing identity changes.</summary>
    [Theory]
    [InlineData("Unda22.exe", 0)]
    [InlineData(".part", 1)]
@@ -678,6 +738,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Revalidate the offer after waiting for the restart decision.</summary>
    [Fact]
    public async Task WithdrawalDuringRestartDialogPreventsInstall()
    {
@@ -694,6 +755,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Keep cancellation from exposing a staged package.</summary>
    [Fact]
    public async Task CancellingOnRestartDoesNotPublishThePackage()
    {
@@ -711,6 +773,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Clean up a setup file whose metadata does not match the offer.</summary>
    [Fact]
    public async Task SignedSetupWithMismatchedMetadataIsRemoved()
    {
@@ -722,6 +785,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Drive one install attempt with the selected test conditions.</summary>
    private static async Task<UpdateResult?> AttemptAsync(UpdateSession session, UpdateInstallation local)
    {
       Assert.True(session.IsSupported);
@@ -736,12 +800,15 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Observe download progress without scheduling UI work.</summary>
    private sealed class DownloadProgress : IProgress<int>
    {
+      /// <summary>Retain the most recent reported percentage.</summary>
       public int Percent { get; private set; } = -1;
 
 
 
+      /// <summary>Record the progress reported by the download.</summary>
       public void Report(int value)
       {
          Assert.InRange(value, Percent + 1, 100);
@@ -751,6 +818,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Prepare a local installation with controlled update inputs.</summary>
    private UpdateInstallation PrepareInstallation(string? run)
    {
       if(string.IsNullOrWhiteSpace(run))
@@ -763,6 +831,7 @@ public sealed class InstalledUpdatesTests : IDisposable
 
 
 
+   /// <summary>Check the exact package presented for installation.</summary>
    private static void AssertHandoff(UpdateInstallation local, UpdateOffer approved, VelopackAsset asset)
    {
       Assert.Equal(local.Package, asset.PackageId);
@@ -801,6 +870,9 @@ public sealed class InstalledUpdatesTests : IDisposable
       });
       Assert.NotNull(app);
       UpdateOffer? approved = null;
+      ////////////////////////////////////////////////////////////
+      // Limit approval to the steps expected by this scenario. //
+      ////////////////////////////////////////////////////////////
       Task<bool> Consent(UpdateOffer offer, UpdateStep step)
       {
          Assert.Equal(_prompts.Count == 0 ? UpdateStep.Download : UpdateStep.Restart, step);
@@ -810,6 +882,9 @@ public sealed class InstalledUpdatesTests : IDisposable
          return Task.FromResult(true);
       }
 
+      ////////////////////////////////////////////////////////////
+      // Capture the handoff without starting a real installer. //
+      ////////////////////////////////////////////////////////////
       void Launch(VelopackAsset asset)
       {
          Assert.Equal([UpdateStep.Download, UpdateStep.Restart], _prompts);
@@ -822,6 +897,9 @@ public sealed class InstalledUpdatesTests : IDisposable
          }
       }
 
+      ////////////////////////////////////////////////////
+      // Repeat the operation against the same fixture. //
+      ////////////////////////////////////////////////////
       Task<UpdateResult?> Attempt() => AttemptAsync(new UpdateSession(app, _feed, _log, Consent, Launch), local);
 
       Assert.Equal(UpdateResult.LaunchFailed, await Attempt());
@@ -830,6 +908,14 @@ public sealed class InstalledUpdatesTests : IDisposable
       _prompts.Clear();
       using FileStream pinned = File.OpenRead(Path.Combine(local.Packages, first.FileName));
       Assert.Equal(UpdateResult.Restarting, await Attempt());
+      CheckRetryResult(local, setupChecks, approved);
+   }
+
+
+
+   /// <summary>Require a second verification and only one surviving staged package.</summary>
+   private void CheckRetryResult(UpdateInstallation local, int setupChecks, UpdateOffer? approved)
+   {
       AssertRetryActivity();
       Assert.Equal(2, setupChecks);
       Assert.Equal(2, _launches.Count);
@@ -853,6 +939,9 @@ public sealed class InstalledUpdatesTests : IDisposable
       if(automatic)
       {
          bool announced = false;
+         /////////////////////////////////////////////////////////////
+         // Observe the offer before installation becomes possible. //
+         /////////////////////////////////////////////////////////////
          void Ready(PendingUpdate update)
          {
             announced = true;
@@ -932,6 +1021,9 @@ public sealed class InstalledUpdatesTests : IDisposable
    public async Task ExistingConflictingPackageIsNeverOverwritten(bool automatic)
    {
       string file = Path.Combine(_local.Packages, "Unda22-1.1.0-stable-full.nupkg");
+      /////////////////////////////////////////////////////////////
+      // Answer the simulated confirmation for the current step. //
+      /////////////////////////////////////////////////////////////
       async Task<bool> Approve(UpdateOffer offer, UpdateStep step)
       {
          if(step == UpdateStep.Restart)

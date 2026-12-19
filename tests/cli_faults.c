@@ -9,7 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* One process and one test instance per smoke probe. No test controls ship in the engine. */
+/*******************************************************************************
+ ** Keep fault selection and replay state private to the probe process.
+ ******************************************************************************/
 struct unda22_engine
 {
    char mode[24];
@@ -18,6 +20,9 @@ struct unda22_engine
 
 
 
+/*******************************************************************************
+ ** Report the same contract as the CLI under test.
+ ******************************************************************************/
 uint32_t unda22_abi_version(void)
 {
    return UNDA22_ABI_VERSION;
@@ -25,6 +30,9 @@ uint32_t unda22_abi_version(void)
 
 
 
+/*******************************************************************************
+ ** Select one failure for this process without touching the shipping DLL.
+ ******************************************************************************/
 unda22_status unda22_create(uint32_t abi_version, unda22_engine** destination)
 {
    static unda22_engine instance;
@@ -44,6 +52,9 @@ unda22_status unda22_create(uint32_t abi_version, unda22_engine** destination)
 
 
 
+/*******************************************************************************
+ ** Mark the next render as a replay so reset failures stay isolated.
+ ******************************************************************************/
 unda22_status unda22_reset(unda22_engine* engine)
 {
    engine->replay = 1;
@@ -52,6 +63,9 @@ unda22_status unda22_reset(unda22_engine* engine)
 
 
 
+/*******************************************************************************
+ ** Inject bad samples or status codes to exercise the smoke checks.
+ ******************************************************************************/
 unda22_status unda22_render(unda22_engine* engine, float* output, size_t capacity_samples, uint32_t frames)
 {
    const char* mode = engine->mode;
@@ -83,6 +97,9 @@ unda22_status unda22_render(unda22_engine* engine, float* output, size_t capacit
 
 
 
+/*******************************************************************************
+ ** Clear the caller slot without freeing the static fixture.
+ ******************************************************************************/
 unda22_status unda22_destroy(unda22_engine** owner)
 {
    *owner = NULL;
@@ -91,7 +108,9 @@ unda22_status unda22_destroy(unda22_engine** owner)
 
 
 
-/* The probe has no PCM mode. */
+/*******************************************************************************
+ ** Reject PCM export because this fixture supplies only diagnostic samples.
+ ******************************************************************************/
 unda22_status unda22_start_rate(unda22_engine* engine, uint64_t seed, unda22_rate rate)
 {
    (void)engine;

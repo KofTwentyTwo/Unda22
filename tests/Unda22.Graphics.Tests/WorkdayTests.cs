@@ -16,12 +16,37 @@ namespace Unda22.Graphics.Tests;
 /// <summary>Measure the production player and composition swap chain without moving, covering or activating any desktop window.</summary>
 public sealed class WorkdayTests(ITestOutputHelper output)
 {
+   /// <summary>Compare the audio clock with elapsed wall time.</summary>
    private readonly Stopwatch _clock = new();
+
+
+
+   /// <summary>Track queue behavior across load changes.</summary>
    private BufferSample _buffer = new(0);
+
+
+
+   /// <summary>Timestamp of the previous progress observation.</summary>
    private double _lastTime;
+
+
+
+   /// <summary>Source frame at the start of measurement.</summary>
    private ulong _first;
+
+
+
+   /// <summary>Previous submitted frame used to detect stalls.</summary>
    private ulong _last;
+
+
+
+   /// <summary>Keep the endpoint format distinct from synthesis.</summary>
    private uint _mix;
+
+
+
+   /// <summary>Convert source frame deltas to elapsed seconds.</summary>
    private uint _sourceHz;
 
 
@@ -87,6 +112,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Compare sampled output without retaining full frames.</summary>
    private static string Digest(string path)
    {
       using FileStream stream = File.OpenRead(path);
@@ -95,6 +121,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Wait for the session to start before collecting observations.</summary>
    private async Task StartAsync(PlayerViewModel player)
    {
       Assert.True(player.ToggleCommand.CanExecute(null));
@@ -153,15 +180,32 @@ public sealed class WorkdayTests(ITestOutputHelper output)
    /// <summary>Track actual changes in the pre-gain analysis published to one running swap chain.</summary>
    private sealed class Observation(string phase, uint rate)
    {
+      /// <summary>Analyze bands only in the spectrum phase.</summary>
       private readonly SpectrumMeter? _spectrum = phase is "spectrum" ? new SpectrumMeter(rate, false) : null;
+
+
+
+      /// <summary>Simulate needle response only in the VU phase.</summary>
       private readonly StereoVu? _vu = phase is "vu" ? new StereoVu(rate, false) : null;
+
+
+
+      /// <summary>Retain band levels for the next presentation.</summary>
       private SpectrumLevels _levels;
+
+
+
+      /// <summary>Carry the two channel readings between frames.</summary>
       private Vector2 _needles;
 
+
+
+      /// <summary>Count transitions exercised under load.</summary>
       public int Changes { get; private set; }
 
 
 
+      /// <summary>Send the current audio state to the scene.</summary>
       public void Publish(PlayerViewModel player, SceneFeed feed)
       {
          PlaybackInfo info = player.Snapshot;
@@ -195,11 +239,17 @@ public sealed class WorkdayTests(ITestOutputHelper output)
       /// <summary>Carry the timestamp across intervals so a slow handoff remains visible.</summary>
       public double LastPoll { get; private set; } = start;
 
+
+
       /// <summary>Bound what may have gone unnoticed between snapshots.</summary>
       public double MaxGapMs { get; private set; }
 
+
+
       /// <summary>Keep the smallest reading even if the queue refills before the interval ends.</summary>
       public uint MinBufferedFrames { get; private set; } = uint.MaxValue;
+
+
 
       /// <summary>Count only fresh reads of the player state.</summary>
       public int Polls { get; private set; }
@@ -277,13 +327,22 @@ public sealed class WorkdayTests(ITestOutputHelper output)
    /// <summary>Integrate the target sampled at each refresh independently of actual frame submissions.</summary>
    private sealed class FrameSample(double start, int initialRate)
    {
+      /// <summary>Start of the current rate interval.</summary>
       private double _last = start;
+
+
+
+      /// <summary>Frame budget during this interval.</summary>
       private int _rate = initialRate;
 
+
+
+      /// <summary>Accumulate time spent at the lower presentation rate.</summary>
       internal double Fallback { get; private set; }
 
 
 
+      /// <summary>Sample resource and playback counters together.</summary>
       internal void Observe(double now, int rate)
       {
          if(_rate == 30)
@@ -296,6 +355,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
 
 
 
+      /// <summary>Compare the measured window with the resource limits.</summary>
       internal bool WithinBudget(long draws, double observed)
       {
          double expected = 30 * Fallback + 60 * (observed - Fallback);
@@ -358,6 +418,7 @@ public sealed class WorkdayTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Keep scene updates running until the requested observation boundary.</summary>
    private async Task PublishUntilAsync(PlayerViewModel player, SceneFeed? feed, Observation observation, double end, FrameSample? sample = null)
    {
       while(_buffer.LastPoll < end)

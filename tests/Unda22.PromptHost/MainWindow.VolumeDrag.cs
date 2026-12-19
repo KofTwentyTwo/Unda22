@@ -14,6 +14,7 @@ using Windows.Foundation;
 
 namespace Unda22;
 
+/// <summary>Verify gain changes across the actual slider travel.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>Calibrate the stops with the actual slider template, then require Windows input to replay each change.</summary>
@@ -75,6 +76,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Restrict input to the visible portion of the control.</summary>
    private Rect VisibleBounds(FrameworkElement control)
    {
       Rect bounds = NoteBounds(control);
@@ -98,6 +100,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Compare the requested gain with the model after dispatch.</summary>
    private void RequireGain(int expected)
    {
       TextBlock label = Readout.Children.OfType<TextBlock>().Last();
@@ -151,6 +154,9 @@ public sealed partial class MainWindow
          VolumeSlider.RemoveHandler(UIElement.PointerReleasedEvent, release);
       }
 
+      //////////////////////////////////////////////////////////////////
+      // Observe changes during the drag rather than only at release. //
+      //////////////////////////////////////////////////////////////////
       void Changed(object sender, RangeBaseValueChangedEventArgs args)
       {
          values.Add(args.NewValue);
@@ -160,6 +166,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Find movement within the usable slider track.</summary>
    private string? FindMovement(FrameworkElement[] anchors, Rect[] original)
    {
       for(int i = 0; i < anchors.Length; ++i)
