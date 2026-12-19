@@ -62,7 +62,13 @@ function Test-AnalysisReport
    $notes = $run.invocations[0].toolExecutionNotifications
    $expected = Get-ExtractionSet -Notes $notes -Descriptor "$Prefix/baseline/expected-extracted-files"
    $actual = Get-ExtractionSet -Notes $notes -Descriptor "$Prefix/diagnostics/successfully-extracted-files"
-   if(!$expected.Count -or !$expected.IsSubsetOf($actual)) { throw "Incomplete CodeQL extraction for $Prefix." }
+   if(!$expected.Count) { throw "Missing CodeQL extraction baseline for $Prefix." }
+   if(!$expected.IsSubsetOf($actual))
+   {
+      $expected.ExceptWith($actual)
+      $missing = ConvertTo-Json -InputObject @($expected | Sort-Object -CaseSensitive) -Compress
+      throw "Incomplete CodeQL extraction for $Prefix. Missing files $missing."
+   }
    $rules = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
    foreach($rule in $run.tool.driver.rules) { $rules.Add($rule.id, $rule) }
    if(!$rules.Count) { throw "Empty CodeQL rule set for $Prefix." }

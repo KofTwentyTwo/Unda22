@@ -85,6 +85,16 @@ void reversible_focus()
 
 
 /*******************************************************************************
+ ** Widen samples before multiplication so the square retains double precision.
+ ******************************************************************************/
+constexpr double square(double sample) noexcept
+{
+   return sample * sample;
+}
+
+
+
+/*******************************************************************************
  ** Start two identical ensembles just before the crest. Compare the same
  ** written bars with and without focus, allowing tails to ring on return.
  ******************************************************************************/
@@ -121,11 +131,11 @@ void focus_level()
             const auto normal = reference->next().master;
             const auto actual = switched->next().master;
             require(std::max(std::abs(actual.left), std::abs(actual.right)) < 0.9f, "Focus peak");
-            baseline += normal.left * normal.left + normal.right * normal.right;
-            power += actual.left * actual.left + actual.right * actual.right;
+            baseline += square(normal.left) + square(normal.right);
+            power += square(actual.left) + square(actual.right);
             const double left = normal.left - actual.left;
             const double right = normal.right - actual.right;
-            difference += left * left + right * right;
+            difference += square(left) + square(right);
          }
       }
       const double level = 10 * std::log10(power / baseline);
@@ -239,10 +249,10 @@ void rhythm_section(bool capture)
          const auto level = mix.kick + mix.bass + mix.drums.left;
          require(std::isfinite(level) && std::isfinite(mix.drums.right), "Nonfinite rhythm");
          peak = std::max(peak, std::abs(level));
-         drums += mix.drums.left * mix.drums.left;
+         drums += square(mix.drums.left);
          if(step % 4 == 0 && i < 960)
          {
-            early += mix.bass * mix.bass;
+            early += square(mix.bass);
             if(i == 240)
             {
                if(step == 0)
@@ -254,7 +264,7 @@ void rhythm_section(bool capture)
          }
          if(step % 4 == 2 && i < 960)
          {
-            return_energy += mix.bass * mix.bass;
+            return_energy += square(mix.bass);
          }
       }
    }
@@ -320,13 +330,13 @@ void melodic_voices(bool capture)
             stems.write(reinterpret_cast<const char*>(row.data()), sizeof(row));
          }
          require(std::isfinite(left) && std::isfinite(right), "Nonfinite voices");
-         mono += (left + right) * (left + right);
-         side += (left - right) * (left - right);
+         mono += square(static_cast<double>(left) + right);
+         side += square(static_cast<double>(left) - right);
          jump = std::max(jump, std::abs(left - previous));
          previous = left;
          if(step == 33)
          {
-            lead += bus.melody.left * bus.melody.left;
+            lead += square(bus.melody.left);
          }
          if(step > 112)
          {
@@ -589,7 +599,7 @@ void space_and_headroom()
       const auto out = master->process(silent, note);
       if(i > 24000)
       {
-         tail += out.right * out.right;
+         tail += square(out.right);
       }
    }
    require(tail > 0.0001, "No stereo answer");
@@ -627,7 +637,7 @@ void arrival_mix(bool capture)
          const auto mix = band->next();
          const auto out = mix.master;
          require(std::isfinite(out.left) && std::isfinite(out.right) && std::max(std::abs(out.left), std::abs(out.right)) < 0.8f, "Dense peak");
-         energy += out.left * out.left;
+         energy += square(out.left);
          if(capture)
          {
             const std::array<float, 4> row{mix.dry.left, mix.dry.right, out.left, out.right};
@@ -682,7 +692,7 @@ void late_handoff(bool capture)
          for(int i = 0; i < 6000; ++i)
          {
             const auto sample = ensemble->next().master;
-            energy += sample.left * sample.left;
+            energy += square(sample.left);
             if(capture)
             {
                const std::array<float, 2> pair{sample.left, sample.right};

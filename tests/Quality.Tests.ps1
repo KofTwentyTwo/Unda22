@@ -68,6 +68,16 @@ Describe 'CodeQL severity and extraction' {
       { & $script:scan -Directory $TestDrive } | Should -Not -Throw
    }
 
+   It 'identifies a missing native file even when the counts match' {
+      $path = "$TestDrive/cpp.sarif"
+      $report = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+      $notes = $report.runs[0].invocations[0].toolExecutionNotifications
+      $notes[0].locations[0].physicalLocation.artifactLocation.uri = 'include/Example.h'
+      $notes[1].locations[0].physicalLocation.artifactLocation.uri = 'include/example.h'
+      $report | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $path
+      { & $script:scan -Directory $TestDrive } | Should -Throw '*Missing files*include/Example.h*'
+   }
+
    It 'blocks <Name>' -ForEach @(
       @{ Name = 'high severity warning'; From = '6.9'; To = '7.0'; Reason = '*Blocking*' }
       @{ Name = 'missing extraction'; From = 'successfully-extracted-files'; To = 'unknown'; Reason = '*extraction*' }
