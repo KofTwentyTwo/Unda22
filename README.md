@@ -6,7 +6,7 @@ Press Play and get back to what you were doing. A steady beat settles in. A few 
 
 When a groove feels right, choose **Stay here**. When you want a change, choose **Move on**. Or leave the player in the tray and let the music carry you deeper into flow.
 
-Our goal is music that learns what keeps you in flow. The [plan for 2.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) adds optional learning from your choices, kept on your PC. Unda22 1.0 follows your directions during the current session.
+[Next on the roadmap](docs/Unda22-roadmap.md#delivery-order) is Windows 1.1 with Deep Focus, Less melody and more musical variety. Native macOS and offline iPhone and iPad editions follow. Desktop 2.0 will bring Studio and optional in-app offline AI to Windows and macOS.
 
 [Listen to Blue Hour · 3:12 MP3](https://git.kof22.com/KofTwentyTwo/Unda22/raw/branch/main/docs/aphelion-blue-hour-prototype.mp3) · [Download the lossless FLAC](https://git.kof22.com/KofTwentyTwo/Unda22/raw/branch/main/docs/aphelion-blue-hour-24bit.flac) · [Windows releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases)
 
