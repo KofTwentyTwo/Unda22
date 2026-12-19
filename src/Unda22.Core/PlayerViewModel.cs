@@ -29,10 +29,27 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Serialize transport changes with disposal.</summary>
    private readonly Lock _transport = new();
+
+
+
+   /// <summary>Optional local diagnostics for this player.</summary>
    private readonly PlaybackActivity? _activity;
+
+
+
+   /// <summary>Allow media resume only for a previously approved route.</summary>
    private bool _mediaArmed;
+
+
+
+   /// <summary>Avoid refreshing the clock within the same second.</summary>
    private ulong _elapsedSeconds;
+
+
+
+   /// <summary>Own the playback endpoint until disposal.</summary>
    private IPlayer? _output;
 
 
@@ -106,6 +123,21 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Keep the audible mode first while the buffer drains.</summary>
+   [ObservableProperty]
+   public partial string ModeLabel { get; private set; } = "FLOW";
+
+
+
+   /// <summary>Apply the mode separately from Stay here and Move on.</summary>
+   public void SetDeepFocus(bool enabled)
+   {
+      _output?.Request(enabled ? PhraseRequest.ModeDeepFocus : PhraseRequest.ModeFlow);
+      Refresh();
+   }
+
+
+
    /// <summary>Update short written cues only when their meaning changes.</summary>
    [ObservableProperty]
    public partial ListeningNotes Notes { get; private set; } = ListeningNotes.From(default);
@@ -146,6 +178,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Select guidance for the current route failure.</summary>
    private OutputRecovery Recovery => OutputRecovery.For(Snapshot.State == PlaybackState.Lost ? Snapshot.DeviceError : 0);
 
 
@@ -191,10 +224,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Display the requested synthesis quality.</summary>
    private string SourceRate => Snapshot.SourceRate == 96000 ? "96 kHz" : "48 kHz";
 
 
 
+   /// <summary>Format the independently negotiated Windows mix in kilohertz.</summary>
    private string MixRate => (Snapshot.MixRate / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);
 
 
@@ -362,6 +397,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       _activity?.Observe(Snapshot, Volume, Environment.TickCount64, playRequested);
       UpdateElapsed();
       UpdateDirection(previous.Pending);
+      if(previous.Mode != Snapshot.Mode || previous.PendingMode != Snapshot.PendingMode)
+      {
+         string current = Snapshot.Mode == PhraseRequest.ModeDeepFocus ? "DEEP FOCUS" : "FLOW";
+         ModeLabel = Snapshot.PendingMode switch
+         {
+            PhraseRequest.ModeDeepFocus => $"{current} → DEEP FOCUS",
+            PhraseRequest.ModeFlow => $"{current} → FLOW",
+            _ => current,
+         };
+      }
       if(ListeningNotes.Changed(previous, Snapshot))
       {
          Notes = ListeningNotes.From(Snapshot);

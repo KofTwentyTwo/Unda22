@@ -30,6 +30,57 @@ void check(bool passed, const char* expression, int line)
 
 
 /*******************************************************************************
+ ** A mid-bar request leaves the rendered prefix untouched. Compare the
+ ** same downbeats and bass with and without focus at both source rates.
+ ******************************************************************************/
+void switch_focus(uint32_t rate)
+{
+   unda22_engine* flow = nullptr;
+   unda22_engine* take = nullptr;
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &flow) == UNDA22_OK);
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &take) == UNDA22_OK);
+   CHECK(unda22_start_rate(flow, 22, {rate}) == UNDA22_OK);
+   CHECK(unda22_start_rate(take, 22, {rate}) == UNDA22_OK);
+   std::array<float, 24000> reference{};
+   std::array<float, 24000> switched{};
+   double power = 0;
+   double baseline = 0;
+   double change = 0;
+   const auto frames = rate / 8;
+   for(unsigned tick = 0; tick < 64; ++tick)
+   {
+      if(tick == 7 || tick == 39)
+      {
+         uint64_t boundary = 0;
+         CHECK(unda22_direct(take, tick == 7 ? UNDA22_MODE_DEEP_FOCUS : UNDA22_MODE_FLOW, &boundary) == UNDA22_OK);
+         CHECK(boundary == (tick == 7 ? 2ULL : 6ULL) * rate);
+      }
+      CHECK(unda22_render(flow, reference.data(), reference.size(), frames) == UNDA22_OK);
+      CHECK(unda22_render(take, switched.data(), switched.size(), frames) == UNDA22_OK);
+      CHECK(unda22_event(flow) == unda22_event(take));
+      if(tick < 16)
+      {
+         CHECK(reference == switched);
+      }
+      else if(tick < 48)
+      {
+         for(unsigned i = 0; i < frames * 2; ++i)
+         {
+            power += switched[i] * switched[i];
+            baseline += reference[i] * reference[i];
+            change += (reference[i] - switched[i]) * (reference[i] - switched[i]);
+         }
+      }
+   }
+   CHECK(change > 0.00001 * baseline);
+   CHECK(power > 0.8 * baseline && power < 1.2 * baseline);
+   CHECK(unda22_destroy(&flow) == UNDA22_OK);
+   CHECK(unda22_destroy(&take) == UNDA22_OK);
+}
+
+
+
+/*******************************************************************************
  ** Compare the two actual clocks at every sixteenth, including a queued hold.
  ** A second high-rate pass uses uneven packets to check reset and determinism.
  ******************************************************************************/
@@ -173,6 +224,7 @@ void lifetime_and_errors()
    unda22_engine* engine = nullptr;
    CHECK(unda22_create(UNDA22_ABI_VERSION, nullptr) == UNDA22_INVALID_ARGUMENT);
    CHECK(unda22_create(0, &engine) == UNDA22_INCOMPATIBLE_ABI);
+   CHECK(unda22_create(1, &engine) == UNDA22_INCOMPATIBLE_ABI && !engine);
    CHECK(engine == nullptr);
    CHECK(unda22_reset(nullptr) == UNDA22_INVALID_ARGUMENT);
    CHECK(unda22_start(nullptr, 22) == UNDA22_INVALID_ARGUMENT);
@@ -332,6 +384,8 @@ int main()
 {
    audible_directions(48000, 22);
    audible_directions(96000, 712);
+   switch_focus(48000);
+   switch_focus(96000);
    reference_rate();
    lifetime_and_errors();
    continuous_and_independent();

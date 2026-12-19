@@ -11,6 +11,8 @@ For current availability, see the [project page](https://git.kof22.com/KofTwenty
 3. Choose **Visuals** to change the scene or select **Off** for audio only. You can switch while the music plays.
 4. Close the player to keep listening in the notification area. Click the Unda22 icon for the mini player. Adjust playback or volume, stay in a groove or move on. Press Esc or click away to dismiss it. Double-click the icon or choose **Open player** to bring the full player forward. Right-click for the playback menu. If Windows temporarily loses the tray icon, closing the player minimizes it to the taskbar so you can still reopen it. Use **Quit** to stop the performance and exit.
 
+**Windows 1.1 development builds** start each session in Flow. Choose **Settings → Deep Focus** to thin the lead and soften melodic endings at 120 BPM. Clear the check mark to return to Flow. The name above Blue Hour shows the current mode. An arrow points to the next mode until you hear it. While paused, queued changes wait for playback. A bar already in the audio buffer still plays.
+
 Unda22 remembers your window size and position when you quit. It reopens paused. If a display is disconnected, the window returns to an available work area.
 
 **Mute** lets the music keep playing silently. **Unmute** returns to the last volume above zero, even if you reached zero with the slider or arrow keys. If you quit while muted, the player reopens at zero. A muted profile saved by an older version has no remembered level, so its first **Unmute** uses 20%.

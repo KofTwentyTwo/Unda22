@@ -40,6 +40,106 @@ void require(bool passed, const char* reason)
 
 
 /*******************************************************************************
+ ** Cross the first lead, the arrival and a return to the unedited score.
+ ******************************************************************************/
+void reversible_focus()
+{
+   unda::PhraseControl original(22);
+   unda::PhraseControl take(22);
+   unsigned removed = 0;
+   unsigned restored = 0;
+   for(unsigned i = 0; i < 320; ++i)
+   {
+      if(i == 59 || i == 275)
+      {
+         take.request(i == 59 ? UNDA22_MODE_DEEP_FOCUS : UNDA22_MODE_FLOW);
+      }
+      const auto bar = original.next();
+      const auto heard = take.next();
+      require(heard.chord.bass == bar.chord.bass && heard.chord.pad == bar.chord.pad && heard.energy == bar.energy && heard.pluck == bar.pluck, "Focus moved the groove");
+      if(i == 270)
+      {
+         require(heard.lead[0] == 69 && !heard.lead[6] && heard.lead[12] == 76, "Lost the contour of the lead");
+      }
+      if(i == 274)
+      {
+         require(heard.lead[0] == 68 && heard.lead[8] == 66, "Lost the final F sharp");
+      }
+      for(size_t step = 0; step < bar.lead.size(); ++step)
+      {
+         if(i >= 59 && i < 275)
+         {
+            require(!heard.upper_lead(step) && (!heard.lead[step] || heard.lead[step] == bar.lead[step]), "Focus rewrote a pitch");
+            removed += heard.lead[step] != bar.lead[step];
+         }
+         else
+         {
+            require(heard.lead[step] == bar.lead[step], "Flow lost its written answer");
+            restored += i >= 275 && heard.lead[step] != 0;
+         }
+      }
+   }
+   require(removed && restored, "Missing focus or return passage");
+}
+
+
+
+/*******************************************************************************
+ ** Start two identical ensembles just before the crest. Compare the same
+ ** written bars with and without focus, allowing tails to ring on return.
+ ******************************************************************************/
+template <int Scale>
+void focus_level()
+{
+   auto reference = std::make_unique<unda::Ensemble<Scale>>();
+   auto switched = std::make_unique<unda::Ensemble<Scale>>();
+   unda::PhraseControl flow(22);
+   unda::PhraseControl take(22);
+   constexpr uint32_t frames = 6000 * Scale;
+   for(uint64_t bar = 0; bar < 277; ++bar)
+   {
+      if(bar == 270 || bar == 275)
+      {
+         take.request(bar == 270 ? UNDA22_MODE_DEEP_FOCUS : UNDA22_MODE_FLOW);
+      }
+      const auto written = flow.next();
+      const auto heard = take.next();
+      if(bar < 269)
+      {
+         continue;
+      }
+      double baseline = 0;
+      double power = 0;
+      double difference = 0;
+      for(uint64_t tick = bar * 16; tick < (bar + 1) * 16; ++tick)
+      {
+         const unda::Pulse pulse{tick * frames, tick, unda::choice(22, tick, unda::Lane::melody), unda::choice(22, tick, unda::Lane::rhythm), unda::choice(22, tick, unda::Lane::timbre)};
+         reference->start(pulse, written);
+         switched->start(pulse, heard);
+         for(uint32_t frame = 0; frame < frames; ++frame)
+         {
+            const auto normal = reference->next().master;
+            const auto actual = switched->next().master;
+            require(std::max(std::abs(actual.left), std::abs(actual.right)) < 0.9f, "Focus peak");
+            baseline += normal.left * normal.left + normal.right * normal.right;
+            power += actual.left * actual.left + actual.right * actual.right;
+            const double left = normal.left - actual.left;
+            const double right = normal.right - actual.right;
+            difference += left * left + right * right;
+         }
+      }
+      const double level = 10 * std::log10(power / baseline);
+      std::printf("focus rate=%u bar=%llu level_delta_db=%.3f\n", 48000u * Scale, static_cast<unsigned long long>(bar), level);
+      require(std::abs(level) < 1, "Level jump entering or leaving focus");
+      require(bar != 269 || difference == 0, "Focus leaked into the previous bar");
+      require(bar != 270 || difference > 0.001 * baseline, "No audible focus change at arrival");
+      require(bar != 276 || difference < 0.0001 * baseline, "Flow did not settle back to the reference");
+   }
+}
+
+
+
+/*******************************************************************************
  ** Check written passages, a held loop across its seam, release and Move.
  ** The echo cancels the previous forecast until a whole passage is available.
  ******************************************************************************/
@@ -732,6 +832,9 @@ try
    arrival_mix(capture);
    space_and_headroom();
    long_form();
+   reversible_focus();
+   focus_level<1>();
+   focus_level<2>();
    listening_cues();
    listening_study();
    direction_contrast();

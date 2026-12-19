@@ -35,7 +35,11 @@ class PhraseControl
     ******************************************************************************/
    void request(uint32_t action) noexcept
    {
-      if(pending_ != UNDA22_MOVE)
+      if(action == UNDA22_MODE_FLOW || action == UNDA22_MODE_DEEP_FOCUS)
+      {
+         requested_focus_ = action == UNDA22_MODE_DEEP_FOCUS;
+      }
+      else if(pending_ != UNDA22_MOVE)
       {
          pending_ = action;
       }
@@ -50,12 +54,17 @@ class PhraseControl
    Bar next() noexcept
    {
       const auto action = bar_ ? std::exchange(pending_, UNDA22_CONTINUE) : UNDA22_CONTINUE;
+      const bool changed = bar_ && focused_ != requested_focus_;
+      if(changed)
+      {
+         focused_ = requested_focus_;
+      }
       const auto current = bar_++;
       if(action == UNDA22_HOLD && !held_)
       {
          held_ = true;
          cue_ = 0;
-         return echo(previous());
+         return arrange(echo(previous()));
       }
       if(action == UNDA22_MOVE)
       {
@@ -79,14 +88,15 @@ class PhraseControl
          }
          cursor_ = 0;
       }
-      if(cursor_ % 4 == 0)
+      const auto offset = cursor_ % 4;
+      if(offset == 0 || (changed && cue_))
       {
-         const auto here = describe(cursor_, current);
-         const auto next = describe(cursor_ + 4, current + 4);
+         const auto here = describe(cursor_ - offset, current - offset);
+         const auto next = describe(cursor_ - offset + 4, current - offset + 4);
          cue_ = here | (static_cast<uint64_t>(next) << 32);
       }
       const auto& bar = phrase_[cursor_++];
-      return held_ ? ornament(bar, current) : bar;
+      return arrange(held_ ? ornament(bar, current) : bar);
    }
 
 
@@ -109,6 +119,28 @@ class PhraseControl
    uint64_t bar_ = 0;
    uint32_t pending_ = UNDA22_CONTINUE;
    bool held_ = false;
+   bool requested_focus_ = false;
+   bool focused_ = false;
+
+
+
+   /*******************************************************************************
+    ** Leave space instead of the inner pickup on three-note figures.
+    ** Keep both ends of the written line, including the G sharp to F sharp
+    ** resolution. Edit a copy so a cached phrase can return to Flow.
+    ******************************************************************************/
+   Bar arrange(Bar bar) const noexcept
+   {
+      if(focused_)
+      {
+         bar.focused = true;
+         if(bar.lead[0] && bar.lead[12])
+         {
+            bar.lead[6] = 0;
+         }
+      }
+      return bar;
+   }
 
 
 
@@ -131,6 +163,7 @@ class PhraseControl
          {
             bars[i] = offset < phrase_.size() ? phrase_[offset + i] : written_.upcoming(i);
          }
+         bars[i] = arrange(bars[i]);
       }
       const auto pitch = [](int midi)
       { return static_cast<uint32_t>(midi % 12 + 1); };

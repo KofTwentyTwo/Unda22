@@ -13,8 +13,52 @@
 namespace unda
 {
 /*******************************************************************************
- ** The UI publishes one request. The producer schedules it and reports the
- ** result only when the consumer reaches the corresponding musical transition.
+ ** Directions and listening modes can share a downbeat without replacing
+ ** each other. Only the producer touches scheduled audio and its boundary.
+ ******************************************************************************/
+struct Transition
+{
+   std::atomic<uint32_t> pending{UNDA22_CONTINUE};
+   uint32_t scheduled = UNDA22_CONTINUE;
+   uint64_t boundary = 0;
+
+
+
+   /*******************************************************************************
+    ** Replace a request only while its downbeat is still unwritten.
+    ******************************************************************************/
+   bool advance(unda22_engine* engine, uint64_t rendered) noexcept
+   {
+      const auto desired = pending.load();
+      if(!desired || desired == scheduled || (scheduled && rendered > boundary))
+      {
+         return true;
+      }
+      if(unda22_direct(engine, desired, &boundary) != UNDA22_OK)
+      {
+         return false;
+      }
+      scheduled = desired;
+      return true;
+   }
+
+
+
+   /*******************************************************************************
+    ** Retire only the delivered request. A newer choice survives the handoff.
+    ******************************************************************************/
+   void complete() noexcept
+   {
+      auto expected = scheduled;
+      pending.compare_exchange_strong(expected, UNDA22_CONTINUE);
+      scheduled = UNDA22_CONTINUE;
+   }
+};
+
+
+
+/*******************************************************************************
+ ** Report each transition when its first frame passes to the consumer.
  ******************************************************************************/
 class Directions
 {
@@ -24,8 +68,13 @@ class Directions
     ******************************************************************************/
    void post(uint32_t action) noexcept
    {
-      auto old = pending.load();
-      while(old != UNDA22_MOVE && !pending.compare_exchange_weak(old, action))
+      if(action == UNDA22_MODE_FLOW || action == UNDA22_MODE_DEEP_FOCUS)
+      {
+         focus.pending.store(action);
+         return;
+      }
+      auto old = phrase.pending.load();
+      while(old != UNDA22_MOVE && !phrase.pending.compare_exchange_weak(old, action))
       {
       }
    }
@@ -38,18 +87,22 @@ class Directions
     ******************************************************************************/
    void acknowledge(uint64_t submitted) noexcept
    {
-      if(scheduled_ && submitted > boundary_)
+      if(focus.scheduled && submitted > focus.boundary)
       {
-         const bool move = scheduled_ == UNDA22_MOVE;
-         if(move || (scheduled_ == UNDA22_FLOW && held.load()))
+         mode.store(focus.scheduled);
+         focus.complete();
+         buffered_mode_.store(UNDA22_CONTINUE);
+      }
+      if(phrase.scheduled && submitted > phrase.boundary)
+      {
+         const bool move = phrase.scheduled == UNDA22_MOVE;
+         if(move || (phrase.scheduled == UNDA22_FLOW && held.load()))
          {
-            origin.store(boundary_);
+            origin.store(phrase.boundary);
             answering.store(move);
          }
-         held.store(scheduled_ == UNDA22_HOLD);
-         auto expected = scheduled_;
-         pending.compare_exchange_strong(expected, UNDA22_CONTINUE);
-         scheduled_ = UNDA22_CONTINUE;
+         held.store(phrase.scheduled == UNDA22_HOLD);
+         phrase.complete();
       }
    }
 
@@ -82,27 +135,42 @@ class Directions
    bool advance(uint64_t submitted, unda22_engine* engine, uint64_t rendered) noexcept
    {
       acknowledge(submitted);
-      const auto desired = pending.load();
-      if(!desired || desired == scheduled_ || (scheduled_ && rendered > boundary_))
-      {
-         return true;
-      }
-      if(unda22_direct(engine, desired, &boundary_) != UNDA22_OK)
-      {
-         return false;
-      }
-      scheduled_ = desired;
-      return true;
+      return phrase.advance(engine, rendered) && focus.advance(engine, rendered);
    }
 
-   std::atomic<uint32_t> pending{UNDA22_CONTINUE};
+   /*******************************************************************************
+    ** Once rendered, a mode is audible next even if the listener reverses it.
+    ******************************************************************************/
+   void rendered_to(uint64_t rendered) noexcept
+   {
+      if(focus.scheduled && rendered > focus.boundary)
+      {
+         buffered_mode_.store(focus.scheduled);
+      }
+   }
+
+
+
+   /*******************************************************************************
+    ** Hide a cancelled request while paused. A buffered intermediate mode
+    ** takes precedence until the first frame reaches the output.
+    ******************************************************************************/
+   uint32_t next_mode(uint32_t current) const noexcept
+   {
+      const auto buffered = buffered_mode_.load();
+      const auto target = buffered && buffered != current ? buffered : focus.pending.load();
+      return target == current ? UNDA22_CONTINUE : target;
+   }
+
+   Transition phrase;
+   Transition focus;
+   std::atomic<uint32_t> mode{UNDA22_MODE_FLOW};
    std::atomic<bool> held{false};
    std::atomic<uint64_t> origin{0};
    std::atomic<bool> answering{false};
 
  private:
-   uint64_t boundary_ = 0;
-   uint32_t scheduled_ = UNDA22_CONTINUE;
+   std::atomic<uint32_t> buffered_mode_{UNDA22_CONTINUE};
 };
 }
 #endif

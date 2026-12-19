@@ -180,7 +180,11 @@ void aligned()
    check(unda::Directions::can_render(96512, 191488, 1024, 48000), "A complete bar fits");
    check(!unda::Directions::can_render(191040, 382976, 2048, 96000), "Crossed the reference-rate bar");
    unda::Directions controls;
+   controls.post(UNDA22_MODE_DEEP_FOCUS);
+   controls.post(UNDA22_MODE_FLOW);
+   check(!controls.next_mode(controls.mode), "Cancelled selection still pending");
    controls.post(UNDA22_HOLD);
+   controls.post(UNDA22_MODE_DEEP_FOCUS);
    check(!controls.advance(0, nullptr, 0), "Ignored invalid control path");
    check(controls.advance(0, live, 48128), "Hold request");
    for(unsigned i = 47; i < 94; ++i)
@@ -188,16 +192,22 @@ void aligned()
       check(unda22_render(live, block.data(), block.size(), 1024) == UNDA22_OK, "Render to first transition");
    }
    check(controls.advance(96000, live, 96256) && !controls.held, "Advanced before submission");
+   check(controls.mode == UNDA22_MODE_FLOW && controls.focus.pending == UNDA22_MODE_DEEP_FOCUS, "Reported focus before submission");
+   controls.rendered_to(96256);
+   controls.post(UNDA22_MODE_FLOW);
+   check(controls.next_mode(controls.mode) == UNDA22_MODE_DEEP_FOCUS, "Hid committed focus");
    controls.post(UNDA22_MOVE);
    controls.post(UNDA22_MOVE);
    check(controls.advance(96000, live, 96256) && !controls.held, "Changed committed buffer");
-   check(controls.advance(96001, live, 96256) && controls.held && controls.pending == UNDA22_MOVE, "Late move lost");
+   check(controls.advance(96001, live, 96256) && controls.held && controls.phrase.pending == UNDA22_MOVE, "Late move lost");
+   check(controls.mode == UNDA22_MODE_DEEP_FOCUS && controls.next_mode(controls.mode) == UNDA22_MODE_FLOW, "Lost buffered reversal");
    for(unsigned i = 94; i < 188; ++i)
    {
       check(unda22_render(live, block.data(), block.size(), 1024) == UNDA22_OK, "Render into reply");
    }
    controls.acknowledge(192001);
-   check(!controls.held && !controls.pending, "Paused fade did not acknowledge Move");
+   check(controls.mode == UNDA22_MODE_FLOW && !controls.focus.pending, "Flow failed to resume");
+   check(!controls.held && !controls.phrase.pending, "Paused fade did not acknowledge Move");
    check(controls.in_answer(192001, 48000) && controls.in_answer(959999, 48000) && !controls.in_answer(960000, 48000), "Answer duration");
    check(controls.origin == 192000 && controls.answering, "Missing submitted answer");
    controls.post(UNDA22_FLOW);

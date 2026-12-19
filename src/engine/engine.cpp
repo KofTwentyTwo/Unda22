@@ -143,7 +143,7 @@ unda22_status unda22_start_rate(unda22_engine* engine, uint64_t seed, unda22_rat
  ******************************************************************************/
 unda22_status unda22_direct(unda22_engine* engine, uint32_t action, uint64_t* boundary)
 {
-   if(!engine || (!engine->music && !engine->reference) || !boundary || action < UNDA22_HOLD || action > UNDA22_MOVE)
+   if(!engine || (!engine->music && !engine->reference) || !boundary || action < UNDA22_HOLD || action > UNDA22_MODE_DEEP_FOCUS)
    {
       return UNDA22_INVALID_ARGUMENT;
    }

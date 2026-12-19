@@ -28,7 +28,8 @@
             <Border x:Name="Artwork" Grid.ColumnSpan="2" Visibility="Collapsed" CornerRadius="16" Background="{ThemeResource DividerBrush}" />
             <Grid x:Name="Details" Grid.Row="1" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="0,*" VerticalAlignment="Center">
                <Grid x:Name="Identity" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="0,*" RowSpacing="5" VerticalAlignment="Center">
-                  <TextBlock x:Name="Flow" Grid.ColumnSpan="2" Text="FLOW" FontSize="12" FontWeight="SemiBold" CharacterSpacing="220"
+                  <TextBlock x:Name="Flow" Grid.ColumnSpan="2" Text="{x:Bind Model.ModeLabel, Mode=OneWay}" TextWrapping="Wrap"
+                             FontSize="12" FontWeight="SemiBold" CharacterSpacing="100" AutomationProperties.LiveSetting="Polite"
                              Foreground="{ThemeResource Emphasis}" AutomationProperties.AutomationId="Mode" />
                   <TextBlock x:Name="Heading" Grid.Row="1" Grid.ColumnSpan="2" Text="Blue Hour" Foreground="{ThemeResource PlayerText}" TextWrapping="Wrap" FontFamily="Segoe UI Variable Display" FontWeight="SemiBold"
                              CharacterSpacing="-32" FontSize="51" AutomationProperties.AutomationId="Performance" />

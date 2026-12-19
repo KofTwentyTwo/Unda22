@@ -72,6 +72,7 @@ struct Bar
    Line lead{};
    float energy = 0;
    int theme = 0;
+   bool focused = false;
 
 
 
@@ -80,7 +81,7 @@ struct Bar
     ******************************************************************************/
    bool upper_lead(size_t step) const noexcept
    {
-      return energy > 0.71f && lead[step] && lead[step] <= 76;
+      return !focused && energy > 0.71f && lead[step] && lead[step] <= 76;
    }
 
 
@@ -90,7 +91,7 @@ struct Bar
     ******************************************************************************/
    bool upper_pluck(size_t step) const noexcept
    {
-      return energy > 0.59f && pluck[step] && !lead[step] && (step == 0 || step == 6);
+      return !focused && energy > 0.59f && pluck[step] && !lead[step] && (step == 0 || step == 6);
    }
 };
 

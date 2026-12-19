@@ -16,6 +16,7 @@ internal sealed class LayoutSample : IPlayer
       Active = 1,
       MusicalEvent = 155u << 24,
       Pending = PhraseRequest.Move,
+      Mode = PhraseRequest.ModeFlow,
    };
 
 
@@ -31,7 +32,9 @@ internal sealed class LayoutSample : IPlayer
 
 
    /// <inheritdoc/>
-   public void Request(PhraseRequest direction) => Snapshot = Snapshot with { Pending = direction };
+   public void Request(PhraseRequest direction) => Snapshot = direction is PhraseRequest.ModeFlow or PhraseRequest.ModeDeepFocus
+      ? Snapshot with { PendingMode = direction == Snapshot.Mode ? PhraseRequest.None : direction }
+      : Snapshot with { Pending = direction };
 
 
 

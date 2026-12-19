@@ -28,4 +28,6 @@ public readonly record struct PlaybackInfo(
    uint Answering = 0,
    ulong PhraseOrigin = 0,
    uint CurrentMusic = 0,
-   uint UpcomingMusic = 0);
+   uint UpcomingMusic = 0,
+   PhraseRequest Mode = PhraseRequest.ModeFlow,
+   PhraseRequest PendingMode = PhraseRequest.None);

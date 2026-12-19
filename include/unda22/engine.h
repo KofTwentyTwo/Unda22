@@ -26,8 +26,8 @@ extern "C"
 {
 #endif
 
-#define UNDA22_ABI_VERSION 1u
-#define UNDA22_ENGINE_REVISION 2u
+#define UNDA22_ABI_VERSION 2u
+#define UNDA22_ENGINE_REVISION 3u
 #define UNDA22_CONTENT_REVISION 2u
 #define UNDA22_SAMPLE_RATE 48000u
 #define UNDA22_REFERENCE_RATE 96000u
@@ -36,6 +36,8 @@ extern "C"
 #define UNDA22_HOLD 1u
 #define UNDA22_FLOW 2u
 #define UNDA22_MOVE 3u
+#define UNDA22_MODE_FLOW 4u
+#define UNDA22_MODE_DEEP_FOCUS 5u
 
 
 
@@ -130,7 +132,10 @@ UNDA22_API unda22_status unda22_start_rate(unda22_engine* engine, uint64_t seed,
 
 
 /*******************************************************************************
- ** Request a hold, release or one new direction on the render owner.
+ ** Request a phrase direction or a listening mode on the render owner.
+ ** UNDA22_FLOW releases a hold. UNDA22_MODE_FLOW restores the default
+ ** arrangement independently of hold, release and Move. The last request
+ ** for a mode wins until the next unrendered downbeat.
  ** Return the first source frame affected. Keep the first bar intact.
  ******************************************************************************/
 UNDA22_API unda22_status unda22_direct(unda22_engine* engine, uint32_t action, uint64_t* boundary);
