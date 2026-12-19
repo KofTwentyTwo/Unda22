@@ -38,7 +38,7 @@ Describe 'Signing catalog scope' {
       $item.path = $path
       $script:entries | ConvertTo-Json | Set-Content -LiteralPath "$script:run/preserved.json"
       { Assert-UndaCatalog $script:run -BeforeSigning } | Should -Throw '*reviewed dependency*'
-      Mock Get-UndaSigningDependencies -ModuleName Delivery { @{ 'app/Velopack.dll' = (Get-FileHash $path).Hash } }
+      Mock Get-UndaSigningDependencyMap -ModuleName Delivery { @{ 'app/Velopack.dll' = (Get-FileHash $path).Hash } }
       { Assert-UndaCatalog $script:run -BeforeSigning } | Should -Not -Throw
       $item.owned = $false
       $script:entries | ConvertTo-Json | Set-Content -LiteralPath "$script:run/preserved.json"

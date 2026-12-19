@@ -73,7 +73,7 @@ try
    $catalog = Join-Path $run 'owned.txt'
    $manifest = Join-Path $run 'preserved.json'
    $targets = @($owned | ForEach-Object { "app/$_" })
-   $targets += @((Get-UndaSigningDependencies).Keys | Where-Object { Test-Path -LiteralPath "$run/$_" -PathType Leaf })
+   $targets += @((Get-UndaSigningDependencyMap).Keys | Where-Object { Test-Path -LiteralPath "$run/$_" -PathType Leaf })
    New-WindowsSigningCatalog -Root $run -Patterns $targets `
       -CatalogPath $catalog -ManifestPath $manifest -PreserveOtherBinaries
    Assert-UndaCatalog -Run $run -BeforeSigning
