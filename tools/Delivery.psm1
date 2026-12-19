@@ -1053,25 +1053,26 @@ function Get-UndaEvidence
 Pin the unsigned NuGet payloads approved for redistribution with our signature.
 These are the original 1.0.0 bytes. Review replacements before changing a digest.
 #>
-function Get-UndaSigningDependencies
+function Get-UndaSigningDependencyMap
 {
    [CmdletBinding()]
+   [OutputType([hashtable])]
    param()
 
    return @{
       'app/H.GeneratedIcons.System.Drawing.dll' = '062F717DA727DBD18E1EFC180918BD3913E34A80AF693AEBC140E33B9F10EC40'
-      'app/H.NotifyIcon.dll' = '0027E443A6121AF8FB616C0200D3C63BF4ABB72E3C548E119FEE1EAE321A8368'
-      'app/H.NotifyIcon.WinUI.dll' = '5F9BEFC63A787908A95BC216DDF28F97E97CA06CFDCED829EDD70E706F6AC1D1'
-      'app/KofTwentyTwo.AppKit.dll' = '324C7933811D6189F2BB001DF1EE9FDEDF1E3181B2144CF2EBDE48FE016DE2D8'
-      'app/KofTwentyTwo.AppKit.Updates.dll' = 'D1D3B08648C774EB839F89CD0ED24807DC410196E5EF42870E258369A84E06E6'
-      'app/KofTwentyTwo.AppKit.WinUI.dll' = 'E49A1E3012A67F818D2AAD97661BE9419D53D1193CB218C12C6CCB15D979F7C7'
-      'app/SharpGen.Runtime.COM.dll' = '2686187B458ABA592E845D8C47F28C730EFCCA23EAE77E3950A5178A9846D9BA'
-      'app/SharpGen.Runtime.dll' = '0E6ACD59AB2173A6467626D69CF9F5B5B7651111FFEE6E30FB7818DE59335B4B'
-      'app/Velopack.dll' = '969853E147E95B3F46192425CFEA7EAE8837AEA79F3E2B2C7CC0AA34B5703153'
-      'app/Vortice.Direct3D11.dll' = '64F27B64F36280851B87A6E65AC049165C45F36E942F416750055A93263DBFD3'
-      'app/Vortice.DirectX.dll' = 'E4D202A7E56F5365C7C8A646B2D949431A656314008738ED1A53868EE8959CE2'
-      'app/Vortice.DXGI.dll' = '7FBC745E749F1077B204E68ACF6DD54404D391EDCE4AD538C35AB0B23BECA1EF'
-      'app/Vortice.Mathematics.dll' = '7E4AAAB7D1E0911513CAF6C171F5CFD414FB0D28427E55C4843DED46A2FD6CF6'
+      'app/H.NotifyIcon.dll'                    = '0027E443A6121AF8FB616C0200D3C63BF4ABB72E3C548E119FEE1EAE321A8368'
+      'app/H.NotifyIcon.WinUI.dll'              = '5F9BEFC63A787908A95BC216DDF28F97E97CA06CFDCED829EDD70E706F6AC1D1'
+      'app/KofTwentyTwo.AppKit.dll'             = '324C7933811D6189F2BB001DF1EE9FDEDF1E3181B2144CF2EBDE48FE016DE2D8'
+      'app/KofTwentyTwo.AppKit.Updates.dll'     = 'D1D3B08648C774EB839F89CD0ED24807DC410196E5EF42870E258369A84E06E6'
+      'app/KofTwentyTwo.AppKit.WinUI.dll'       = 'E49A1E3012A67F818D2AAD97661BE9419D53D1193CB218C12C6CCB15D979F7C7'
+      'app/SharpGen.Runtime.COM.dll'            = '2686187B458ABA592E845D8C47F28C730EFCCA23EAE77E3950A5178A9846D9BA'
+      'app/SharpGen.Runtime.dll'                = '0E6ACD59AB2173A6467626D69CF9F5B5B7651111FFEE6E30FB7818DE59335B4B'
+      'app/Velopack.dll'                        = '969853E147E95B3F46192425CFEA7EAE8837AEA79F3E2B2C7CC0AA34B5703153'
+      'app/Vortice.Direct3D11.dll'              = '64F27B64F36280851B87A6E65AC049165C45F36E942F416750055A93263DBFD3'
+      'app/Vortice.DirectX.dll'                 = 'E4D202A7E56F5365C7C8A646B2D949431A656314008738ED1A53868EE8959CE2'
+      'app/Vortice.DXGI.dll'                    = '7FBC745E749F1077B204E68ACF6DD54404D391EDCE4AD538C35AB0B23BECA1EF'
+      'app/Vortice.Mathematics.dll'             = '7E4AAAB7D1E0911513CAF6C171F5CFD414FB0D28427E55C4843DED46A2FD6CF6'
    }
 }
 
@@ -1089,13 +1090,14 @@ function Assert-UndaPayloadSignature
       [Parameter(Mandatory)] [string]$SignTool
    )
 
-   $binaries = @(foreach($file in Get-ChildItem -LiteralPath $Directory -File -Force -Recurse)
+   $binaries = [Collections.Generic.List[string]]::new()
+   foreach($file in Get-ChildItem -LiteralPath $Directory -File -Force -Recurse)
    {
       $stream = $file.OpenRead()
       try { $binary = $stream.ReadByte() -eq 0x4D -and $stream.ReadByte() -eq 0x5A }
       finally { $stream.Dispose() }
-      if($binary -or $file.Extension -in '.dll', '.exe') { $file.FullName }
-   })
+      if($binary -or $file.Extension -in '.dll', '.exe') { $binaries.Add($file.FullName) }
+   }
    if(!$binaries.Count) { throw 'No Windows binaries to verify.' }
 
    # Without /a, SignTool checks embedded signatures even when Windows also has a catalog.
@@ -1137,7 +1139,7 @@ function Assert-UndaCatalog
    {
       if(!$remaining.ContainsKey($name)) { throw "Catalog lacks required binary $name." }
    }
-   $pins = Get-UndaSigningDependencies
+   $pins = Get-UndaSigningDependencyMap
    $manifest = Get-Content -LiteralPath "$root/preserved.json" -Raw | ConvertFrom-Json
    foreach($entry in $manifest)
    {
@@ -1198,4 +1200,4 @@ function Get-UndaBuildOrigin
    return $origin
 }
 
-Export-ModuleMember -Function Get-UndaSigningDependencies, Assert-UndaPayloadSignature, Get-UndaTestFilter, Get-UndaDesktopFilter, Assert-UndaMix, Assert-UndaNativeCoverage, Get-UndaBuildOrigin, Assert-UndaCatalog, Get-UndaReleaseNote, Get-UndaEvidence, Get-UndaRelease, Get-UndaMsiVersion, Get-UndaPayload, Get-UndaSuiteMinimum, Assert-UndaTestRun, Assert-UndaVersion, Get-UndaDraftStep, Test-UndaUpgrade, Assert-UndaDownload
+Export-ModuleMember -Function Get-UndaSigningDependencyMap, Assert-UndaPayloadSignature, Get-UndaTestFilter, Get-UndaDesktopFilter, Assert-UndaMix, Assert-UndaNativeCoverage, Get-UndaBuildOrigin, Assert-UndaCatalog, Get-UndaReleaseNote, Get-UndaEvidence, Get-UndaRelease, Get-UndaMsiVersion, Get-UndaPayload, Get-UndaSuiteMinimum, Assert-UndaTestRun, Assert-UndaVersion, Get-UndaDraftStep, Test-UndaUpgrade, Assert-UndaDownload
