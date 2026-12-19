@@ -32,6 +32,7 @@ $manifest = Join-Path $root 'preserved.json'
 $artifacts = Join-Path $root 'artifacts'
 Assert-UndaVersion "$root/app" $release.Version
 Assert-UndaCatalog $root
+Assert-UndaPayloadSignature -Directory "$root/app" -SignTool (Get-WindowsSignTool)
 # The module owns its own native-command preferences. Let its explicit SignTool
 # exit check identify the rejected file even when a strict parent invokes this script.
 & $verifier {
