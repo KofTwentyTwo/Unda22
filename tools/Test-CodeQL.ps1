@@ -29,6 +29,8 @@ function Get-ExtractionSet
    foreach($note in $Notes)
    {
       if(!$note['descriptor'] -or $note.descriptor['id'] -cne $Descriptor) { continue }
+      # The C# extractor also emits a summary with no file. It contributes no coverage.
+      if($Descriptor -ceq 'cs/diagnostics/successfully-extracted-files' -and !$note['locations'] -and $note['level'] -ceq 'none') { continue }
       foreach($location in $note.locations)
       {
          $uri = $location.physicalLocation.artifactLocation.uri

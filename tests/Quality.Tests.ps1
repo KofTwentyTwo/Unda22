@@ -68,6 +68,20 @@ Describe 'CodeQL severity and extraction' {
       { & $script:scan -Directory $TestDrive } | Should -Not -Throw
    }
 
+   It 'ignores the empty C# extraction notification without counting it as a file' {
+      $path = "$TestDrive/csharp.sarif"
+      $report = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+      $invocation = $report.runs[0].invocations[0]
+      $summary = @{ descriptor = @{ id = 'cs/diagnostics/successfully-extracted-files' }; level = 'none'; message = @{ text = '' } }
+      $invocation.toolExecutionNotifications += $summary
+      $report | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $path
+      { & $script:scan -Directory $TestDrive } | Should -Not -Throw
+
+      $invocation.toolExecutionNotifications = @($invocation.toolExecutionNotifications[0], $summary)
+      $report | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $path
+      { & $script:scan -Directory $TestDrive } | Should -Throw '*Missing files*source*'
+   }
+
    It 'identifies a missing native file even when the counts match' {
       $path = "$TestDrive/cpp.sarif"
       $report = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json

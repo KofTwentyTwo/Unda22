@@ -49,7 +49,7 @@ try
    Import-Module Pester -RequiredVersion 5.7.1
 
    $quality = Invoke-Pester -Path ./tests/Quality.Tests.ps1 -PassThru
-   if($quality.Result -cne 'Passed' -or $quality.PassedCount -lt 13 -or $quality.TotalCount -ne $quality.PassedCount)
+   if($quality.Result -cne 'Passed' -or $quality.PassedCount -lt 14 -or $quality.TotalCount -ne $quality.PassedCount)
    {
       throw 'Incomplete quality guard tests.'
    }
