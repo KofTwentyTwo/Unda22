@@ -1090,15 +1090,14 @@ function Assert-UndaPayloadSignature
       [Parameter(Mandatory)] [string]$SignTool
    )
 
-   $binaries = @(
-      foreach($file in Get-ChildItem -LiteralPath $Directory -File -Force -Recurse)
-      {
-         $stream = $file.OpenRead()
-         try { $binary = $stream.ReadByte() -eq 0x4D -and $stream.ReadByte() -eq 0x5A }
-         finally { $stream.Dispose() }
-         if($binary -or $file.Extension -in '.dll', '.exe') { $file.FullName }
-      }
-   )
+   $binaries = [Collections.Generic.List[string]]::new()
+   foreach($file in Get-ChildItem -LiteralPath $Directory -File -Force -Recurse)
+   {
+      $stream = $file.OpenRead()
+      try { $binary = $stream.ReadByte() -eq 0x4D -and $stream.ReadByte() -eq 0x5A }
+      finally { $stream.Dispose() }
+      if($binary -or $file.Extension -in '.dll', '.exe') { $binaries.Add($file.FullName) }
+   }
    if(!$binaries.Count) { throw 'No Windows binaries to verify.' }
 
    # Without /a, SignTool checks embedded signatures even when Windows also has a catalog.
