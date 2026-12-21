@@ -12,6 +12,59 @@
 #include <cassert>
 
 
+/*******************************************************************************
+ ** Match the direct engine through a hold, a revised mode and the next bar.
+ ******************************************************************************/
+static void check_focus(uint32_t rate, uint32_t mode, uint32_t exitAction)
+{
+   mobile::Source source(22, rate);
+   auto* reference = ua_create(22, rate);
+   assert(source.ready() && reference);
+   constexpr uint32_t count = 1027;
+   std::array<float, count> left{};
+   std::array<float, count> right{};
+   std::array<float, static_cast<size_t>(count) * 2> master{};
+   const auto compare = [&]()
+   {
+      assert(source.render(left.data(), right.data(), count));
+      assert(ua_render(reference, master.data(), master.size(), count) == UNDA22_OK);
+      for(size_t index = 0; index < count; ++index)
+      {
+         assert(left[index] == master[index * 2]);
+         assert(right[index] == master[index * 2 + 1]);
+      }
+      assert(source.cue.load() == ua_cue(reference));
+      assert(source.event.load() == ua_event(reference));
+   };
+   compare();
+   assert(source.frames.load() == count);
+   assert(!source.direct(0));
+   assert(source.direct(UNDA22_HOLD));
+   assert(!source.direct(UNDA22_MOVE));
+   uint64_t boundary = 0;
+   assert(ua_direct(reference, UNDA22_HOLD, &boundary) == UNDA22_OK);
+   source.focus(UNDA22_MODE_FLOW);
+   source.focus(UNDA22_MODE_DEEP_FOCUS);
+   source.focus(mode);
+   while(source.frames.load() <= boundary)
+   {
+      compare();
+   }
+   assert(source.direct(exitAction));
+   assert(ua_direct(reference, mode, &boundary) == UNDA22_OK);
+   assert(ua_direct(reference, exitAction, &boundary) == UNDA22_OK);
+   compare();
+   assert(source.canDirect() == (exitAction != UNDA22_MOVE));
+   while(source.frames.load() <= boundary + rate * 2)
+   {
+      compare();
+   }
+   assert(source.canDirect());
+   assert(source.faults.load() == 0);
+   ua_destroy(reference);
+}
+
+
 int main()
 {
    assert(!mobile::layout(false, 390, 780, false).split);
@@ -68,54 +121,21 @@ int main()
    assert(!transport.end(true));
    assert(!transport.routeLost(true, false));
 
-   mobile::Source source(22);
-   auto* reference = ua_create(22, 48000);
-   assert(source.ready() && reference);
+#ifdef MOBILE_SHARED_BRIDGE
+   assert(ua_supports(UNDA22_MODE_FLOW));
+   assert(ua_supports(UNDA22_MODE_DEEP_FOCUS));
+   assert(ua_supports(UNDA22_MODE_LESS_MELODY));
+   assert(!ua_supports(7));
+#endif
+   for(const auto rate : {48000U, 96000U})
+   {
+      check_focus(rate, UNDA22_MODE_DEEP_FOCUS, UNDA22_MOVE);
+      check_focus(rate, UNDA22_MODE_LESS_MELODY, UNDA22_FLOW);
+   }
+
    constexpr uint32_t count = 1027;
    std::array<float, count> left{};
    std::array<float, count> right{};
-   std::array<float, static_cast<size_t>(count) * 2> master{};
-   const auto compare = [&]()
-   {
-      assert(source.render(left.data(), right.data(), count));
-      assert(ua_render(reference, master.data(), master.size(), count) == UNDA22_OK);
-      for(size_t index = 0; index < count; ++index)
-      {
-         assert(left[index] == master[index * 2]);
-         assert(right[index] == master[index * 2 + 1]);
-      }
-      assert(source.event.load() == ua_event(reference));
-   };
-   compare();
-   assert(source.frames.load() == count);
-   assert(!source.direct(0));
-   assert(source.direct(UNDA22_HOLD));
-   assert(!source.direct(UNDA22_MOVE));
-   uint64_t boundary = 0;
-   assert(ua_direct(reference, UNDA22_HOLD, &boundary) == UNDA22_OK);
-#ifdef UNDA22_MODE_DEEP_FOCUS
-   source.focus(UNDA22_MODE_FLOW);
-   source.focus(UNDA22_MODE_DEEP_FOCUS);
-#endif
-   while(source.frames.load() <= boundary)
-   {
-      compare();
-   }
-   assert(source.direct(UNDA22_MOVE));
-#ifdef UNDA22_MODE_DEEP_FOCUS
-   assert(ua_direct(reference, UNDA22_MODE_DEEP_FOCUS, &boundary) == UNDA22_OK);
-#endif
-   assert(ua_direct(reference, UNDA22_MOVE, &boundary) == UNDA22_OK);
-   compare();
-   assert(!source.canDirect());
-   while(source.frames.load() <= boundary + count)
-   {
-      compare();
-   }
-   assert(source.canDirect());
-   assert(source.faults.load() == 0);
-   ua_destroy(reference);
-
    mobile::Buffer buffer;
    mobile::Source stream(22);
    mobile::Source expected(22);
