@@ -16,6 +16,7 @@ using Windows.Graphics.Imaging;
 
 namespace Unda22;
 
+/// <summary>Check the update decision surfaces in a small window.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>Exercise the real modal at the compact limit without downloading or launching anything.</summary>
@@ -44,6 +45,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Inspect the available actions before responding.</summary>
    private async Task InspectDecisionAsync(string sample, string version)
    {
       Popup popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(PlayerRoot.XamlRoot).Single(item =>
@@ -109,6 +111,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Capture the current choice without advancing the prompt.</summary>
    private async Task CaptureDecisionAsync(string name)
    {
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));

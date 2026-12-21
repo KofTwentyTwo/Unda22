@@ -14,9 +14,22 @@ namespace Unda22.Graphics;
 /// <summary>Sleep until the next scene deadline without changing system-wide timer resolution.</summary>
 internal sealed partial class FrameClock : WaitHandle
 {
+   /// <summary>Request precise deadlines from the Windows timer.</summary>
    private const uint HighResolution = 2;
+
+
+
+   /// <summary>Request only wait and timer modification access.</summary>
    private const uint SynchronizeAndModify = 0x00100002;
+
+
+
+   /// <summary>Wake on either cancellation or the frame timer.</summary>
    private readonly WaitHandle[] _wait;
+
+
+
+   /// <summary>Next scheduled frame in clock units.</summary>
    private long _deadline;
 
 

@@ -241,7 +241,5 @@ generated_code = true
 dotnet_diagnostic.CA1707.severity = none
 # Inline arrays keep test data at the assertion; each test runs once.
 dotnet_diagnostic.CA1861.severity = none
-# Test projects are not documented API.
-dotnet_diagnostic.CS1591.severity = none
 # MA0048 (one type per file): a test file groups the test classes and fakes of one feature.
 dotnet_diagnostic.MA0048.severity = none

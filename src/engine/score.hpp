@@ -72,6 +72,7 @@ struct Bar
    Line lead{};
    float energy = 0;
    int theme = 0;
+   bool focused = false;
 
 
 
@@ -80,7 +81,7 @@ struct Bar
     ******************************************************************************/
    bool upper_lead(size_t step) const noexcept
    {
-      return energy > 0.71f && lead[step] && lead[step] <= 76;
+      return !focused && energy > 0.71f && lead[step] && lead[step] <= 76;
    }
 
 
@@ -90,7 +91,7 @@ struct Bar
     ******************************************************************************/
    bool upper_pluck(size_t step) const noexcept
    {
-      return energy > 0.59f && pluck[step] && !lead[step] && (step == 0 || step == 6);
+      return !focused && energy > 0.59f && pluck[step] && !lead[step] && (step == 0 || step == 6);
    }
 };
 
@@ -212,6 +213,17 @@ class Score
             bar.pluck[8 + shift] = notes[1];
          }
          answer(bar, index, direction);
+         // Change the second call without adding notes. A relaxed reply
+         // lands on beat three. A quicker one anticipates the offbeat.
+         // Keep the written opening and the first call of each phrase intact.
+         if(index >= 360 && index % 8 == 4)
+         {
+            const bool relaxed = roll % 3 != 0;
+            bar.pluck[relaxed ? 2 : 4] = bar.pluck[3];
+            bar.pluck[3] = 0;
+            bar.lead[relaxed ? 8 : 5] = bar.lead[6];
+            bar.lead[6] = 0;
+         }
       }
       return bar;
    }

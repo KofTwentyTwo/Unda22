@@ -7,7 +7,7 @@ permissions:
 jobs:
   parsers:
     runs-on: container-build
-    timeout-minutes: 5
+    timeout-minutes: 12
     container:
       image: mcr.microsoft.com/dotnet/sdk:10.0.403@sha256:212fe4cb74627d5adf9817a4088906ae3edff1bd853bb27565d4b46731efe61e
       volumes:
@@ -20,7 +20,9 @@ jobs:
       - uses: builtin:checkout
         with:
           persist-credentials: false
-      - name: Check release names, checksums and archive paths
+      - name: Check source headers, tracked work and whitespace
+        run: pwsh -NoProfile -NonInteractive -File ./tools/Test-SourceQuality.ps1
+      - name: Analyze scripts and test guardrails, focus transitions, release names, checksums and archive paths
         run: pwsh -NoProfile -NonInteractive -File ./tools/Test-UpdateParsers.ps1 -FetchPester
   gates:
     needs: parsers

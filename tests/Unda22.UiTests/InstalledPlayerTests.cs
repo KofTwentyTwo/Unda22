@@ -23,7 +23,32 @@ namespace Unda22.UiTests;
 [Collection("Player desktop")]
 public sealed class InstalledPlayerTests(ITestOutputHelper output)
 {
-   private enum Check { Offline, Manual, Startup, Recovery, Reinstall }
+   /// <summary>Exercise the installed player inside the test profile.</summary>
+   private enum Check
+   {
+      /// <summary>Exercise first launch without network dependencies.</summary>
+      Offline,
+
+
+
+      /// <summary>Check for updates without changing startup consent.</summary>
+      Manual,
+
+
+
+      /// <summary>Verify automatic checks follow the saved preference.</summary>
+      Startup,
+
+
+
+      /// <summary>Verify recovery guidance when the audio adapter is missing.</summary>
+      Recovery,
+
+
+
+      /// <summary>Inspect the profile after reinstalling the player.</summary>
+      Reinstall,
+   }
 
 
 
@@ -68,6 +93,7 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Compare the live installation with the expected release.</summary>
    private async Task CheckInstallationAsync(Check check, string? retention = null)
    {
       string exe = RequiredPath("UNDA22_INSTALLED_PLAYER");
@@ -189,6 +215,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
    private static void CheckStartupActivity(DirectoryInfo profile, int launch)
    {
       string[] entries = profile.EnumerateFiles("*.log", SearchOption.AllDirectories).SelectMany(file => File.ReadLines(file.FullName)).ToArray();
+      ////////////////////////////////////////////
+      // Count matching events across launches. //
+      ////////////////////////////////////////////
       int Count(string text) => entries.Count(line => line.Contains(text, StringComparison.Ordinal));
       int checks = launch == 3 ? 2 : 1;
       Assert.Equal(launch, Count("Updates · Installed application verified."));
@@ -258,6 +287,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       CheckPreferences(paths.SettingsFile);
       output.WriteLine($"Reinstalled {channel} · {label} · Original settings matched. Volume 26, splash off, startup checks off.");
 
+      ///////////////////////////////////////////////////////////////
+      // Detect settings changes without recording private values. //
+      ///////////////////////////////////////////////////////////////
       string SettingsHash() => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(paths.SettingsFile)));
    }
 
@@ -286,6 +318,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       var package = XElement.Load(Path.Combine(current, "sq.version"));
       XNamespace ns = package.GetDefaultNamespace();
       XElement metadata = package.Elements(ns + "metadata").Single();
+      ////////////////////////////////////////////////////////
+      // Read a named field from the installation evidence. //
+      ////////////////////////////////////////////////////////
       string Field(string key) => metadata.Elements(ns + key).Single().Value;
       Assert.Equal(release.GetProperty("Id").GetString(), Field("id"));
       Assert.Equal(release.GetProperty("Channel").GetString(), Field("channel"));
@@ -303,6 +338,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
          false, exe, Path.Combine(root, "Update.exe"), Path.Combine(root, "packages"));
       Assert.NotNull(InstalledUpdates.Open(installation, new FileActivityLog(profile.FullName, "discovery")));
 
+      ///////////////////////////////////////////////////////////
+      // Compare files by content independently of timestamps. //
+      ///////////////////////////////////////////////////////////
       string Digest(string name)
       {
          using FileStream stream = File.OpenRead(Path.Combine(current, name));
@@ -459,6 +497,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
    private static void CheckActivity(DirectoryInfo profile, bool checkFeed)
    {
       string[] entries = profile.EnumerateFiles("*.log", SearchOption.AllDirectories).SelectMany(file => File.ReadLines(file.FullName)).ToArray();
+      /////////////////////////////////////////////////////
+      // Count occurrences within the captured evidence. //
+      /////////////////////////////////////////////////////
       int Count(string text) => entries.Count(line => line.Contains(text, StringComparison.Ordinal));
       Assert.Equal(1, Count("Startup · Showing the Blue Hour splash."));
       Assert.Equal(1, Count("About · Opening the credits."));

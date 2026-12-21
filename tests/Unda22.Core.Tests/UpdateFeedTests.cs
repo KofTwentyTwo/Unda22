@@ -15,6 +15,7 @@ namespace Unda22.Core.Tests;
 /// <summary>Private reads must reject altered, partial or cross-channel releases before starting an installer.</summary>
 public sealed class UpdateFeedTests(ITestOutputHelper output)
 {
+   /// <summary>Start from a known stable release before mutating the feed.</summary>
    private static UpdateChannel Stable => UpdateChannel.Installed("Unda22", "stable", "1.0.0", portable: false, trusted: true)!;
 
 
@@ -529,6 +530,7 @@ public sealed class UpdateFeedTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Create a release entry with only the selected fields varied.</summary>
    private static JsonObject Entry(long id, string tag, bool draft = false, bool prerelease = false)
    {
       return new JsonObject

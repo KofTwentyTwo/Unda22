@@ -13,6 +13,7 @@ namespace Unda22;
 /// <summary>Keep the native Settings and tray menus readable on compact displays.</summary>
 internal static class PlayerMenu
 {
+   /// <summary>Create a flyout that can adapt to the current display.</summary>
    internal static MenuFlyout Create()
    {
       var menu = new MenuFlyout { MenuFlyoutPresenterStyle = (Style)Application.Current.Resources["SettingsPresenter"] };
@@ -23,6 +24,7 @@ internal static class PlayerMenu
 
 
 
+   /// <summary>Fit the presenter after its visual tree is available.</summary>
    private static void Arrange(MenuFlyout menu)
    {
       foreach(MenuFlyoutItemBase command in menu.Items)
@@ -51,6 +53,7 @@ internal static class PlayerMenu
 
 
 
+   /// <summary>Allow long menu labels to wrap at larger text scales.</summary>
    private static void WrapLabels(DependencyObject parent)
    {
       for(int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); ++i)

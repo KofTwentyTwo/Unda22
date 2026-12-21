@@ -73,7 +73,7 @@ ctest --preset windows-study
 ctest --preset windows-candidate
 ```
 
-Both suites retain the render, build hashes, tool versions and measurements under `out/regression`. If the check fails, start with `stage` and `failure` in `measurements.json`. Inspect the opening, arrival, late passage and full performance. The [v2 reference](tests/references/blue-hour-v2.json) fixes sample identity for the pinned Release build. Meter readings allow 0.5 LU and 0.5 dB of variation. True peak must remain at or below −1 dBTP. To review an existing candidate, use `./tools/Test-BlueHour.ps1 -Full -Path <file.flac>`.
+Both suites retain the render, build hashes, tool versions and measurements under `out/regression`. If the check fails, start with `stage` and `failure` in `measurements.json`. Inspect the opening, arrival, late passage and full performance. The [v3 reference](tests/references/blue-hour-v3.json) fixes sample identity for the pinned Release build. Keep the [v2 reference](tests/references/blue-hour-v2.json) for comparison with 1.0. The eight-second opening is identical. The new timing of returning phrases changes the full digest. Listening acceptance is tracked separately in [#202](https://git.kof22.com/KofTwentyTwo/Unda22/issues/202). Meter readings allow 0.5 LU and 0.5 dB of variation. True peak must remain at or below −1 dBTP. To review an existing candidate, use `./tools/Test-BlueHour.ps1 -Full -Path <file.flac>`.
 
 A changed digest requires investigation. To adopt an intentional musical change, increment the content version, keep the prior fixture, compare both renders at matched volume and link the listening explanation, audio and measurements in the ticket and PR. Never regenerate the expected values automatically on failure.
 

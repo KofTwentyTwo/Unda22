@@ -237,6 +237,9 @@ struct unda22_player
 
 
 
+   /*******************************************************************************
+    ** Fix the source rate before either worker can access the queue.
+    ******************************************************************************/
    explicit unda22_player(uint32_t hz) noexcept : queue(hz)
    {
    }
@@ -317,6 +320,7 @@ struct unda22_player
          else
          {
             rendered += frames;
+            directions.rendered_to(rendered);
          }
          if(Clock::now() - start > std::chrono::microseconds(21333))
          {
@@ -573,7 +577,7 @@ unda22_status unda22_player_interrupt(unda22_player* player)
  ******************************************************************************/
 unda22_status unda22_player_direct(unda22_player* player, uint32_t action)
 {
-   if(!player || action < UNDA22_HOLD || action > UNDA22_MOVE)
+   if(!player || action < UNDA22_HOLD || action > UNDA22_MODE_LESS_MELODY)
    {
       return UNDA22_INVALID_ARGUMENT;
    }
@@ -597,12 +601,14 @@ unda22_status unda22_player_query(const unda22_player* player, unda22_playback_i
    const auto& queue = player->queue;
    const auto submitted = queue.position();
    const auto origin = player->directions.origin.load();
+   const auto mode = player->directions.mode.load();
    const bool held = player->directions.held.load();
    const bool answering = player->directions.in_answer(submitted, queue.rate);
    *output = {submitted, queue.underruns(), player->late.load(), queue.available(), queue.state(), queue.rate,
               active ? player->rate.load() : 0u, active ? player->channels.load() : 0u, active ? player->bits.load() : 0u,
-              player->error.load(), active ? 1u : 0u, held ? 1u : 0u, player->directions.pending.load(), player->history.at(submitted, queue.rate), answering ? 1u : 0u, origin,
-              player->current_music.at(submitted, queue.rate), player->upcoming_music.at(submitted, queue.rate)};
+              player->error.load(), active ? 1u : 0u, held ? 1u : 0u, player->directions.phrase.pending.load(), player->history.at(submitted, queue.rate), answering ? 1u : 0u, origin,
+              player->current_music.at(submitted, queue.rate), player->upcoming_music.at(submitted, queue.rate),
+              mode, player->directions.next_mode(mode)};
    return UNDA22_OK;
 }
 

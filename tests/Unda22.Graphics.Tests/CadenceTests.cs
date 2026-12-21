@@ -13,16 +13,20 @@ namespace Unda22.Graphics.Tests;
 /// <summary>Replay delayed player updates against the real presentation pass without scheduler noise.</summary>
 public sealed class CadenceTests(ITestOutputHelper output)
 {
+   /// <summary>Advance render time deterministically without sleeping.</summary>
    private sealed class Clock : TimeProvider
    {
+      /// <summary>Advance the fake clock in controlled steps.</summary>
       internal long Ticks { get; set; }
 
 
 
+      /// <summary>Declare the time base used by the scheduler.</summary>
       public override long TimestampFrequency => 1000000;
 
 
 
+      /// <summary>Return the test clock in the scheduler time domain.</summary>
       public override long GetTimestamp() => Ticks;
    }
 
@@ -218,6 +222,7 @@ public sealed class CadenceTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Construct a submitted position for an active stream.</summary>
    private static PlaybackInfo Playing(uint rate) => new()
    {
       Active = 1,

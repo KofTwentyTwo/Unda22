@@ -21,48 +21,73 @@ namespace Unda22;
 /// <summary>Read only the private test window's composed pixels, including its Direct3D content.</summary>
 internal static partial class WindowFrame
 {
+   /// <summary>Request capture for a specific test window through WinRT interop.</summary>
    [ComImport]
    [Guid("3628E81B-3CAC-4C60-B7F4-23CE0E0C3356")]
    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
    private interface IGraphicsCaptureItemInterop
    {
+      /// <summary>Bind the capture item directly to the fixture handle.</summary>
       nint CreateForWindow(nint window, in Guid iid);
    }
 
 
 
+   /// <summary>Bridge the graphics device into the Windows capture API.</summary>
    [LibraryImport("d3d11.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int CreateDirect3D11DeviceFromDXGIDevice(nint device, out nint result);
 
 
 
+   /// <summary>Represent the client origin in screen coordinates.</summary>
    [StructLayout(LayoutKind.Sequential)]
    private struct ClientOrigin
    {
+      /// <summary>Horizontal client origin.</summary>
       public int X;
+
+
+
+      /// <summary>Vertical client origin.</summary>
       public int Y;
    }
 
 
 
+   /// <summary>Match the compositor frame bounds returned by Windows.</summary>
    [StructLayout(LayoutKind.Sequential)]
    private struct FrameEdges
    {
+      /// <summary>Left edge of the compositor frame.</summary>
       public int Left;
+
+
+
+      /// <summary>Top edge of the compositor frame.</summary>
       public int Top;
+
+
+
+      /// <summary>Exclusive right edge of the frame.</summary>
       public int Right;
+
+
+
+      /// <summary>Exclusive bottom edge of the frame.</summary>
       public int Bottom;
    }
 
 
 
+   /// <summary>Locate the client area within the captured frame.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int ClientToScreen(nint window, ref ClientOrigin origin);
 
 
 
+   /// <summary>Read the extended frame bounds including window decoration.</summary>
    [LibraryImport("dwmapi.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int DwmGetWindowAttribute(nint window, uint attribute, out FrameEdges edges, uint size);
@@ -89,6 +114,7 @@ internal static partial class WindowFrame
 
 
 
+   /// <summary>Limit the capture target to the window under test.</summary>
    private static GraphicsCaptureItem ForWindow(MainWindow window)
    {
       using IObjectReference factory = ActivationFactory.Get("Windows.Graphics.Capture.GraphicsCaptureItem");
@@ -107,6 +133,7 @@ internal static partial class WindowFrame
 
 
 
+   /// <summary>Create a device compatible with the capture frame pool.</summary>
    private static IDirect3DDevice OpenDevice()
    {
       FeatureLevel[] levels = [FeatureLevel.Level_11_1, FeatureLevel.Level_11_0];
@@ -128,6 +155,7 @@ internal static partial class WindowFrame
 
 
 
+   /// <summary>Wait for a frame before inspecting the panel pixels.</summary>
    internal static async Task<SoftwareBitmap> ReadAsync(MainWindow window)
    {
       GraphicsCaptureItem item = ForWindow(window);

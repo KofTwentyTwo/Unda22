@@ -12,18 +12,41 @@ namespace Unda22.Graphics;
 /// <summary>One latest snapshot. The presentation thread never receives a pointer to an audio object.</summary>
 public sealed class SceneFeed
 {
+   /// <summary>Pair submitted playback data with the meter readings for this frame.</summary>
    private sealed record Sample(PlaybackInfo Info, long Time, SpectrumLevels? Bands, Vector2? Needles);
 
+
+
+   /// <summary>Keep the two panel dimensions together during a resize.</summary>
    internal sealed record PanelSize(float Width, float Height)
    {
       /// <summary>Map physical back-buffer pixels to the panel's effective XAML size exactly once.</summary>
       internal Matrix3x2 Transform(int width, int height) => Matrix3x2.CreateScale(Width / width, Height / height);
    }
 
+
+
+   /// <summary>Latest panel dimensions published by the UI.</summary>
    private PanelSize? _panel;
+
+
+
+   /// <summary>Single replaceable sample for the presentation thread.</summary>
    private Sample? _current;
+
+
+
+   /// <summary>Count completed draws independently of audio progress.</summary>
    private long _draws;
+
+
+
+   /// <summary>Suppress rendering while the panel is obscured.</summary>
    private bool _covered;
+
+
+
+   /// <summary>Current frame budget selected by the renderer.</summary>
    private int _targetRate;
 
 
@@ -46,6 +69,7 @@ public sealed class SceneFeed
 
 
 
+   /// <summary>Read both dimensions from one published size.</summary>
    internal PanelSize? Panel => Volatile.Read(ref _panel);
 
 

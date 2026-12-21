@@ -13,6 +13,7 @@ namespace Unda22;
 /// <summary>Let the per-user installer handle its hooks before creating a XAML apartment.</summary>
 public static class Program
 {
+   /// <summary>Resolve build identity once for all windows.</summary>
    internal static PlayerBuild Build { get; } = new(typeof(Program).Assembly);
 
 

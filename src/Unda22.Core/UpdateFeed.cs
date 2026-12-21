@@ -15,16 +15,42 @@ namespace Unda22.Core;
 /// <summary>On-demand, read-only access to published Unda22 releases. Requests carry no credentials or cookies.</summary>
 public sealed class UpdateFeed : IDisposable
 {
+   /// <summary>Only the project forge may supply update assets.</summary>
    private const string Origin = "https://git.kof22.com";
+
+
+
+   /// <summary>Bound pagination on the release listing.</summary>
    private const int PageLimit = 20;
+
+
+
+   /// <summary>Limit the number of releases examined per check.</summary>
    private const int MaximumReleases = 1000;
+
+
+
+   /// <summary>Cap each metadata response before parsing.</summary>
    private const int MaximumPageBytes = 1024 * 1024;
+
+
+
+   /// <summary>Keep the checksum manifest within the release format budget.</summary>
    private const int MaximumManifestBytes = 4096;
+
+
+
+   /// <summary>Reuse one transport for discovery and download.</summary>
    private readonly HttpClient _client;
+
+
+
+   /// <summary>Optional staging directory for isolated checks.</summary>
    private readonly string _directory;
 
 
 
+   /// <summary>Use the production transport for the public release feed.</summary>
    public UpdateFeed()
       : this(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
    {
@@ -32,6 +58,7 @@ public sealed class UpdateFeed : IDisposable
 
 
 
+   /// <summary>Allow isolated feed responses and temporary storage in tests.</summary>
    internal UpdateFeed(HttpMessageHandler handler, string? directory = null)
    {
       _directory = directory ?? Path.GetTempPath();
@@ -40,6 +67,7 @@ public sealed class UpdateFeed : IDisposable
 
 
 
+   /// <summary>Release the HTTP client along with its transport.</summary>
    public void Dispose() => _client.Dispose();
 
 
@@ -104,6 +132,7 @@ public sealed class UpdateFeed : IDisposable
 
 
 
+   /// <summary>Check the byte count and digest while streaming the selected asset.</summary>
    private static async Task CopyVerifiedAsync(Stream source, Stream output, UpdateOffer offer, IProgress<int>? progress, CancellationToken cancellationToken)
    {
       using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -144,6 +173,7 @@ public sealed class UpdateFeed : IDisposable
 
 
 
+   /// <summary>Search releases for the newest eligible offer on the installed channel.</summary>
    private async Task<JsonElement?> FindLatestAsync(UpdateChannel installed, CancellationToken cancellationToken)
    {
       var seen = new HashSet<long>();
@@ -207,6 +237,7 @@ public sealed class UpdateFeed : IDisposable
 
 
 
+   /// <summary>Read the advertised total so pagination can be bounded.</summary>
    private static int ReadCount(HttpResponseMessage response)
    {
       if(!response.Headers.TryGetValues("X-Total-Count", out IEnumerable<string>? values) ||
@@ -221,10 +252,12 @@ public sealed class UpdateFeed : IDisposable
 
 
 
+   /// <summary>Address the attachment by its forge identifier.</summary>
    private static string Attachment(Guid id) => $"/attachments/{id:D}";
 
 
 
+   /// <summary>Keep requests on the configured feed and propagate cancellation.</summary>
    private async Task<HttpResponseMessage> GetAsync(string path, CancellationToken cancellationToken)
    {
       using var request = new HttpRequestMessage(HttpMethod.Get, path);

@@ -88,18 +88,21 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Install the window callback that receives power notifications.</summary>
    [LibraryImport("comctl32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static unsafe partial int SetWindowSubclass(nint window, delegate* unmanaged<nint, uint, nuint, nint, nuint, nint, nint> callback, nuint id, nint data);
 
 
 
+   /// <summary>Remove the same callback before the window handle expires.</summary>
    [LibraryImport("comctl32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static unsafe partial int RemoveWindowSubclass(nint window, delegate* unmanaged<nint, uint, nuint, nint, nuint, nint, nint> callback, nuint id);
 
 
 
+   /// <summary>Forward unhandled messages through the subclass chain.</summary>
    [LibraryImport("comctl32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial nint DefSubclassProc(nint window, uint message, nuint wParam, nint lParam);

@@ -40,6 +40,192 @@ void require(bool passed, const char* reason)
 
 
 /*******************************************************************************
+ ** Keep the groove under sparse calls, then return to the written lead.
+ ******************************************************************************/
+void spare_replies()
+{
+   unda::PhraseControl flow(22);
+   unda::PhraseControl take(22);
+   unsigned removed = 0;
+   for(unsigned i = 0; i < 360; ++i)
+   {
+      if(i == 1 || i == 275)
+      {
+         take.request(i == 1 ? UNDA22_MODE_LESS_MELODY : UNDA22_MODE_FLOW);
+      }
+      const auto original = flow.next();
+      const auto bar = take.next();
+      require(bar.chord.pad == original.chord.pad && bar.chord.bass == original.chord.bass && bar.pluck == original.pluck, "Lost accompaniment");
+      if(i && i < 275)
+      {
+         require(bar.lead == unda::Line{original.lead[0]}, "Extra lead reply");
+         removed += bar.lead != original.lead;
+      }
+      else
+      {
+         require(bar.lead == original.lead, "Did not restore Flow");
+      }
+   }
+   require(removed > 30, "Too few replies removed");
+   for(const auto exit : {UNDA22_MOVE, UNDA22_FLOW})
+   {
+      take.request(UNDA22_HOLD);
+      take.request(UNDA22_MODE_DEEP_FOCUS);
+      require(!take.next().focused, "Mode changed on the hold cue");
+      take.request(UNDA22_MODE_LESS_MELODY);
+      require(!take.next().focused, "Mode changed during a hold");
+      take.request(exit);
+      const auto released = take.next();
+      require(released.focused && released.lead == unda::Line{released.lead[0]}, "Lost queued replacement");
+      take.request(UNDA22_MODE_FLOW);
+      require(!take.next().focused, "Reapplied a delivered mode");
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Verify the written lead returns intact after leaving Deep Focus.
+ ******************************************************************************/
+void reversible_focus()
+{
+   unda::PhraseControl original(22);
+   unda::PhraseControl take(22);
+   unsigned removed = 0;
+   unsigned restored = 0;
+   for(unsigned i = 0; i < 320; ++i)
+   {
+      if(i == 59 || i == 275)
+      {
+         take.request(i == 59 ? UNDA22_MODE_DEEP_FOCUS : UNDA22_MODE_FLOW);
+      }
+      const auto bar = original.next();
+      const auto heard = take.next();
+      require(heard.chord.bass == bar.chord.bass && heard.chord.pad == bar.chord.pad && heard.energy == bar.energy && heard.pluck == bar.pluck, "Focus moved the groove");
+      if(i == 270)
+      {
+         require(heard.lead[0] == 69 && !heard.lead[6] && heard.lead[12] == 76, "Lost the contour of the lead");
+      }
+      if(i == 274)
+      {
+         require(heard.lead[0] == 68 && heard.lead[8] == 66, "Lost the final F sharp");
+      }
+      for(size_t step = 0; step < bar.lead.size(); ++step)
+      {
+         if(i >= 59 && i < 275)
+         {
+            require(!heard.upper_lead(step) && (!heard.lead[step] || heard.lead[step] == bar.lead[step]), "Focus rewrote a pitch");
+            removed += heard.lead[step] != bar.lead[step];
+         }
+         else
+         {
+            require(heard.lead[step] == bar.lead[step], "Flow lost its written answer");
+            restored += i >= 275 && heard.lead[step] != 0;
+         }
+      }
+   }
+   require(removed && restored, "Missing focus or return passage");
+}
+
+
+
+/*******************************************************************************
+ ** Widen samples before multiplication so the square retains double precision.
+ ******************************************************************************/
+constexpr double square(double sample) noexcept
+{
+   return sample * sample;
+}
+
+
+
+/*******************************************************************************
+ ** Start two identical ensembles just before the crest. Compare the same
+ ** written bars with and without focus, allowing tails to ring on return.
+ ******************************************************************************/
+template <int Scale>
+void focus_level(uint32_t mode)
+{
+   auto reference = std::make_unique<unda::Ensemble<Scale>>();
+   auto switched = std::make_unique<unda::Ensemble<Scale>>();
+   unda::PhraseControl flow(22);
+   unda::PhraseControl take(22);
+   constexpr uint32_t frames = 6000 * Scale;
+   for(uint64_t bar = 0; bar < 277; ++bar)
+   {
+      if(bar == 270 || bar == 275)
+      {
+         take.request(bar == 270 ? mode : UNDA22_MODE_FLOW);
+      }
+      const auto written = flow.next();
+      const auto heard = take.next();
+      if(bar < 269)
+      {
+         continue;
+      }
+      double baseline = 0;
+      double power = 0;
+      double difference = 0;
+      for(uint64_t tick = bar * 16; tick < (bar + 1) * 16; ++tick)
+      {
+         const unda::Pulse pulse{tick * frames, tick, unda::choice(22, tick, unda::Lane::melody), unda::choice(22, tick, unda::Lane::rhythm), unda::choice(22, tick, unda::Lane::timbre)};
+         reference->start(pulse, written);
+         switched->start(pulse, heard);
+         for(uint32_t frame = 0; frame < frames; ++frame)
+         {
+            const auto normal = reference->next().master;
+            const auto actual = switched->next().master;
+            require(std::max(std::abs(actual.left), std::abs(actual.right)) < 0.9f, "Focus peak");
+            baseline += square(normal.left) + square(normal.right);
+            power += square(actual.left) + square(actual.right);
+            const double left = normal.left - actual.left;
+            const double right = normal.right - actual.right;
+            difference += square(left) + square(right);
+         }
+      }
+      const double level = 10 * std::log10(power / baseline);
+      std::printf("mode=%u rate=%u bar=%llu level_delta_db=%.3f\n", mode, 48000u * Scale, static_cast<unsigned long long>(bar), level);
+      require(std::abs(level) < 1, "Level jump entering or leaving focus");
+      require(bar != 269 || difference == 0, "Focus leaked into the previous bar");
+      require(bar != 270 || difference > 0.001 * baseline, "No audible focus change at arrival");
+      require(bar != 276 || difference < 0.0001 * baseline, "Flow did not settle back to the reference");
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Seed 22 plays A, C sharp and E on bar 60, then rests for three bars.
+ ** Changing the mode during those rests must preserve the actual call.
+ ******************************************************************************/
+void mid_phrase_cues()
+{
+   for(const auto mode : {UNDA22_MODE_FLOW, UNDA22_MODE_DEEP_FOCUS, UNDA22_MODE_LESS_MELODY})
+   {
+      unda::PhraseControl music(22);
+      music.request(mode);
+      for(int i = 0; i < 60; ++i)
+      {
+         static_cast<void>(music.next());
+      }
+      const auto call = music.next();
+      const auto pitches = music.cue() & 0xfff00u;
+      require(call.lead[0] == 69 && pitches != 0, "Missing opening A");
+      for(const auto change : {UNDA22_MODE_LESS_MELODY, UNDA22_MODE_FLOW, UNDA22_MODE_DEEP_FOCUS})
+      {
+         music.request(change);
+         require(music.next().lead == unda::Line{}, "Unexpected reply during the rest");
+         require((music.cue() & 0xfff00u) == pitches, "Mode rewrote a previous call");
+      }
+      const auto forecast = music.cue() >> 32;
+      static_cast<void>(music.next());
+      require(static_cast<uint32_t>(music.cue()) == forecast, "Mode left a stale forecast");
+   }
+}
+
+
+
+/*******************************************************************************
  ** Check written passages, a held loop across its seam, release and Move.
  ** The echo cancels the previous forecast until a whole passage is available.
  ******************************************************************************/
@@ -139,10 +325,10 @@ void rhythm_section(bool capture)
          const auto level = mix.kick + mix.bass + mix.drums.left;
          require(std::isfinite(level) && std::isfinite(mix.drums.right), "Nonfinite rhythm");
          peak = std::max(peak, std::abs(level));
-         drums += mix.drums.left * mix.drums.left;
+         drums += square(mix.drums.left);
          if(step % 4 == 0 && i < 960)
          {
-            early += mix.bass * mix.bass;
+            early += square(mix.bass);
             if(i == 240)
             {
                if(step == 0)
@@ -154,7 +340,7 @@ void rhythm_section(bool capture)
          }
          if(step % 4 == 2 && i < 960)
          {
-            return_energy += mix.bass * mix.bass;
+            return_energy += square(mix.bass);
          }
       }
    }
@@ -220,13 +406,13 @@ void melodic_voices(bool capture)
             stems.write(reinterpret_cast<const char*>(row.data()), sizeof(row));
          }
          require(std::isfinite(left) && std::isfinite(right), "Nonfinite voices");
-         mono += (left + right) * (left + right);
-         side += (left - right) * (left - right);
+         mono += square(static_cast<double>(left) + right);
+         side += square(static_cast<double>(left) - right);
          jump = std::max(jump, std::abs(left - previous));
          previous = left;
          if(step == 33)
          {
-            lead += bus.melody.left * bus.melody.left;
+            lead += square(bus.melody.left);
          }
          if(step > 112)
          {
@@ -344,6 +530,18 @@ void listening_study()
       takes[i].resize(60 * bars_per_minute);
       std::ranges::generate(takes[i], [&flow]
                             { return flow.next(); });
+      size_t replies = 0;
+      for(size_t bar = opening + 4; bar < takes[i].size(); bar += phrase)
+      {
+         const auto& response = takes[i][bar];
+         require((response.pluck[2] || response.pluck[4]) && !response.pluck[3], "Missing displaced pluck");
+         if(response.lead[0])
+         {
+            require(response.lead[response.pluck[2] ? 8 : 5] && !response.lead[6], "Missing displaced answer");
+            ++replies;
+         }
+      }
+      require(replies > 80, "Too few returning themes");
       const auto previous = history.size();
       for(size_t start = opening; start + window <= takes[i].size(); start += phrase)
       {
@@ -489,7 +687,7 @@ void space_and_headroom()
       const auto out = master->process(silent, note);
       if(i > 24000)
       {
-         tail += out.right * out.right;
+         tail += square(out.right);
       }
    }
    require(tail > 0.0001, "No stereo answer");
@@ -527,7 +725,7 @@ void arrival_mix(bool capture)
          const auto mix = band->next();
          const auto out = mix.master;
          require(std::isfinite(out.left) && std::isfinite(out.right) && std::max(std::abs(out.left), std::abs(out.right)) < 0.8f, "Dense peak");
-         energy += out.left * out.left;
+         energy += square(out.left);
          if(capture)
          {
             const std::array<float, 4> row{mix.dry.left, mix.dry.right, out.left, out.right};
@@ -582,7 +780,7 @@ void late_handoff(bool capture)
          for(int i = 0; i < 6000; ++i)
          {
             const auto sample = ensemble->next().master;
-            energy += sample.left * sample.left;
+            energy += square(sample.left);
             if(capture)
             {
                const std::array<float, 2> pair{sample.left, sample.right};
@@ -732,7 +930,15 @@ try
    arrival_mix(capture);
    space_and_headroom();
    long_form();
+   reversible_focus();
+   spare_replies();
+   for(const auto mode : {UNDA22_MODE_DEEP_FOCUS, UNDA22_MODE_LESS_MELODY})
+   {
+      focus_level<1>(mode);
+      focus_level<2>(mode);
+   }
    listening_cues();
+   mid_phrase_cues();
    listening_study();
    direction_contrast();
    groove_control();

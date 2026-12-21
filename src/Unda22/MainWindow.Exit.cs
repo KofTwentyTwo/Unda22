@@ -9,14 +9,40 @@ using Microsoft.UI.Xaml;
 
 namespace Unda22;
 
+/// <summary>Coordinate window closure with tray playback and pending updates.</summary>
 public sealed partial class MainWindow
 {
+   /// <summary>Reject concurrent quit requests.</summary>
    private bool _quitting;
+
+
+
+   /// <summary>Ignore late callbacks after closure.</summary>
    private bool _closed;
+
+
+
+   /// <summary>Distinguish system shutdown from ordinary tray dismissal.</summary>
    private bool _sessionEnded;
+
+
+
+   /// <summary>Close any outstanding consent dialog during exit.</summary>
    private UpdatePrompt? _updatePrompt;
+
+
+
+   /// <summary>Cancel discovery when leaving the application.</summary>
    private CancellationTokenSource? _startupCheck;
+
+
+
+   /// <summary>Retain the verified offer until the user exits.</summary>
    private PendingUpdate? _pendingUpdate;
+
+
+
+   /// <summary>Track completion of automatic update work.</summary>
    private Task _automaticCheck = Task.CompletedTask;
 
 
@@ -47,6 +73,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Complete the explicit quit sequence before tearing down the window.</summary>
    private async Task QuitAsync()
    {
       if(_quitting || _closed)

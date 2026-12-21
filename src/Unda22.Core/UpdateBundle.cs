@@ -16,6 +16,7 @@ namespace Unda22.Core;
 /// <summary>Bind the signed Velopack 1.2.161 Setup payload to the exact package the listener accepted.</summary>
 internal static class UpdateBundle
 {
+   /// <summary>Locate the embedded package in the installer stub.</summary>
    private static readonly byte[] s_marker = Convert.FromHexString("94F0B17B6893E02937EB34EF53AAE7D42B54F5707EF5D6F57854983E5E94ED7D");
 
 

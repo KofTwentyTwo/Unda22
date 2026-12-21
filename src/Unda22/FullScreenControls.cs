@@ -14,6 +14,7 @@ namespace Unda22;
 /// <summary>Keep the scene picker and exit action together at the top right of the display.</summary>
 internal sealed partial class FullScreenControls : StackPanel
 {
+   /// <summary>Reuse the scene picker on the presentation display.</summary>
    internal FullScreenControls(Flyout picker)
    {
       HorizontalAlignment = HorizontalAlignment.Right;
@@ -32,10 +33,12 @@ internal sealed partial class FullScreenControls : StackPanel
 
 
 
+   /// <summary>Reach the shared scene picker in full screen.</summary>
    internal Button Visuals { get; } = new() { Content = "Visuals  ⌄", HorizontalAlignment = HorizontalAlignment.Right };
 
 
 
+   /// <summary>Leave presentation without ending playback.</summary>
    internal Button Exit { get; } = new()
    {
       Content = new TextBlock { Text = "Exit full screen   Esc", TextWrapping = TextWrapping.Wrap },

@@ -15,6 +15,7 @@ using Windows.Foundation;
 
 namespace Unda22;
 
+/// <summary>Check scene choices under constrained layouts.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>Reopen the same native flyout after resizing. Never switch the user's display.</summary>
@@ -101,6 +102,9 @@ public sealed partial class MainWindow
          throw new InvalidOperationException($"Visuals help on failure '{advice}', hover '{hover}'. After Off '{peer.GetHelpText()}', hover '{VisualHint()}'.");
       }
 
+      /////////////////////////////////////////////////////////////
+      // Identify the active visual through its accessible hint. //
+      /////////////////////////////////////////////////////////////
       string VisualHint() => ToolTipService.GetToolTip(VisualsButton) is
          ToolTip { Content: TextBlock { TextWrapping: TextWrapping.Wrap } text } ? text.Text : string.Empty;
    }
@@ -163,6 +167,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Measure actions after the picker changes the available space.</summary>
    private static void CheckActionLayout(Grid scene, FullScreenControls controls, bool stacked)
    {
       Rect visuals = CheckActionBounds(scene, controls.Visuals);
@@ -178,6 +183,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Check the boundaries of each realized action.</summary>
    private static Rect CheckActionBounds(Grid scene, Button action)
    {
       Rect bounds = action.TransformToVisual(scene).TransformBounds(new Rect(0, 0, action.ActualWidth, action.ActualHeight));
@@ -196,6 +202,9 @@ public sealed partial class MainWindow
    private static async Task SetFlyoutOpenAsync(Button anchor, Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase picker, bool open)
    {
       var transition = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      ////////////////////////////////////////////////////
+      // Signal completion after the flyout transition. //
+      ////////////////////////////////////////////////////
       void Completed(object? sender, object args) => transition.TrySetResult();
       try
       {
@@ -278,6 +287,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Capture the realized popup while it remains open.</summary>
    private async Task CaptureFlyoutAsync(string name)
    {
       if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 })
@@ -291,6 +301,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Find the presenter created outside the player visual tree.</summary>
    private static FlyoutPresenter GetFlyoutPresenter(DependencyObject parent)
    {
       while(parent is not FlyoutPresenter)

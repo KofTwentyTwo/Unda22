@@ -32,6 +32,7 @@ For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22.e
 
 ## How to use Unda22
 
+- **Windows 1.1 development builds** offer **Deep Focus** and **Less melody** in Settings. Choose one to soften or thin out the lead. Clear it to return to Flow at the same tempo.
 - **Play** starts Blue Hour. **Stay here** echoes the current chord, then repeats the groove with small variations. Choose **Release** to let it move forward again.
 - **Move on** brings in a new bass line and higher melody for eight bars. Both controls wait for the next available bar, usually two to four seconds.
 - **Now** points out a part to follow. **Next** describes what the DJ has lined up. Hover over either line for the notes and the bass underneath. Open **Settings → Listening guide** to keep that passage on screen while the music moves on. You can turn DJ notes off in **Settings**.

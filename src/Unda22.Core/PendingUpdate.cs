@@ -13,8 +13,17 @@ namespace Unda22.Core;
 /// <summary>One verified download can be claimed by Quit or an approved restart, exactly once.</summary>
 public sealed class PendingUpdate
 {
+   /// <summary>The exact offer awaiting a terminal decision.</summary>
    private readonly UpdateOffer _offer;
+
+
+
+   /// <summary>Resolve once on restart approval or ordinary exit.</summary>
    private readonly TaskCompletionSource<CancellationToken?> _decision = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+
+
+   /// <summary>Allow the UI to await the installer handoff.</summary>
    private readonly TaskCompletionSource<UpdateResult> _outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
 
@@ -58,6 +67,9 @@ public sealed class PendingUpdate
       using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
       bool restart = false;
       CancellationTokenRegistration dialog = default;
+      ////////////////////////////////////////////////////////////////////////////
+      // Allow each step only while the pending update still owns the decision. //
+      ////////////////////////////////////////////////////////////////////////////
       async Task<bool> Decide(UpdateOffer _, UpdateStep step)
       {
          if(step == UpdateStep.Restart)
@@ -79,15 +91,7 @@ public sealed class PendingUpdate
       try
       {
          outcome = await installed.ApplyAsync(feed, _offer, Decide, asset => install(asset, restart), lifetime.Token);
-         if(outcome == UpdateResult.LaunchFailed)
-         {
-            log.Error(restart ? "Updates · Updater could not start for restart. Check again to retry."
-               : "Updates · Updater could not start on Quit. Check again to retry.");
-         }
-         else
-         {
-            log.Info($"Updates · Verified {Version} handed to the updater {(restart ? "for restart" : "on Quit")}.");
-         }
+         ReportHandoff(log, outcome, restart);
       }
       catch(UpdatePackageConflictException)
       {
@@ -112,6 +116,22 @@ public sealed class PendingUpdate
          dialog.Dispose();
          _decision.TrySetCanceled(lifetime.Token);
          _outcome.SetResult(outcome);
+      }
+   }
+
+
+
+   /// <summary>Distinguish a failed launch from a verified handoff on Quit or restart.</summary>
+   private void ReportHandoff(IActivityLog log, UpdateResult outcome, bool restart)
+   {
+      if(outcome == UpdateResult.LaunchFailed)
+      {
+         log.Error(restart ? "Updates · Updater could not start for restart. Check again to retry."
+            : "Updates · Updater could not start on Quit. Check again to retry.");
+      }
+      else
+      {
+         log.Info($"Updates · Verified {Version} handed to the updater {(restart ? "for restart" : "on Quit")}.");
       }
    }
 }

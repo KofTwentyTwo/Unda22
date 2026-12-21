@@ -8,11 +8,32 @@ namespace Unda22.Core;
 /// <summary>Derive continuous light and water motion from the latest submitted musical pulse.</summary>
 public sealed class SceneMotion
 {
+   /// <summary>Last submitted position used to age visual envelopes.</summary>
    private ulong? _last;
+
+
+
+   /// <summary>Slow movement of the eclipse over the set.</summary>
    private float _arc;
+
+
+
+   /// <summary>Harmonic movement derived from the current bass.</summary>
    private float _harmonic;
+
+
+
+   /// <summary>Light retained between successive accents.</summary>
    private float _afterglow;
+
+
+
+   /// <summary>Envelope for the short foreground figure.</summary>
    private float _pluck;
+
+
+
+   /// <summary>Envelope for the sustained answer.</summary>
    private float _lead;
 
 

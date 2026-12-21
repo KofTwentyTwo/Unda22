@@ -19,7 +19,7 @@ extern "C"
 {
 #endif
 
-#define UNDA22_PLAYER_ABI 6u
+#define UNDA22_PLAYER_ABI 8u
 #define UNDA22_PAUSED 0u
 #define UNDA22_PLAYING 1u
 #define UNDA22_DEVICE_LOST 2u
@@ -61,6 +61,9 @@ typedef struct unda22_playback_info
    /* The unda22_cue pair at the last submitted sixteenth. */
    uint32_t current_music;
    uint32_t upcoming_music;
+   /* Submitted UNDA22_MODE_* and the independent request (0 when settled). */
+   uint32_t mode;
+   uint32_t pending_mode;
 } unda22_playback_info;
 
 
@@ -102,7 +105,7 @@ UNDA22_PLAYER_API unda22_status unda22_player_interrupt(unda22_player* player);
 
 
 /*******************************************************************************
- ** Schedule one musical transition independently of play, pause and volume.
+ ** Schedule a direction or listening mode independently of play, pause and volume.
  ******************************************************************************/
 UNDA22_PLAYER_API unda22_status unda22_player_direct(unda22_player* player, uint32_t action);
 

@@ -15,6 +15,7 @@ namespace Unda22.Graphics.Tests;
 /// <summary>Read the DXGI transform applied by the production composition path, before XAML takes ownership.</summary>
 public sealed class CompositionTests
 {
+   /// <summary>Exercise the same dimensions across rendering adapters.</summary>
    public static TheoryData<int, int, double, double> PanelSizes => new()
    {
       { 648, 280, 1, 1 },
@@ -46,6 +47,7 @@ public sealed class CompositionTests
 
 
 
+   /// <summary>Verify panel sizing on the software adapter.</summary>
    [Theory]
    [Trait("Category", "Desktop")]
    [MemberData(nameof(PanelSizes))]
@@ -54,6 +56,7 @@ public sealed class CompositionTests
 
 
 
+   /// <summary>Exercise the same sizing contract on the physical adapter.</summary>
    [HardwareTheory]
    [Trait("Category", "Hardware")]
    [InlineData(648, 280, 1.25)]
@@ -64,6 +67,7 @@ public sealed class CompositionTests
 
 
 
+   /// <summary>Compare the rendered bounds with the requested panel size.</summary>
    private static void CheckPanel(int width, int height, double scaleX, double scaleY, DriverType driver)
    {
       var feed = new SceneFeed();
@@ -143,6 +147,7 @@ public sealed class CompositionTests
 
 
 
+   /// <summary>Allow paused redraws only when presentation state changes.</summary>
    [Fact]
    public void ChangePausedSceneAndResizeWithoutAnimating()
    {

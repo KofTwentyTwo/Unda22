@@ -14,12 +14,15 @@ using Windows.System;
 
 namespace Unda22;
 
+/// <summary>Coordinate startup and About with the main player.</summary>
 public sealed partial class MainWindow
 {
+   /// <summary>Own only one startup or About overlay at a time.</summary>
    private BlueHourOverlay? _overlay;
 
 
 
+   /// <summary>Route window diagnostics to the application log.</summary>
    private static IActivityLog Activity => ((App)Application.Current).Activity;
 
 
@@ -39,6 +42,9 @@ public sealed partial class MainWindow
          ShowOverlay(about: false, discovery);
       }
 
+      ////////////////////////////////////////////////////
+      // Open the activity log from the current window. //
+      ////////////////////////////////////////////////////
       Task ShowLog()
       {
          ShowActivityLog(Program.Product);
@@ -54,6 +60,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Show build and credit information without changing playback.</summary>
    private Task ShowAboutAsync()
    {
       ShowOverlay(about: true);
@@ -115,6 +122,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Avoid drawing the overlay while its host is hidden.</summary>
    private bool OverlayVisible()
    {
       PointInt32 position = AppWindow.Position;

@@ -12,6 +12,7 @@ using Windows.System;
 
 namespace Unda22.UiTests;
 
+/// <summary>Check that the tray and main window share one transport.</summary>
 public sealed partial class LaunchTests
 {
    /// <summary>Follow a muted held passage across both windows without sending system-wide media keys.</summary>

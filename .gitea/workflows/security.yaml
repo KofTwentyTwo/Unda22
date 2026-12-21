@@ -7,7 +7,87 @@ on:
 permissions:
   contents: read
 jobs:
+  codeql:
+    permissions:
+      contents: read
+    runs-on: container-build
+    timeout-minutes: 35
+    container:
+      image: mcr.microsoft.com/dotnet/sdk:10.0.403@sha256:212fe4cb74627d5adf9817a4088906ae3edff1bd853bb27565d4b46731efe61e
+      volumes:
+        - /var/lib/gitea-job-workspace:${{ github.workspace }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      HOME: /tmp
+      # The bundle and extracted databases exceed the memory limit on tmpfs.
+      TMPDIR: /var/tmp
+      # Restore Windows reference packs for the C# extractor on Linux.
+      EnableWindowsTargeting: 'true'
+    steps:
+      - uses: builtin:checkout
+        with:
+          persist-credentials: false
+      - name: Check the CLI bundle and scan native and managed sources
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          cd "$work"
+          curl --proto '=https' --proto-redir '=https' -fLsS --retry 3 --connect-timeout 25 --max-time 600 \
+            -o bundle.tar.gz https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.7/codeql-bundle-linux64.tar.gz
+          echo '3305b7323394d5a0e31b1804bdb6869ecb79417d14b8a7d1ae66e5fdc347ff60  bundle.tar.gz' | sha256sum --check --strict
+          tar --no-same-owner -xzf bundle.tar.gz
+          export PATH="$work/codeql:$PATH"
+          codeql version
+          cd - >/dev/null
+          reports="$PWD/out/codeql"
+          mkdir -p out
+          mkdir "$reports"
+          for lang in cpp csharp; do
+            options=()
+            if [[ $lang == cpp ]]; then
+              # Buildless extraction needs the same project headers as the CMake targets.
+              for dir in include src/engine src/windows; do
+                options+=("--extractor-option=cpp.frontend_options=-I$PWD/$dir")
+              done
+            fi
+            codeql database create "$work/db-$lang" --language="$lang" --source-root="$PWD" \
+              --build-mode=none --threads=2 --ram=2048 "${options[@]}"
+            codeql database analyze "$work/db-$lang" "codeql/$lang-queries:codeql-suites/$lang-security-extended.qls" \
+              --threads=2 --ram=2048 --format=sarifv2.1.0 --output="$reports/$lang.sarif"
+          done
+          pwsh -NoProfile -NonInteractive -File ./tools/Test-CodeQL.ps1 -Directory "$reports"
+      # The SDK image lacks the Node runtime required by upload-artifact.
+      - name: Verify the report uploader runtime
+        if: always()
+        id: node
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          cd "$runtime"
+          curl --proto '=https' --proto-redir '=https' -fLsS --retry 3 --connect-timeout 25 --max-time 120 \
+            -o node.tar.gz https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.gz
+          echo 'dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937  node.tar.gz' | sha256sum --check --strict
+          tar --no-same-owner -xzf node.tar.gz --strip-components=2 node-v24.24.0-linux-x64/bin/node
+          ./node --version
+          echo "$runtime" >> "$GITHUB_PATH"
+      - name: Keep scan reports on the project forge
+        if: always()
+        id: artifact_host
+        run: |
+          case "${ACTIONS_RUNTIME_URL:-}" in https://git.kof22.com | https://git.kof22.com/*) ;; *) exit 1 ;; esac
+          case "${ACTIONS_RESULTS_URL:-https://git.kof22.com}" in https://git.kof22.com | https://git.kof22.com/*) ;; *) exit 1 ;; esac
+      - name: Retain SARIF even when the severity check fails
+        if: always() && steps.node.outcome == 'success' && steps.artifact_host.outcome == 'success'
+        uses: self:KofTwentyTwo/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: codeql-reports
+          path: out/codeql/*.sarif
+          if-no-files-found: error
+          retention-days: 14
   security:
+    needs: codeql
     uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/security.yaml@6d0b70f5102647adc6d12045aab49001985e37f4
     with:
       # The pinned workflow exits before actionlint if its final label is empty.

@@ -10,6 +10,8 @@
 
 #include <unda22/engine.h>
 
+#include <algorithm>
+#include <span>
 #include <utility>
 
 namespace unda
@@ -35,7 +37,11 @@ class PhraseControl
     ******************************************************************************/
    void request(uint32_t action) noexcept
    {
-      if(pending_ != UNDA22_MOVE)
+      if(action >= UNDA22_MODE_FLOW)
+      {
+         requested_mode_ = action;
+      }
+      else if(pending_ != UNDA22_MOVE)
       {
          pending_ = action;
       }
@@ -50,12 +56,18 @@ class PhraseControl
    Bar next() noexcept
    {
       const auto action = bar_ ? std::exchange(pending_, UNDA22_CONTINUE) : UNDA22_CONTINUE;
+      const bool holding = action == UNDA22_HOLD || (held_ && action == UNDA22_CONTINUE);
+      const bool changed = bar_ && !holding && mode_ != requested_mode_;
+      if(changed)
+      {
+         mode_ = requested_mode_;
+      }
       const auto current = bar_++;
       if(action == UNDA22_HOLD && !held_)
       {
          held_ = true;
          cue_ = 0;
-         return echo(previous());
+         return arrange(echo(previous()));
       }
       if(action == UNDA22_MOVE)
       {
@@ -79,14 +91,16 @@ class PhraseControl
          }
          cursor_ = 0;
       }
-      if(cursor_ % 4 == 0)
+      const auto offset = cursor_ % 4;
+      if(offset == 0 || (changed && cue_))
       {
-         const auto here = describe(cursor_, current);
-         const auto next = describe(cursor_ + 4, current + 4);
+         const auto here = describe(cursor_ - offset, current - offset, std::span{played_}.first(offset));
+         const auto next = describe(cursor_ - offset + 4, current - offset + 4);
          cue_ = here | (static_cast<uint64_t>(next) << 32);
       }
       const auto& bar = phrase_[cursor_++];
-      return held_ ? ornament(bar, current) : bar;
+      played_[offset] = arrange(held_ ? ornament(bar, current) : bar);
+      return played_[offset];
    }
 
 
@@ -105,10 +119,39 @@ class PhraseControl
    Arrangement written_;
    Score answer_;
    std::array<Bar, 8> phrase_{};
+   std::array<Bar, 4> played_{};
    size_t cursor_ = phrase_.size();
    uint64_t bar_ = 0;
    uint32_t pending_ = UNDA22_CONTINUE;
    bool held_ = false;
+   uint32_t requested_mode_ = UNDA22_MODE_FLOW;
+   uint32_t mode_ = UNDA22_MODE_FLOW;
+
+
+
+   /*******************************************************************************
+    ** Edit a copy so a cached phrase can return to Flow. Deep Focus keeps
+    ** both ends of the written line, including the G sharp to F sharp resolution.
+    ******************************************************************************/
+   Bar arrange(Bar bar) const noexcept
+   {
+      if(mode_ == UNDA22_MODE_LESS_MELODY)
+      {
+         // Leave sounding voices alone. Keep only the downbeat of each new call.
+         const auto first = bar.lead[0];
+         bar.lead = {first};
+         bar.focused = true;
+      }
+      else if(mode_ == UNDA22_MODE_DEEP_FOCUS)
+      {
+         bar.focused = true;
+         if(bar.lead[0] && bar.lead[12])
+         {
+            std::fill(bar.lead.begin() + 1, bar.lead.begin() + 12, 0);
+         }
+      }
+      return bar;
+   }
 
 
 
@@ -118,10 +161,12 @@ class PhraseControl
     ** The foreground is the lead if present, otherwise the plucked figure.
     ** Preserve the first three actual pitches and their register direction.
     ******************************************************************************/
-   uint32_t describe(size_t offset, uint64_t start) const noexcept
+   uint32_t describe(size_t offset, uint64_t start, std::span<const Bar> played = {}) const noexcept
    {
       std::array<Bar, 4> bars;
-      for(size_t i = 0; i < bars.size(); ++i)
+      // A new mode can change the forecast, never the notes already heard.
+      std::copy(played.begin(), played.end(), bars.begin());
+      for(size_t i = played.size(); i < bars.size(); ++i)
       {
          if(held_)
          {
@@ -131,6 +176,7 @@ class PhraseControl
          {
             bars[i] = offset < phrase_.size() ? phrase_[offset + i] : written_.upcoming(i);
          }
+         bars[i] = arrange(bars[i]);
       }
       const auto pitch = [](int midi)
       { return static_cast<uint32_t>(midi % 12 + 1); };
