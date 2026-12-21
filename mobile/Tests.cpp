@@ -71,6 +71,9 @@ int main()
    assert(mobile::layout(false, 700, 340, false).split);
    assert(!mobile::layout(true, 700, 340, false).split);
    assert(mobile::layout(true, 1024, 768, false).split);
+   const auto portrait = mobile::layout(true, 1024, 1366, false);
+   assert(!portrait.split && portrait.stageWidth <= 760);
+   assert(portrait.stageHeight <= portrait.stageWidth * 0.65);
    for(bool tablet : {false, true})
    {
       for(bool large : {false, true})
@@ -136,6 +139,16 @@ int main()
    constexpr uint32_t count = 1027;
    std::array<float, count> left{};
    std::array<float, count> right{};
+   // An idle render worker can accept a replacement before Play.
+   mobile::Source paused(22);
+   assert(paused.direct(UNDA22_HOLD));
+   assert(paused.submit() == 96000);
+   assert(paused.direct(UNDA22_FLOW));
+   assert(paused.submit() == 96000);
+   assert(paused.direct(UNDA22_MOVE));
+   assert(paused.submit() == 96000);
+   assert(!paused.canDirect());
+
    mobile::Buffer buffer;
    mobile::Source stream(22);
    mobile::Source expected(22);

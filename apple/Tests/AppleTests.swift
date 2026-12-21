@@ -11,6 +11,7 @@ import UndaEclipse
    let library = try device.makeLibrary(source: Eclipse.source(), options: nil)
    #expect(library.functionNames.contains("eclipseVertex"))
    #expect(library.functionNames.contains("eclipseFragment"))
+   #expect(library.functionNames.contains("instrumentFragment"))
 }
 
 @Test(arguments: [UInt32(48000), UInt32(96000)])
@@ -54,4 +55,51 @@ func stereoMeasurements(rate: Int) throws {
    let bands = meter.read(data,vu:false)
    let peak = try #require(bands.max())
    #expect(bands.firstIndex(of:peak) == 13)
+}
+
+@Test func directionsFollowSubmittedFrames() {
+   var music = Listening()
+   music.request(.hold, boundary: 96000)
+   #expect(music.holdLabel == "Cancel hold" && !music.held)
+   music.request(.release, boundary: 96000)
+   #expect(music.holdLabel == "Stay here")
+   music.request(.hold, boundary: 96000)
+   music.request(.deepFocus, boundary: 96000)
+   music.advance(frame: 96000, rate: 48000)
+   #expect(!music.held)
+   music.advance(frame: 96001, rate: 48000)
+   #expect(music.held && music.mode == .flow)
+   music.request(.release, boundary: 192000)
+   #expect(music.holdLabel == "Keep holding")
+   music.request(.hold, boundary: 192000)
+   music.request(.lessMelody, boundary: 192000)
+   music.request(.move, boundary: 192000)
+   #expect(music.moving)
+   music.advance(frame: 192001, rate: 48000)
+   #expect(!music.held && !music.moving && music.mode == .lessMelody)
+   #expect(music.answering)
+   music.advance(frame: 192000 + 16 * 48000 + 1, rate: 48000)
+   #expect(!music.answering)
+}
+
+@Test(arguments: [48000, 96000])
+func submittedMeters(rate: Int) {
+   let desk = Instruments(rate:rate)
+   let size = rate == 48000 ? 4096 : 8192
+   var data = [Float](repeating:0,count:size*2)
+   for index in 0..<size { data[2*index] = 0.2 * sin(2 * Float.pi * 1000 * Float(index) / Float(rate)) }
+   let frames = UInt64(rate)
+   desk.update(data, frame:frames, visual:.vu, reduced:false)
+   #expect(abs(desk.values[0] - 1.0) < 0.003 && desk.values[1] == 0)
+   desk.update(data, frame:frames, visual:.spectrum, reduced:false)
+   let band = Int(desk.values[13])
+   #expect(band >> 8 > 140)
+   let silence = [Float](repeating:0,count:data.count)
+   desk.update(silence, frame:frames, visual:.spectrum, reduced:false)
+   #expect(Int(desk.values[13]) == band)
+   desk.update(silence, frame:frames+frames/5, visual:.spectrum, reduced:false)
+   #expect(Int(desk.values[13]) >> 8 == band >> 8)
+   #expect(Int(desk.values[13]) & 255 < band & 255)
+   desk.update(silence, frame:3*frames, visual:.spectrum, reduced:false)
+   #expect(desk.values[13] == 0)
 }

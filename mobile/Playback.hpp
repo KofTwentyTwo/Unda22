@@ -94,20 +94,18 @@ struct Transport
 
 /*******************************************************************************
  ** One render owner. Keep the engine alive across audio graph replacements.
- ** Pack direction and mode together so a release takes its deferred mode
- ** across the same musical boundary. Only the UI touches held_ and deferred_.
+ ** Submit both kinds of request to the same owner. Engine revision 3
+ ** defers mode changes while holding and retains the latest request.
  ******************************************************************************/
 class Source
 {
    decltype(ua_create(0, 48000)) engine_;
    std::array<float, 1024> samples_{};
    std::atomic<uint32_t> requests_{0};
-   bool held_ = false;
-   uint32_t deferred_ = 0;
 
 
 
-   bool drain() noexcept
+   bool drain(uint64_t* applied = nullptr) noexcept
    {
       const auto pending = requests_.load();
       if(!pending)
@@ -122,6 +120,10 @@ class Source
       if(good && action == UNDA22_MOVE)
       {
          movingUntil.store(boundary);
+      }
+      if(good && applied)
+      {
+         *applied = boundary;
       }
       auto previous = pending;
       for(;;)
@@ -187,16 +189,7 @@ class Source
       {
          return false;
       }
-      held_ = action == UNDA22_HOLD;
-      if(!held_ && deferred_)
-      {
-         requests_.store(action | (deferred_ << 8));
-         deferred_ = 0;
-      }
-      else
-      {
-         requests_.fetch_or(action);
-      }
+      requests_.fetch_or(action);
       return true;
    }
 
@@ -205,19 +198,23 @@ class Source
 #ifdef UNDA22_MODE_DEEP_FOCUS
    void focus(uint32_t mode) noexcept
    {
-      if(held_)
+      auto pending = requests_.load();
+      while(!requests_.compare_exchange_weak(pending, (pending & 0xffU) | (mode << 8)))
       {
-         deferred_ = mode;
-      }
-      else
-      {
-         auto pending = requests_.load();
-         while(!requests_.compare_exchange_weak(pending, (pending & 0xffU) | (mode << 8)))
-         {
-         }
       }
    }
 #endif
+
+
+
+   /*******************************************************************************
+    ** Render queue only. Obtain the actual bar even while the graph is paused.
+    ******************************************************************************/
+   uint64_t submit() noexcept
+   {
+      uint64_t boundary = 0;
+      return drain(&boundary) ? boundary : 0;
+   }
 
 
 

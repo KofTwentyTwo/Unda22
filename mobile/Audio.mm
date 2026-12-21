@@ -21,7 +21,7 @@
    AVAudioEngine* _graph;
    NSArray* _tokens;
    float _gain;
-   BOOL _held;
+   BOOL _requiresLocalPlay;
    BOOL _published;
    NSString* _route;
 }
@@ -59,7 +59,7 @@
                   }
                   else
                   {
-                     success = [player play];
+                     success = !player->_requiresLocalPlay && [player play];
                   }
                }
             };
@@ -92,8 +92,8 @@
 
 - (BOOL)playing { return _transport.playing; }
 - (BOOL)interrupted { return _transport.interrupted; }
-- (BOOL)held { return _held; }
-- (BOOL)canDirect { return _source->canDirect(); }
+- (BOOL)canResume { return _transport.resume; }
+- (uint32_t)underruns { return _buffer->underruns.load(); }
 - (uint64_t)frames { return _buffer->consumed(); }
 - (uint64_t)cue { return _buffer->cue.load(); }
 
@@ -226,11 +226,13 @@
       [self startWorker];
       if([_graph startAndReturnError:&error])
       {
+         _requiresLocalPlay = NO;
          _published = YES;
          [self publish:@"Playing"];
          return YES;
       }
    }
+   _requiresLocalPlay = YES;
    [self pause];
    [self publish:@"Audio unavailable. Check the output and try Play again."];
    return NO;
@@ -275,7 +277,8 @@
       {
          BOOL allowed = ([info[AVAudioSessionInterruptionOptionKey] unsignedIntegerValue] & AVAudioSessionInterruptionOptionShouldResume) != 0;
          NSString* output = AVAudioSession.sharedInstance.currentRoute.outputs.firstObject.UID;
-         if(self->_transport.end(allowed && [self->_route isEqual:output]))
+         if(![self->_route isEqual:output]) self->_requiresLocalPlay = YES;
+         if(self->_transport.end(allowed && !self->_requiresLocalPlay))
          {
             [self play];
          }
@@ -294,7 +297,9 @@
       NSString* output = AVAudioSession.sharedInstance.currentRoute.outputs.firstObject.UID;
       const bool lost = reason == AVAudioSessionRouteChangeReasonOldDeviceUnavailable ||
          reason == AVAudioSessionRouteChangeReasonNoSuitableRouteForCategory;
-      if(self->_transport.routeLost(lost, [self->_route isEqual:output]))
+      const bool same = [self->_route isEqual:output];
+      if(lost || (self->_published && !same)) self->_requiresLocalPlay = YES;
+      if(self->_transport.routeLost(lost, same))
       {
          [self pause];
          [self publish:@"Output changed. Tap Play when ready."];
@@ -307,6 +312,7 @@
    dispatch_async(dispatch_get_main_queue(), ^{
       if(note.object == self->_graph && self.playing && !self->_graph.running)
       {
+         self->_requiresLocalPlay = YES;
          [self pause];
          [self publish:@"Audio format changed. Tap Play to reconnect."];
       }
@@ -316,35 +322,30 @@
 - (void)reset:(NSNotification*)note
 {
    dispatch_async(dispatch_get_main_queue(), ^{
+      self->_requiresLocalPlay = YES;
       self->_transport = {};
       [self pause];
       [self publish:@"Audio service changed. Tap Play to reconnect."];
    });
 }
 
-- (void)stay
+// Serialize short control requests with rendering, never with the device callback.
+- (uint64_t)request:(uint32_t)action
 {
-   if(_source->direct(_held ? UNDA22_FLOW : UNDA22_HOLD))
-   {
-      _held = !_held;
-      [self publish:_held ? @"Hold requested" : @"Release requested"];
-   }
-}
-
-- (void)move
-{
-   if(_source->direct(UNDA22_MOVE))
-   {
-      _held = NO;
-      [self publish:@"Moving at the next bar"];
-   }
-}
-
-- (void)focus:(uint32_t)mode
-{
-#ifdef UNDA22_MODE_DEEP_FOCUS
-   _source->focus(mode);
-   [self publish:_held ? @"Focus queued until Release or Move on" : @"Focus requested"];
-#endif
+   if(!ua_supports(action)) return 0;
+   auto source = _source;
+   __block uint64_t boundary = 0;
+   dispatch_sync(_worker, ^{
+      if(action >= UNDA22_MODE_FLOW)
+      {
+         source->focus(action);
+      }
+      else if(!source->direct(action))
+      {
+         return;
+      }
+      boundary = source->submit();
+   });
+   return boundary;
 }
 @end

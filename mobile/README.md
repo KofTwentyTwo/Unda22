@@ -4,13 +4,13 @@ This is an offline evaluation target. The candidate minimum is iOS or iPadOS 17,
 
 ## One install, two players
 
-Build 3 keeps the existing TestFlight identity. On iPhone, Play stays above the home indicator while you scroll the player. Turn the phone sideways to put visuals beside the controls when there is room. On iPad, wide windows reserve a control column and give the rest of the width to the eclipse or meters. Narrow windows and accessibility text sizes stack the content. Both use the same running audio session.
+One TestFlight installation covers both devices. On iPhone, Play stays above the home indicator while you scroll the player. Turn the phone sideways to put visuals beside the controls when there is room. On iPad, wide windows reserve a control column and give the rest of the width to the eclipse or meters. Narrow windows and accessibility text sizes stack the content. Both use the same running audio session.
 
 With an iPad keyboard, use Command-P for Play or Pause, Shift-Command-H for Stay here or Release, and Command-Right for Move on. Check the commands with a hardware keyboard and VoiceOver. Verify the pointer, rotate while holding a phrase, resize with the visual open, and exit full screen in a different orientation. Check both meters, the eclipse and visuals off. The timer and audio must continue without a restart.
 
 ## Build and short checks
 
-Use Xcode with Swift 6 and the iOS SDK. The repository root must contain the matching Apple build 2 Package.swift, apple/Bridge and apple/Eclipse (including Deck.swift). Open mobile/Unda22.xcodeproj. It links the local UndaApple and UndaEclipse products. The shader is bundled as Eclipse.metal.txt. Run from the repository root.
+Use Xcode with Swift 6 and the iOS SDK. The repository root must contain the Package.swift, apple/Bridge and apple/Eclipse files from this same revision. Open mobile/Unda22.xcodeproj. It links the local UndaApple and UndaEclipse products. The shader is bundled as Eclipse.metal.txt. Run from the repository root.
 
 ```sh
 mkdir -p out
@@ -30,9 +30,17 @@ cl /std:c++20 /O2 /EHsc /W4 /WX /DUNDA22_BUILD_DLL /Iinclude mobile/Tests.cpp sr
 ./out/mobile.exe
 ```
 
-The comparison uses seed 22 at 48 kHz. The app creates a fresh seed on launch. A serial worker owns synthesis and commands. An 8,192-frame stereo buffer separates rendering from the device callback. Pause preserves queued audio and engine state. The display reads consumed frames. Lock and visibility changes only control presentation. A lost or changed output requires explicit Play. An interrupted session can resume only with system permission, the same output and no intervening pause.
+The focus checks use seed 22 at 48 and 96 kHz. The app creates a fresh seed on launch. A serial worker owns synthesis and commands. An 8,192-frame stereo buffer separates rendering from the device callback. Pause preserves queued audio and engine state. The display reads consumed frames. Lock and visibility changes only control presentation. A lost or changed output requires explicit Play. An interrupted session can resume only with system permission, the same output and no intervening pause.
 
-Flow is the default. The linked bridge gates Deep Focus and Less melody. While held, the latest mode waits for Release or Move on. The shared engine chooses the downbeat. The app has no recorder, file export, Studio, model runtime, account, analytics or network requirement.
+Flow is the default. Build 4 requires Flow, Deep Focus and Less melody in the linked Apple bridge. While held, the latest mode waits for Release or Move on. The shared engine chooses the downbeat. The app has no recorder, file export, Studio, model runtime, account, analytics or network requirement.
+
+## TestFlight 0.1 (4) listening check
+
+Start with **Flow**. When you hear the lead answering the bass, select **Less melody**. Listen for the shorter reply after the next downbeat. Switch back to Flow, then compare **Deep Focus**. The pulse should continue without a restart.
+
+Tap **Stay here**, choose another mode, then change your mind and select a different one. The last choice should take effect when you release the hold or move on. Try pausing before the change lands. Check that the DJ notes and visual follow what you hear after resuming.
+
+On iPhone, lock the screen and try the playback controls. On iPad, narrow the window while a visual is running, then restore it. Report any clipped controls, unexpected silence or loss of position with the build number, device, OS version, output route and steps to reproduce.
 
 ## Physical acceptance record
 
