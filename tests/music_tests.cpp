@@ -40,7 +40,52 @@ void require(bool passed, const char* reason)
 
 
 /*******************************************************************************
- ** Cross the first lead, the arrival and a return to the unedited score.
+ ** Keep the groove under sparse calls, then return to the written lead.
+ ******************************************************************************/
+void spare_replies()
+{
+   unda::PhraseControl flow(22);
+   unda::PhraseControl take(22);
+   unsigned removed = 0;
+   for(unsigned i = 0; i < 360; ++i)
+   {
+      if(i == 1 || i == 275)
+      {
+         take.request(i == 1 ? UNDA22_MODE_LESS_MELODY : UNDA22_MODE_FLOW);
+      }
+      const auto original = flow.next();
+      const auto bar = take.next();
+      require(bar.chord.pad == original.chord.pad && bar.chord.bass == original.chord.bass && bar.pluck == original.pluck, "Lost accompaniment");
+      if(i && i < 275)
+      {
+         require(bar.lead == unda::Line{original.lead[0]}, "Extra lead reply");
+         removed += bar.lead != original.lead;
+      }
+      else
+      {
+         require(bar.lead == original.lead, "Did not restore Flow");
+      }
+   }
+   require(removed > 30, "Too few replies removed");
+   for(const auto exit : {UNDA22_MOVE, UNDA22_FLOW})
+   {
+      take.request(UNDA22_HOLD);
+      take.request(UNDA22_MODE_DEEP_FOCUS);
+      require(!take.next().focused, "Mode changed on the hold cue");
+      take.request(UNDA22_MODE_LESS_MELODY);
+      require(!take.next().focused, "Mode changed during a hold");
+      take.request(exit);
+      const auto released = take.next();
+      require(released.focused && released.lead == unda::Line{released.lead[0]}, "Lost queued replacement");
+      take.request(UNDA22_MODE_FLOW);
+      require(!take.next().focused, "Reapplied a delivered mode");
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Verify the written lead returns intact after leaving Deep Focus.
  ******************************************************************************/
 void reversible_focus()
 {
@@ -99,7 +144,7 @@ constexpr double square(double sample) noexcept
  ** written bars with and without focus, allowing tails to ring on return.
  ******************************************************************************/
 template <int Scale>
-void focus_level()
+void focus_level(uint32_t mode)
 {
    auto reference = std::make_unique<unda::Ensemble<Scale>>();
    auto switched = std::make_unique<unda::Ensemble<Scale>>();
@@ -110,7 +155,7 @@ void focus_level()
    {
       if(bar == 270 || bar == 275)
       {
-         take.request(bar == 270 ? UNDA22_MODE_DEEP_FOCUS : UNDA22_MODE_FLOW);
+         take.request(bar == 270 ? mode : UNDA22_MODE_FLOW);
       }
       const auto written = flow.next();
       const auto heard = take.next();
@@ -139,11 +184,42 @@ void focus_level()
          }
       }
       const double level = 10 * std::log10(power / baseline);
-      std::printf("focus rate=%u bar=%llu level_delta_db=%.3f\n", 48000u * Scale, static_cast<unsigned long long>(bar), level);
+      std::printf("mode=%u rate=%u bar=%llu level_delta_db=%.3f\n", mode, 48000u * Scale, static_cast<unsigned long long>(bar), level);
       require(std::abs(level) < 1, "Level jump entering or leaving focus");
       require(bar != 269 || difference == 0, "Focus leaked into the previous bar");
       require(bar != 270 || difference > 0.001 * baseline, "No audible focus change at arrival");
       require(bar != 276 || difference < 0.0001 * baseline, "Flow did not settle back to the reference");
+   }
+}
+
+
+
+/*******************************************************************************
+ ** Seed 22 plays A, C sharp and E on bar 60, then rests for three bars.
+ ** Changing the mode during those rests must preserve the actual call.
+ ******************************************************************************/
+void mid_phrase_cues()
+{
+   for(const auto mode : {UNDA22_MODE_FLOW, UNDA22_MODE_DEEP_FOCUS, UNDA22_MODE_LESS_MELODY})
+   {
+      unda::PhraseControl music(22);
+      music.request(mode);
+      for(int i = 0; i < 60; ++i)
+      {
+         static_cast<void>(music.next());
+      }
+      const auto call = music.next();
+      const auto pitches = music.cue() & 0xfff00u;
+      require(call.lead[0] == 69 && pitches != 0, "Missing opening A");
+      for(const auto change : {UNDA22_MODE_LESS_MELODY, UNDA22_MODE_FLOW, UNDA22_MODE_DEEP_FOCUS})
+      {
+         music.request(change);
+         require(music.next().lead == unda::Line{}, "Unexpected reply during the rest");
+         require((music.cue() & 0xfff00u) == pitches, "Mode rewrote a previous call");
+      }
+      const auto forecast = music.cue() >> 32;
+      static_cast<void>(music.next());
+      require(static_cast<uint32_t>(music.cue()) == forecast, "Mode left a stale forecast");
    }
 }
 
@@ -454,6 +530,18 @@ void listening_study()
       takes[i].resize(60 * bars_per_minute);
       std::ranges::generate(takes[i], [&flow]
                             { return flow.next(); });
+      size_t replies = 0;
+      for(size_t bar = opening + 4; bar < takes[i].size(); bar += phrase)
+      {
+         const auto& response = takes[i][bar];
+         require((response.pluck[2] || response.pluck[4]) && !response.pluck[3], "Missing displaced pluck");
+         if(response.lead[0])
+         {
+            require(response.lead[response.pluck[2] ? 8 : 5] && !response.lead[6], "Missing displaced answer");
+            ++replies;
+         }
+      }
+      require(replies > 80, "Too few returning themes");
       const auto previous = history.size();
       for(size_t start = opening; start + window <= takes[i].size(); start += phrase)
       {
@@ -843,9 +931,14 @@ try
    space_and_headroom();
    long_form();
    reversible_focus();
-   focus_level<1>();
-   focus_level<2>();
+   spare_replies();
+   for(const auto mode : {UNDA22_MODE_DEEP_FOCUS, UNDA22_MODE_LESS_MELODY})
+   {
+      focus_level<1>(mode);
+      focus_level<2>(mode);
+   }
    listening_cues();
+   mid_phrase_cues();
    listening_study();
    direction_contrast();
    groove_control();

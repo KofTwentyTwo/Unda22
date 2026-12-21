@@ -194,19 +194,25 @@ void aligned()
    check(controls.advance(96000, live, 96256) && !controls.held, "Advanced before submission");
    check(controls.mode == UNDA22_MODE_FLOW && controls.focus.pending == UNDA22_MODE_DEEP_FOCUS, "Reported focus before submission");
    controls.rendered_to(96256);
+   check(!controls.focus.scheduled, "Scheduled focus during a hold");
    controls.post(UNDA22_MODE_FLOW);
-   check(controls.next_mode(controls.mode) == UNDA22_MODE_DEEP_FOCUS, "Hid committed focus");
+   check(!controls.next_mode(controls.mode), "Cancelled held request survived");
+   controls.post(UNDA22_MODE_LESS_MELODY);
+   check(controls.next_mode(controls.mode) == UNDA22_MODE_LESS_MELODY, "Lost replacement");
    controls.post(UNDA22_MOVE);
    controls.post(UNDA22_MOVE);
    check(controls.advance(96000, live, 96256) && !controls.held, "Changed committed buffer");
    check(controls.advance(96001, live, 96256) && controls.held && controls.phrase.pending == UNDA22_MOVE, "Late move lost");
-   check(controls.mode == UNDA22_MODE_DEEP_FOCUS && controls.next_mode(controls.mode) == UNDA22_MODE_FLOW, "Lost buffered reversal");
+   check(controls.mode == UNDA22_MODE_FLOW && controls.focus.boundary == 192000, "Changed mode before Move");
    for(unsigned i = 94; i < 188; ++i)
    {
       check(unda22_render(live, block.data(), block.size(), 1024) == UNDA22_OK, "Render into reply");
    }
+   controls.rendered_to(192512);
+   controls.post(UNDA22_MODE_FLOW);
+   check(controls.next_mode(controls.mode) == UNDA22_MODE_LESS_MELODY, "Hid committed selection");
    controls.acknowledge(192001);
-   check(controls.mode == UNDA22_MODE_FLOW && !controls.focus.pending, "Flow failed to resume");
+   check(controls.mode == UNDA22_MODE_LESS_MELODY && controls.next_mode(controls.mode) == UNDA22_MODE_FLOW, "Lost buffered reversal");
    check(!controls.held && !controls.phrase.pending, "Paused fade did not acknowledge Move");
    check(controls.in_answer(192001, 48000) && controls.in_answer(959999, 48000) && !controls.in_answer(960000, 48000), "Answer duration");
    check(controls.origin == 192000 && controls.answering, "Missing submitted answer");

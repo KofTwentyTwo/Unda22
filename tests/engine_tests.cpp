@@ -225,6 +225,7 @@ void lifetime_and_errors()
    CHECK(unda22_create(UNDA22_ABI_VERSION, nullptr) == UNDA22_INVALID_ARGUMENT);
    CHECK(unda22_create(0, &engine) == UNDA22_INCOMPATIBLE_ABI);
    CHECK(unda22_create(1, &engine) == UNDA22_INCOMPATIBLE_ABI && !engine);
+   CHECK(unda22_create(2, &engine) == UNDA22_INCOMPATIBLE_ABI && !engine);
    CHECK(engine == nullptr);
    CHECK(unda22_reset(nullptr) == UNDA22_INVALID_ARGUMENT);
    CHECK(unda22_start(nullptr, 22) == UNDA22_INVALID_ARGUMENT);

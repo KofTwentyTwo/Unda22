@@ -577,7 +577,7 @@ unda22_status unda22_player_interrupt(unda22_player* player)
  ******************************************************************************/
 unda22_status unda22_player_direct(unda22_player* player, uint32_t action)
 {
-   if(!player || action < UNDA22_HOLD || action > UNDA22_MODE_DEEP_FOCUS)
+   if(!player || action < UNDA22_HOLD || action > UNDA22_MODE_LESS_MELODY)
    {
       return UNDA22_INVALID_ARGUMENT;
    }

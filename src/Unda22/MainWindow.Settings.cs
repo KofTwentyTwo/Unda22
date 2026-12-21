@@ -29,7 +29,7 @@ public sealed partial class MainWindow
 
 
    /// <summary>Explain mode selection and the pending indicator.</summary>
-   private const string FlowHelp = "Choose Deep Focus in Settings for fewer lead notes. The arrow shows the next mode.";
+   private const string FlowHelp = "Deep Focus softens the lead. Less melody keeps just its opening notes. The arrow shows what follows Release or Move on during a hold.";
 
 
 
@@ -128,8 +128,20 @@ public sealed partial class MainWindow
       menu.Items.Add(RateMenu());
       var focus = new ToggleMenuFlyoutItem { Text = "Deep Focus", IsEnabled = Model.HasEngine };
       AutomationProperties.SetAutomationId(focus, "DeepFocus");
-      focus.Click += (_, _) => Model.SetDeepFocus(focus.IsChecked);
+      var less = new ToggleMenuFlyoutItem { Text = "Less melody", IsEnabled = Model.HasEngine };
+      AutomationProperties.SetAutomationId(less, "LessMelody");
+      focus.Click += (_, _) =>
+      {
+         less.IsChecked = false;
+         Model.SetMode(focus.IsChecked ? PhraseRequest.ModeDeepFocus : PhraseRequest.ModeFlow);
+      };
+      less.Click += (_, _) =>
+      {
+         focus.IsChecked = false;
+         Model.SetMode(less.IsChecked ? PhraseRequest.ModeLessMelody : PhraseRequest.ModeFlow);
+      };
       menu.Items.Add(focus);
+      menu.Items.Add(less);
       menu.Items.Add(Preference("DJ notes", "ShowNotes", _settings.ShowNotes, enabled =>
       {
          _settings.ShowNotes = enabled;

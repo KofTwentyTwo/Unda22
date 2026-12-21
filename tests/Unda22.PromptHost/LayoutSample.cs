@@ -32,7 +32,7 @@ internal sealed class LayoutSample : IPlayer
 
 
    /// <inheritdoc/>
-   public void Request(PhraseRequest direction) => Snapshot = direction is PhraseRequest.ModeFlow or PhraseRequest.ModeDeepFocus
+   public void Request(PhraseRequest direction) => Snapshot = direction is PhraseRequest.ModeFlow or PhraseRequest.ModeDeepFocus or PhraseRequest.ModeLessMelody
       ? Snapshot with { PendingMode = direction == Snapshot.Mode ? PhraseRequest.None : direction }
       : Snapshot with { Pending = direction };
 

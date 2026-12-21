@@ -37,9 +37,9 @@ The first check injects a shader compiler error and requires the package command
 
 The regular [publication tests](../tests/Publication.Tests.ps1) also simulate failed build and verification jobs on the correct run and require both signing and publication to stop before any release write.
 
-## Flow and Deep Focus
+## Flow, Deep Focus and Less melody
 
-On a Windows 1.1 development build, start in Flow with visuals off. Leave the volume unchanged and turn on **Settings → Deep Focus** during a melody. The label should show the pending change until the next available bar reaches the output. Listen for fewer high doubles and a quieter lead while the beat stays at 120 BPM. Turn Deep Focus off while **Stay here** is active. The melody should return without a restart, a gap or a change to the held groove. Repeat once with a request queued during pause and check that the label follows playback after resume.
+On a Windows 1.1 development build, start in Flow with visuals off. Leave the volume unchanged and turn on **Settings → Deep Focus** during a melody. The label should show the pending change until the next available bar reaches the output. Listen for fewer high doubles and a quieter lead while the beat stays at 120 BPM. Turn Deep Focus off while **Stay here** is active. Check that the label reads **DEEP FOCUS → FLOW** and the held groove stays in Deep Focus. Select Deep Focus to cancel, then queue Flow again and replace it with **Less melody**. Pause, adjust the volume and resume. The pending selection should survive. Choose **Release** and check that Less melody starts once on the next available downbeat without a restart or a gap. Hold again, queue Flow and choose **Move on**. Expect one eight-bar answer in Flow at the same tempo. Repeat at 48 and 96 kHz.
 
 For [#28](https://git.kof22.com/KofTwentyTwo/Unda22/issues/28), compare matched sessions while coding and record whether returning to Flow restores the detail you missed. Keep the build, seed, source rate, output device and switch times with the [continuity evidence](https://git.kof22.com/KofTwentyTwo/Unda22/issues/29). The portable test uses a simulated player and cannot establish listening preference or physical continuity.
 

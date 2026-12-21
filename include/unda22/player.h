@@ -19,7 +19,7 @@ extern "C"
 {
 #endif
 
-#define UNDA22_PLAYER_ABI 7u
+#define UNDA22_PLAYER_ABI 8u
 #define UNDA22_PAUSED 0u
 #define UNDA22_PLAYING 1u
 #define UNDA22_DEVICE_LOST 2u

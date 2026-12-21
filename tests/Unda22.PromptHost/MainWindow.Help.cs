@@ -290,8 +290,15 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("The mode label did not show the queued selection.");
       }
-      await ToggleAsync(focus);
-      if(focus.IsChecked || !string.Equals(Flow.Text, "FLOW", StringComparison.Ordinal))
+      ToggleMenuFlyoutItem less = menu.Items.OfType<ToggleMenuFlyoutItem>().Single(entry =>
+         string.Equals(AutomationProperties.GetAutomationId(entry), "LessMelody", StringComparison.Ordinal));
+      await ToggleAsync(less);
+      if(focus.IsChecked || !less.IsChecked || !string.Equals(Flow.Text, "FLOW → LESS MELODY", StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("The replacement mode did not supersede Deep Focus.");
+      }
+      await ToggleAsync(less);
+      if(less.IsChecked || !string.Equals(Flow.Text, "FLOW", StringComparison.Ordinal))
       {
          throw new InvalidOperationException("Cancelling a pending mode did not restore Flow.");
       }

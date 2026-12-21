@@ -35,4 +35,9 @@ public enum PhraseRequest : uint
 
    /// <summary>Leave space in the lead while the rhythm section continues.</summary>
    ModeDeepFocus,
+
+
+
+   /// <summary>Leave the pulse and chords under a sparse lead.</summary>
+   ModeLessMelody,
 }

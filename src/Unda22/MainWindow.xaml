@@ -28,9 +28,15 @@
             <Border x:Name="Artwork" Grid.ColumnSpan="2" Visibility="Collapsed" CornerRadius="16" Background="{ThemeResource DividerBrush}" />
             <Grid x:Name="Details" Grid.Row="1" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="0,*" VerticalAlignment="Center">
                <Grid x:Name="Identity" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="0,*" RowSpacing="5" VerticalAlignment="Center">
-                  <TextBlock x:Name="Flow" Grid.ColumnSpan="2" Text="{x:Bind Model.ModeLabel, Mode=OneWay}" TextWrapping="Wrap"
-                             FontSize="12" FontWeight="SemiBold" CharacterSpacing="100" AutomationProperties.LiveSetting="Polite"
-                             Foreground="{ThemeResource Emphasis}" AutomationProperties.AutomationId="Mode" />
+                  <Grid x:Name="ModeRow" Grid.ColumnSpan="2">
+                     <!-- Reserve the wrapped height at the listener's text scale without announcing a second mode. -->
+                     <TextBlock x:Name="ModeMeasure" Style="{StaticResource MeasureLabel}"
+                                TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold" CharacterSpacing="100" />
+                     <TextBlock x:Name="Flow" Text="{x:Bind Model.DisplayedMode, Mode=OneWay}" TextWrapping="Wrap"
+                                FontSize="12" FontWeight="SemiBold" CharacterSpacing="100" AutomationProperties.LiveSetting="Polite"
+                                AutomationProperties.Name="{x:Bind Model.ModeLabel, Mode=OneWay}"
+                                Foreground="{ThemeResource Emphasis}" AutomationProperties.AutomationId="Mode" />
+                  </Grid>
                   <TextBlock x:Name="Heading" Grid.Row="1" Grid.ColumnSpan="2" Text="Blue Hour" Foreground="{ThemeResource PlayerText}" TextWrapping="Wrap" FontFamily="Segoe UI Variable Display" FontWeight="SemiBold"
                              CharacterSpacing="-32" FontSize="51" AutomationProperties.AutomationId="Performance" />
                   <StackPanel x:Name="MetadataRow" Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="14" Margin="0,3,0,0">

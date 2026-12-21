@@ -420,6 +420,7 @@ public sealed class PlayerTests
    {
       Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 0));
       Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 6));
+      Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 7));
       using var output = NativePlayer.Open(22);
       output.SetVolume(0);
       Assert.Equal(48000u, output.Read().SourceRate);
@@ -428,6 +429,11 @@ public sealed class PlayerTests
       Assert.Equal(PhraseRequest.Hold, output.Read().Pending);
       Assert.Equal(PhraseRequest.ModeFlow, output.Read().Mode);
       Assert.Equal(PhraseRequest.ModeDeepFocus, output.Read().PendingMode);
+      output.Request(PhraseRequest.ModeLessMelody);
+      Assert.Equal(PhraseRequest.ModeLessMelody, output.Read().PendingMode);
+      output.Request(PhraseRequest.ModeFlow);
+      Assert.Equal(PhraseRequest.None, output.Read().PendingMode);
+      Assert.Equal(PhraseRequest.Hold, output.Read().Pending);
       output.SetPlaying(true);
       output.Interrupt();
       output.Resume();
@@ -471,19 +477,41 @@ public sealed class PlayerTests
       var audio = new MemoryPlayer { Held = true };
       using var model = new PlayerViewModel(() => audio, 10);
       Assert.Equal("FLOW", model.ModeLabel);
-      model.SetDeepFocus(true);
+      model.SetMode(PhraseRequest.ModeDeepFocus);
       Assert.Equal("FLOW → DEEP FOCUS", model.ModeLabel);
+      model.SetMode(PhraseRequest.ModeFlow);
+      Assert.Equal("FLOW", model.ModeLabel);
+      model.SetMode(PhraseRequest.ModeDeepFocus);
+      model.SetMode(PhraseRequest.ModeLessMelody);
+      Assert.Equal("FLOW → LESS MELODY", model.ModeLabel);
+      Assert.Throws<ArgumentOutOfRangeException>(() => model.SetMode(PhraseRequest.Move));
+      model.StayCommand.Execute(null);
+      Assert.Equal(PhraseRequest.Flow, audio.Pending);
+      Assert.Equal("FLOW → LESS MELODY", model.ModeLabel);
+      audio.Held = false;
+      audio.Pending = PhraseRequest.None;
+      audio.Mode = PhraseRequest.ModeLessMelody;
+      audio.PendingMode = PhraseRequest.None;
+      model.Refresh();
+      Assert.Equal("LESS MELODY", model.ModeLabel);
+      model.CompactMode = true;
+      Assert.Equal("LESS MELODY", model.DisplayedMode);
+      model.SetMode(PhraseRequest.ModeDeepFocus);
+      Assert.Equal("LESS → DEEP", model.DisplayedMode);
+      Assert.Equal("LESS MELODY → DEEP FOCUS", model.ModeLabel);
+      model.CompactMode = false;
+      Assert.Equal(model.ModeLabel, model.DisplayedMode);
       audio.Mode = PhraseRequest.ModeDeepFocus;
       audio.PendingMode = PhraseRequest.None;
       model.Refresh();
       Assert.Equal("DEEP FOCUS", model.ModeLabel);
-      model.SetDeepFocus(false);
+      model.SetMode(PhraseRequest.ModeFlow);
       Assert.Equal("DEEP FOCUS → FLOW", model.ModeLabel);
       audio.Mode = PhraseRequest.ModeFlow;
       audio.PendingMode = PhraseRequest.None;
       model.Refresh();
       Assert.Equal("FLOW", model.ModeLabel);
-      Assert.Equal("Release", model.HoldLabel);
+      Assert.Equal("Stay here", model.HoldLabel);
       Assert.Equal(PhraseRequest.None, audio.Pending);
    }
 
@@ -721,9 +749,9 @@ public sealed class PlayerTests
       /// <inheritdoc/>
       public void Request(PhraseRequest direction)
       {
-         if(direction is PhraseRequest.ModeFlow or PhraseRequest.ModeDeepFocus)
+         if(direction is PhraseRequest.ModeFlow or PhraseRequest.ModeDeepFocus or PhraseRequest.ModeLessMelody)
          {
-            PendingMode = direction;
+            PendingMode = direction == Mode ? PhraseRequest.None : direction;
          }
          else
          {

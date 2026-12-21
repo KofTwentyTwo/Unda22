@@ -18,7 +18,7 @@ internal sealed partial class NativePlayer : SafeHandleZeroOrMinusOneIsInvalid, 
 
 
    /// <summary>Player ABI with independent mode and direction feedback.</summary>
-   private const uint Abi = 7;
+   private const uint Abi = 8;
 
 
 

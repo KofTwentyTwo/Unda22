@@ -90,6 +90,8 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
          }
          double scale = int.Parse(_args[2], System.Globalization.CultureInfo.InvariantCulture) / 100.0;
+         _sample.Snapshot = _sample.Snapshot with { Mode = PhraseRequest.ModeLessMelody, PendingMode = PhraseRequest.ModeDeepFocus };
+         Model.Refresh();
          foreach(TextBlock text in Descendants(Surface).OfType<TextBlock>())
          {
             if(VisualTreeHelper.GetParent(text) is not FontIcon)

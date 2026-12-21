@@ -125,14 +125,51 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
    /// <summary>Keep the audible mode first while the buffer drains.</summary>
    [ObservableProperty]
+   [NotifyPropertyChangedFor(nameof(DisplayedMode))]
    public partial string ModeLabel { get; private set; } = "FLOW";
 
 
 
-   /// <summary>Apply the mode separately from Stay here and Move on.</summary>
-   public void SetDeepFocus(bool enabled)
+   /// <summary>Use short names when the mode shares its row with the tempo.</summary>
+   [ObservableProperty]
+   [NotifyPropertyChangedFor(nameof(DisplayedMode))]
+   public partial bool CompactMode { get; set; }
+
+
+
+   /// <summary>Keep both choices visible in a narrow column and the full names in the accessible label.</summary>
+   public string DisplayedMode => CompactMode ? DescribeMode(true) : ModeLabel;
+
+
+
+   /// <summary>Abbreviate only a queued pair. A single mode fits in either layout.</summary>
+   private string DescribeMode(bool compact)
    {
-      _output?.Request(enabled ? PhraseRequest.ModeDeepFocus : PhraseRequest.ModeFlow);
+      bool queued = Snapshot.PendingMode != PhraseRequest.None;
+      string current = ModeName(Snapshot.Mode, compact && queued);
+      return queued ? $"{current} → {ModeName(Snapshot.PendingMode, compact)}" : current;
+   }
+
+
+
+   /// <summary>Use the same name on either side of the transition arrow.</summary>
+   private static string ModeName(PhraseRequest mode, bool compact) => mode switch
+   {
+      PhraseRequest.ModeDeepFocus => compact ? "DEEP" : "DEEP FOCUS",
+      PhraseRequest.ModeLessMelody => compact ? "LESS" : "LESS MELODY",
+      _ => "FLOW",
+   };
+
+
+
+   /// <summary>Apply the mode separately from Stay here and Move on.</summary>
+   public void SetMode(PhraseRequest mode)
+   {
+      if(mode is not (PhraseRequest.ModeFlow or PhraseRequest.ModeDeepFocus or PhraseRequest.ModeLessMelody))
+      {
+         throw new ArgumentOutOfRangeException(nameof(mode));
+      }
+      _output?.Request(mode);
       Refresh();
    }
 
@@ -399,13 +436,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       UpdateDirection(previous.Pending);
       if(previous.Mode != Snapshot.Mode || previous.PendingMode != Snapshot.PendingMode)
       {
-         string current = Snapshot.Mode == PhraseRequest.ModeDeepFocus ? "DEEP FOCUS" : "FLOW";
-         ModeLabel = Snapshot.PendingMode switch
-         {
-            PhraseRequest.ModeDeepFocus => $"{current} → DEEP FOCUS",
-            PhraseRequest.ModeFlow => $"{current} → FLOW",
-            _ => current,
-         };
+         ModeLabel = DescribeMode(false);
       }
       if(ListeningNotes.Changed(previous, Snapshot))
       {

@@ -68,7 +68,7 @@ class Directions
     ******************************************************************************/
    void post(uint32_t action) noexcept
    {
-      if(action == UNDA22_MODE_FLOW || action == UNDA22_MODE_DEEP_FOCUS)
+      if(action >= UNDA22_MODE_FLOW)
       {
          focus.pending.store(action);
          return;
@@ -135,7 +135,21 @@ class Directions
    bool advance(uint64_t submitted, unda22_engine* engine, uint64_t rendered) noexcept
    {
       acknowledge(submitted);
-      return phrase.advance(engine, rendered) && focus.advance(engine, rendered);
+      if(!phrase.advance(engine, rendered))
+      {
+         return false;
+      }
+      // A hold can replace a release until the first sample has been written.
+      // The engine retains the requested mode but defers its downbeat too.
+      if(phrase.scheduled == UNDA22_HOLD || (held.load() && !phrase.scheduled))
+      {
+         if(rendered <= focus.boundary)
+         {
+            focus.scheduled = UNDA22_CONTINUE;
+         }
+         return true;
+      }
+      return focus.advance(engine, rendered);
    }
 
    /*******************************************************************************

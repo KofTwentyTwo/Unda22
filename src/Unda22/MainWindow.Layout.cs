@@ -88,7 +88,9 @@ public sealed partial class MainWindow
       bool across = tight && Readout.ActualWidth <= 45;
       Identity.ColumnDefinitions[0].Width = new GridLength(across ? Math.Floor(width * 0.46) : 0);
       Identity.RowSpacing = tight ? 1 : compact ? 3 : 5;
-      Grid.SetColumnSpan(Flow, across ? 1 : 2);
+      Model.CompactMode = across;
+      ModeMeasure.Text = across ? "LESS MELODY" : "LESS MELODY → DEEP FOCUS";
+      Grid.SetColumnSpan(ModeRow, across ? 1 : 2);
       Grid.SetColumnSpan(Heading, across ? 1 : 2);
       Grid.SetColumn(MetadataRow, across ? 1 : 0);
       Grid.SetColumnSpan(MetadataRow, across ? 1 : 2);
