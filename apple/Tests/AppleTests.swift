@@ -1,6 +1,7 @@
 // Copyright (c) 2026 James Maes (KofTwentyTwo)
 // SPDX-License-Identifier: MIT
 
+import Foundation
 import Metal
 import Testing
 import UndaApple
@@ -102,4 +103,25 @@ func submittedMeters(rate: Int) {
    #expect(Int(desk.values[13]) & 255 < band & 255)
    desk.update(silence, frame:3*frames, visual:.spectrum, reduced:false)
    #expect(desk.values[13] == 0)
+}
+
+@Test(arguments: [false, true])
+func playerAppearance(systemDark: Bool) {
+   func luminance(_ rgb: Int) -> Double {
+      func linear(_ byte: Int) -> Double {
+         let c = Double(byte & 255) / 255
+         return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+      }
+      return 0.2126 * linear(rgb >> 16) + 0.7152 * linear(rgb >> 8) + 0.0722 * linear(rgb)
+   }
+   for (theme, expected) in [("System", systemDark), ("Light", false), ("Dark", true)] {
+      let palette = PlayerPalette(theme: theme, systemDark: systemDark)
+      #expect(palette.dark == expected)
+      let ink = luminance(palette.ink)
+      for fill in [palette.surface, palette.button] {
+         let background = luminance(fill)
+         let ratio = (max(ink, background) + 0.05) / (min(ink, background) + 0.05)
+         #expect(ratio >= 7)
+      }
+   }
 }

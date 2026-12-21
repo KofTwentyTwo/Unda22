@@ -47,14 +47,15 @@ private struct Display: UIViewRepresentable {
 }
 
 private struct Pill: ViewModifier {
-   @Environment(\.colorScheme) private var scheme
+   let palette: PlayerPalette
    @Environment(\.colorSchemeContrast) private var contrast
 
    func body(content: Content) -> some View {
       content.font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
          .padding(.horizontal, 8).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 46)
-         .background(scheme == .dark ? Color(rgb: 0x1D222B) : Color.white.opacity(0.8), in: Capsule())
-         .overlay(Capsule().strokeBorder(.primary.opacity(contrast == .increased ? 0.65 : 0.17)))
+         .foregroundStyle(Color(rgb: palette.ink))
+         .background(Color(rgb: palette.button), in: Capsule())
+         .overlay(Capsule().strokeBorder(Color(rgb: palette.ink).opacity(contrast == .increased ? 0.65 : 0.17)))
          .contentShape(Capsule())
    }
 }
@@ -70,9 +71,10 @@ struct Console: View {
    @State private var panel: Panel?
    @AccessibilityFocusState private var focused: Target?
    private enum Target { case settings, guide, expand, collapse }
-   private var dark: Bool { theme == "Dark" || (theme == "System" && scheme == .dark) }
-   private var surface: Color { Color(rgb: dark ? 0x0D1016 : 0xF7F6F3) }
-   private var ink: Color { dark ? .white : Color(rgb: 0x182132) }
+   private var palette: PlayerPalette { PlayerPalette(theme: theme, systemDark: scheme == .dark) }
+   private var dark: Bool { palette.dark }
+   private var surface: Color { Color(rgb: palette.surface) }
+   private var ink: Color { Color(rgb: palette.ink) }
    private var accent: Color { Color(rgb: dark ? 0xEFB978 : 0x934200) }
    private var secondary: Color { contrast == .increased ? ink : Color(rgb: dark ? 0xBFCCDF : 0x495E79) }
    private var mark: Color { Color(rgb: dark ? 0xF3B670 : 0x974306) }
@@ -120,6 +122,7 @@ struct Console: View {
       }
       .foregroundStyle(ink).tint(accent)
       .buttonStyle(.plain)
+      .environment(\.colorScheme, dark ? .dark : .light)
       .sheet(item: $panel, onDismiss: { focused = .settings }) { destination in
          Panels(state: state, initial: destination)
             .tint(accent)
@@ -272,12 +275,12 @@ struct Console: View {
 
    @ViewBuilder private var directions: some View {
       Button { state.choose(state.music.holdAction) } label: {
-         Text(state.music.holdLabel).modifier(Pill())
+         Text(state.music.holdLabel).modifier(Pill(palette: palette))
       }.keyboardShortcut("h", modifiers: [.command, .shift]).disabled(state.music.moving)
          .opacity(state.music.moving ? 0.48 : 1)
          .accessibilityHint("Changes the groove on the next available bar")
       Button { state.choose(.move) } label: {
-         Text(state.music.moving ? "Move queued" : "Move on").modifier(Pill())
+         Text(state.music.moving ? "Move queued" : "Move on").modifier(Pill(palette: palette))
       }.keyboardShortcut(.rightArrow, modifiers: .command).disabled(state.music.moving)
          .accessibilityHint("Requests a new bass line and a high reply for eight bars")
    }
@@ -291,10 +294,10 @@ struct Console: View {
             Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { state.expanded = true }
          }
       } label: {
-         Label("Visuals", systemImage: "waveform").modifier(Pill())
+         Label("Visuals", systemImage: "waveform").modifier(Pill(palette: palette))
       }.accessibilityLabel("Visuals").accessibilityValue(state.visual.rawValue)
       Button { panel = .settings } label: {
-         Label("Settings", systemImage: "gearshape").modifier(Pill())
+         Label("Settings", systemImage: "gearshape").modifier(Pill(palette: palette))
       }.accessibilityFocused($focused, equals: .settings).keyboardShortcut(",")
    }
 
