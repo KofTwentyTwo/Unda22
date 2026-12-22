@@ -20,7 +20,8 @@ public sealed partial class LaunchTests
 {
    /// <summary>Resize the paused player without resetting the active visual.</summary>
    [Fact]
-   [Trait("Category", "Composition")]
+   // Use the interactive display suite. Composition also runs on hosts without a player.
+   [Trait("Category", "FullScreen")]
    public void FitsEmbeddedMeters()
    {
       string exe = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Missing player.");
