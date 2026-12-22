@@ -47,12 +47,12 @@ unda22_playback_info snapshot(const unda22_player* player)
 /*******************************************************************************
  ** Wait a bounded time for play, pause or an actionable endpoint error.
  ******************************************************************************/
-unda22_playback_info settle(unda22_player* player, bool running)
+unda22_playback_info settle(unda22_player* player, bool running, uint64_t previous_position = 0)
 {
    for(int i = 0; i < 500; ++i)
    {
       const auto info = snapshot(player);
-      if((running && info.active && info.position > 0) || (!running && !info.active) || info.device_error)
+      if((running && info.active && info.position > previous_position) || (!running && !info.active) || info.device_error)
       {
          return info;
       }
@@ -70,33 +70,56 @@ unda22_playback_info settle(unda22_player* player, bool running)
 void endpoint(unda22_player* player, uint32_t source_rate)
 {
    check(unda22_player_volume(player, 0) == UNDA22_OK, "Mute before play");
+   const auto direction = snapshot(player).pending;
+   check(direction == UNDA22_HOLD || direction == UNDA22_MOVE, "Missing initial direction");
    using Clock = std::chrono::steady_clock;
    const auto requested = Clock::now();
    check(unda22_player_play(player, 1) == UNDA22_OK, "Play");
    const auto start = settle(player, true);
    const auto startup = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - requested).count();
    std::printf("mix %u Hz %u channels %u bits hr 0x%08x\n", start.mix_rate, start.mix_channels, start.mix_bits, static_cast<unsigned>(start.device_error));
-   check(start.active && start.mix_rate && start.mix_channels && start.mix_bits, "No endpoint");
-   std::this_thread::sleep_for(std::chrono::seconds(2));
+   check(start.active && start.position && start.mix_rate && start.mix_channels && start.mix_bits, "No endpoint");
+   // The first downbeat can fall between device packets. Wait for the producer to acknowledge it.
+   const auto deadline = Clock::now() + std::chrono::seconds(4);
+   while(snapshot(player).pending && Clock::now() < deadline)
+   {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+   }
    const auto pause = Clock::now();
    check(unda22_player_play(player, 0) == UNDA22_OK, "Pause");
    const auto paused = settle(player, false);
    const auto drain = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - pause).count();
    std::printf("first submitted packet %lld ms, muted pause to idle %lld ms\n", startup, drain);
    check(!paused.active && paused.state == UNDA22_PAUSED && paused.position > start.position + source_rate * 3 / 2, "Pause did not settle");
+   const bool hold = direction == UNDA22_HOLD;
+   check(!paused.pending && (hold ? paused.held && !paused.answering : paused.answering && !paused.held), "Direction not submitted before pause");
+   if(hold)
+   {
+      check(unda22_player_direct(player, UNDA22_MODE_LESS_MELODY) == UNDA22_OK, "Queue mode while held");
+   }
    std::this_thread::sleep_for(std::chrono::milliseconds(80));
    check(snapshot(player).position == paused.position, "Advanced during pause");
    check(unda22_player_resume(player) == UNDA22_OK, "Resume on same device");
-   check(settle(player, true).active, "Failed restart");
+   const auto resumed = settle(player, true, paused.position);
+   check(resumed.active && resumed.position > paused.position, "No new packet after media resume");
    check(unda22_player_interrupt(player) == UNDA22_OK, "Suspend");
    const auto lost = settle(player, false);
    check(lost.state == UNDA22_DEVICE_LOST && !lost.active, "Unsafe automatic resume");
    check(unda22_player_resume(player) == UNDA22_OK && snapshot(player).state == UNDA22_DEVICE_LOST, "Media key cleared loss");
    std::this_thread::sleep_for(std::chrono::milliseconds(120));
    check(snapshot(player).position == lost.position, "Leaked to new route");
-   check(unda22_player_play(player, 1) == UNDA22_OK && settle(player, true).active, "Recovery");
+   check(unda22_player_play(player, 1) == UNDA22_OK, "Deliberate recovery");
+   const auto recovered = settle(player, true, lost.position);
+   check(recovered.active && recovered.position > lost.position, "No new packet after recovery");
    std::this_thread::sleep_for(std::chrono::seconds(1));
    const auto final = snapshot(player);
+   for(const auto& info : {resumed, lost, recovered, final})
+   {
+      check(info.held == paused.held && info.answering == paused.answering && info.phrase_origin == paused.phrase_origin, "Lost phrase context");
+      check(info.mode == paused.mode && info.pending_mode == (hold ? UNDA22_MODE_LESS_MELODY : UNDA22_CONTINUE), "Lost mode context");
+   }
+   std::printf("%s frames paused %llu resumed %llu interrupted %llu recovered %llu\n", hold ? "hold" : "move",
+               paused.position, resumed.position, lost.position, recovered.position);
    std::printf("frames %llu buffered %u underruns %llu late renders %llu\n", final.position, final.buffered_frames, final.underruns, final.late_renders);
    check(final.position > lost.position && final.underruns == 0 && final.buffered_frames > 0, "Transport stalled");
    check((final.musical_event & 255) > 0, "No submitted bass note");
@@ -237,6 +260,7 @@ try
    check(unda22_player_samples(player, 0, meter.data(), 2) == UNDA22_OK && meter[0] == 0 && meter[1] == 0, "Meter opening");
    if(argc == 2 && std::string_view(argv[1]) == "--muted-endpoint")
    {
+      check(unda22_player_direct(player, UNDA22_HOLD) == UNDA22_OK, "Hold before play");
       endpoint(player, 96000);
    }
    check(unda22_player_destroy(&player) == UNDA22_OK, "Destroy reference");
