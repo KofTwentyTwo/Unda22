@@ -24,6 +24,7 @@ public sealed partial class MainWindow
    {
       ((OverlappedPresenter)AppWindow.Presenter).SetBorderAndTitleBar(false, false);
       ResizeOverlay(340, 360);
+      await CheckTrayRestoreAsync();
       var offer = new UpdateOffer(1, "1.0.0-nightly.20261218", "", "", "", Guid.Empty, 104857600, "", 0, "");
       var results = new List<string>();
       foreach(string sample in new[] { "download", "restart", "prepared" })
@@ -41,6 +42,58 @@ public sealed partial class MainWindow
          results.Add(sample);
       }
       File.WriteAllLines(report, results);
+   }
+
+
+
+   /// <summary>Restore a hidden player and hold the feed response until the checking UI is usable.</summary>
+   private async Task CheckTrayRestoreAsync()
+   {
+      AppWindow.Hide();
+      await Task.Yield();
+      int frames = 0;
+      void CountFrame(object? sender, object args) => ++frames;
+      CompositionTarget.Rendering += CountFrame;
+      try
+      {
+         AppWindow.Show(activateWindow: false);
+         using(var dismissed = new UpdatePrompt(PlayerRoot.XamlRoot, Activity))
+         {
+            Task<bool> canceled = dismissed.ShowAsync((_, _) =>
+               throw new InvalidOperationException("A dismissed player started an update check."), restoring: true);
+            dismissed.Cancel();
+            if(await canceled.WaitAsync(TimeSpan.FromSeconds(3)))
+            {
+               throw new InvalidOperationException("Dismissal approved an update.");
+            }
+         }
+         frames = 0;
+         using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
+         var started = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+         Task<bool> interaction = prompt.ShowAsync(async (_, token) =>
+         {
+            started.SetResult(frames);
+            await Task.Delay(Timeout.Infinite, token);
+            return UpdateResult.Current;
+         }, restoring: true);
+         if(VisualTreeHelper.GetOpenPopupsForXamlRoot(PlayerRoot.XamlRoot).Any(item => item.IsOpen))
+         {
+            throw new InvalidOperationException("The dialog opened before the player could paint.");
+         }
+         int beforeCheck = await started.Task.WaitAsync(TimeSpan.FromSeconds(4));
+         bool visible = VisualTreeHelper.GetOpenPopupsForXamlRoot(PlayerRoot.XamlRoot).Any(item =>
+            item.IsOpen && Descendants(item.Child).OfType<Button>().Any(button =>
+               button.Content is "Cancel" && button.IsEnabled && button.ActualWidth > 0));
+         prompt.Cancel();
+         if(await interaction.WaitAsync(TimeSpan.FromSeconds(3)) || beforeCheck < 2 || !visible)
+         {
+            throw new InvalidOperationException($"Tray restore started checking after {beforeCheck} frames. Cancel visible: {visible}.");
+         }
+      }
+      finally
+      {
+         CompositionTarget.Rendering -= CountFrame;
+      }
    }
 
 
