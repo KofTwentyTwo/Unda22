@@ -39,12 +39,14 @@ public sealed partial class LaunchTests
             }));
             var probe = new PresentationProbe(profile.FullName, output);
             WindowsLifecycle? icon = null;
-            RunIsolatedPlayer(IsolatedLaunch(exe, profile), version, Distribution.Identity(version).DisplayName, window =>
+            ProcessStartInfo start = IsolatedLaunch(exe, profile);
+            RunIsolatedPlayer(start, version, Distribution.Identity(version).DisplayName, window =>
             {
                using var process = Process.GetProcessById(window.Properties.ProcessId.Value);
                icon = ObservePlayer(process, exe);
                icon.WaitForIcon(present: true);
                CheckTrayClock(process, window, icon, probe, rate);
+               CheckMiniRelaunch(process, window, icon, start);
             });
             Assert.NotNull(icon);
             icon.WaitForIcon(present: false);
@@ -107,6 +109,37 @@ public sealed partial class LaunchTests
       Assert.True(Retry.WhileFalse(() => ListeningTime(player) > interrupted, TimeSpan.FromSeconds(5)).Success);
       Assert.Equal(bounds, play.BoundingRectangle);
       announcements.ExpectSilentClock(Find(player, "Elapsed"));
+   }
+
+
+
+   /// <summary>Launching from a shortcut while the mini player is open must return to the same performance.</summary>
+   private void CheckMiniRelaunch(Process process, Window player, WindowsLifecycle icon, ProcessStartInfo start)
+   {
+      nint main = player.Properties.NativeWindowHandle.Value;
+      TimeSpan before = ListeningTime(player);
+      HidePlayer(process, player);
+      Window mini = OpenMini(process, player, icon);
+      nint handle = mini.Properties.NativeWindowHandle.Value;
+
+      // The main window can return while a second top-level window is still visible.
+      bool MiniVisible() => player.Automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(process.Id))
+         .Any(item => item.Properties.NativeWindowHandle.ValueOrDefault == handle);
+
+      Assert.True(Retry.WhileFalse(() => ListeningTime(mini, "MiniElapsed") > before, TimeSpan.FromSeconds(5)).Success);
+      Assert.True(MiniVisible(), "Expected a visible mini player before relaunch.");
+      TimeSpan elapsed = ListeningTime(mini, "MiniElapsed");
+      using Process second = Process.Start(start) ?? throw new InvalidOperationException("Reactivation failed.");
+      Assert.True(second.WaitForExit(10000));
+      Assert.Equal(0, second.ExitCode);
+      ExpectPlayer(process, main, "Second launch from mini player", requireForeground: false);
+      Assert.True(Retry.WhileFalse(() => !MiniVisible(), TimeSpan.FromSeconds(3)).Success,
+         "Mini player remained visible after a second launch.");
+      Assert.True(ListeningTime(player) >= elapsed);
+      Assert.True(Retry.WhileFalse(() => ListeningTime(player) > elapsed, TimeSpan.FromSeconds(5)).Success);
+      Assert.Equal("Release", Find(player, "Stay").Name);
+      Assert.Equal("Unmute", Find(player, "Mute").Name);
+      output.WriteLine($"Second launch restored the original held, muted player from the mini player at {elapsed}.");
    }
 
 
