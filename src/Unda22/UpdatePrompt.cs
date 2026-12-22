@@ -141,15 +141,14 @@ internal sealed class UpdatePrompt : IDisposable
    {
       var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       int frames = 0;
-      void OnRendering(object? sender, object args)
+      EventHandler<object> rendering = (_, _) =>
       {
          if(++frames == 2)
          {
             ready.TrySetResult();
          }
-      }
-
-      CompositionTarget.Rendering += OnRendering;
+      };
+      CompositionTarget.Rendering += rendering;
       try
       {
          await ready.Task.WaitAsync(TimeSpan.FromSeconds(1), _lifetime.Token);
@@ -160,11 +159,11 @@ internal sealed class UpdatePrompt : IDisposable
       }
       catch(TimeoutException)
       {
-         _log.Warning("Updates · Rendering delayed after tray restore.");
+         _log.Warning("Updates Â· Rendering delayed after tray restore.");
       }
       finally
       {
-         CompositionTarget.Rendering -= OnRendering;
+         CompositionTarget.Rendering -= rendering;
       }
    }
 

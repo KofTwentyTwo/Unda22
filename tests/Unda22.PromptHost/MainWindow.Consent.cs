@@ -52,8 +52,8 @@ public sealed partial class MainWindow
       AppWindow.Hide();
       await Task.Yield();
       int frames = 0;
-      void CountFrame(object? sender, object args) => ++frames;
-      CompositionTarget.Rendering += CountFrame;
+      EventHandler<object> countFrame = (_, _) => ++frames;
+      CompositionTarget.Rendering += countFrame;
       try
       {
          AppWindow.Show(activateWindow: false);
@@ -92,7 +92,7 @@ public sealed partial class MainWindow
       }
       finally
       {
-         CompositionTarget.Rendering -= CountFrame;
+         CompositionTarget.Rendering -= countFrame;
       }
    }
 

@@ -6,8 +6,6 @@
    <PropertyGroup>
       <Nullable>enable</Nullable>
       <ImplicitUsings>enable</ImplicitUsings>
-      <!-- Decode shared WinUI sources consistently on Windows build hosts. -->
-      <CodePage>65001</CodePage>
       <LangVersion>latest</LangVersion>
       <IsPackable>false</IsPackable>
 
