@@ -728,7 +728,9 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
    [Trait("Category", "Portable")]
    public void StartsThroughPortableLauncher()
    {
-      string exe = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Missing portable player.");
+      string supplied = Environment.GetEnvironmentVariable("K22_UITEST_EXE") ?? throw new InvalidOperationException("Missing portable player.");
+      // Windows reports a fully qualified path even when the caller supplied mixed separators.
+      string exe = Path.GetFullPath(supplied);
       DirectoryInfo current = new FileInfo(exe).Directory ?? throw new InvalidOperationException("No current folder.");
       string root = current.Parent?.FullName ?? throw new InvalidOperationException("Missing portable root.");
       Assert.Equal("current", current.Name);
