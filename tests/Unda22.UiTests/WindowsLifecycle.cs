@@ -121,14 +121,14 @@ internal sealed partial class WindowsLifecycle
 
 
    /// <summary>Expose only the test window for frame verification without redirecting keyboard input.</summary>
-   internal static void ShowForInspection(Process player, nint handle)
+   internal static void ShowForInspection(Process player, nint handle, bool topmost = true)
    {
       const uint KeepSizePositionAndActivation = 0x0001 | 0x0002 | 0x0010;
       const uint ShowWindow = 0x0040;
       player.Refresh();
       Assert.NotEqual(0, handle);
       Assert.Equal(player.MainWindowHandle, handle);
-      Assert.NotEqual(0, SetWindowPos(handle, -1, 0, 0, 0, 0, KeepSizePositionAndActivation | ShowWindow));
+      Assert.NotEqual(0, SetWindowPos(handle, topmost ? -1 : -2, 0, 0, 0, 0, KeepSizePositionAndActivation | ShowWindow));
    }
 
 
