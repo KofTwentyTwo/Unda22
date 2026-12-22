@@ -203,6 +203,28 @@ try
       }
    }
 
+   if($ApplyWithPreviousZipHash)
+   {
+      # Use the previous player's settings reader, including its release-specific signature.
+      $zip = Get-ChildItem -LiteralPath "$clientRoot/files" -File -Filter '*-Portable.zip'
+      $stream = [IO.File]::OpenRead($zip.FullName)
+      try
+      {
+         if((Get-FileHash -InputStream $stream).Hash -ne $ApplyWithPreviousZipHash)
+         {
+            throw 'Previous portable ZIP changed before loading AppKit.'
+         }
+         $stream.Position = 0
+         $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Read)
+         try
+         {
+            $reader = $archive.GetEntry('current/KofTwentyTwo.AppKit.dll')
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($reader, "$bin/KofTwentyTwo.AppKit.dll", $true)
+         }
+         finally { $archive.Dispose() }
+      }
+      finally { $stream.Dispose() }
+   }
    $env:UNDA22_UPDATE_CLIENT = $client
    $env:UNDA22_VERIFIED_RELEASE = $root
    $cases = @('Unda22.UiTests.PublishedUpdateTests.ManualRestart')
