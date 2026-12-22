@@ -40,7 +40,7 @@ final class PlayerState {
       }
    }
 
-   var volume = min(1.0, max(0.0, UserDefaults.standard.object(forKey: "volume") as? Double ?? 0.4)) {
+   var volume = min(1.0, max(0.0, UserDefaults.standard.object(forKey: "volume") as? Double ?? ListeningVolume.initial)) {
       didSet {
          if volume == 0 && oldValue > 0 {
             UserDefaults.standard.set(oldValue, forKey: "restore")
@@ -91,7 +91,7 @@ final class PlayerState {
 
    func mute() {
       let last = UserDefaults.standard.double(forKey: "restore")
-      volume = volume > 0 ? 0 : (last > 0 && last <= 1 ? last : 0.4)
+      volume = volume > 0 ? 0 : ListeningVolume.restored(last)
    }
 
    func record(_ message: String, error: Bool = false) {

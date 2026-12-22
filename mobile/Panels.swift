@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import SwiftUI
+import UIKit
 import UndaEclipse
 
 enum Panel: String, Identifiable {
@@ -192,6 +193,13 @@ private struct LogPage: View {
             if !value { frozen = state.log }
          }
          Toggle("Errors only", isOn: $errors)
+      }
+      Section {
+         Button("Copy visible entries", systemImage: "doc.on.doc") {
+            UIPasteboard.general.string = entries.reversed().map { "\($0.clock)   \($0.message)" }.joined(separator: "\n")
+         }.disabled(entries.isEmpty)
+      } footer: {
+         Text("Only the entries shown below are copied. Review them before sharing.")
       }
       Section("This session · newest first") {
          if entries.isEmpty { Text(errors ? "No errors this session" : "No activity yet") }

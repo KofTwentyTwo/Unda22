@@ -1,6 +1,15 @@
 // Copyright (c) 2026 James Maes (KofTwentyTwo)
 // SPDX-License-Identifier: MIT
 
+/// Match Windows on first launch and when restoring a muted legacy profile.
+public enum ListeningVolume {
+   public static let initial = 0.2
+
+   public static func restored(_ last: Double) -> Double {
+      last > 0 && last <= 1 ? last : initial
+   }
+}
+
 /// The engine's direction tokens and listening modes use separate request slots.
 public enum Choice: UInt32, Sendable {
    case hold = 1, release, move, flow, deepFocus, lessMelody

@@ -7,6 +7,15 @@ import Testing
 import UndaApple
 import UndaEclipse
 
+@Test func listeningVolume() {
+   #expect(ListeningVolume.initial == 0.2)
+   for invalid in [0.0, -0.01, 1.01, .nan, .infinity] {
+      #expect(ListeningVolume.restored(invalid) == ListeningVolume.initial)
+   }
+   #expect(ListeningVolume.restored(0.64) == 0.64)
+   #expect(ListeningVolume.restored(1) == 1)
+}
+
 @Test func shader() throws {
    let device = try #require(MTLCreateSystemDefaultDevice())
    let library = try device.makeLibrary(source: Eclipse.source(), options: nil)
