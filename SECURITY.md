@@ -10,4 +10,4 @@ Follow the [KofTwentyTwo security program](https://git.kof22.com/KofTwentyTwo/st
 
 ## Supported versions
 
-Unda22 publishes [signed Windows previews](https://git.kof22.com/KofTwentyTwo/Unda22/releases). Security fixes target current `main`. Use the newest build on your installed channel and include the version and build from About when reporting a problem. See the [update guide](docs/Windows-player.md#installation-and-updates) for installer and portable copies. Stable and long-term support windows remain open decisions for the [1.0 review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31).
+Unda22 publishes [signed Windows stable releases and previews](https://git.kof22.com/KofTwentyTwo/Unda22/releases). Security fixes target current `main`. Use the newest build on your installed channel and include the version and build from About when reporting a problem. See the [update guide](docs/Windows-player.md#installation-and-updates) for installer and portable copies. The [release review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) still tracks how long older stable versions will receive fixes.

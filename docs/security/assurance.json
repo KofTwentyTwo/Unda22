@@ -2,7 +2,7 @@
    "schemaVersion": 1,
    "badge": {
       "applicability": "required",
-      "reason": "Unda22 publishes signed Windows previews from a public open-source Product repository.",
+      "reason": "Unda22 publishes signed Windows stable releases and previews from a public open-source Product repository.",
       "projectUrl": null,
       "evidence": "docs/security/best-practices.md"
    },

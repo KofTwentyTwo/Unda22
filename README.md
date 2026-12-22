@@ -16,9 +16,9 @@ Our goal is music that learns what keeps you in flow. The [plan for 2.1](https:/
 
 ## Install Unda22 on Windows 11 x64
 
-**[Download Unda22 1.1.0 · Windows Installer (MSI)](https://unda22.com/downloads/1.1.0/Unda22-stable.msi)** · [Setup (EXE)](https://unda22.com/downloads/1.1.0/Unda22-stable-Setup.exe) · [Portable ZIP](https://unda22.com/downloads/1.1.0/Unda22-stable-Portable.zip)
+**[Download Unda22 1.1.1 · Windows Installer (MSI)](https://unda22.com/downloads/1.1.1/Unda22-stable.msi)** · [Setup (EXE)](https://unda22.com/downloads/1.1.1/Unda22-stable-Setup.exe) · [Portable ZIP](https://unda22.com/downloads/1.1.1/Unda22-stable-Portable.zip)
 
-[All Windows downloads](https://unda22.com/download)
+[Release notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.1) · [SHA-256 checksums](https://unda22.com/downloads/1.1.1/SHA256SUMS.txt) · [Verify your download](docs/Windows-player.md#verify-your-download) · [All Windows downloads](https://unda22.com/download)
 
 Choose one signed installer, **MSI** or **Setup**. Both install **Unda22** for your Windows account.
 
@@ -30,7 +30,7 @@ For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22.e
 
 ### Other builds
 
-[Browse signed releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases) · [Verify your download](docs/Windows-player.md#verify-your-download)
+[Browse signed releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases)
 
 **Unda22 Nightly** gives testers the latest verified changes. Nightly, numbered previews and stable releases each keep their own settings and receive updates only from their own channel.
 
