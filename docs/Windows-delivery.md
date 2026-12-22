@@ -22,7 +22,9 @@ The trigger skips an existing tag before reading main. A skip confirms only that
 
 Both Nightly and numbered previews check every page of the `release.yaml` workflow history before pushing a new tag. A retry on an old tag still counts as active. The trigger stops if any run is unfinished, a page repeats a run, the total changes or the listing ends early. Check [Gitea Actions](https://git.kof22.com/KofTwentyTwo/Unda22/actions) before retrying. This check cannot reserve a slot against a simultaneous start on another machine.
 
-The main lookup retries temporary connection failures and HTTP 408, 502, 503 and 504 after two and four seconds. Inspect `%LOCALAPPDATA%\Unda22\Nightly\trigger.log` for the error category or HTTP status. The script never retries a push. If the response was lost, check the remote tag and workflow before taking action. To suspend new tags, disable the task. To recover a failed tag run, inspect its logs and rerun it only while its signed revision is current. Never move an existing release tag.
+Refresh existing registrations once after moving from the old `%LOCALAPPDATA%\Unda22\Nightly` location. The new task keeps its verified scripts, mirror and log outside the player installation so player updates cannot remove them. Registration leaves the old files untouched.
+
+The main lookup retries temporary connection failures and HTTP 408, 502, 503 and 504 after two and four seconds. Inspect `%LOCALAPPDATA%\KofTwentyTwo\ReleaseTools\Unda22\trigger.log` for the error category or HTTP status. The script never retries a push. If the response was lost, check the remote tag and workflow before taking action. To suspend new tags, disable the task. To recover a failed tag run, inspect its logs and rerun it only while its signed revision is current. Never move an existing release tag.
 
 ## Numbered releases
 

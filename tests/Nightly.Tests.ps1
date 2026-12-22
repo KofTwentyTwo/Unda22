@@ -2,6 +2,43 @@
 # SPDX-License-Identifier: MIT
 #Requires -Version 7.4
 
+Describe 'Maintainer registration' -Skip:(!$IsWindows) {
+   BeforeAll {
+      $script:register = "$PSScriptRoot/../tools/Register-Nightly.ps1"
+      <#
+      .SYNOPSIS
+      Return the fixture without reading the maintainer's scheduler.
+      #>
+      function Get-ScheduledTask
+      {
+         return $fixtureTask
+      }
+   }
+
+   It 'recognizes only versioned trigger directories under <Root>' -ForEach @(
+      @{ Root = 'Unda22/Nightly'; Owned = $true }
+      @{ Root = 'KofTwentyTwo/ReleaseTools/Unda22'; Owned = $true }
+      @{ Root = 'Unda22/Nightly-other'; Owned = $false }
+      @{ Root = 'KofTwentyTwo/ReleaseTools/Unda22/other'; Owned = $false }
+   ) {
+      $base = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) $Root
+      $directory = Join-Path $base ('A' * 64)
+      $fixtureTask = @{
+         Description = 'Create signed Unda22 nightly tags for Gitea Actions.'
+         Actions     = @(@{
+               WorkingDirectory = $directory
+               Arguments        = "-WindowStyle Hidden -NoProfile -NonInteractive -File `"$directory\Invoke-Nightly.ps1`""
+            })
+      }
+      if($Owned)
+      {
+         { & $register -WhatIf } | Should -Not -Throw
+         $fixtureTask.Actions[0].Arguments += ' -Preview v1.0.0-alpha.1'
+      }
+      { & $register -WhatIf } | Should -Throw '*unrelated task*'
+   }
+}
+
 Describe 'Maintainer nightly trigger' {
    BeforeAll {
       $script:daily = Join-Path $TestDrive 'Invoke-Nightly.ps1'
@@ -12,7 +49,7 @@ Describe 'Maintainer nightly trigger' {
       $source | Set-Content -LiteralPath $daily
       'function Get-UndaReleasePolicy { param($Revision, $Token) @{ RequiredChecks = 12 } }' |
          Set-Content -LiteralPath "$TestDrive/NightlyFixture.psm1"
-      $null = New-Item -ItemType Directory -Path "$TestDrive/Unda22/Nightly"
+      $null = New-Item -ItemType Directory -Path "$TestDrive/KofTwentyTwo/ReleaseTools/Unda22"
       $script:sha = '1' * 40
       $script:today = [DateTime]::UtcNow.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
 
@@ -43,7 +80,7 @@ Describe 'Maintainer nightly trigger' {
       $fixture.pushFailure = $null
       $fixture.revision = $sha
       $fixture.pages = @()
-      $script:activity = Join-Path $TestDrive 'Unda22/Nightly/trigger.log'
+      $script:activity = Join-Path $TestDrive 'KofTwentyTwo/ReleaseTools/Unda22/trigger.log'
       Set-Content -LiteralPath $activity -Value 'start'
       Mock Start-Sleep {}
       Mock Invoke-RestMethod {
@@ -82,7 +119,7 @@ Describe 'Maintainer nightly trigger' {
    }
 
    It 'checks the signed main tree without changing the mirror, tag or log in a dry run' {
-      $log = Join-Path $TestDrive 'Unda22/Nightly/trigger.log'
+      $log = Join-Path $TestDrive 'KofTwentyTwo/ReleaseTools/Unda22/trigger.log'
       Set-Content -LiteralPath $log -Value 'unchanged'
       & $daily -Preview 'v1.0.0-alpha.5' -WhatIf
       $fixture.calls.Count | Should -Be 4
