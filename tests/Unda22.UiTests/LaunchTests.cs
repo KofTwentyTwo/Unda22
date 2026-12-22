@@ -1301,7 +1301,7 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
 
 
    /// <summary>Closing must hide the window and leave the same process running.</summary>
-   private static void HidePlayer(Process process, Window window)
+   internal static void HidePlayer(Process process, Window window)
    {
       window.Patterns.Window.Pattern.Close();
       Assert.True(Retry.WhileFalse(() => VisibleHandle(process) == 0, TimeSpan.FromSeconds(3)).Success);

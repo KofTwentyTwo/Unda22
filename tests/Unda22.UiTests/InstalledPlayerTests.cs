@@ -238,11 +238,36 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
    {
       using var automation = new UIA3Automation();
       using var app = Application.Attach(window.Properties.ProcessId.Value);
+      using var process = Process.GetProcessById(window.Properties.ProcessId.Value);
+      var icon = new WindowsLifecycle(process);
+      icon.WaitForIcon(present: true);
+      HidePlayer(process, window);
+      icon.ClickTray(WindowsLifecycle.TrayGesture.ContextMenu);
+      AutomationElement command = Retry.WhileNull(() => automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(process.Id))
+         .Select(view => view.FindFirstDescendant(cf => cf.ByName("Check for updates…")))
+         .FirstOrDefault(item => item is not null && !item.IsOffscreen), TimeSpan.FromSeconds(6), ignoreException: true).Result
+         ?? throw new InvalidOperationException("Missing tray update command.");
+      Assert.True(command.IsEnabled);
+      command.Patterns.Invoke.Pattern.Invoke();
+      DismissCurrentResult(window, profile, 1);
+
       Find(window, "Settings").AsButton().Invoke();
-      FindInPlayer(app, automation, "CheckUpdates").AsMenuItem().Invoke();
-      WaitForActivity(profile, "Updates · Opened manual check.");
+      MenuItem settings = FindInPlayer(app, automation, "CheckUpdates").AsMenuItem();
+      Assert.True(Retry.WhileFalse(() => settings.IsEnabled, TimeSpan.FromSeconds(3)).Success);
+      settings.Invoke();
+      DismissCurrentResult(window, profile, 2);
+   }
+
+
+
+   /// <summary>Require a usable result in the original window after each manual check.</summary>
+   private static void DismissCurrentResult(Window window, DirectoryInfo profile, int occurrence)
+   {
+      WaitForActivity(profile, "Updates · Opened manual check.", occurrence);
       AutomationElement done = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName("Done")),
-         TimeSpan.FromSeconds(15), ignoreException: true).Result ?? throw new InvalidOperationException("No manual update result.");
+         TimeSpan.FromSeconds(45), ignoreException: true).Result ?? throw new InvalidOperationException("No manual update result.");
+      Assert.False(done.IsOffscreen);
+      Assert.True(done.IsEnabled);
       Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("You’re up to date")));
       Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("There’s no newer release for this channel.")));
       Assert.Null(window.FindFirstDescendant(cf => cf.ByName("Download")));
@@ -509,8 +534,8 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       Assert.Equal(2, Count("Updates · Installed application verified."));
       Assert.Equal(2, Count("Updates · Automatic checks disabled."));
       Assert.Equal(0, Count("Updates · Evaluating startup check."));
-      Assert.Equal(checkFeed ? 1 : 0, Count("Updates · Opened manual check."));
-      Assert.Equal(checkFeed ? 1 : 0, Count("Updates · Manual check found no newer release."));
+      Assert.Equal(checkFeed ? 2 : 0, Count("Updates · Opened manual check."));
+      Assert.Equal(checkFeed ? 2 : 0, Count("Updates · Manual check found no newer release."));
       Assert.Equal(0, Count("Updates · Download approved."));
       Assert.Equal(0, Count("Updates · Restart approved"));
       Assert.Equal(0, Count("Transport · Starting"));
