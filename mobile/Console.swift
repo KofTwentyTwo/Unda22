@@ -131,7 +131,7 @@ struct Console: View {
       }
       .preferredColorScheme(preference)
       .onChange(of: state.expanded) { _, value in
-         focused = value ? .collapse : .expand
+         focused = value ? .collapse : (present ? .expand : .settings)
       }
    }
 
@@ -174,13 +174,24 @@ struct Console: View {
       instrument.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
    }
 
+   private var scenePicker: some View {
+      Picker("Visuals", selection: $state.visual) {
+         ForEach(Visual.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+      }
+   }
+
    private var fullscreen: some View {
       VStack(spacing: 0) {
          HStack {
-            Text(state.visual.rawValue).font(.headline)
+            Menu {
+               scenePicker
+            } label: {
+               Label(state.visual.rawValue, systemImage: "chevron.down").font(.headline).frame(minHeight: 44)
+            }.accessibilityLabel("Visuals").accessibilityValue(state.visual.rawValue)
             Spacer()
             Button { state.expanded = false } label: {
-               Label("Exit full screen", systemImage: "arrow.down.right.and.arrow.up.left").frame(minHeight: 44)
+               Label("Exit full screen", systemImage: "arrow.down.right.and.arrow.up.left")
+                  .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
             }
             .keyboardShortcut(.cancelAction).accessibilityFocused($focused, equals: .collapse)
          }.padding(.horizontal, 20)
@@ -288,9 +299,7 @@ struct Console: View {
 
    @ViewBuilder private var utilities: some View {
       Menu {
-         Picker("Visuals", selection: $state.visual) {
-            ForEach(Visual.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-         }
+         scenePicker
          if present && state.graphics {
             Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { state.expanded = true }
          }

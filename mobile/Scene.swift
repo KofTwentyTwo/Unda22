@@ -24,6 +24,7 @@ final class PlayerState {
    var warning = ""
    var clock = "0:00:00"
    var output = 0
+   var route = ""
    var rate = 96000
    var music = Listening()
    var guide = Listening().notes(0)
@@ -33,6 +34,7 @@ final class PlayerState {
    var reading = ""
    var visual = Visual(rawValue: UserDefaults.standard.string(forKey: "visual") ?? "") ?? .sky {
       didSet {
+         if visual == .off { expanded = false }
          UserDefaults.standard.set(visual.rawValue, forKey: "visual")
          reading = ""
          record("Visuals · \(visual.rawValue)")
@@ -145,6 +147,7 @@ public final class UndaScene: NSObject {
       state.refresh = refresh
       gain(state.volume)
       state.record("Blue Hour · \(rate / 1000) kHz · stereo float · engine 3fba6dd")
+      state.record("Visuals · \(state.visual.rawValue) · \(graphics ? "Metal" : "Off")")
       if !graphics { state.record("Metal unavailable. Playback is still available.", error: true) }
       let host = UIHostingController(rootView: Console(state: state))
       parent.addChild(host)
@@ -165,6 +168,7 @@ public final class UndaScene: NSObject {
    /// Keep audio and output failures separate from musical requests.
    @objc(status:playing:interrupted:resume:)
    public func status(_ message: String, playing: Bool, interrupted: Bool, resume: Bool) {
+      lastSecond = nil
       state.playing = playing
       state.interrupted = interrupted
       state.resume = resume
@@ -200,10 +204,16 @@ public final class UndaScene: NSObject {
             state.record("\(guide.now) · Next · \(guide.next)")
          }
       }
-      let output = Int(AVAudioSession.sharedInstance().sampleRate)
-      if state.output != output {
-         state.output = output
-         state.record(state.format)
+      if changed {
+         let session = AVAudioSession.sharedInstance()
+         let output = Int(session.sampleRate)
+         let ports = session.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ", ")
+         let route = "\(ports) · \(session.outputNumberOfChannels) channels · \(Int((session.ioBufferDuration * Double(output)).rounded())) frames per I/O buffer"
+         if state.output != output || state.route != route {
+            state.output = output
+            state.route = route
+            state.record("\(state.format) · \(route)")
+         }
       }
       if state.gaps != underruns {
          state.gaps = underruns
