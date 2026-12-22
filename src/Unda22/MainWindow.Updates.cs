@@ -5,6 +5,7 @@
 
 using KofTwentyTwo.AppKit.Logging;
 using KofTwentyTwo.AppKit.WinUI;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Velopack;
@@ -110,6 +111,7 @@ public sealed partial class MainWindow
          return;
       }
 
+      bool restoring = !AppWindow.IsVisible || AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
       ShowPlayer();
       if(_updatePrompt is not null || DialogGuard.IsDialogOpen)
       {
@@ -123,7 +125,7 @@ public sealed partial class MainWindow
          if(_pendingUpdate is { } update)
          {
             Activity.Info("Updates · Opened restart options for the verified download.");
-            if(await prompt.ShowAsync(update.RestartAsync, prepared: true) && !_closed)
+            if(await prompt.ShowAsync(update.RestartAsync, prepared: true, restoring: restoring) && !_closed)
             {
                Quit();
             }
@@ -145,7 +147,7 @@ public sealed partial class MainWindow
             return service.Outcome ?? UpdateResult.Unavailable;
          }
 
-         if(await prompt.ShowAsync(RunAsync) && !_closed)
+         if(await prompt.ShowAsync(RunAsync, restoring: restoring) && !_closed)
          {
             Quit();
          }

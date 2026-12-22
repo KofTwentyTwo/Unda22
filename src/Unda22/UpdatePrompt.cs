@@ -7,6 +7,7 @@ using KofTwentyTwo.AppKit.Logging;
 using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 
 namespace Unda22;
@@ -79,8 +80,16 @@ internal sealed class UpdatePrompt : IDisposable
 
 
    /// <summary>A prepared download needs only the restart decision. A manual check also asks before download.</summary>
-   internal async Task<bool> ShowAsync(Check run, bool prepared = false)
+   internal async Task<bool> ShowAsync(Check run, bool prepared = false, bool restoring = false)
    {
+      if(restoring)
+      {
+         await WaitForPaintAsync();
+         if(_lifetime.IsCancellationRequested || !_dialog.XamlRoot.IsHostVisible)
+         {
+            return false;
+         }
+      }
       Busy(prepared ? "Your update is ready." : "Checking for updates…");
       var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       _dialog.Opened += (_, _) => opened.TrySetResult();
@@ -89,6 +98,10 @@ internal sealed class UpdatePrompt : IDisposable
       {
          await visible;
          return false;
+      }
+      if(restoring)
+      {
+         await WaitForPaintAsync();
       }
       if(_lifetime.IsCancellationRequested)
       {
@@ -119,6 +132,39 @@ internal sealed class UpdatePrompt : IDisposable
       }
       await visible;
       return restart;
+   }
+
+
+
+   /// <summary>Allow a complete composition pass for the restored player or its newly opened dialog.</summary>
+   private async Task WaitForPaintAsync()
+   {
+      var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      int frames = 0;
+      EventHandler<object> rendering = (_, _) =>
+      {
+         if(++frames == 2)
+         {
+            ready.TrySetResult();
+         }
+      };
+      CompositionTarget.Rendering += rendering;
+      try
+      {
+         await ready.Task.WaitAsync(TimeSpan.FromSeconds(1), _lifetime.Token);
+      }
+      catch(OperationCanceledException) when(_lifetime.IsCancellationRequested)
+      {
+         // Closing to the tray while restoring also cancels the check.
+      }
+      catch(TimeoutException)
+      {
+         _log.Warning("Updates · Rendering delayed after tray restore.");
+      }
+      finally
+      {
+         CompositionTarget.Rendering -= rendering;
+      }
    }
 
 
