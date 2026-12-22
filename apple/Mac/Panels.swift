@@ -147,7 +147,6 @@ struct Panels: View {
          show(.support, "questionmark.circle")
          show(.about, "info.circle")
          link("Website", "globe", "https://unda22.com/")
-         link("Check releases", "arrow.down.circle", project + "/releases")
       }
    }
 
@@ -159,6 +158,8 @@ struct Panels: View {
          show(.log, "waveform.path.ecg")
       }
       Section {
+         link("Support website", "questionmark.circle", "https://unda22.com/support")
+         link("Privacy policy", "hand.raised", "https://unda22.com/privacy")
          link("Issues", "list.bullet", project + "/issues")
          link("Report an issue", "exclamationmark.bubble", project + "/issues/new")
       } footer: {
@@ -174,7 +175,7 @@ struct Panels: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
          Text("Endless music for your flow state.").font(.headline)
          Text("Free and open source. Music is generated privately on this device, with no connection needed for playback.")
-         Text("\(buildLabel) · Mac preview\nEngine 3fba6dd · Core Audio · Metal").font(.subheadline)
+         Text("\(buildLabel) · macOS\nEngine 3fba6dd · Core Audio · Metal").font(.subheadline)
          Text("© 2026 James Maes · KofTwentyTwo")
       }
       Section {
