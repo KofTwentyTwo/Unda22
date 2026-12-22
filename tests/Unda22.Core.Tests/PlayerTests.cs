@@ -419,11 +419,20 @@ public sealed class PlayerTests
    public void RealHandleRejectsStaleAbi()
    {
       Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 0));
-      Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 5));
+      Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 6));
+      Assert.Throws<NotSupportedException>(() => NativePlayer.Open(22, 7));
       using var output = NativePlayer.Open(22);
       output.SetVolume(0);
       Assert.Equal(48000u, output.Read().SourceRate);
       output.Request(PhraseRequest.Hold);
+      output.Request(PhraseRequest.ModeDeepFocus);
+      Assert.Equal(PhraseRequest.Hold, output.Read().Pending);
+      Assert.Equal(PhraseRequest.ModeFlow, output.Read().Mode);
+      Assert.Equal(PhraseRequest.ModeDeepFocus, output.Read().PendingMode);
+      output.Request(PhraseRequest.ModeLessMelody);
+      Assert.Equal(PhraseRequest.ModeLessMelody, output.Read().PendingMode);
+      output.Request(PhraseRequest.ModeFlow);
+      Assert.Equal(PhraseRequest.None, output.Read().PendingMode);
       Assert.Equal(PhraseRequest.Hold, output.Read().Pending);
       output.SetPlaying(true);
       output.Interrupt();
@@ -456,7 +465,54 @@ public sealed class PlayerTests
       Assert.Equal(0UL, fresh.LateRenders);
       Assert.Equal(0u, fresh.BufferedFrames);
       Assert.Equal(0u, fresh.MusicalEvent);
-      Assert.Equal(88, System.Runtime.InteropServices.Marshal.SizeOf<PlaybackInfo>());
+      Assert.Equal(96, System.Runtime.InteropServices.Marshal.SizeOf<PlaybackInfo>());
+   }
+
+
+
+   /// <summary>Mode requests stay pending until the producer confirms submission.</summary>
+   [Fact]
+   public void FocusFollowsSubmittedAudio()
+   {
+      var audio = new MemoryPlayer { Held = true };
+      using var model = new PlayerViewModel(() => audio, 10);
+      Assert.Equal("FLOW", model.ModeLabel);
+      model.SetMode(PhraseRequest.ModeDeepFocus);
+      Assert.Equal("FLOW → DEEP FOCUS", model.ModeLabel);
+      model.SetMode(PhraseRequest.ModeFlow);
+      Assert.Equal("FLOW", model.ModeLabel);
+      model.SetMode(PhraseRequest.ModeDeepFocus);
+      model.SetMode(PhraseRequest.ModeLessMelody);
+      Assert.Equal("FLOW → LESS MELODY", model.ModeLabel);
+      Assert.Throws<ArgumentOutOfRangeException>(() => model.SetMode(PhraseRequest.Move));
+      model.StayCommand.Execute(null);
+      Assert.Equal(PhraseRequest.Flow, audio.Pending);
+      Assert.Equal("FLOW → LESS MELODY", model.ModeLabel);
+      audio.Held = false;
+      audio.Pending = PhraseRequest.None;
+      audio.Mode = PhraseRequest.ModeLessMelody;
+      audio.PendingMode = PhraseRequest.None;
+      model.Refresh();
+      Assert.Equal("LESS MELODY", model.ModeLabel);
+      model.CompactMode = true;
+      Assert.Equal("LESS MELODY", model.DisplayedMode);
+      model.SetMode(PhraseRequest.ModeDeepFocus);
+      Assert.Equal("LESS → DEEP", model.DisplayedMode);
+      Assert.Equal("LESS MELODY → DEEP FOCUS", model.ModeLabel);
+      model.CompactMode = false;
+      Assert.Equal(model.ModeLabel, model.DisplayedMode);
+      audio.Mode = PhraseRequest.ModeDeepFocus;
+      audio.PendingMode = PhraseRequest.None;
+      model.Refresh();
+      Assert.Equal("DEEP FOCUS", model.ModeLabel);
+      model.SetMode(PhraseRequest.ModeFlow);
+      Assert.Equal("DEEP FOCUS → FLOW", model.ModeLabel);
+      audio.Mode = PhraseRequest.ModeFlow;
+      audio.PendingMode = PhraseRequest.None;
+      model.Refresh();
+      Assert.Equal("FLOW", model.ModeLabel);
+      Assert.Equal("Stay here", model.HoldLabel);
+      Assert.Equal(PhraseRequest.None, audio.Pending);
    }
 
 
@@ -588,9 +644,28 @@ public sealed class PlayerTests
    /// <summary>A simulated destination lets controls observe failure with no OS settings change.</summary>
    private sealed class MemoryPlayer : IPlayer
    {
+      /// <summary>Simulate the transport without opening an endpoint.</summary>
       private PlaybackState _state;
+
+
+
+      /// <summary>Keep the last requested phrase direction.</summary>
       internal PhraseRequest Pending { get; set; }
+
+
+
+      /// <summary>Represent a hold acknowledged by the producer.</summary>
       internal bool Held { get; set; }
+
+
+
+      /// <summary>Mode of the most recent submitted sample.</summary>
+      internal PhraseRequest Mode { get; set; } = PhraseRequest.ModeFlow;
+
+
+
+      /// <summary>Selection awaiting its first submitted downbeat.</summary>
+      internal PhraseRequest PendingMode { get; set; }
 
 
 
@@ -634,7 +709,9 @@ public sealed class PlayerTests
 
 
 
+      /// <summary>Test mixer rates independently of synthesis.</summary>
       internal uint Rate { get; set; } = 44100;
+
 
 
       /// <summary>Keep the source clock independent of Windows mix changes.</summary>
@@ -657,6 +734,8 @@ public sealed class PlayerTests
       {
          State = _state,
          Pending = Pending,
+         Mode = Mode,
+         PendingMode = PendingMode,
          Held = Held ? 1u : 0,
          SourceRate = SourceRate,
          Active = Connected ? 1u : 0,
@@ -668,7 +747,17 @@ public sealed class PlayerTests
 
 
       /// <inheritdoc/>
-      public void Request(PhraseRequest direction) => Pending = direction;
+      public void Request(PhraseRequest direction)
+      {
+         if(direction is PhraseRequest.ModeFlow or PhraseRequest.ModeDeepFocus or PhraseRequest.ModeLessMelody)
+         {
+            PendingMode = direction == Mode ? PhraseRequest.None : direction;
+         }
+         else
+         {
+            Pending = direction;
+         }
+      }
 
 
 

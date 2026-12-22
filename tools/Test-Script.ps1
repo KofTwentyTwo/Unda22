@@ -32,7 +32,7 @@ try
    }
    $env:PSModulePath = (@($modules) + @("$PSHOME/Modules") | Select-Object -Unique) -join [IO.Path]::PathSeparator
    Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
-   $sources = @(Get-ChildItem -LiteralPath $PSScriptRoot, "$PSScriptRoot/../tests" -File | Where-Object Extension -In '.ps1', '.psm1', '.psd1')
+   $sources = @(Get-ChildItem -LiteralPath $PSScriptRoot, "$PSScriptRoot/../tests" -File -Recurse | Where-Object FullName -NotMatch '[/\\](bin|obj)[/\\]' | Where-Object Extension -In '.ps1', '.psm1', '.psd1')
    # Keep every loaded rule. Rules that inspect lazy command metadata get their own
    # invocations to avoid racing on the analyzer's shared command cache.
    $options = Import-PowerShellDataFile -LiteralPath $settings

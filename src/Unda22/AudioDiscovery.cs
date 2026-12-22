@@ -15,15 +15,25 @@ namespace Unda22;
 internal sealed record AudioDiscovery(string[]? Outputs, string[]? Inputs)
 {
    // Windows SDK mmdeviceapi.h, PKEY_AudioEngine_DeviceFormat and PKEY_AudioEndpoint_FormFactor.
+
+
+
+   /// <summary>Endpoint property containing the device format.</summary>
    private const string FormatKey = "{F19F064D-082C-4E27-BC73-6882A1BB8E4C} 0";
+
+
+
+   /// <summary>Endpoint property identifying the physical device type.</summary>
    private const string FormKey = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E} 0";
 
 
 
+   /// <summary>Display both device classes even if one query failed.</summary>
    internal string Summary => $"{Describe(Outputs, "OUTPUT")}   ·   {Describe(Inputs, "INPUT")}";
 
 
 
+   /// <summary>Keep missing device information distinct from a named device.</summary>
    private static string Describe(string[]? devices, string label) =>
       devices is null ? label + " SCAN UNAVAILABLE" : $"{devices.Length} {label}{(devices.Length == 1 ? "" : "S")}";
 
@@ -41,6 +51,9 @@ internal sealed record AudioDiscovery(string[]? Outputs, string[]? Inputs)
       log.Info($"Startup · {devices.Summary}.");
       return devices;
 
+      /////////////////////////////////////////////////
+      // Isolate discovery failures by device class. //
+      /////////////////////////////////////////////////
       async Task<string[]?> FindAsync(DeviceClass kind)
       {
          CancellationToken token = scan.Token;
@@ -58,6 +71,7 @@ internal sealed record AudioDiscovery(string[]? Outputs, string[]? Inputs)
 
 
 
+   /// <summary>Collect endpoint names and roles without opening an audio stream.</summary>
    private static async Task<string[]> ReadDevicesAsync(DeviceClass kind, IActivityLog log, CancellationToken token)
    {
       bool output = kind == DeviceClass.AudioRender;
@@ -88,6 +102,9 @@ internal sealed record AudioDiscovery(string[]? Outputs, string[]? Inputs)
       }
       return [.. labels];
 
+      ////////////////////////////////////////////////////////////////
+      // Match the preferred device for the requested Windows role. //
+      ////////////////////////////////////////////////////////////////
       string? Preferred(AudioDeviceRole role)
       {
          try
@@ -113,6 +130,7 @@ internal sealed record AudioDiscovery(string[]? Outputs, string[]? Inputs)
 
 
 
+   /// <summary>Translate the optional endpoint property into a readable device type.</summary>
    private static string FormFactor(object? value) => value switch
    {
       0u => "Remote",

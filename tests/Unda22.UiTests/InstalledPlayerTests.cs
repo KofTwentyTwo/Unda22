@@ -23,7 +23,32 @@ namespace Unda22.UiTests;
 [Collection("Player desktop")]
 public sealed class InstalledPlayerTests(ITestOutputHelper output)
 {
-   private enum Check { Offline, Manual, Startup, Recovery, Reinstall }
+   /// <summary>Exercise the installed player inside the test profile.</summary>
+   private enum Check
+   {
+      /// <summary>Exercise first launch without network dependencies.</summary>
+      Offline,
+
+
+
+      /// <summary>Check for updates without changing startup consent.</summary>
+      Manual,
+
+
+
+      /// <summary>Verify automatic checks follow the saved preference.</summary>
+      Startup,
+
+
+
+      /// <summary>Verify recovery guidance when the audio adapter is missing.</summary>
+      Recovery,
+
+
+
+      /// <summary>Inspect the profile after reinstalling the player.</summary>
+      Reinstall,
+   }
 
 
 
@@ -68,6 +93,7 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Compare the live installation with the expected release.</summary>
    private async Task CheckInstallationAsync(Check check, string? retention = null)
    {
       string exe = RequiredPath("UNDA22_INSTALLED_PLAYER");
@@ -189,6 +215,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
    private static void CheckStartupActivity(DirectoryInfo profile, int launch)
    {
       string[] entries = profile.EnumerateFiles("*.log", SearchOption.AllDirectories).SelectMany(file => File.ReadLines(file.FullName)).ToArray();
+      ////////////////////////////////////////////
+      // Count matching events across launches. //
+      ////////////////////////////////////////////
       int Count(string text) => entries.Count(line => line.Contains(text, StringComparison.Ordinal));
       int checks = launch == 3 ? 2 : 1;
       Assert.Equal(launch, Count("Updates · Installed application verified."));
@@ -209,13 +238,116 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
    {
       using var automation = new UIA3Automation();
       using var app = Application.Attach(window.Properties.ProcessId.Value);
+      using var process = Process.GetProcessById(window.Properties.ProcessId.Value);
+      var icon = new WindowsLifecycle(process);
+      icon.WaitForIcon(present: true);
+      HidePlayer(process, window);
+      icon.ClickTray(WindowsLifecycle.TrayGesture.ContextMenu);
+      AutomationElement command = Retry.WhileNull(() => automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(process.Id))
+         .Select(view => view.FindFirstDescendant(cf => cf.ByName("Check for updates…")))
+         .FirstOrDefault(item => item is not null && !item.IsOffscreen), TimeSpan.FromSeconds(6), ignoreException: true).Result
+         ?? throw new InvalidOperationException("Missing tray update command.");
+      Assert.True(command.IsEnabled);
+      command.Patterns.Invoke.Pattern.Invoke();
+      DismissCurrentResult(window, profile, 1);
+
       Find(window, "Settings").AsButton().Invoke();
-      FindInPlayer(app, automation, "CheckUpdates").AsMenuItem().Invoke();
-      WaitForActivity(profile, "Updates · Opened manual check.");
+      MenuItem settings = FindInPlayer(app, automation, "CheckUpdates").AsMenuItem();
+      Assert.True(Retry.WhileFalse(() => settings.IsEnabled, TimeSpan.FromSeconds(3)).Success);
+      settings.Invoke();
+      DismissCurrentResult(window, profile, 2);
+   }
+
+
+
+   /// <summary>Blank controls and focus outlines alone must never pass the paint check.</summary>
+   [Fact]
+   public void RejectsBlankUpdateControls()
+   {
+      using var bitmap = new System.Drawing.Bitmap(120, 32);
+      using(var graphics = System.Drawing.Graphics.FromImage(bitmap))
+      {
+         graphics.Clear(System.Drawing.Color.Black);
+         graphics.DrawRectangle(System.Drawing.Pens.White, 1, 1, 117, 29);
+      }
+      Assert.False(HasTextEdges(bitmap));
+   }
+
+
+
+   /// <summary>Read bounds and pixels at the same physical scale without changing other tests.</summary>
+   private static bool HasPaintedText(Window window, AutomationElement element)
+   {
+      const int PerMonitorAwareV2 = -4;
+      nint previous = WindowsLifecycle.SetThreadDpiAwarenessContext(PerMonitorAwareV2);
+      Assert.NotEqual(0, previous);
+      try
+      {
+         return InspectPixels(window, element);
+      }
+      finally
+      {
+         Assert.NotEqual(0, WindowsLifecycle.SetThreadDpiAwarenessContext(previous));
+      }
+   }
+
+
+
+   /// <summary>Sample only the requested control inside the test window.</summary>
+   private static bool InspectPixels(Window window, AutomationElement element)
+   {
+      System.Drawing.Rectangle bounds = element.BoundingRectangle;
+      if(element.IsOffscreen || bounds.Width < 12 || bounds.Height < 6 || !window.BoundingRectangle.Contains(bounds))
+      {
+         return false;
+      }
+      using FlaUI.Core.Capturing.CaptureImage capture = FlaUI.Core.Capturing.Capture.Rectangle(bounds);
+      return HasTextEdges(capture.Bitmap);
+   }
+
+
+
+   /// <summary>Require several high-contrast edges on multiple interior rows in either theme.</summary>
+   private static bool HasTextEdges(System.Drawing.Bitmap bitmap)
+   {
+      int rows = 0;
+      for(int y = bitmap.Height / 3; y < bitmap.Height * 2 / 3; y++)
+      {
+         int edges = 0;
+         int previous = 0;
+         for(int x = bitmap.Width / 8; x < bitmap.Width * 7 / 8; x++)
+         {
+            System.Drawing.Color color = bitmap.GetPixel(x, y);
+            int brightness = (color.R + 2 * color.G + color.B) / 4;
+            if(x > bitmap.Width / 8 && Math.Abs(brightness - previous) >= 40)
+            {
+               edges++;
+            }
+            previous = brightness;
+         }
+         if(edges >= 6 && ++rows >= 2)
+         {
+            return true;
+         }
+      }
+      return false;
+   }
+
+
+
+   /// <summary>Require a usable result in the original window after each manual check.</summary>
+   private static void DismissCurrentResult(Window window, DirectoryInfo profile, int occurrence)
+   {
+      WaitForActivity(profile, "Updates · Opened manual check.", occurrence);
       AutomationElement done = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName("Done")),
-         TimeSpan.FromSeconds(15), ignoreException: true).Result ?? throw new InvalidOperationException("No manual update result.");
+         TimeSpan.FromSeconds(45), ignoreException: true).Result ?? throw new InvalidOperationException("No manual update result.");
+      Assert.False(done.IsOffscreen);
+      Assert.True(done.IsEnabled);
       Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("You’re up to date")));
-      Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("There’s no newer release for this channel.")));
+      AutomationElement message = Assert.IsAssignableFrom<AutomationElement>(
+         window.FindFirstDescendant(cf => cf.ByName("There’s no newer release for this channel.")));
+      Assert.True(Retry.WhileFalse(() => HasPaintedText(window, message) && HasPaintedText(window, done),
+         TimeSpan.FromSeconds(3)).Success, $"Manual check {occurrence} exposed controls without visible message or button text.");
       Assert.Null(window.FindFirstDescendant(cf => cf.ByName("Download")));
       Assert.Null(window.FindFirstDescendant(cf => cf.ByName("Restart and install")));
       done.AsButton().Invoke();
@@ -258,6 +390,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       CheckPreferences(paths.SettingsFile);
       output.WriteLine($"Reinstalled {channel} · {label} · Original settings matched. Volume 26, splash off, startup checks off.");
 
+      ///////////////////////////////////////////////////////////////
+      // Detect settings changes without recording private values. //
+      ///////////////////////////////////////////////////////////////
       string SettingsHash() => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(paths.SettingsFile)));
    }
 
@@ -286,6 +421,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       var package = XElement.Load(Path.Combine(current, "sq.version"));
       XNamespace ns = package.GetDefaultNamespace();
       XElement metadata = package.Elements(ns + "metadata").Single();
+      ////////////////////////////////////////////////////////
+      // Read a named field from the installation evidence. //
+      ////////////////////////////////////////////////////////
       string Field(string key) => metadata.Elements(ns + key).Single().Value;
       Assert.Equal(release.GetProperty("Id").GetString(), Field("id"));
       Assert.Equal(release.GetProperty("Channel").GetString(), Field("channel"));
@@ -303,6 +441,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
          false, exe, Path.Combine(root, "Update.exe"), Path.Combine(root, "packages"));
       Assert.NotNull(InstalledUpdates.Open(installation, new FileActivityLog(profile.FullName, "discovery")));
 
+      ///////////////////////////////////////////////////////////
+      // Compare files by content independently of timestamps. //
+      ///////////////////////////////////////////////////////////
       string Digest(string name)
       {
          using FileStream stream = File.OpenRead(Path.Combine(current, name));
@@ -459,6 +600,9 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
    private static void CheckActivity(DirectoryInfo profile, bool checkFeed)
    {
       string[] entries = profile.EnumerateFiles("*.log", SearchOption.AllDirectories).SelectMany(file => File.ReadLines(file.FullName)).ToArray();
+      /////////////////////////////////////////////////////
+      // Count occurrences within the captured evidence. //
+      /////////////////////////////////////////////////////
       int Count(string text) => entries.Count(line => line.Contains(text, StringComparison.Ordinal));
       Assert.Equal(1, Count("Startup · Showing the Blue Hour splash."));
       Assert.Equal(1, Count("About · Opening the credits."));
@@ -468,8 +612,8 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       Assert.Equal(2, Count("Updates · Installed application verified."));
       Assert.Equal(2, Count("Updates · Automatic checks disabled."));
       Assert.Equal(0, Count("Updates · Evaluating startup check."));
-      Assert.Equal(checkFeed ? 1 : 0, Count("Updates · Opened manual check."));
-      Assert.Equal(checkFeed ? 1 : 0, Count("Updates · Manual check found no newer release."));
+      Assert.Equal(checkFeed ? 2 : 0, Count("Updates · Opened manual check."));
+      Assert.Equal(checkFeed ? 2 : 0, Count("Updates · Manual check found no newer release."));
       Assert.Equal(0, Count("Updates · Download approved."));
       Assert.Equal(0, Count("Updates · Restart approved"));
       Assert.Equal(0, Count("Transport · Starting"));

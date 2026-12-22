@@ -15,13 +15,27 @@ namespace Unda22.Core;
 [SupportedOSPlatform("windows")]
 public sealed class InstalledUpdates
 {
+   /// <summary>Installation paths captured before update discovery.</summary>
    private readonly UpdateInstallation _local;
+
+
+
+   /// <summary>Release train eligible for this installed build.</summary>
    private readonly UpdateChannel _channel;
+
+
+
+   /// <summary>Signing identity established from the local binaries.</summary>
    private readonly string _publisher;
+
+
+
+   /// <summary>Trust check shared by local and downloaded files.</summary>
    private readonly Func<FileStream, bool, string> _verify;
 
 
 
+   /// <summary>Keep the installation identity and signature verifier together for each offer.</summary>
    private InstalledUpdates(UpdateInstallation local, UpdateChannel channel, string publisher, Func<FileStream, bool, string> verify)
    {
       _local = local;
@@ -45,6 +59,7 @@ public sealed class InstalledUpdates
 
 
 
+   /// <summary>Enable updates only for a supported installation with matching signed files.</summary>
    internal static InstalledUpdates? Open(UpdateInstallation local, Func<FileStream, bool, string> verify)
    {
       if(local.Portable || string.IsNullOrEmpty(local.Player) || string.IsNullOrEmpty(local.Helper) || string.IsNullOrEmpty(local.Packages) ||
@@ -70,6 +85,7 @@ public sealed class InstalledUpdates
 
 
 
+   /// <summary>Installed version used as the update baseline.</summary>
    internal string? Version => _local.InstalledVersion;
 
 
@@ -145,6 +161,7 @@ public sealed class InstalledUpdates
 
 
 
+   /// <summary>Reject a signer change before handing the package to the installer.</summary>
    private void CheckPublisher(FileStream file)
    {
       if(!string.Equals(_publisher, _verify(file, false), StringComparison.Ordinal))
@@ -227,6 +244,7 @@ public sealed class InstalledUpdates
 
 
 
+   /// <summary>Verify the opened package against the approved offer before staging.</summary>
    private static async Task VerifyAsync(FileStream package, UpdateOffer offer, CancellationToken cancellationToken)
    {
       if(File.GetAttributes(package.Name).HasFlag(FileAttributes.ReparsePoint) || package.Length != offer.PackageSize ||

@@ -38,6 +38,9 @@ public sealed class SettingsTests
       Assert.Equal(saved, settings.TrySave(Replace));
       Assert.Equal(attempts, calls);
 
+      ////////////////////////////////////////////////////////////////////////////
+      // Change one stored value while preserving the rest of the test profile. //
+      ////////////////////////////////////////////////////////////////////////////
       bool Replace(PlayerSettings snapshot)
       {
          Assert.Same(settings, snapshot);

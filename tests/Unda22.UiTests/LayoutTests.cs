@@ -15,6 +15,7 @@ namespace Unda22.UiTests;
 [Collection("Player desktop")]
 public sealed class LayoutTests(ITestOutputHelper output)
 {
+   /// <summary>Verify text fits at each supported scale and width.</summary>
    [Theory]
    [Trait("Category", "Prompt")]
    [InlineData(320, 100)]
@@ -131,6 +132,7 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Compare the measured overlays with the expected build identity.</summary>
    private static void CheckOverlays(ITestOutputHelper log, string[] results, (string Channel, string Label) identity)
    {
       Assert.True(results.Length >= 2, "The host must report both Splash and About.");
@@ -143,6 +145,7 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Represent the release details expected in the overlay.</summary>
    internal static (string Channel, string Label) ReleaseIdentity(string directory)
    {
       string record = Assert.Single(Directory.GetFiles(directory, "*.build.json"));
@@ -255,6 +258,7 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Exercise one layout scenario through the isolated host.</summary>
    private static void Run(int width, int percent, string scenario)
    {
       string[] expected = ["Elapsed", "Mode", "Move", "Mute", "Performance", "Quality", "Quit", "Settings", "Status", "Stay",
@@ -264,10 +268,12 @@ public sealed class LayoutTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Locate the exact prompt host supplied by the test runner.</summary>
    private static string Host() => Environment.GetEnvironmentVariable("UNDA22_PROMPT_HOST") ?? throw new InvalidOperationException("No layout host.");
 
 
 
+   /// <summary>Read measurements from a fresh host process for each scenario.</summary>
    private static string[] Measure(int width, int percent, string scenario, string? executable = null,
       (string Root, string Captures)? rehearsal = null)
    {

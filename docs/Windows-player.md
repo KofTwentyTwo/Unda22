@@ -11,6 +11,8 @@ For current availability, see the [project page](https://git.kof22.com/KofTwenty
 3. Choose **Visuals** to change the scene or select **Off** for audio only. You can switch while the music plays.
 4. Close the player to keep listening in the notification area. Click the Unda22 icon for the mini player. Adjust playback or volume, stay in a groove or move on. Press Esc or click away to dismiss it. Double-click the icon or choose **Open player** to bring the full player forward. Right-click for the playback menu. If Windows temporarily loses the tray icon, closing the player minimizes it to the taskbar so you can still reopen it. Use **Quit** to stop the performance and exit.
 
+**Windows 1.1 players** start each session in Flow. Choose **Settings → Deep Focus** to thin the lead and soften melodic endings at 120 BPM. Choose **Less melody** to let the current notes ring out and keep just the opening notes of new lead lines. Clear the check mark to return to Flow. During **Stay here**, you can change your selection or switch back to the current mode to cancel. **Release** and **Move on** both apply your latest choice on the next available bar. The name above Blue Hour shows the current mode. An arrow points to the next mode until you hear it. Beside the tempo, queued pairs use **DEEP** for Deep Focus and **LESS** for Less melody. Screen readers announce both full names. While paused, queued changes wait for playback. A bar already in the audio buffer still plays.
+
 Unda22 remembers your window size and position when you quit. It reopens paused. If a display is disconnected, the window returns to an available work area.
 
 **Mute** lets the music keep playing silently. **Unmute** returns to the last volume above zero, even if you reached zero with the slider or arrow keys. If you quit while muted, the player reopens at zero. A muted profile saved by an older version has no remembered level, so its first **Unmute** uses 20%.
@@ -75,6 +77,8 @@ To check your exact version, open **Settings → About Unda22**. Windows may sho
 
 In a signed installation, choose **Check for updates** from Settings or the notification area. The player reads the public release list at git.kof22.com without signing you in.
 
+If a tray update check shows only the eclipse on a black background, give the current check time to finish. For subsequent checks, double-click the tray icon to open the full player, wait for the controls to appear, then choose **Settings → Check for updates**.
+
 New signed installations check their channel at launch. Unda22 downloads a newer signed installer in the background, verifies its publisher and prepares the update. Choose **Quit** to finish installing. Closing to the tray keeps your session running. To disable automatic downloads, choose **Settings → Automatic update checks → Turn off**. You can always listen offline.
 
 When a download is ready, open **Settings** or right-click the tray icon. Both menus show the version beside **Install now**. Select it to review the update. **Later** keeps the music playing and saves the verified download for when you quit. **Restart and install** rechecks the release, installs it and reopens the player. To finish for the day, choose **Quit**. The tray menu tells you when quitting will also install an update. The player stays closed.
@@ -95,8 +99,8 @@ Keep a verified previous installer and a backup of your settings. To roll back, 
 
 ### Verify your download
 
-1. Open the [release page](https://git.kof22.com/KofTwentyTwo/Unda22/releases) for the version you downloaded. Save its `SHA256SUMS` file.
-2. In the download folder, open PowerShell. Run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Unda22.dev-dev.msi'`, replacing the example filename with your MSI, Setup or ZIP filename. Compare the **Hash** with the full value next to that filename in `SHA256SUMS`.
+1. Open the checksums beside your download on [unda22.com](https://unda22.com/download) or open `SHA256SUMS` on the [release page](https://git.kof22.com/KofTwentyTwo/Unda22/releases) for the same version.
+2. In the download folder, open PowerShell. Run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Unda22-stable.msi'`, replacing the example filename if you chose Setup or the portable ZIP. Compare the **Hash** with the full value next to that filename in the checksum list.
 3. Right-click the installer in File Explorer. For a portable copy, extract the verified ZIP and right-click the Unda22 launcher in its top folder. Open **Properties → Digital Signatures**, select **James Maes** and choose **Details**. Windows should confirm the signature is valid.
 
 If the hash differs, the publisher is missing or Windows reports an invalid signature, leave the file unopened and [report the problem privately](../SECURITY.md).

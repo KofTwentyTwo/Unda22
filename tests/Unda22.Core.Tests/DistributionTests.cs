@@ -32,7 +32,10 @@ public sealed class DistributionTests(ITestOutputHelper output)
       Assert.Equal("https://kof22.com/", info.Website?.AbsoluteUri);
       Assert.Equal("Endless music for your flow state.", info.Tagline);
       Assert.Contains("Blue Hour", info.Description, StringComparison.Ordinal);
-      Assert.NotEmpty(info.Attributions);
+      string[] components = ["KofTwentyTwo AppKit", "Windows App SDK", "CommunityToolkit.Mvvm",
+         "H.NotifyIcon and H.NotifyIcon.WinUI", "Microsoft.Win32.SystemEvents", "Velopack", "Vortice.Windows"];
+      Assert.Equal(components, info.Attributions.Select(credit => credit.Name), StringComparer.Ordinal);
+      Assert.All(info.Attributions, credit => Assert.Equal("MIT", credit.License));
       Assert.Equal(variable, info.DataDirectoryVariable);
       Assert.Equal(title, info.DisplayName);
       Assert.Equal("Assets/Brand/app.ico", info.Brand.IconIcoPath);

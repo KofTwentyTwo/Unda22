@@ -17,10 +17,20 @@ using Windows.Graphics.Imaging;
 
 namespace Unda22;
 
+/// <summary>Verify guidance through the same controls used by listeners.</summary>
 public sealed partial class MainWindow
 {
+   /// <summary>Isolate test preferences from the installed player.</summary>
    private readonly PlayerSettings _settings = new();
+
+
+
+   /// <summary>Read persisted preferences back from the fixture.</summary>
    private readonly SettingsStore<PlayerSettings> _store;
+
+
+
+   /// <summary>Collect help events in the isolated activity log.</summary>
    private static TestActivityLog Activity { get; } = new();
 
 
@@ -52,6 +62,9 @@ public sealed partial class MainWindow
       _sample.Snapshot = original;
       Model.Refresh();
 
+      //////////////////////////////////////////////////////////
+      // Compare transport guidance with the simulated state. //
+      //////////////////////////////////////////////////////////
       void Check(PlaybackState state, uint held, PhraseRequest request, string holdHint, string moveHint)
       {
          _sample.Snapshot = _sample.Snapshot with { State = state, Held = held, Pending = request };
@@ -67,6 +80,9 @@ public sealed partial class MainWindow
          Verify(trayMove, moveHint);
       }
 
+      ////////////////////////////////////////////////////////////////////
+      // Verify the selected help scenario against its expected output. //
+      ////////////////////////////////////////////////////////////////////
       static void Verify(Button button, string hint)
       {
          AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(button);
@@ -124,7 +140,7 @@ public sealed partial class MainWindow
       var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
       response = () => pending.Task;
       Task link = Command(menu, "ReportIssue");
-      await CheckUpdateOverlapAsync(link, pending);
+      await VerifyPromptReleaseAsync(await CheckUpdateOverlapAsync(link, pending));
       trace.Add("update owns dialog");
 
       pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -139,6 +155,23 @@ public sealed partial class MainWindow
       trace.Add("released");
       PlayerRoot.ActualThemeChanged -= OnThemeChanged;
       File.WriteAllLines(report, trace);
+   }
+
+
+
+   /// <summary>Drain finalizers in the isolated host while the XAML dispatcher can still process releases.</summary>
+   private static async Task VerifyPromptReleaseAsync(WeakReference<UpdatePrompt> dismissed)
+   {
+      await Task.Yield();
+      await Task.Run(() =>
+      {
+         GC.Collect();
+         GC.WaitForPendingFinalizers();
+      }).WaitAsync(TimeSpan.FromSeconds(5));
+      if(dismissed.TryGetTarget(out _))
+      {
+         throw new InvalidOperationException("The dismissed prompt still owns its dialog.");
+      }
    }
 
 
@@ -162,6 +195,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Locate a particular menu action without relying on item order.</summary>
    private static Task Command(MenuFlyout menu, string id)
    {
       MenuFlyoutItem item = menu.Items.OfType<MenuFlyoutItem>().Single(entry =>
@@ -254,6 +288,9 @@ public sealed partial class MainWindow
          item.Click -= OnClick;
       }
 
+      ////////////////////////////////////////////////////////////////
+      // Complete the wait only after the control raises its click. //
+      ////////////////////////////////////////////////////////////////
       void OnClick(object sender, RoutedEventArgs args) => clicked.TrySetResult();
    }
 
@@ -262,6 +299,26 @@ public sealed partial class MainWindow
    /// <summary>Confirm the real toggles, theme and source rate reach the isolated file.</summary>
    private async Task TogglePreferencesAsync(MenuFlyout menu)
    {
+      ToggleMenuFlyoutItem focus = menu.Items.OfType<ToggleMenuFlyoutItem>().Single(entry =>
+         string.Equals(AutomationProperties.GetAutomationId(entry), "DeepFocus", StringComparison.Ordinal));
+      _sample.Snapshot = _sample.Snapshot with { Mode = PhraseRequest.ModeFlow };
+      await ToggleAsync(focus);
+      if(!focus.IsChecked || !string.Equals(Flow.Text, "FLOW → DEEP FOCUS", StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("The mode label did not show the queued selection.");
+      }
+      ToggleMenuFlyoutItem less = menu.Items.OfType<ToggleMenuFlyoutItem>().Single(entry =>
+         string.Equals(AutomationProperties.GetAutomationId(entry), "LessMelody", StringComparison.Ordinal));
+      await ToggleAsync(less);
+      if(focus.IsChecked || !less.IsChecked || !string.Equals(Flow.Text, "FLOW → LESS MELODY", StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("The replacement mode did not supersede Deep Focus.");
+      }
+      await ToggleAsync(less);
+      if(less.IsChecked || !string.Equals(Flow.Text, "FLOW", StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("Cancelling a pending mode did not restore Flow.");
+      }
       foreach(string id in new[] { "ShowNotes", "ShowSplash" })
       {
          ToggleMenuFlyoutItem item = menu.Items.OfType<ToggleMenuFlyoutItem>().Single(entry =>
@@ -281,6 +338,9 @@ public sealed partial class MainWindow
          throw new InvalidOperationException("Missing persisted preferences or stale UI.");
       }
 
+      ////////////////////////////////////////////////////////////////////
+      // Drive the real automation peer and wait for the click handler. //
+      ////////////////////////////////////////////////////////////////////
       static async Task ToggleAsync(ToggleMenuFlyoutItem item)
       {
          var peer = new ToggleMenuFlyoutItemAutomationPeer(item);
@@ -460,6 +520,9 @@ public sealed partial class MainWindow
       body.UpdateLayout();
       CheckGuideHelp(body);
 
+      //////////////////////////////////////////////////////////////////////
+      // Compare the player guidance with the supplied playback snapshot. //
+      //////////////////////////////////////////////////////////////////////
       void Check(PlaybackInfo info, string expected)
       {
          _sample.Snapshot = info;
@@ -545,6 +608,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Check that copying a support address leaves the dialog usable.</summary>
    private async Task CheckCopyLinkAsync(MenuFlyout menu, string id)
    {
       Task fallback = Command(menu, id);
@@ -566,7 +630,8 @@ public sealed partial class MainWindow
 
 
 
-   private async Task CheckUpdateOverlapAsync(Task link, TaskCompletionSource<bool> pending)
+   /// <summary>Keep help and update prompts from competing for the same window.</summary>
+   private async Task<WeakReference<UpdatePrompt>> CheckUpdateOverlapAsync(Task link, TaskCompletionSource<bool> pending)
    {
       Exception? failure = null;
       using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
@@ -595,5 +660,6 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("The browser fallback conflicted with a manual update.", failure);
       }
+      return new WeakReference<UpdatePrompt>(prompt);
    }
 }

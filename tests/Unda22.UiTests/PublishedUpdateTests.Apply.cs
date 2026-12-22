@@ -14,9 +14,15 @@ using KofTwentyTwo.AppKit.Settings;
 
 namespace Unda22.UiTests;
 
+/// <summary>Validate installation after accepting a published update.</summary>
 public sealed partial class PublishedUpdateTests
 {
+   /// <summary>Keep installation evidence under the rehearsal directory.</summary>
    private static string Rehearsal => Path.Combine(AppContext.BaseDirectory, "rehearsal");
+
+
+
+   /// <summary>Check settings continuity across the update.</summary>
    private static string Preferences => Path.Combine(Rehearsal, "settings.json");
 
 
@@ -100,7 +106,10 @@ public sealed partial class PublishedUpdateTests
       Assert.True(File.Exists(Path.Combine(copy, ".portable")));
       Assert.Equal(Digest(local.Helper), Digest(helper));
       Assert.Equal(settingsHash, Digest(Preferences));
-      File.Copy(Path.Combine(current, "Unda22.Core.dll"), Path.Combine(Rehearsal, "Unda22.Core.dll"));
+      foreach(string library in new[] { "Unda22.Core.dll", "KofTwentyTwo.AppKit.dll" })
+      {
+         File.Copy(Path.Combine(current, library), Path.Combine(Rehearsal, library));
+      }
       output.WriteLine($"Updated private copy to {offer.Version} without restart. All {applied} runtime files match the release.");
       CheckLabels(scratch, copy, target, "after");
    }
@@ -195,6 +204,9 @@ public sealed partial class PublishedUpdateTests
       Assert.Equal(0, saved.Volume);
       Assert.False(saved.CheckForUpdatesOnStartup);
       string[] events = [.. profile.EnumerateFiles("*.log", SearchOption.AllDirectories).SelectMany(file => File.ReadLines(file.FullName))];
+      ///////////////////////////////////////////////////////////
+      // Count the relevant events across the update boundary. //
+      ///////////////////////////////////////////////////////////
       int Count(string message) => events.Count(line => line.Contains(message, StringComparison.Ordinal));
       Assert.Equal(launches, Count("Visuals · Blue Hour eclipse presented in the splash."));
       Assert.Equal(launches, Count("Visuals · Blue Hour eclipse presented in About."));
@@ -258,6 +270,9 @@ public sealed partial class PublishedUpdateTests
    /// <summary>Compare every relative path and SHA-256, including the version manifest and native libraries.</summary>
    private static int VerifyRuntime(string expected, string actual)
    {
+      //////////////////////////////////////////////////////////////
+      // Enumerate installation evidence for the current version. //
+      //////////////////////////////////////////////////////////////
       static string[] Files(string root) => [.. Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
          .Select(file => Path.GetRelativePath(root, file)).Order(StringComparer.Ordinal)];
 

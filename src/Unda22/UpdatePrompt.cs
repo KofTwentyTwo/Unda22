@@ -7,6 +7,7 @@ using KofTwentyTwo.AppKit.Logging;
 using KofTwentyTwo.AppKit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 
 namespace Unda22;
@@ -14,15 +15,32 @@ namespace Unda22;
 /// <summary>One dialog per foreground check. Cancel or closing the player retires any pending request.</summary>
 internal sealed class UpdatePrompt : IDisposable
 {
+   /// <summary>Let the update operation request explicit approval at each step.</summary>
    internal delegate Task<UpdateResult> Check(Func<UpdateOffer, UpdateStep, Task<bool>> confirm, CancellationToken cancellationToken);
 
 
 
+   /// <summary>Cancel work when the prompt is withdrawn.</summary>
    private readonly CancellationTokenSource _lifetime = new();
+
+
+
    /// <summary>Report exceptional dialog failures without logging untrusted content.</summary>
    private readonly IActivityLog _log;
+
+
+
+   /// <summary>Keep the same dialog through each stage of approval.</summary>
    private readonly UpdateDialog _dialog;
+
+
+
+   /// <summary>Complete one outstanding decision from the UI thread.</summary>
    private TaskCompletionSource<bool>? _answer;
+
+
+
+   /// <summary>Distinguish an active transfer from a pending decision.</summary>
    private bool _downloading;
 
 
@@ -43,6 +61,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Explain the scope of automatic update checks.</summary>
    internal static ContentDialog Options(FrameworkElement root, bool enabled)
    {
       var dialog = new UpdateDialog
@@ -61,8 +80,16 @@ internal sealed class UpdatePrompt : IDisposable
 
 
    /// <summary>A prepared download needs only the restart decision. A manual check also asks before download.</summary>
-   internal async Task<bool> ShowAsync(Check run, bool prepared = false)
+   internal async Task<bool> ShowAsync(Check run, bool prepared = false, bool restoring = false)
    {
+      if(restoring)
+      {
+         await WaitForPaintAsync();
+         if(_lifetime.IsCancellationRequested || !_dialog.XamlRoot.IsHostVisible)
+         {
+            return false;
+         }
+      }
       Busy(prepared ? "Your update is ready." : "Checking for updates…");
       var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       _dialog.Opened += (_, _) => opened.TrySetResult();
@@ -71,6 +98,10 @@ internal sealed class UpdatePrompt : IDisposable
       {
          await visible;
          return false;
+      }
+      if(restoring)
+      {
+         await WaitForPaintAsync();
       }
       if(_lifetime.IsCancellationRequested)
       {
@@ -105,6 +136,39 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Allow a complete composition pass for the restored player or its newly opened dialog.</summary>
+   private async Task WaitForPaintAsync()
+   {
+      var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      int frames = 0;
+      EventHandler<object> rendering = (_, _) =>
+      {
+         if(++frames == 2)
+         {
+            ready.TrySetResult();
+         }
+      };
+      CompositionTarget.Rendering += rendering;
+      try
+      {
+         await ready.Task.WaitAsync(TimeSpan.FromSeconds(1), _lifetime.Token);
+      }
+      catch(OperationCanceledException) when(_lifetime.IsCancellationRequested)
+      {
+         // Closing to the tray while restoring also cancels the check.
+      }
+      catch(TimeoutException)
+      {
+         _log.Warning("Updates · Rendering delayed after tray restore.");
+      }
+      finally
+      {
+         CompositionTarget.Rendering -= rendering;
+      }
+   }
+
+
+
    /// <summary>Keep a verified package launch failure distinct from a failed download or trust check.</summary>
    private void ShowOutcome(UpdateResult result)
    {
@@ -128,6 +192,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Choose the prompt appropriate to the current stage of the offer.</summary>
    private async Task<bool> ConfirmAsync(UpdateOffer offer, UpdateStep step, bool prepared)
    {
       _downloading = false;
@@ -162,6 +227,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Wait for the user to accept or dismiss one proposed action.</summary>
    private Task<bool> AskAsync(string content, string action)
    {
       _lifetime.Token.ThrowIfCancellationRequested();
@@ -174,6 +240,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Complete only the decision currently displayed.</summary>
    private void OnConfirm(ContentDialog sender, ContentDialogButtonClickEventArgs args)
    {
       args.Cancel = true;
@@ -184,6 +251,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Show progress while a second action would be unsafe.</summary>
    private void Busy(string message)
    {
       _dialog.PrimaryButtonText = "";
@@ -193,6 +261,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Replace progress with a final result.</summary>
    private void Finish(string title, string message)
    {
       _downloading = false;
@@ -207,6 +276,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Resolve outstanding decisions when the dialog closes.</summary>
    private void OnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
    {
       _lifetime.Cancel();
@@ -215,6 +285,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Withdraw approval and interrupt outstanding work.</summary>
    internal void Cancel()
    {
       _lifetime.Cancel();
@@ -223,6 +294,7 @@ internal sealed class UpdatePrompt : IDisposable
 
 
 
+   /// <summary>Release cancellation resources after the prompt ends.</summary>
    public void Dispose()
    {
       _dialog.PrimaryButtonClick -= OnConfirm;

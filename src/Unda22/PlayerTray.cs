@@ -15,9 +15,22 @@ namespace Unda22;
 /// <summary>Keep one Explorer icon alive independently of the visibility of the player window.</summary>
 internal sealed class PlayerTray : IDisposable
 {
+   /// <summary>Share playback state with the main window.</summary>
    private readonly PlayerViewModel _model;
+
+
+
+   /// <summary>Keep the shell registration alive while hidden.</summary>
    private readonly TaskbarIcon _tray;
+
+
+
+   /// <summary>Own the icon handle until tray disposal.</summary>
    private readonly Icon _icon;
+
+
+
+   /// <summary>Bind notification commands to this player.</summary>
    private readonly PlayerTrayMenu _menu;
 
 

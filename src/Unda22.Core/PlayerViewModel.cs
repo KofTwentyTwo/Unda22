@@ -29,10 +29,27 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Serialize transport changes with disposal.</summary>
    private readonly Lock _transport = new();
+
+
+
+   /// <summary>Optional local diagnostics for this player.</summary>
    private readonly PlaybackActivity? _activity;
+
+
+
+   /// <summary>Allow media resume only for a previously approved route.</summary>
    private bool _mediaArmed;
+
+
+
+   /// <summary>Avoid refreshing the clock within the same second.</summary>
    private ulong _elapsedSeconds;
+
+
+
+   /// <summary>Own the playback endpoint until disposal.</summary>
    private IPlayer? _output;
 
 
@@ -106,6 +123,58 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Keep the audible mode first while the buffer drains.</summary>
+   [ObservableProperty]
+   [NotifyPropertyChangedFor(nameof(DisplayedMode))]
+   public partial string ModeLabel { get; private set; } = "FLOW";
+
+
+
+   /// <summary>Use short names when the mode shares its row with the tempo.</summary>
+   [ObservableProperty]
+   [NotifyPropertyChangedFor(nameof(DisplayedMode))]
+   public partial bool CompactMode { get; set; }
+
+
+
+   /// <summary>Keep both choices visible in a narrow column and the full names in the accessible label.</summary>
+   public string DisplayedMode => CompactMode ? DescribeMode(true) : ModeLabel;
+
+
+
+   /// <summary>Abbreviate only a queued pair. A single mode fits in either layout.</summary>
+   private string DescribeMode(bool compact)
+   {
+      bool queued = Snapshot.PendingMode != PhraseRequest.None;
+      string current = ModeName(Snapshot.Mode, compact && queued);
+      return queued ? $"{current} → {ModeName(Snapshot.PendingMode, compact)}" : current;
+   }
+
+
+
+   /// <summary>Use the same name on either side of the transition arrow.</summary>
+   private static string ModeName(PhraseRequest mode, bool compact) => mode switch
+   {
+      PhraseRequest.ModeDeepFocus => compact ? "DEEP" : "DEEP FOCUS",
+      PhraseRequest.ModeLessMelody => compact ? "LESS" : "LESS MELODY",
+      _ => "FLOW",
+   };
+
+
+
+   /// <summary>Apply the mode separately from Stay here and Move on.</summary>
+   public void SetMode(PhraseRequest mode)
+   {
+      if(mode is not (PhraseRequest.ModeFlow or PhraseRequest.ModeDeepFocus or PhraseRequest.ModeLessMelody))
+      {
+         throw new ArgumentOutOfRangeException(nameof(mode));
+      }
+      _output?.Request(mode);
+      Refresh();
+   }
+
+
+
    /// <summary>Update short written cues only when their meaning changes.</summary>
    [ObservableProperty]
    public partial ListeningNotes Notes { get; private set; } = ListeningNotes.From(default);
@@ -146,6 +215,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Select guidance for the current route failure.</summary>
    private OutputRecovery Recovery => OutputRecovery.For(Snapshot.State == PlaybackState.Lost ? Snapshot.DeviceError : 0);
 
 
@@ -191,10 +261,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Display the requested synthesis quality.</summary>
    private string SourceRate => Snapshot.SourceRate == 96000 ? "96 kHz" : "48 kHz";
 
 
 
+   /// <summary>Format the independently negotiated Windows mix in kilohertz.</summary>
    private string MixRate => (Snapshot.MixRate / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);
 
 
@@ -362,6 +434,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       _activity?.Observe(Snapshot, Volume, Environment.TickCount64, playRequested);
       UpdateElapsed();
       UpdateDirection(previous.Pending);
+      if(previous.Mode != Snapshot.Mode || previous.PendingMode != Snapshot.PendingMode)
+      {
+         ModeLabel = DescribeMode(false);
+      }
       if(ListeningNotes.Changed(previous, Snapshot))
       {
          Notes = ListeningNotes.From(Snapshot);

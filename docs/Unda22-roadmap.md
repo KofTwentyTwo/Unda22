@@ -4,7 +4,9 @@
 
 **Endless music for your flow state.** Start a steady pulse, let a melody take shape and stay with the work in front of you. The music keeps going when you close the player window.
 
-[Windows 1.0.0](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0) shipped on December 18, 2026. **Next up is Windows 1.1.** Start with [Deep Focus](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36) and keep Flow as the default.
+[Windows 1.0.0](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0) shipped on December 18, 2026. [Windows 1.1.0](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.0) added [Deep Focus](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36), Less melody and variations when phrases return. Flow remains the default. **[Windows 1.1.1](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.1) is the current stable release.** It fixes the blank player that could appear when checking for updates from the tray.
+
+[Mac](Mac-player.md), [iPhone and iPad](../mobile/README.md) are in preview. The Mac and universal mobile builds have been uploaded to Apple. Neither has a public App Store release. Desktop Studio and optional offline AI are planned for 2.0.
 
 ## Delivery order
 
@@ -15,7 +17,11 @@
 | [iPhone and iPad · Offline listening](https://git.kof22.com/KofTwentyTwo/Unda22/issues/208) | Keep listening with the screen locked. Use touch or remote controls and show the eclipse when visible. | [Test on a phone and tablet](https://git.kof22.com/KofTwentyTwo/Unda22/issues/81) through calls and route changes. Measure battery, memory and heat. Verify accessibility and signed distribution. |
 | [Windows and macOS 2.0 · Studio and offline AI](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) | Shape a preset in [Studio](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51), resume a session or set a duration. Optionally describe a change, review it and undo it. | Compare requests with direct controls on both desktops. Verify disconnected first use, accurate [DJ notes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102) and uninterrupted audio during builds. |
 
-Each milestone builds on the preceding release. Keep synthesis and musical timing in the shared C++ engine. Use native device and presentation code on each platform. On Apple, prove audio and shader fidelity before expanding the player. Keep the first mobile release free of model assets.
+### Player parity
+
+Compare Windows, Mac, iPhone and iPad with the same seed and sequence of actions. Check Flow, Deep Focus, Less melody, Stay here and Move on at the same musical boundaries. Compare the elapsed time, DJ notes, volume, audio format, eclipse, spectrum and both VU meters. Verify offline playback and recovery when an output disappears. Record any gaps on the platform checklists above.
+
+Share synthesis and timing in C++. Use native controls for the Windows tray, Mac menu bar and mobile lock screen. Ship one iPhone and iPad app with layouts designed for each device. Check one-handed use on iPhone and multitasking on iPad. Keep the first mobile release free of model assets.
 
 ## Deferred work
 
@@ -25,7 +31,7 @@ Recording and Library, the animated tray mark, Cinema, additional meters, Immers
 
 [First listening decision](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) · [Workday test](https://git.kof22.com/KofTwentyTwo/Unda22/issues/29) · [Release checklist](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31)
 
-**One continuous performance with three optional visuals.** If development ends here, this should still be the player you open every morning.
+**One continuous performance with three optional visuals.** This section preserves the original Windows scope and acceptance checks. Follow the linked issues for outstanding evidence.
 
 - **Music.** Blue Hour, in Flow, around 120 BPM. Compose changing melodies and chords locally over a steady kick and bass. Give a short motif time to grow, resolve and return. Carry the pulse through transitions. Each new session takes a different route. Keep the [original listening study](aphelion-blue-hour-24bit.flac) as the quality reference.
 - **Sound.** Generate 32-bit float stereo at 96 kHz by default. Offer a 48 kHz option for lower CPU use and show the Windows mix rate separately. Preserve dynamics, control peaks and handle headphone removal safely. Same fidelity with the window closed.

@@ -2,11 +2,13 @@
 
 **Endless music for your flow state.**
 
+**100% local, 100% open source, 100% free and 100% private.** Music generation and playback work offline. [Privacy policy](https://unda22.com/privacy)
+
 Press Play and get back to what you were doing. A steady beat settles in. A few notes come back as a melody, the bass opens up, and the music keeps moving without a break between tracks. Unda22 creates the whole performance on your PC as you listen.
 
 When a groove feels right, choose **Stay here**. When you want a change, choose **Move on**. Or leave the player in the tray and let the music carry you deeper into flow.
 
-[Next on the roadmap](docs/Unda22-roadmap.md#delivery-order) is Windows 1.1 with Deep Focus, Less melody and more musical variety. Native macOS and offline iPhone and iPad editions follow. Desktop 2.0 will bring Studio and optional in-app offline AI to Windows and macOS.
+Blue Hour starts in **Flow**. Choose **Deep Focus** for a softer lead or **Less melody** for more space between phrases. Your directions shape the current session. [Learning from past sessions](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) is a longer-term idea without a release date.
 
 [Listen to Blue Hour · 3:12 MP3](https://git.kof22.com/KofTwentyTwo/Unda22/raw/branch/main/docs/aphelion-blue-hour-prototype.mp3) · [Download the lossless FLAC](https://git.kof22.com/KofTwentyTwo/Unda22/raw/branch/main/docs/aphelion-blue-hour-24bit.flac) · [Windows releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases)
 
@@ -14,24 +16,31 @@ When a groove feels right, choose **Stay here**. When you want a change, choose 
 
 ## Install Unda22 on Windows 11 x64
 
-**[Download Unda22 1.0 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable-Portable.zip)
+**[Download Unda22 1.1.1 · Windows Installer (MSI)](https://unda22.com/downloads/1.1.1/Unda22-stable.msi)** · [Setup (EXE)](https://unda22.com/downloads/1.1.1/Unda22-stable-Setup.exe) · [Portable ZIP](https://unda22.com/downloads/1.1.1/Unda22-stable-Portable.zip)
 
-Choose one signed installer, **MSI** or **Setup**. Both install **Unda22** for your Windows account. [Read the 1.0 release notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0).
+[Release notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.1) · [SHA-256 checksums](https://unda22.com/downloads/1.1.1/SHA256SUMS.txt) · [Verify your download](docs/Windows-player.md#verify-your-download) · [All Windows downloads](https://unda22.com/download)
+
+Choose one signed installer, **MSI** or **Setup**. Both install **Unda22** for your Windows account.
 
 The player works offline. When you're online, an installed copy checks for stable updates at startup unless you [turn off automatic downloads](docs/Windows-player.md#installation-and-updates). Choose **Settings → Check for updates** to check manually. Choose **Quit** to install a ready update. Closing the window keeps the music playing in the tray.
 
-Moving from **Unda22 Dev** or **Unda22 Nightly**? Quit the preview and install the stable edition once. Open **Settings → About Unda22** to confirm version **1.0.0**. Each edition keeps its own settings and receives updates from its own channel.
+Moving from **Unda22 Dev** or **Unda22 Nightly**? Quit the preview and install the stable edition once. Open **Settings → About Unda22** to confirm the installed version. Each edition keeps its own settings and receives updates from its own channel.
 
 For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22.exe**. Download a fresh ZIP to update.
 
 ### Other builds
 
-[Browse signed releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases) · [Verify your download](docs/Windows-player.md#verify-your-download)
+[Browse signed releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases)
 
 **Unda22 Nightly** gives testers the latest verified changes. Nightly, numbered previews and stable releases each keep their own settings and receive updates only from their own channel.
 
+## Apple previews
+
+The [Mac player](docs/Mac-player.md) is available as a local development build for Apple silicon. The [iPhone and iPad player](mobile/README.md) is in private TestFlight testing. Both use the same music engine as Windows. There is no public Apple download yet.
+
 ## How to use Unda22
 
+- **Windows 1.1 players** offer **Deep Focus** and **Less melody** in Settings. Choose one to soften or thin out the lead. Clear it to return to Flow at the same tempo.
 - **Play** starts Blue Hour. **Stay here** echoes the current chord, then repeats the groove with small variations. Choose **Release** to let it move forward again.
 - **Move on** brings in a new bass line and higher melody for eight bars. Both controls wait for the next available bar, usually two to four seconds.
 - **Now** points out a part to follow. **Next** describes what the DJ has lined up. Hover over either line for the notes and the bass underneath. Open **Settings → Listening guide** to keep that passage on screen while the music moves on. You can turn DJ notes off in **Settings**.
@@ -42,7 +51,7 @@ The player generates 32-bit floating-point stereo at **96 kHz** by default. Pick
 
 ## Help and feedback
 
-[Read the Windows player guide](docs/Windows-player.md), [report an issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) or [explore the roadmap](docs/Unda22-roadmap.md). When reporting a problem, include the version and build from **Settings → About Unda22** and what you were doing. Please remove personal details, including device names, from screenshots and log excerpts. [Report security concerns privately](SECURITY.md).
+[Get support](https://unda22.com/support), [read the Windows player guide](docs/Windows-player.md), [report an issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) or [explore the roadmap](docs/Unda22-roadmap.md). When reporting a problem, include the version and build from **Settings → About Unda22** and what you were doing. Please remove personal details, including device names, from screenshots and log excerpts. [Report security concerns privately](SECURITY.md).
 
 Created by [James Maes](https://kof22.com/about) · [KofTwentyTwo](https://kof22.com/). [MIT license](LICENSE) · [Contribute](CONTRIBUTING.md)
 

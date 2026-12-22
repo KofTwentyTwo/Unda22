@@ -8,8 +8,17 @@ namespace Unda22.Graphics;
 /// <summary>Reduce graphics load after repeated slow draws or a new audio deadline miss.</summary>
 internal sealed class SceneBudget(bool reduced)
 {
+   /// <summary>Count consecutive expensive frames.</summary>
    private int _slow;
+
+
+
+   /// <summary>Delay recovery until a stable interval has elapsed.</summary>
    private int _healthy;
+
+
+
+   /// <summary>Detect new audio deadline misses between observations.</summary>
    private ulong? _late;
 
 

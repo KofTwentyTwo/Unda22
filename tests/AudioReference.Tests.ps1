@@ -61,14 +61,14 @@ Describe 'Blue Hour versioned reference' {
       {
          Copy-Item -LiteralPath "$PSScriptRoot/../out/windows-x64/Release/$name" -Destination $bin
       }
-      $reference = Get-Content -LiteralPath "$PSScriptRoot/references/blue-hour-v2.json" -Raw | ConvertFrom-Json
+      $reference = Get-Content -LiteralPath "$PSScriptRoot/references/blue-hour-v3.json" -Raw | ConvertFrom-Json
       switch($fault)
       {
          'meter' { $reference.windows[0].lufs -= 2 }
          'sample' { $reference.short = '0' * 64 }
          'content' { $reference.content++ }
       }
-      $reference | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$root/tests/references/blue-hour-v2.json"
+      $reference | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$root/tests/references/blue-hour-v3.json"
       { & "$root/tools/Test-BlueHour.ps1" } | Should -Throw $expected
       $run = (Get-ChildItem -LiteralPath "$root/out/regression" -Directory).FullName
       $saved = Get-Content -LiteralPath "$run/measurements.json" -Raw | ConvertFrom-Json

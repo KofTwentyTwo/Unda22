@@ -13,12 +13,22 @@ namespace Unda22;
 /// <summary>Check the composed pixels in the test panel, after scaling and clipping.</summary>
 internal sealed class PanelPixels
 {
+   /// <summary>Retain the captured frame during pixel checks.</summary>
    private readonly byte[] _pixels;
+
+
+
+   /// <summary>Locate each row in the captured buffer.</summary>
    private readonly int _stride;
+
+
+
+   /// <summary>Limit comparisons to the panel rectangle.</summary>
    private readonly RectInt32 _panel;
 
 
 
+   /// <summary>Check rendered panel bounds independently of the scene layout.</summary>
    internal PanelPixels(SoftwareBitmap image, RectInt32 panel)
    {
       _panel = panel;
@@ -59,6 +69,7 @@ internal sealed class PanelPixels
 
 
 
+   /// <summary>Identify a missing or clipped spectrum band.</summary>
    private string? SpectrumError()
    {
       if(MarginError() is { } error)
@@ -83,6 +94,7 @@ internal sealed class PanelPixels
 
 
 
+   /// <summary>Check that drawing stays inside the expected margin.</summary>
    private string? MarginError()
    {
       int w = _panel.Width;
@@ -163,6 +175,9 @@ internal sealed class PanelPixels
       }
       return null;
 
+      ////////////////////////////////////////////////////////////////
+      // Classify a sampled pixel relative to the panel background. //
+      ////////////////////////////////////////////////////////////////
       bool Lit(int sign)
       {
          for(int i = reach / 3; i < reach; ++i)
@@ -205,5 +220,6 @@ internal sealed class PanelPixels
 
 
 
+   /// <summary>Map a coordinate to its packed pixel offset.</summary>
    private int Offset(int x, int y) => 4 * (_stride * (_panel.Y + y) + _panel.X + x);
 }

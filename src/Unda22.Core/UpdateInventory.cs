@@ -14,18 +14,52 @@ namespace Unda22.Core;
 /// <summary>Match the public release layout and digest emitted by Publish-UndaRelease.</summary>
 internal sealed class UpdateInventory
 {
+   /// <summary>Allowed characters for revision and checksum fields.</summary>
    private static readonly SearchValues<char> s_hex = SearchValues.Create("0123456789ABCDEFabcdef");
+
+
+
+   /// <summary>Published checksum asset required for each release.</summary>
    private const string Manifest = "SHA256SUMS";
+
+
+
+   /// <summary>Bind asset names to attachment IDs and declared lengths.</summary>
    private readonly Dictionary<string, (Guid Id, long Size)> _assets = new(StringComparer.Ordinal);
+
+
+
+   /// <summary>Forge release identity used when rechecking an offer.</summary>
    private readonly long _id;
+
+
+
+   /// <summary>Version extracted from the matching tag.</summary>
    private readonly string _version;
+
+
+
+   /// <summary>Expected installer name for this channel.</summary>
    private readonly string _setup;
+
+
+
+   /// <summary>Expected full package for this version.</summary>
    private readonly string _full;
+
+
+
+   /// <summary>Source commit bound to the release evidence.</summary>
    private readonly string _revision;
+
+
+
+   /// <summary>Digest advertised in the release metadata.</summary>
    private readonly string _digest;
 
 
 
+   /// <summary>Resolve the package and verification assets from one release.</summary>
    internal UpdateInventory(UpdateChannel installed, JsonElement release)
    {
       _id = release.GetProperty("id").GetInt64();
@@ -106,6 +140,7 @@ internal sealed class UpdateInventory
 
 
 
+   /// <summary>Read the revision and digest from the published release metadata.</summary>
    private static (string Revision, string Digest) ReadDigest(JsonElement release)
    {
       string revision = release.GetProperty("target_commitish").GetString() ?? "";
@@ -123,5 +158,6 @@ internal sealed class UpdateInventory
 
 
 
+   /// <summary>Reject characters outside the digest alphabet before conversion.</summary>
    private static bool IsHex(ReadOnlySpan<char> value) => !value.ContainsAnyExcept(s_hex);
 }

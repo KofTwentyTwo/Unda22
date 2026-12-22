@@ -10,7 +10,7 @@ Start a session and return to the editor. A quiet four-on-the-floor pulse carrie
 
 **Phase 1 is Windows only.** Blue Hour, the first sound of Unda22, draws on the long melodic builds and steady pulse of progressive house. The reference is the patience and melodic development of deadmau5’s *Strobe*. Every visual scene is optional and generated entirely by shaders.
 
-**Delivery order.** After Windows 1.1, bring the shared engine to macOS and then iPhone and iPad. Use Core Audio and Metal on Mac. Verify locked-screen audio, interruptions and power on both mobile form factors. Studio and optional in-app AI follow on Windows and macOS in 2.0. Linux and Android remain unscheduled. See the [roadmap](Unda22-roadmap.md#delivery-order).
+**Delivery order.** Windows 1.1 shipped. Check the [shared player features](Unda22-roadmap.md#player-parity) in the Mac, iPhone and iPad previews. Use Core Audio and Metal on Mac. Verify locked-screen audio, interruptions and power on both mobile form factors. Studio and optional in-app AI follow on Windows and macOS in 2.0. Linux and Android remain unscheduled. See the [roadmap](Unda22-roadmap.md#delivery-order).
 
 **Scope decision** — The eight design rounds establish a direction, not a single release checklist. The Windows CLI render is an internal listening test. The first public deliverable is an installable Windows application. Any AI feature must include its own local model and runtime as part of installation and work offline. The figures below are targets unless identified as measurements.
 

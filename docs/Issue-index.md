@@ -15,7 +15,7 @@ Each numbered milestone has one release checklist. Open it for the listener stor
 
 ## Working from the board
 
-Start with **Ready**. Move active cards through **In progress**, **Verification** and **Done** using the [Gitea workflow](../CONTRIBUTING.md#keep-the-gitea-issue-current). The four delivery columns hold upcoming work in order. Each platform starts with a measured proof after the preceding release. **Deferred** holds scoped ideas without a release date. **Unscheduled** holds open decisions.
+Start with **Ready**. Move active cards through **In progress**, **Verification** and **Done** using the [Gitea workflow](../CONTRIBUTING.md#keep-the-gitea-issue-current). The four delivery columns hold upcoming work in order. A release can ship while individual evidence requests remain open. Check the [roadmap](Unda22-roadmap.md#delivery-order) for platform availability and [#201](https://git.kof22.com/KofTwentyTwo/Unda22/issues/201) for the board reconciliation. **Deferred** holds scoped ideas without a release date. **Unscheduled** holds open decisions.
 
 [Windows 1.0 shipped](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0). Keep outstanding listening and verification evidence under [#31](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31). The original issue map follows the [planned work](#planned-work) and [backlog](#deferred-work).
 
@@ -229,6 +229,7 @@ These issues document what would justify further work. No numbered milestone req
 - [#69 · Assess optional desktop shortcuts, startup and call handling](https://git.kof22.com/KofTwentyTwo/Unda22/issues/69)
 - [#70 · Evaluate additional themes and display preferences](https://git.kof22.com/KofTwentyTwo/Unda22/issues/70)
 - [#71 · Decide whether private listening insights are useful](https://git.kof22.com/KofTwentyTwo/Unda22/issues/71)
+- [#224 · Let local agents control Unda22 through an opt-in MCP server](https://git.kof22.com/KofTwentyTwo/Unda22/issues/224)
 
 ### Visuals and tools
 

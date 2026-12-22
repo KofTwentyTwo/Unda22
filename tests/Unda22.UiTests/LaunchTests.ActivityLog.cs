@@ -16,6 +16,7 @@ using KofTwentyTwo.AppKit.Logging;
 
 namespace Unda22.UiTests;
 
+/// <summary>Validate the activity log through the installed shell.</summary>
 public sealed partial class LaunchTests
 {
    /// <summary>Use a private profile and never write the viewer's device details to test output.</summary>
@@ -53,6 +54,7 @@ public sealed partial class LaunchTests
 
 
 
+   /// <summary>Locate the separate viewer for this player instance.</summary>
    private static Window LogViewer(Application app, UIA3Automation automation) =>
       Retry.WhileNull(() => app.GetAllTopLevelWindows(automation).SingleOrDefault(window =>
          window.Name.EndsWith(" — Activity log", StringComparison.Ordinal)), TimeSpan.FromSeconds(5), ignoreException: true).Result
@@ -102,9 +104,18 @@ public sealed partial class LaunchTests
       errors.Toggle();
       WaitFor(() => Shows("Test output restored.") && Shows("Music · Blue Hour"), "Restore all entries");
 
+      ////////////////////////////////////////////////////////
+      // Change one setting through its automation pattern. //
+      ////////////////////////////////////////////////////////
       ITogglePattern Toggle(string name) => viewer.FindFirstDescendant(cf => cf.ByName(name))?.Patterns.Toggle.Pattern
          ?? throw new InvalidOperationException("Missing log control " + name);
+      //////////////////////////////////////////////////
+      // Check whether the expected entry is visible. //
+      //////////////////////////////////////////////////
       bool Shows(string part) => text.Name.Contains(part, StringComparison.Ordinal);
+      //////////////////////////////////////////////////////
+      // Wait for the viewer to reflect the latest event. //
+      //////////////////////////////////////////////////////
       static void WaitFor(Func<bool> ready, string reason) =>
          Assert.True(Retry.WhileFalse(ready, TimeSpan.FromSeconds(4)).Success, reason);
    }

@@ -34,6 +34,8 @@ Use [the host-specific procedures](Windows-verification.md) for the automated po
 
 ## Public update verification
 
+After publishing a stable build, compare the version on the [download page](https://unda22.com/download) and in the [README](../README.md) with the latest stable Gitea release. Update the README version, three package links, checksum link and release notes together. From the public README, download all three files without signing in and compare their SHA-256 hashes with both the website list and the tagged release manifest. Record the results on the release ticket.
+
 For each channel, run the [public handoff checks](Windows-verification.md#published-update-handoff) with the verified download. Keep the client and package hashes with the results. With an earlier signed client, run the [isolated update and recovery check](Windows-verification.md#isolated-update-and-recovery) to test file replacement and settings compatibility. Record the following installed upgrade exercises separately.
 
 Start with an earlier signed build that supports the current update format on the same channel. Alpha 4 requires a manual upgrade. Use separate clean profiles for MSI and Setup on each machine. Record both release IDs, hashes, channel, publisher, installed version, volume and window bounds. Confirm offline playback before and after each test.
@@ -81,7 +83,7 @@ After approval, the stable tag must point directly to the reviewed commit and ca
 | checks.yaml | gates, docs, lint, dco, assurance, binaries, conventional-commits |
 | security.yaml | security, workflows, malware, secrets, sca |
 
-The publisher requires these twelve checks and verifies any additional required status. For each job in the table, it parses the local run and job IDs from the status, reads the current workflow attempt from the fixed Gitea origin and matches its event, ref, job name, result and commit. It also requires the [parser tests](security/fuzzing.md) to pass in the same `checks.yaml` attempt as `gates`. A missing context, incomplete list, duplicate result, stale attempt or changed job stops publication. Review the mapping after workflow or server changes.
+The publisher requires these twelve checks and verifies any additional required status. For each job in the table, it parses the local run and job IDs from the status, reads the current workflow attempt from the fixed Gitea origin and matches its event, ref, job name, result and commit. It also requires the [parser tests](security/fuzzing.md) and source quality checks in the same `checks.yaml` attempt as `gates`, and a successful `codeql` job in the matching `security.yaml` attempt. A missing context, incomplete list, duplicate result, stale attempt or changed job stops publication. Review the mapping after workflow or server changes.
 
 Enable a dedicated tag workflow only once signing and the release review are ready. Verify the following contract on the target server before enabling writes.
 

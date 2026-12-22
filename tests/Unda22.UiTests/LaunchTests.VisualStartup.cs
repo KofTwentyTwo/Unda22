@@ -12,6 +12,7 @@ using FlaUI.UIA3;
 
 namespace Unda22.UiTests;
 
+/// <summary>Check the saved visual choice across player restarts.</summary>
 public sealed partial class LaunchTests
 {
    /// <summary>Confirm that a healthy full-screen scene releases its native window before quitting the player.</summary>
@@ -35,8 +36,11 @@ public sealed partial class LaunchTests
             nint handle = window.Properties.NativeWindowHandle.Value;
             Button visuals = Find(window, "Visuals").AsButton();
             windows.RequireOnlyPlayerWindow(handle);
+            // The inspection harness pins the player above other windows, including its own presentation.
+            WindowsLifecycle.ShowForInspection(player, handle, topmost: false);
             Window display = OpenDisplay(process, automation, visuals);
             Assert.NotEqual(handle, display.Properties.NativeWindowHandle.Value);
+            CheckMeterPixels(process, automation, display, visuals, windows);
             Find(display, "ExitVisuals").AsButton().Invoke();
             ExpectVisual(visuals, null);
             windows.RequireOnlyPlayerWindow(handle);
@@ -89,6 +93,9 @@ public sealed partial class LaunchTests
             Assert.Equal(0, CountEvents(file, "Transport · Starting"));
             Assert.Equal(0, CountEvents(file, "Transport · Playing"));
 
+            /////////////////////////////////////////////////////
+            // Start a fresh process for the selected profile. //
+            /////////////////////////////////////////////////////
             void Launch(string? expected, string? next = null)
             {
                int binds = CountEvents(file, "Visuals · Bound Direct3D surface");

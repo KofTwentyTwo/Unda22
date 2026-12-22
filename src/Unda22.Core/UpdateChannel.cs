@@ -13,10 +13,12 @@ namespace Unda22.Core;
 /// <summary>The package identity, channel and embedded version must agree before any private request.</summary>
 public sealed partial class UpdateChannel
 {
+   /// <summary>Reject candidates that do not advance the installed version.</summary>
    private readonly SemanticVersion _installed;
 
 
 
+   /// <summary>Keep version comparisons within the installed package and channel.</summary>
    private UpdateChannel(string package, string channel, SemanticVersion version)
    {
       Package = package;
@@ -102,11 +104,22 @@ public sealed partial class UpdateChannel
 
 
 
+   /// <summary>Numeric component shared by release version patterns.</summary>
    private const string Number = "(?:0|[1-9][0-9]*)";
-   // Each preview stage reserves .0.1 through .0.99 followed by .1 through .199.
+
+
+
+   /// <summary>Each preview stage reserves .0.1 through .0.99 followed by .1 through .199.</summary>
    private const string Preview = @"(?:alpha|beta|rc)\.(?:0\.[1-9][0-9]?|[1-9][0-9]?|1[0-9]{2})";
+
+
+
+   /// <summary>Origin used to validate the nightly date range.</summary>
    private static readonly DateOnly s_epoch = new(2000, 1, 1);
 
+
+
+   /// <summary>Limit input to the version grammar published by the release workflow.</summary>
    [GeneratedRegex(@"\A" + Number + @"\." + Number + @"\." + Number + "(?:-(?:" + Preview + @"|nightly\.[0-9]{8}))?\z", RegexOptions.CultureInvariant, 100)]
    private static partial Regex VersionPattern();
 }

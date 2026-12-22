@@ -8,6 +8,7 @@ namespace Unda22.Core;
 /// <summary>Keep the action beside Play in sync with the Listening guide and local activity log.</summary>
 internal readonly record struct OutputRecovery(string Prompt, string Detail)
 {
+   /// <summary>Safe advice for a route failure without a more specific remedy.</summary>
    internal const string DefaultPrompt = "Check your audio output. Press Play.";
 
 

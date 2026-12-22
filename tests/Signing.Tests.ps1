@@ -29,6 +29,22 @@ Describe 'Signing catalog scope' {
       { Assert-UndaCatalog $script:run } | Should -Not -Throw
    }
 
+   It 'requires an exact digest before allowing an unsigned dependency to be signed' {
+      $item = $script:entries[-1]
+      $item.owned = $true
+      $item.relativePath = 'app/Velopack.dll'
+      $path = Join-Path $script:run $item.relativePath
+      Move-Item -LiteralPath $item.path -Destination $path
+      $item.path = $path
+      $script:entries | ConvertTo-Json | Set-Content -LiteralPath "$script:run/preserved.json"
+      { Assert-UndaCatalog $script:run -BeforeSigning } | Should -Throw '*reviewed dependency*'
+      Mock Get-UndaSigningDependencyMap -ModuleName Delivery { @{ 'app/Velopack.dll' = (Get-FileHash $path).Hash } }
+      { Assert-UndaCatalog $script:run -BeforeSigning } | Should -Not -Throw
+      $item.owned = $false
+      $script:entries | ConvertTo-Json | Set-Content -LiteralPath "$script:run/preserved.json"
+      { Assert-UndaCatalog $script:run -BeforeSigning } | Should -Throw '*catalog*'
+   }
+
    It 'detects a replacement owned file before signing' {
       $script:entries | ConvertTo-Json | Set-Content -LiteralPath "$script:run/preserved.json"
       Assert-UndaCatalog -Run $script:run -BeforeSigning
@@ -55,5 +71,25 @@ Describe 'Signing catalog scope' {
       & $Modify
       $script:entries | ConvertTo-Json | Set-Content -LiteralPath "$script:run/preserved.json"
       { Assert-UndaCatalog $script:run } | Should -Throw '*catalog*' -ExceptionType ([System.Management.Automation.RuntimeException])
+   }
+}
+
+
+Describe 'Windows Store signature coverage' -Skip:(!$IsWindows) {
+   It 'checks embedded signatures even on PE files without a DLL or EXE suffix' {
+      $folder = New-Item -ItemType Directory -Path "$TestDrive/payload"
+      Set-Content -LiteralPath "$folder/notice.txt" -Value 'license'
+      Set-Content -LiteralPath "$folder/resource.mui" -Value 'MZ'
+      $tool = Join-Path $TestDrive 'check.cmd'
+      Set-Content -LiteralPath $tool -Value @(
+         '@echo off'
+         'if not "%1 %2 %3"=="verify /pa /all" exit /b 1'
+         'if not "%~nx4"=="resource.mui" exit /b 1'
+         'if not "%5"=="" exit /b 1'
+         'exit /b 0'
+      )
+      { Assert-UndaPayloadSignature $folder $tool } | Should -Not -Throw
+      Set-Content -LiteralPath $tool -Value '@exit /b 1'
+      { Assert-UndaPayloadSignature $folder $tool } | Should -Throw '*signature verification failed*'
    }
 }

@@ -12,6 +12,7 @@ namespace Unda22;
 /// <summary>Read the channel, update version and visible build details from one player assembly.</summary>
 internal sealed class PlayerBuild
 {
+   /// <summary>Read the displayed build identity from the running assembly.</summary>
    internal PlayerBuild(Assembly assembly)
    {
       string? identity = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
@@ -26,13 +27,16 @@ internal sealed class PlayerBuild
 
 
 
+   /// <summary>Version before the source revision suffix.</summary>
    internal string? Version { get; }
 
 
 
+   /// <summary>Resolve the distribution identity for this build.</summary>
    internal AppInfo Product { get; }
 
 
 
+   /// <summary>Combine version, revision and publication date for display.</summary>
    internal string Label { get; }
 }

@@ -13,6 +13,7 @@ namespace Unda22.Core.Tests;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsPublisherTests
 {
+   /// <summary>Check rejection before an unsigned file can be treated as trusted.</summary>
    internal static void AssertUnsigned(FileStream file)
    {
       Assert.Throws<CryptographicException>(() => WindowsPublisher.Verify(file, offline: true));

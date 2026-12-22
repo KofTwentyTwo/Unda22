@@ -11,8 +11,12 @@ public enum PlayerScene
    /// <summary>The eclipse over water.</summary>
    BlueHour = 0,
 
+
+
    /// <summary>The 24-band stereo spectrum.</summary>
    Spectrum = 1,
+
+
 
    /// <summary>Two independent analog meters.</summary>
    StereoVu = 2,

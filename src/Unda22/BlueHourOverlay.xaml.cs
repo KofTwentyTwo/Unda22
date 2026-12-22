@@ -20,12 +20,37 @@ namespace Unda22;
 /// <summary>Share an in-window, shader-backed identity across startup and About.</summary>
 public sealed partial class BlueHourOverlay : UserControl, IDisposable
 {
+   /// <summary>Cancel outstanding overlay work on dismissal.</summary>
    private readonly CancellationTokenSource _lifetime = new();
+
+
+
+   /// <summary>Read playback without owning the audio session.</summary>
    private readonly Func<PlaybackInfo> _snapshot;
+
+
+
+   /// <summary>Avoid drawing over a hidden surface.</summary>
    private readonly Func<bool> _visible;
+
+
+
+   /// <summary>Report overlay failures through the application log.</summary>
    private readonly IActivityLog _log;
+
+
+
+   /// <summary>Time allowed before automatic dismissal.</summary>
    private readonly int _duration;
+
+
+
+   /// <summary>Own the scene only while the overlay is loaded.</summary>
    private OverlayScene? _animation;
+
+
+
+   /// <summary>Prevent a second dismissal during teardown.</summary>
    private bool _closed;
 
 
@@ -66,6 +91,7 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
 
+   /// <summary>Let the host restore focus when the overlay closes.</summary>
    internal event EventHandler? Dismissed;
 
 
@@ -81,6 +107,9 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       Creator.Visibility = Visibility.Visible;
 
       // Keep navigation in the player so Windows launch failures offer the address for copying.
+      //////////////////////////////////////////////////////////////////////
+      // Make a credit independently focusable and link it to its source. //
+      //////////////////////////////////////////////////////////////////////
       void AddName(string name, string id, Uri address)
       {
          var link = new Hyperlink { Foreground = (Brush)Sky.Resources["Gold"], IsTabStop = true };
@@ -170,6 +199,15 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       style.Setters.Add(new Setter(Control.BackgroundProperty, Sky.Background));
       style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12)));
       var flyout = new Flyout { Content = scroll, FlyoutPresenterStyle = style };
+      // During a page animation the scroll viewer can consume Escape before light dismissal.
+      scroll.PreviewKeyDown += (_, args) =>
+      {
+         if(args.Key == VirtualKey.Escape)
+         {
+            args.Handled = true;
+            flyout.Hide();
+         }
+      };
       flyout.Opening += (_, _) =>
       {
          flyout.Placement = ActualWidth < 450 || ActualHeight < 560 ? FlyoutPlacementMode.Full : FlyoutPlacementMode.Top;
@@ -179,6 +217,7 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
 
+   /// <summary>Share caption styling across the overlay.</summary>
    private TextBlock Caption(string text) => new()
    {
       Text = text,
@@ -189,6 +228,7 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
 
+   /// <summary>Adapt the overlay to the available size.</summary>
    private void Resize(object sender, SizeChangedEventArgs args)
    {
       double w = args.NewSize.Width;
@@ -244,6 +284,7 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
 
+   /// <summary>Start rendering only after the overlay is loaded.</summary>
    private void Start(object sender, RoutedEventArgs args)
    {
       Loaded -= Start;
@@ -267,6 +308,7 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
 
+   /// <summary>Keep the overlay usable when graphics initialization fails.</summary>
    private void GraphicsReady(bool success)
    {
       if(_closed)
@@ -293,10 +335,12 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
 
 
 
+   /// <summary>Release the presentation when its XAML owner goes away.</summary>
    private void OnUnloaded(object sender, RoutedEventArgs args) => Dispose();
 
 
 
+   /// <summary>Stop rendering before releasing the overlay resources.</summary>
    public void Dispose()
    {
       if(_closed)

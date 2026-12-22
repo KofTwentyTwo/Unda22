@@ -15,12 +15,14 @@ namespace Unda22.Core.Tests;
 /// <summary>Exercise the Velopack marker and embedded package without launching an installer.</summary>
 public sealed class UpdateBundleTests
 {
+   /// <summary>Keep package metadata separate from binary content.</summary>
    private const string Metadata = "<package xmlns='http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd'><metadata>"
       + "<id>Unda22</id><version>1.1.0</version><channel>stable</channel><mainExe>Unda22.exe</mainExe>"
       + "<rid>win-x64</rid><os>win</os></metadata></package>";
 
 
 
+   /// <summary>Use a consistent stable-channel fixture.</summary>
    private static UpdateChannel Stable => UpdateChannel.Installed("Unda22", "stable", "1.0.0", portable: false, trusted: true)!;
 
 
@@ -74,6 +76,7 @@ public sealed class UpdateBundleTests
 
 
 
+   /// <summary>Describe the expected package identity for the fixture.</summary>
    private static UpdateOffer Expected(byte[] zip)
    {
       return new UpdateOffer(1, "1.1.0", "", "", "", Guid.NewGuid(), 0, "", zip.Length, Convert.ToHexString(SHA256.HashData(zip)));
@@ -81,6 +84,7 @@ public sealed class UpdateBundleTests
 
 
 
+   /// <summary>Build an archive without touching an installed application.</summary>
    internal static byte[] Archive(string fault)
    {
       using var buffer = new MemoryStream();
@@ -120,6 +124,7 @@ public sealed class UpdateBundleTests
 
 
 
+   /// <summary>Write an entry under the exact name being tested.</summary>
    private static void Add(ZipArchive zip, string name, string text)
    {
       using Stream entry = zip.CreateEntry(name).Open();
@@ -128,6 +133,7 @@ public sealed class UpdateBundleTests
 
 
 
+   /// <summary>Wrap test data in the update metadata expected by the reader.</summary>
    internal static MemoryStream Envelope(byte[] zip, string fault)
    {
       // The fixture is an in-memory PE layout. Its bytes are never executed or saved to disk.

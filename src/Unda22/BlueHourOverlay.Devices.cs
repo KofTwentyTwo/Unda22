@@ -11,8 +11,10 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Unda22;
 
+/// <summary>Present the local device inventory alongside the engine format.</summary>
 public sealed partial class BlueHourOverlay
 {
+   /// <summary>Share the pending device query with the overlay.</summary>
    internal Task<AudioDiscovery>? Discovery { get; init; }
 
 
@@ -22,6 +24,7 @@ public sealed partial class BlueHourOverlay
 
 
 
+   /// <summary>Name the active synthesis rate independently of the Windows mixer.</summary>
    private string EngineName() => _snapshot().SourceRate switch
    {
       96000 => "96 kHz synth  ·  WASAPI",
@@ -80,6 +83,7 @@ public sealed partial class BlueHourOverlay
 
 
 
+   /// <summary>Group devices under their input or output heading.</summary>
    private void AppendDevices(string label, string[]? devices)
    {
       string[] names = devices switch { null => ["Discovery unavailable"], [] => ["No devices found"], _ => devices };

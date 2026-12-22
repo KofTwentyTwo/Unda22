@@ -15,18 +15,60 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Unda22;
 
+/// <summary>Keep settings, listening guidance and support actions accessible from the player.</summary>
 public sealed partial class MainWindow
 {
+   /// <summary>Explain why the set name stays fixed.</summary>
    private const string BlueHourHelp = "Blue Hour is one continuous set. The title stays the same as the music changes. Each session takes a different path.";
+
+
+
+   /// <summary>Describe how pause and tray playback affect elapsed time.</summary>
    private const string ClockHelp = "The clock shows listening time in hours, minutes and seconds. It stops on pause and keeps counting while you listen in the tray.";
-   private const string FlowHelp = "Flow lets the music develop on its own. Stay here holds the groove. Move on asks for a new musical answer.";
+
+
+
+   /// <summary>Explain mode selection and the pending indicator.</summary>
+   private const string FlowHelp = "Deep Focus softens the lead. Less melody keeps just its opening notes. The arrow shows what follows Release or Move on during a hold.";
+
+
+
+   /// <summary>Relate the tempo to bars and phrases.</summary>
    private const string PulseHelp = "120 beats per minute is two beats a second. Four beats make a bar and eight bars make a phrase.";
+
+
+
+   /// <summary>Explain the home key in the listening guide.</summary>
    private const string KeyHelp = "F sharp minor is the home key. The chords move away from it and return as the set develops.";
+
+
+
+   /// <summary>Describe what the visual meters measure.</summary>
    private const string VisualsHelp = "Show Blue Hour, Hi-Fi Spectrum or Stereo VU in the player or full screen. Both meters follow the music before volume control.";
+
+
+
+   /// <summary>Expose automatic checks only for verified installations.</summary>
    private readonly MenuFlyoutItem _automaticItem = new() { Text = "Automatic update checks…", Visibility = Visibility.Collapsed };
+
+
+
+   /// <summary>Share the current offer between settings and tray.</summary>
    private readonly MenuFlyoutItem _updatesItem = new() { Visibility = Visibility.Collapsed };
+
+
+
+   /// <summary>Keep both menus synchronized when the update state changes.</summary>
    private readonly PlayerTrayMenu? _trayMenu;
+
+
+
+   /// <summary>Prevent overlapping help prompts.</summary>
    private ContentDialog? _helpDialog;
+
+
+
+   /// <summary>Ignore stale completions after the help view changes.</summary>
    private int _helpVersion;
 
 
@@ -57,10 +99,12 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Use the session preference when arranging the notes panel.</summary>
    private bool ShowNotes => _settings.ShowNotes;
 
 
 
+   /// <summary>Give pointer and assistive technology users the same control guidance.</summary>
    private void ExplainPlayer()
    {
       Explain(Heading, BlueHourHelp);
@@ -76,25 +120,28 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Bind menu actions to this session and the local preferences store.</summary>
    private MenuFlyout SettingsMenu(Uri repository, Func<Uri, Task<bool>> openLink, Func<Task> showLog, Func<Task> showAbout)
    {
       MenuFlyout menu = PlayerMenu.Create();
-      var theme = new MenuFlyoutSubItem { Text = "Theme" };
-      AutomationProperties.SetAutomationId(theme, "PlayerTheme");
-      foreach(AppTheme choice in Enum.GetValues<AppTheme>())
-      {
-         var option = new RadioMenuFlyoutItem { Text = choice.ToString(), GroupName = "PlayerTheme", IsChecked = _settings.ThemeKind == choice };
-         option.Click += (_, _) =>
-         {
-            _settings.ThemeKind = choice;
-            Activity.Info($"Settings · Theme changed to {choice}.");
-            ApplyPlayerTheme();
-            SavePreferences();
-         };
-         theme.Items.Add(option);
-      }
-      menu.Items.Add(theme);
+      menu.Items.Add(ThemeMenu());
       menu.Items.Add(RateMenu());
+      var focus = new ToggleMenuFlyoutItem { Text = "Deep Focus", IsEnabled = Model.HasEngine };
+      AutomationProperties.SetAutomationId(focus, "DeepFocus");
+      var less = new ToggleMenuFlyoutItem { Text = "Less melody", IsEnabled = Model.HasEngine };
+      AutomationProperties.SetAutomationId(less, "LessMelody");
+      focus.Click += (_, _) =>
+      {
+         less.IsChecked = false;
+         Model.SetMode(focus.IsChecked ? PhraseRequest.ModeDeepFocus : PhraseRequest.ModeFlow);
+      };
+      less.Click += (_, _) =>
+      {
+         focus.IsChecked = false;
+         Model.SetMode(less.IsChecked ? PhraseRequest.ModeLessMelody : PhraseRequest.ModeFlow);
+      };
+      menu.Items.Add(focus);
+      menu.Items.Add(less);
       menu.Items.Add(Preference("DJ notes", "ShowNotes", _settings.ShowNotes, enabled =>
       {
          _settings.ShowNotes = enabled;
@@ -115,8 +162,14 @@ public sealed partial class MainWindow
       Add("About Unda22", "About", showAbout);
       return menu;
 
+      ///////////////////////////////////////////////////////////////
+      // Resolve support links relative to the configured project. //
+      ///////////////////////////////////////////////////////////////
       Task OpenHelpAsync(string suffix) => OpenLinkAsync(new Uri(repository.AbsoluteUri + suffix), openLink);
 
+      /////////////////////////////////////////////////////////////////
+      // Route each menu selection through one asynchronous command. //
+      /////////////////////////////////////////////////////////////////
       void Add(string label, string id, Func<Task> handler)
       {
          var item = new MenuFlyoutItem { Text = label };
@@ -132,6 +185,29 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Apply theme changes immediately and remember the selected radio item.</summary>
+   private MenuFlyoutSubItem ThemeMenu()
+   {
+      var theme = new MenuFlyoutSubItem { Text = "Theme" };
+      AutomationProperties.SetAutomationId(theme, "PlayerTheme");
+      foreach(AppTheme choice in Enum.GetValues<AppTheme>())
+      {
+         var option = new RadioMenuFlyoutItem { Text = choice.ToString(), GroupName = "PlayerTheme", IsChecked = _settings.ThemeKind == choice };
+         option.Click += (_, _) =>
+         {
+            _settings.ThemeKind = choice;
+            Activity.Info($"Settings · Theme changed to {choice}.");
+            ApplyPlayerTheme();
+            SavePreferences();
+         };
+         theme.Items.Add(option);
+      }
+      return theme;
+   }
+
+
+
+   /// <summary>Defer source quality changes until the next engine creation.</summary>
    private MenuFlyoutSubItem RateMenu()
    {
       var rate = new MenuFlyoutSubItem { Text = "Audio quality on next launch" };
@@ -157,6 +233,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Reuse control help for automation and the visible tooltip.</summary>
    private static void Explain(FrameworkElement element, string message)
    {
       AutomationProperties.SetHelpText(element, message);
@@ -165,6 +242,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Persist a checkable preference after applying its change.</summary>
    private ToggleMenuFlyoutItem Preference(string text, string id, bool value, Action<bool> changed)
    {
       var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = value };
@@ -180,7 +258,12 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Flag a rate selection that takes effect next launch.</summary>
    private bool _confirmRate;
+
+
+
+   /// <summary>Avoid repeated reports of the same persistence failure.</summary>
    private bool _saveFailed;
 
 
@@ -239,6 +322,9 @@ public sealed partial class MainWindow
             Bind(Panel.BackgroundProperty, nameof(PlayerRoot.Background));
          }
 
+         ////////////////////////////////////////////////////////////
+         // Follow the player theme across a separate visual tree. //
+         ////////////////////////////////////////////////////////////
          void Bind(DependencyProperty property, string source)
          {
             root.SetBinding(property, new Microsoft.UI.Xaml.Data.Binding
@@ -254,6 +340,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Apply the saved theme to the player surface.</summary>
    private void ApplyPlayerTheme()
    {
       WinUIShell.ApplyTheme(PlayerRoot, _settings.ThemeKind);
@@ -262,6 +349,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Refresh dependent surfaces when the effective theme changes.</summary>
    private void OnThemeChanged(FrameworkElement sender, object args)
    {
       bool light = Viewport.Visibility == Visibility.Visible && sender.ActualTheme == ElementTheme.Light;
@@ -279,6 +367,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Handle a failed external launch within the player.</summary>
    private async Task OpenLinkAsync(Uri uri, Func<Uri, Task<bool>> launch)
    {
       int version = ++_helpVersion;
@@ -303,6 +392,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Keep one help dialog active for the current window.</summary>
    private async Task ShowHelpAsync(string title, FrameworkElement content)
    {
       if(_helpDialog is not null || DialogGuard.IsDialogOpen)
@@ -385,6 +475,9 @@ public sealed partial class MainWindow
       AutomationProperties.SetHelpText(guide, "Use the arrow keys or Page Up and Page Down to scroll. Press Tab for Done.");
       return ShowHelpAsync("Listening guide", guide);
 
+      ////////////////////////////////////////////////////////
+      // Wrap guide text within the available dialog width. //
+      ////////////////////////////////////////////////////////
       void AddParagraph(string text) => body.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
    }
 }

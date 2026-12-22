@@ -18,6 +18,7 @@ namespace Unda22.UiTests;
 [Trait("Category", "Published")]
 public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
 {
+   /// <summary>Keep the update scenario and its observations together.</summary>
    private delegate Task UpdateExercise(InstalledUpdates client, UpdateFeed feed, FileActivityLog log, UpdateOffer offer,
       Action<VelopackAsset> intercept, CancellationToken token);
 
@@ -28,6 +29,9 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
    public Task ManualRestart() => CheckAsync(async (client, feed, log, offer, intercept, token) =>
    {
       var steps = new List<UpdateStep>();
+      //////////////////////////////////////////////////////////
+      // Grant the decision required by the current scenario. //
+      //////////////////////////////////////////////////////////
       Task<bool> Approve(UpdateOffer received, UpdateStep step)
       {
          Assert.Equal(offer, received);
@@ -75,10 +79,12 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
    /// <summary>Cancel synchronously on the first positive progress report, while the installer is still open.</summary>
    private sealed class InterruptDownload(string directory, CancellationTokenSource cancellation) : IProgress<int>
    {
+      /// <summary>Track transferred bytes for the current exercise.</summary>
       public long BytesWritten { get; private set; }
 
 
 
+      /// <summary>Record progress while the installer runs.</summary>
       public void Report(int value)
       {
          if(value is > 0 and < 100 && !cancellation.IsCancellationRequested)
@@ -119,6 +125,7 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Select the startup scenario supported by the installed build.</summary>
    private static UpdateExercise StartupExercise => typeof(UpdatePreferences).Assembly.GetType("Unda22.Core.PendingUpdate") is null
       ? OriginalQuitAsync : PendingExercise(approveRestart: false);
 
@@ -162,6 +169,7 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Preserve the startup state observed before the update.</summary>
    private delegate Task<string?> OriginalStartup(InstalledUpdates installed, UpdateFeed feed, FileActivityLog log,
       CancellationToken token, Func<string, Task<bool>> waitForQuit, Action<VelopackAsset> install);
 
@@ -186,6 +194,9 @@ public sealed partial class PublishedUpdateTests(ITestOutputHelper output)
          PendingUpdate update = await ready.Task;
          Assert.Equal(offer.Version, update.Version);
          int prompts = 0;
+         ////////////////////////////////////////////////
+         // Respond to the current stage of the offer. //
+         ////////////////////////////////////////////////
          Task<bool> Decide(UpdateOffer received, UpdateStep step)
          {
             Assert.False(decided);
