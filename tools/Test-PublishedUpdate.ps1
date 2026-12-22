@@ -224,15 +224,18 @@ try
    if($PreparedRestartOnly) { $scope = 'intercepted restart after Later on a prepared update' }
    if($ApplyWithPreviousZipHash)
    {
-      # Read the old settings with the actual replacement library in a fresh test process.
-      $updated = "$bin/rehearsal/Unda22.Core.dll"
-      $signature = Get-AuthenticodeSignature -LiteralPath $updated
-      if($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or $signature.SignerCertificate.Subject -cne $ExpectedSubject -or
-         (Get-FileHash -LiteralPath $updated).Hash -cne (Get-FileHash -LiteralPath "$root/player/current/Unda22.Core.dll").Hash)
+      # Run both the updated settings model and its actual AppKit reader in a fresh process.
+      foreach($library in 'Unda22.Core.dll', 'KofTwentyTwo.AppKit.dll')
       {
-         throw 'Updated Core must match the verified target and expected Windows publisher.'
+         $updated = "$bin/rehearsal/$library"
+         $signature = Get-AuthenticodeSignature -LiteralPath $updated
+         if($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or $signature.SignerCertificate.Subject -cne $ExpectedSubject -or
+            (Get-FileHash -LiteralPath $updated).Hash -cne (Get-FileHash -LiteralPath "$root/player/current/$library").Hash)
+         {
+            throw "Updated $library must match the verified target and expected Windows publisher."
+         }
+         Copy-Item -LiteralPath $updated -Destination "$bin/$library" -Force
       }
-      Copy-Item -LiteralPath $updated -Destination "$bin/Unda22.Core.dll" -Force
       $readback = 'Unda22.UiTests.PublishedUpdateTests.ReadsPreviousPreferences'
       dotnet test "$bin/Unda22.UiTests.dll" --filter "FullyQualifiedName=$readback" --logger 'trx;LogFileName=preferences.trx' --results-directory $run
       $result = Assert-UndaTestRun -Path "$run/preferences.trx" -Minimum 1 -PassThru
