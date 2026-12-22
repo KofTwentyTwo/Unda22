@@ -34,6 +34,16 @@ Run the same steps on Windows, Mac, iPhone and iPad. Record the build, selected 
 
 These are acceptance criteria. Physical listening, route changes and signed upgrades require separate evidence. Use [the mobile test matrix](../mobile/README.md) for interruptions and device-specific checks.
 
+## Mac visual controls
+
+At 954 × 544 points and again with all four actions in one row, check that
+the Visuals icon and title are centered together like Settings. Start playback,
+open Visuals and let the elapsed time advance at least five seconds before
+moving the pointer to Stereo VU. The choices should stay visible in one list
+with the current scene checked. Select Stereo VU, reopen the list and verify
+its checkmark. Repeat in full screen, switch to Hi-Fi Spectrum and press
+Escape. The player should keep that scene and its elapsed time.
+
 ## Automated comparisons
 
 The fast CTest suite runs `apple.bridge` and `apple.player` against the actual engine library. The first checks stereo samples, cues and direction boundaries at both rates. The second exercises the mobile buffer, all three modes, Release and Move on, and the adaptive layout. Swift tests cover the Metal pipeline, listening state, gain restoration and output timing.

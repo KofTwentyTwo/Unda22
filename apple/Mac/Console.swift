@@ -165,7 +165,7 @@ struct Console: View {
    private var scenePicker: some View {
       Picker("Visuals", selection: $state.visual) {
          ForEach(Visual.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-      }
+      }.pickerStyle(.inline)
    }
 
    private var fullscreen: some View {
@@ -224,7 +224,7 @@ struct Console: View {
       Menu {
          Picker("Listening mode", selection: Binding(get: { state.music.selected }, set: { state.choose($0) })) {
             ForEach(Choice.modes, id: \.self) { Text($0.title).tag($0) }
-         }
+         }.pickerStyle(.inline)
       } label: {
          HStack(spacing: 6) {
             Text(state.music.mode.title.uppercased()).tracking(2.2)
@@ -285,12 +285,13 @@ struct Console: View {
       Menu {
          scenePicker
          if present && Renderer.shared != nil {
+            Divider()
             Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { state.toggleFullScreen() }
          }
       } label: {
-         Label("Visuals", systemImage: "waveform")
-      }.menuStyle(.borderlessButton).menuIndicator(.hidden)
-         .tint(ink).modifier(Pill(palette: palette)).accessibilityLabel("Visuals").accessibilityValue(state.visual.rawValue)
+         Label("Visuals", systemImage: "waveform").modifier(Pill(palette: palette))
+      }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+         .tint(ink).accessibilityLabel("Visuals").accessibilityValue(state.visual.rawValue)
       Button {
          state.panel = .settings
       } label: {
