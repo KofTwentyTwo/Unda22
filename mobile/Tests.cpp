@@ -71,6 +71,12 @@ int main()
    assert(mobile::layout(false, 700, 340, false).split);
    assert(!mobile::layout(true, 700, 340, false).split);
    assert(mobile::layout(true, 1024, 768, false).split);
+   const auto tallPhone = mobile::layout(false, 440, 860, false);
+   const auto largeType = mobile::layout(false, 440, 860, true);
+   assert(!tallPhone.split && tallPhone.stageWidth == 400);
+   assert(tallPhone.stageHeight > 290 && tallPhone.stageHeight <= 300);
+   assert(largeType.stageHeight < 230);
+   assert(mobile::layout(false, 390, 780, false).stageHeight < 200);
    const auto portrait = mobile::layout(true, 1024, 1366, false);
    assert(!portrait.split && portrait.stageWidth <= 760);
    assert(portrait.stageHeight <= portrait.stageWidth * 0.65);

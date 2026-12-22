@@ -325,7 +325,7 @@ struct Console: View {
    private var volume: some View {
       HStack(spacing: 6) {
          mute
-         Slider(value: $state.volume, in: 0...1, step: 0.01) { Text("Volume") }
+         Slider(value: $state.volume, in: 0...1) { Text("Volume") }
             .accessibilityValue(state.volume.formatted(.percent.precision(.fractionLength(0))))
          Text(state.volume.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit().font(.subheadline)
             .foregroundStyle(secondary).fixedSize().frame(minWidth: 42, alignment: .trailing)
