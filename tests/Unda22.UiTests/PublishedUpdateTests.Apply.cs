@@ -106,7 +106,10 @@ public sealed partial class PublishedUpdateTests
       Assert.True(File.Exists(Path.Combine(copy, ".portable")));
       Assert.Equal(Digest(local.Helper), Digest(helper));
       Assert.Equal(settingsHash, Digest(Preferences));
-      File.Copy(Path.Combine(current, "Unda22.Core.dll"), Path.Combine(Rehearsal, "Unda22.Core.dll"));
+      foreach(string library in new[] { "Unda22.Core.dll", "KofTwentyTwo.AppKit.dll" })
+      {
+         File.Copy(Path.Combine(current, library), Path.Combine(Rehearsal, library));
+      }
       output.WriteLine($"Updated private copy to {offer.Version} without restart. All {applied} runtime files match the release.");
       CheckLabels(scratch, copy, target, "after");
    }
