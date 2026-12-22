@@ -128,7 +128,10 @@ The desktop and portable tests omit one assembly at a time from isolated player 
 
 Check the native window count before requesting full screen and again after the error. A failed WinUI constructor can leave an invisible, untitled window that UI Automation cannot find. The player must own only its original WinUI window and exit normally within eight seconds of Quit.
 
-Run `Test-Desktop.ps1 -Desktop -Hardware` on an unlocked, unobstructed desktop to include `ReleasesFullScreenWindowAfterExit`. Leave the pointer still so the controls can hide. The test waits for a Blue Hour frame and switches directly to Hi-Fi Spectrum and Stereo VU while paused. It checks contrast at each of the 24 × 28 cell centers and samples four corners inside each illuminated face at physical display scale. It saves no screenshots. It then invokes **Exit full screen** and checks the original window count. The report identifies the player binaries, pixel dimensions and DPI. Repeat on each target display. Offscreen fixtures never open a full-screen player.
+Run `Test-Desktop.ps1 -Desktop -Hardware` on an unlocked, unobstructed desktop. Leave the pointer still so the controls can hide. Repeat on each target display. The instrument checks sample contrast at each of the 24 × 28 cell centers and four corners inside each illuminated face at physical display scale. They report the player binaries, dimensions and DPI without saving screenshots.
+
+- `FitsEmbeddedMeters` switches between Hi-Fi Spectrum and Stereo VU while paused at the default size, maximized, tall and wide. It measures the artwork against the player background after the layout settles. The test checks that the VU faces survive each resize and that both instruments occupy the same size panel. Tall and wide windows are limited to the available desktop.
+- `ReleasesFullScreenWindowAfterExit` waits for a Blue Hour frame and switches directly to Hi-Fi Spectrum and Stereo VU while paused. It then invokes **Exit full screen** and checks the original window count. Offscreen fixtures never open a full-screen player.
 
 The missing-library checks require the target release channel to be idle. They use temporary profiles, disable startup update checks and attach to the newly launched process by ID. The full media-key and lifecycle test still requires all Unda22 players to be closed.
 
