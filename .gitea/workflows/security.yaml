@@ -48,7 +48,7 @@ jobs:
             options=()
             if [[ $lang == cpp ]]; then
               # Buildless extraction needs the same project headers as the CMake targets.
-              for dir in include src/engine src/windows; do
+              for dir in include src/engine src/windows apple/Bridge/include; do
                 options+=("--extractor-option=cpp.frontend_options=-I$PWD/$dir")
               done
             fi

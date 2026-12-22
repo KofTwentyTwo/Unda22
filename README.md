@@ -30,6 +30,10 @@ For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22.e
 
 **Unda22 Nightly** gives testers the latest verified changes. Nightly, numbered previews and stable releases each keep their own settings and receive updates only from their own channel.
 
+## Apple previews
+
+The [Mac player](docs/Mac-player.md) is available as a local development build for Apple silicon. The [iPhone and iPad player](mobile/README.md) is in private TestFlight testing. Both use the same music engine as Windows. There is no public Apple download yet.
+
 ## How to use Unda22
 
 - **Windows 1.1 players** offer **Deep Focus** and **Less melody** in Settings. Choose one to soften or thin out the lead. Clear it to return to Flow at the same tempo.
