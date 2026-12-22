@@ -199,6 +199,15 @@ public sealed partial class BlueHourOverlay : UserControl, IDisposable
       style.Setters.Add(new Setter(Control.BackgroundProperty, Sky.Background));
       style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12)));
       var flyout = new Flyout { Content = scroll, FlyoutPresenterStyle = style };
+      // During a page animation the scroll viewer can consume Escape before light dismissal.
+      scroll.PreviewKeyDown += (_, args) =>
+      {
+         if(args.Key == VirtualKey.Escape)
+         {
+            args.Handled = true;
+            flyout.Hide();
+         }
+      };
       flyout.Opening += (_, _) =>
       {
          flyout.Placement = ActualWidth < 450 || ActualHeight < 560 ? FlyoutPlacementMode.Full : FlyoutPlacementMode.Top;
