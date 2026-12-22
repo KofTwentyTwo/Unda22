@@ -18,7 +18,7 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $name = 'Unda22 nightly release'
-$homeDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Unda22/Nightly'
+$homeDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'KofTwentyTwo/ReleaseTools/Unda22'
 $files = @('Invoke-Nightly.ps1', 'Delivery.psm1', 'GiteaRelease.psm1', 'ReleaseAttestation.psm1', 'forge-signers')
 $hashes = foreach($file in $files) { (Get-FileHash -LiteralPath "$PSScriptRoot/$file").Hash }
 $identifier = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes(($hashes -join ''))))
@@ -26,10 +26,21 @@ $directory = Join-Path $homeDir $identifier
 $player = Join-Path $directory 'Invoke-Nightly.ps1'
 $account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $existing = Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
-if($existing -and ($existing.Description -cne 'Create signed Unda22 nightly tags for Gitea Actions.' -or
-      $existing.Actions.Count -ne 1 -or !$existing.Actions[0].Arguments.Contains($homeDir)))
+if($existing)
 {
-   throw 'An unrelated task already uses this name.'
+   if($existing.Description -cne 'Create signed Unda22 nightly tags for Gitea Actions.' -or $existing.Actions.Count -ne 1)
+   {
+      throw 'An unrelated task already uses this name.'
+   }
+   # A player update may already have removed the legacy directory. Match the registration without resolving it.
+   $legacy = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Unda22/Nightly'
+   $old = $existing.Actions[0]
+   $roots = @($homeDir, $legacy) | ForEach-Object { [regex]::Escape($_) }
+   if($old.WorkingDirectory -notmatch "^($($roots -join '|'))\\[0-9A-F]{64}$" -or
+      $old.Arguments -cne "-WindowStyle Hidden -NoProfile -NonInteractive -File `"$($old.WorkingDirectory)\Invoke-Nightly.ps1`"")
+   {
+      throw 'An unrelated task already uses this name.'
+   }
 }
 if(!$PSCmdlet.ShouldProcess("$name for $account", 'Register the daily release trigger')) { return }
 if(!(Test-Path -LiteralPath $directory))
