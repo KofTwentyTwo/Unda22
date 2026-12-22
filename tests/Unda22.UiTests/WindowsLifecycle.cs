@@ -266,6 +266,11 @@ internal sealed partial class WindowsLifecycle
 
       /// <summary>Send only the double-click notification.</summary>
       DoubleClickNotification,
+
+
+
+      /// <summary>Open the icon's context menu without moving the pointer.</summary>
+      ContextMenu,
    }
 
 
@@ -279,6 +284,15 @@ internal sealed partial class WindowsLifecycle
       const int LeftDoubleClick = 0x0203;
       WaitForIcon(present: true);
       nint callback = FindWindow("H.NotifyIcon_");
+      if(gesture == TrayGesture.ContextMenu)
+      {
+         const int RightDown = 0x0204;
+         const int RightUp = 0x0205;
+         Send(callback, CallbackMessage, 0, RightDown);
+         // The native menu runs a modal loop until the test selects an item.
+         Assert.NotEqual(0, PostMessageW(callback, CallbackMessage, 0, RightUp));
+         return;
+      }
       if(gesture is not TrayGesture.DoubleClickNotification)
       {
          Send(callback, CallbackMessage, 0, LeftDown);

@@ -358,7 +358,9 @@ Automatic checks start disabled in the test profile. The test turns them on and 
 
 ### Check the current signed player online
 
-Use a current installation with access to the public feed and the same verified `$player` and `$record` paths. The ordinary installed test stays offline. This separate test repeats both quiet launches and chooses **Settings → Check for updates** on the second launch. It expects **You’re up to date**, one completed manual check, no startup check, no download or restart prompt and a saved opt-out after Quit. A newer release makes the current-version test fail without approving a download.
+Use a current installation with access to the public feed and the same verified `$player` and `$record` paths. The ordinary installed test stays offline. This separate test closes the second quiet launch to the tray and selects **Check for updates** from the icon’s context menu. It dismisses the result in the restored player and repeats the check from **Settings**. Both checks must show **You’re up to date** with an accessible **Done** button. The log must show two completed manual checks, no automatic check and no approved download or restart. The opt-out must persist after Quit. A newer release makes the test fail without approving a download.
+
+UI Automation checks the controls. To check the actual rendering after an overnight display change, restore from the tray and verify that the player and checking dialog paint while the request is pending.
 
 ```powershell
 $run = New-Item -ItemType Directory -Path "out/installed-tests/$([guid]::NewGuid().ToString('N'))"
