@@ -2,6 +2,8 @@
 
 **Endless music for your flow state.**
 
+**100% local, 100% open source, 100% free and 100% private.** Music generation and playback work offline. [Privacy policy](https://unda22.com/privacy)
+
 Press Play and get back to what you were doing. A steady beat settles in. A few notes come back as a melody, the bass opens up, and the music keeps moving without a break between tracks. Unda22 creates the whole performance on your PC as you listen.
 
 When a groove feels right, choose **Stay here**. When you want a change, choose **Move on**. Or leave the player in the tray and let the music carry you deeper into flow.
@@ -14,7 +16,9 @@ Our goal is music that learns what keeps you in flow. The [plan for 2.1](https:/
 
 ## Install Unda22 on Windows 11 x64
 
-**[Download Unda22 1.0 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/latest/download/Unda22-stable.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/latest/download/Unda22-stable-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/latest/download/Unda22-stable-Portable.zip)
+**[Download Unda22 1.1.0 · Windows Installer (MSI)](https://unda22.com/downloads/1.1.0/Unda22-stable.msi)** · [Setup (EXE)](https://unda22.com/downloads/1.1.0/Unda22-stable-Setup.exe) · [Portable ZIP](https://unda22.com/downloads/1.1.0/Unda22-stable-Portable.zip)
+
+[All Windows downloads](https://unda22.com/download)
 
 Choose one signed installer, **MSI** or **Setup**. Both install **Unda22** for your Windows account.
 
@@ -47,7 +51,7 @@ The player generates 32-bit floating-point stereo at **96 kHz** by default. Pick
 
 ## Help and feedback
 
-[Read the Windows player guide](docs/Windows-player.md), [report an issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) or [explore the roadmap](docs/Unda22-roadmap.md). When reporting a problem, include the version and build from **Settings → About Unda22** and what you were doing. Please remove personal details, including device names, from screenshots and log excerpts. [Report security concerns privately](SECURITY.md).
+[Get support](https://unda22.com/support), [read the Windows player guide](docs/Windows-player.md), [report an issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/new) or [explore the roadmap](docs/Unda22-roadmap.md). When reporting a problem, include the version and build from **Settings → About Unda22** and what you were doing. Please remove personal details, including device names, from screenshots and log excerpts. [Report security concerns privately](SECURITY.md).
 
 Created by [James Maes](https://kof22.com/about) · [KofTwentyTwo](https://kof22.com/). [MIT license](LICENSE) · [Contribute](CONTRIBUTING.md)
 
