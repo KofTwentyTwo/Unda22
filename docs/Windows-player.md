@@ -77,6 +77,8 @@ To check your exact version, open **Settings → About Unda22**. Windows may sho
 
 In a signed installation, choose **Check for updates** from Settings or the notification area. The player reads the public release list at git.kof22.com without signing you in.
 
+If a tray update check shows only the eclipse on a black background, give the current check time to finish. For subsequent checks, double-click the tray icon to open the full player, wait for the controls to appear, then choose **Settings → Check for updates**.
+
 New signed installations check their channel at launch. Unda22 downloads a newer signed installer in the background, verifies its publisher and prepares the update. Choose **Quit** to finish installing. Closing to the tray keeps your session running. To disable automatic downloads, choose **Settings → Automatic update checks → Turn off**. You can always listen offline.
 
 When a download is ready, open **Settings** or right-click the tray icon. Both menus show the version beside **Install now**. Select it to review the update. **Later** keeps the music playing and saves the verified download for when you quit. **Restart and install** rechecks the release, installs it and reopens the player. To finish for the day, choose **Quit**. The tray menu tells you when quitting will also install an update. The player stays closed.
