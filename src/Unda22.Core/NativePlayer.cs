@@ -12,8 +12,13 @@ namespace Unda22.Core;
 /// <summary>Own the native workers until their final call returns, including a cancelled activation.</summary>
 internal sealed partial class NativePlayer : SafeHandleZeroOrMinusOneIsInvalid, IPlayer
 {
+   /// <summary>Resolve the Windows adapter alongside the managed host.</summary>
    private const string Library = "unda22_player.dll";
-   private const uint Abi = 6;
+
+
+
+   /// <summary>Player ABI with independent mode and direction feedback.</summary>
+   private const uint Abi = 8;
 
 
 
@@ -29,6 +34,7 @@ internal sealed partial class NativePlayer : SafeHandleZeroOrMinusOneIsInvalid, 
 
 
 
+   /// <summary>Negotiate the player ABI before requesting a particular synthesis rate.</summary>
    internal static NativePlayer OpenAtRate(ulong seed, uint rate) => Open(seed, Abi, rate);
 
 

@@ -16,17 +16,32 @@ namespace Unda22;
 internal sealed class PanelRenderer(SwapChainPanel panel, SceneFeed feed, bool reduced, Func<RectInt32, bool> covered,
    Action failure, IActivityLog log) : IDisposable
 {
+   /// <summary>Use the owning dispatcher for panel operations.</summary>
    private readonly Microsoft.UI.Dispatching.DispatcherQueue _queue = panel.DispatcherQueue;
+
+
+
+   /// <summary>Cancel the render loop when the panel stops.</summary>
    private CancellationTokenSource? _source;
+
+
+
+   /// <summary>Coalesce size changes while the window is moving.</summary>
    private SizeInt32 _pending;
+
+
+
+   /// <summary>Delay recreation until the latest size settles.</summary>
    private long _resizeAfter;
 
 
 
+   /// <summary>Screen bounds used to check coverage.</summary>
    internal RectInt32 Bounds { get; private set; }
 
 
 
+   /// <summary>A render lifetime is currently allocated.</summary>
    internal bool Active => _source is not null;
 
 
@@ -149,5 +164,6 @@ internal sealed class PanelRenderer(SwapChainPanel panel, SceneFeed feed, bool r
 
 
 
+   /// <summary>Stop the worker before the panel is released.</summary>
    public void Dispose() => Stop();
 }

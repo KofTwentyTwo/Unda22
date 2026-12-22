@@ -14,8 +14,8 @@
       <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
       <AnalysisLevel>latest-recommended</AnalysisLevel>
       <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-      <!-- Required for IDE0005 (unused usings) to run during build. CS1591 (missing XML
-           doc) stays on for packable projects and is silenced for everything else below. -->
+      <!-- Require documentation on public declarations in every project.
+           Test-SourceQuality also checks nonpublic declarations. -->
       <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
       <!-- Reproducible builds with source-linked symbols. -->
@@ -37,11 +37,6 @@
    <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' or '$(CI)' == 'true'">
       <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
       <RestoreLockedMode>true</RestoreLockedMode>
-   </PropertyGroup>
-
-   <!-- Only shipped libraries must document their public API. -->
-   <PropertyGroup Condition="'$(IsPackable)' != 'true'">
-      <NoWarn>$(NoWarn);CS1591</NoWarn>
    </PropertyGroup>
 
    <ItemGroup>

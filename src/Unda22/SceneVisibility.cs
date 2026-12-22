@@ -14,10 +14,27 @@ namespace Unda22;
 /// <summary>Use only window geometry. Never capture pixels, text or other applications' identities.</summary>
 internal static partial class SceneVisibility
 {
+   /// <summary>Walk toward the window immediately above this one.</summary>
    private const uint Previous = 3;
+
+
+
+   /// <summary>Ask the compositor for the outer frame.</summary>
    private const uint FrameBounds = 9;
+
+
+
+   /// <summary>Query whether the compositor has hidden a window.</summary>
    private const uint Cloaked = 14;
+
+
+
+   /// <summary>Read the extended window flags.</summary>
    private const int ExtendedStyle = -20;
+
+
+
+   /// <summary>Treat potentially transparent windows as uncertain coverage.</summary>
    private const long LayeredOrTransparent = 0x80020;
 
 
@@ -70,9 +87,22 @@ internal static partial class SceneVisibility
    [StructLayout(LayoutKind.Sequential)]
    private struct NativeBounds
    {
+      /// <summary>Left edge in screen coordinates.</summary>
       public int Left;
+
+
+
+      /// <summary>Top edge in screen coordinates.</summary>
       public int Top;
+
+
+
+      /// <summary>Exclusive horizontal boundary.</summary>
       public int Right;
+
+
+
+      /// <summary>Exclusive vertical boundary.</summary>
       public int Bottom;
    }
 

@@ -13,18 +13,70 @@ namespace Unda22.Graphics;
 public sealed class SpectrumMeter
 {
    // Both windows span 85.33 ms. Each FFT bin is 11.71875 Hz.
+
+
+
+   /// <summary>Transform bin boundaries of the displayed bands.</summary>
    private static ReadOnlySpan<int> Edges => [2, 4, 5, 6, 8, 10, 13, 17, 22, 29, 37, 48, 63, 82, 107, 139, 181, 236, 307, 400, 521, 679, 885, 1153, 1502];
+
+
+
+   /// <summary>Working frequency bins for the current transform.</summary>
    private readonly Complex[] _bins;
+
+
+
+   /// <summary>Precomputed phase factors for the transform.</summary>
    private readonly Complex[] _roots;
+
+
+
+   /// <summary>Taper the sample edges before analysis.</summary>
    private readonly double[] _window;
+
+
+
+   /// <summary>Reuse the transform permutation across frames.</summary>
    private readonly int[] _indices;
+
+
+
+   /// <summary>Interleaved samples obtained from submitted audio.</summary>
    private readonly float[] _stereo;
+
+
+
+   /// <summary>Smoothed display amplitude per band.</summary>
    private readonly float[] _levels = new float[24];
+
+
+
+   /// <summary>Peak marker height per band.</summary>
    private readonly float[] _peaks = new float[24];
+
+
+
+   /// <summary>Time remaining before each peak starts falling.</summary>
    private readonly float[] _holds = new float[24];
+
+
+
+   /// <summary>Convert frequency boundaries to native sample bins.</summary>
    private readonly uint _rate;
+
+
+
+   /// <summary>Honor reduced motion during meter updates.</summary>
    private readonly bool _reduced;
+
+
+
+   /// <summary>Retain the previous observation for smoothing.</summary>
    private ulong? _previous;
+
+
+
+   /// <summary>Reuse the previous spectrum when playback has not advanced.</summary>
    private SpectrumLevels _last;
 
 
@@ -59,10 +111,12 @@ public sealed class SpectrumMeter
 
 
 
+   /// <summary>Expose the smoothed band value used by the shader.</summary>
    internal float Level(int band) => _levels[band];
 
 
 
+   /// <summary>Keep the peak marker independent of the falling band.</summary>
    internal float Peak(int band) => _peaks[band];
 
 
@@ -99,10 +153,12 @@ public sealed class SpectrumMeter
 
 
 
+   /// <summary>Compute spectral power without taking a square root.</summary>
    private static double MagnitudeSquared(Complex value) => value.Real * value.Real + value.Imaginary * value.Imaginary;
 
 
 
+   /// <summary>Advance attack, falloff and peak hold by elapsed time.</summary>
    private void Update(int band, float target, float elapsed)
    {
       float level = _levels[band];

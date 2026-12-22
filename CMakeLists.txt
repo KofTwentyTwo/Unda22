@@ -82,6 +82,9 @@ if(BUILD_TESTING)
          math(EXPR deadline "${duration} + 90")
          set_tests_properties(continuity.${duration} PROPERTIES LABELS "continuity" TIMEOUT "${deadline}" RUN_SERIAL TRUE)
       endforeach()
+      add_test(NAME quality.source COMMAND pwsh -NoLogo -NoProfile -NonInteractive
+         -File "${PROJECT_SOURCE_DIR}/tools/Test-SourceQuality.ps1")
+      set_tests_properties(quality.source PROPERTIES LABELS fast TIMEOUT 45)
       add_test(NAME study.lossless COMMAND pwsh -NoLogo -NoProfile -NonInteractive -Command
          "$ErrorActionPreference = 'Stop'; Import-Module Pester -RequiredVersion 5.7.1; $r = Invoke-Pester -Path ./tests -PassThru; if($r.Result -ne 'Passed' -or $r.PassedCount -lt 491 -or $r.TotalCount -ne $r.PassedCount) { exit 1 }"
          WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")

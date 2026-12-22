@@ -11,6 +11,7 @@ namespace Unda22.Core;
 /// <summary>Retain the listener's gain and normal window rectangle. Never persist playback consent.</summary>
 public sealed class PlayerSettings : ShellSettings
 {
+   /// <summary>Initial volume as a percentage of full scale.</summary>
    internal const double DefaultVolume = 20;
 
 

@@ -15,11 +15,17 @@ namespace Unda22.UiTests;
 /// <summary>Target only windows and the notification icon of the process launched by this test.</summary>
 internal sealed partial class WindowsLifecycle
 {
+   /// <summary>Restrict lifecycle actions to the test player.</summary>
    private readonly Process _player;
+
+
+
+   /// <summary>Identify the fixture notification icon.</summary>
    private readonly Guid _icon;
 
 
 
+   /// <summary>Exercise Windows lifecycle events only against the test application.</summary>
    internal WindowsLifecycle(Process player)
    {
       _player = player;
@@ -78,10 +84,16 @@ internal sealed partial class WindowsLifecycle
 
 
 
+   /// <summary>Match the Windows screen coordinate layout.</summary>
    [StructLayout(LayoutKind.Sequential)]
    private struct PointerPoint
    {
+      /// <summary>Horizontal screen coordinate.</summary>
       internal int X;
+
+
+
+      /// <summary>Vertical screen coordinate.</summary>
       internal int Y;
    }
 
@@ -94,6 +106,7 @@ internal sealed partial class WindowsLifecycle
 
 
 
+   /// <summary>Check foreground ownership before interacting with a window.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    internal static partial nint GetForegroundWindow();
@@ -120,18 +133,21 @@ internal sealed partial class WindowsLifecycle
 
 
 
+   /// <summary>Resolve the target under the pointer.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial nint WindowFromPoint(PointerPoint point);
 
 
 
+   /// <summary>Read the original pointer location.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int GetCursorPos(out PointerPoint point);
 
 
 
+   /// <summary>Restore the pointer after a controlled test.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int SetCursorPos(int x, int y);
@@ -161,37 +177,74 @@ internal sealed partial class WindowsLifecycle
    [StructLayout(LayoutKind.Sequential)]
    private struct GuiThreadInfo
    {
+      /// <summary>Report the native GUI information structure size.</summary>
       internal uint Size;
+
+
+
+      /// <summary>Capture thread focus and menu state.</summary>
       internal uint Flags;
+
+
+
+      /// <summary>Identify the active window on the target thread.</summary>
       internal nint Active;
+
+
+
+      /// <summary>Verify keyboard focus before sending input.</summary>
       internal nint Focus;
+
+
+
+      /// <summary>Detect an existing mouse capture.</summary>
       internal nint Capture;
+
+
+
+      /// <summary>Avoid input while a menu owns the thread.</summary>
       internal nint MenuOwner;
+
+
+
+      /// <summary>Detect an active move or resize operation.</summary>
       internal nint MoveSize;
+
+
+
+      /// <summary>Match the native caret owner slot.</summary>
       internal nint Caret;
+
+
+
+      /// <summary>Preserve the native caret rectangle layout.</summary>
       internal Bounds Area;
    }
 
 
 
+   /// <summary>Identify the active GUI thread and focus target.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
 
 
 
+   /// <summary>Resolve the top-level owner of a child window.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial nint GetAncestor(nint window, uint flags);
 
 
 
+   /// <summary>Translate a virtual key for the target message.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial uint MapVirtualKeyW(uint code, uint mapping);
 
 
 
+   /// <summary>Post input to the test handle without blocking its UI thread.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int PostMessageW(nint window, uint message, nuint key, nint state);
@@ -201,8 +254,17 @@ internal sealed partial class WindowsLifecycle
    /// <summary>Test both complete gestures and an isolated double-click that cannot be masked by an earlier single click.</summary>
    internal enum TrayGesture
    {
+      /// <summary>Exercise the compact tray controller.</summary>
       SingleClick,
+
+
+
+      /// <summary>Exercise the complete double-click sequence.</summary>
       DoubleClick,
+
+
+
+      /// <summary>Send only the double-click notification.</summary>
       DoubleClickNotification,
    }
 
@@ -351,72 +413,120 @@ internal sealed partial class WindowsLifecycle
    [StructLayout(LayoutKind.Explicit, Size = 976)]
    private struct IconData
    {
+      /// <summary>Match the native notification data size.</summary>
       [FieldOffset(0)] internal uint Size;
+
+
+
+      /// <summary>Address the icon owner window.</summary>
       [FieldOffset(8)] internal nint Window;
+
+
+
+      /// <summary>Select the notification fields provided.</summary>
       [FieldOffset(20)] internal uint Flags;
+
+
+
+      /// <summary>Identify the icon independently of the handle.</summary>
       [FieldOffset(952)] internal Guid Id;
    }
 
 
 
+   /// <summary>Match the notification icon identity used by the shell.</summary>
    [StructLayout(LayoutKind.Sequential)]
    private struct IconIdentifier
    {
+      /// <summary>Declare the shell icon identifier size.</summary>
       internal uint Size;
+
+
+
+      /// <summary>Use the fixture owner for icon lookup.</summary>
       internal nint Window;
+
+
+
+      /// <summary>Preserve the native icon index slot.</summary>
       internal uint Index;
+
+
+
+      /// <summary>Match the registered icon GUID.</summary>
       internal Guid Id;
    }
 
 
 
+   /// <summary>Represent the screen rectangle returned for the tray icon.</summary>
    [StructLayout(LayoutKind.Sequential)]
    private struct Bounds
    {
+      /// <summary>Left edge of the shell icon.</summary>
       internal int Left;
+
+
+
+      /// <summary>Top edge of the shell icon.</summary>
       internal int Top;
+
+
+
+      /// <summary>Exclusive right boundary of the shell icon.</summary>
       internal int Right;
+
+
+
+      /// <summary>Exclusive bottom boundary of the shell icon.</summary>
       internal int Bottom;
    }
 
 
 
+   /// <summary>Locate the player icon within the notification area.</summary>
    [LibraryImport("shell32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int Shell_NotifyIconGetRect(in IconIdentifier identifier, out Bounds rect);
 
 
 
+   /// <summary>Exercise the shell notification API for the test icon.</summary>
    [LibraryImport("shell32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial int Shell_NotifyIconW(uint command, in IconData data);
 
 
 
+   /// <summary>Obtain the system message used when the shell restarts.</summary>
    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial uint RegisterWindowMessageW(string name);
 
 
 
+   /// <summary>Find the expected child or message-only window.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial nint FindWindowExW(nint parent, nint after, nint className, nint title);
 
 
 
+   /// <summary>Check the process identity before sending a message.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial uint GetWindowThreadProcessId(nint window, out uint process);
 
 
 
+   /// <summary>Confirm the window class before treating a handle as the target.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static unsafe partial int GetClassNameW(nint window, char* name, int capacity);
 
 
 
+   /// <summary>Bound the wait so a stalled UI cannot hang the suite.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial nint SendMessageTimeoutW(nint window, uint message, nuint wParam, nint lParam, uint flags, uint timeout, out nuint result);

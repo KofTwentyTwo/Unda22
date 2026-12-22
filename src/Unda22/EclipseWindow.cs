@@ -17,12 +17,37 @@ namespace Unda22;
 /// <summary>One independently disposable, full-screen presentation surface on the selected output.</summary>
 internal sealed class EclipseWindow : Window, IDisposable
 {
+   /// <summary>Hide controls after the user stops interacting.</summary>
    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _idle;
+
+
+
+   /// <summary>Keep transport controls separate from the rendered scene.</summary>
    private readonly FullScreenControls _overlay;
+
+
+
+   /// <summary>Share scene selection with the main window.</summary>
    private readonly Flyout _picker;
+
+
+
+   /// <summary>Own drawing resources for the chosen display.</summary>
    private readonly PresentationSurface _surface;
+
+
+
+   /// <summary>Display identity for presentation feedback.</summary>
    private string _name;
+
+
+
+   /// <summary>Ignore callbacks after window teardown.</summary>
    private bool _disposed;
+
+
+
+   /// <summary>Avoid duplicate accessibility announcements.</summary>
    private bool _announced;
 
 

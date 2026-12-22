@@ -8,14 +8,15 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Windows.Foundation;
 using Windows.Graphics;
 
 
 namespace Unda22;
 
+/// <summary>Coordinate the embedded and full-screen scene owners.</summary>
 public sealed partial class MainWindow
 {
+   /// <summary>Keep the in-window renderer separate from full screen.</summary>
    private PresentationSurface? _embedded;
 
 
@@ -41,22 +42,26 @@ public sealed partial class MainWindow
       {
          return;
       }
-      Point origin = Artwork.TransformToVisual(PlayerRoot).TransformPoint(default);
-      Point scroll = Artwork.TransformToVisual(Viewport).TransformPoint(default);
-      if(!AppWindow.IsVisible || scroll.Y + Artwork.ActualHeight <= 0 || scroll.Y >= Viewport.ActualHeight ||
-         SceneVisibility.Hidden(WinRT.Interop.WindowNative.GetWindowHandle(this)))
+      if(!AppWindow.IsVisible || SceneVisibility.Hidden(WinRT.Interop.WindowNative.GetWindowHandle(this)))
+      {
+         surface.Stop();
+         return;
+      }
+      Placement placement = MeasurePlacement();
+      if(placement.Scroll.Y + Artwork.ActualHeight <= 0 || placement.Scroll.Y >= Viewport.ActualHeight)
       {
          surface.Stop();
          return;
       }
       surface.Publish(info);
-      double scale = Artwork.XamlRoot.RasterizationScale;
+      double scale = placement.Layout.Scale;
       PointInt32 window = AppWindow.Position;
-      surface.Start(new PointInt32(window.X + (int)Math.Round(origin.X * scale), window.Y + (int)Math.Round(origin.Y * scale)));
+      surface.Start(new PointInt32(window.X + (int)Math.Round(placement.Origin.X * scale), window.Y + (int)Math.Round(placement.Origin.Y * scale)));
    }
 
 
 
+   /// <summary>Handle a drawing failure without interrupting the transport.</summary>
    private void OnEmbeddedFailure()
    {
       StopEmbedded();
@@ -68,6 +73,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Release the embedded renderer before switching surfaces.</summary>
    private void StopEmbedded()
    {
       if(_embedded is null)
@@ -76,6 +82,7 @@ public sealed partial class MainWindow
       }
       _embedded.Dispose();
       _embedded = null;
+      _placement = null;
       Artwork.Child = null;
       Artwork.Visibility = Visibility.Collapsed;
       if(!_sessionEnded)
@@ -87,11 +94,17 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Track the visible choice independently of saved preferences.</summary>
    private PlayerScene? _activeVisual;
+
+
+
+   /// <summary>Remember the destination while presentation is active.</summary>
    private DisplayArea? _display;
 
 
 
+   /// <summary>Share scene choices between presentation and player controls.</summary>
    private Flyout CreatePicker() => VisualPicker.Create(() => (_activeVisual, _display), (style, display) =>
    {
       ChangeVisual(style, display);
@@ -164,6 +177,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Describe the selected scene for control feedback.</summary>
    private void DescribeVisual(PlayerScene style, DisplayArea? area)
    {
       _display = area;
@@ -178,6 +192,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Stop active presentation work before shutdown.</summary>
    private void StopVisuals()
    {
       if(_scene is { } previous)
@@ -192,6 +207,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Restore the player after a presentation change.</summary>
    private void ResetVisuals()
    {
       if(_activeVisual is { } previous)

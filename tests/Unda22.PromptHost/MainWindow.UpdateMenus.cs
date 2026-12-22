@@ -17,6 +17,7 @@ using Windows.Graphics.Imaging;
 
 namespace Unda22;
 
+/// <summary>Compare update commands in the settings and tray flyouts.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>Exercise the actual flyouts without creating an Explorer icon or downloading a package.</summary>
@@ -39,14 +40,14 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("Expected a single shared update command in the two menus.");
       }
-      Verify(false);
+      VerifyOffer(pending, install, quit, false);
       await CheckMenuLayoutAsync(settings, "settings-compact");
       await CheckMenuLayoutAsync(tray, "tray-compact");
       ShowUpdateNotice(pending.Version);
-      Verify(true);
+      VerifyOffer(pending, install, quit, true);
       await CheckReadyMenusAsync(settings, tray);
       ShowUpdateNotice(null);
-      Verify(false);
+      VerifyOffer(pending, install, quit, false);
       ShowUpdateNotice(pending.Version);
       Task restart = ((IAsyncRelayCommand)install.Command).ExecuteAsync(null);
       if(restart.IsCompleted || _updatesItem.Command.CanExecute(null))
@@ -55,30 +56,33 @@ public sealed partial class MainWindow
       }
       later.SetResult(false);
       await restart;
-      Verify(true);
+      VerifyOffer(pending, install, quit, true);
+   }
 
-      void Verify(bool ready)
+
+
+   /// <summary>Check both menus against the same offer state.</summary>
+   private void VerifyOffer(PendingUpdate pending, MenuFlyoutItem install, MenuFlyoutItem quit, bool ready)
+   {
+      string label = ready ? $"Install {pending.Version} now…" : "Check for updates…";
+      string exit = ready ? "Quit Unda22 Nightly and update" : "Quit Unda22 Nightly";
+      string button = ready ? "Quit and update Unda22" : "Quit Unda22";
+      if(!install.Command.CanExecute(null) || !string.Equals(install.Text, label, StringComparison.Ordinal) ||
+         !string.Equals(_updatesItem.Text, label, StringComparison.Ordinal) ||
+         !string.Equals(quit.Text, exit, StringComparison.Ordinal) ||
+         !string.Equals(AutomationProperties.GetName(QuitButton), button, StringComparison.Ordinal))
       {
-         string label = ready ? $"Install {pending.Version} now…" : "Check for updates…";
-         string exit = ready ? "Quit Unda22 Nightly and update" : "Quit Unda22 Nightly";
-         string button = ready ? "Quit and update Unda22" : "Quit Unda22";
-         if(!install.Command.CanExecute(null) || !string.Equals(install.Text, label, StringComparison.Ordinal) ||
-            !string.Equals(_updatesItem.Text, label, StringComparison.Ordinal) ||
-            !string.Equals(quit.Text, exit, StringComparison.Ordinal) ||
-            !string.Equals(AutomationProperties.GetName(QuitButton), button, StringComparison.Ordinal))
+         throw new InvalidOperationException($"Expected {label} and {exit}. Found {install.Text} and {quit.Text}.");
+      }
+      foreach(Button action in new[] { SettingsButton, QuitButton })
+      {
+         string help = AutomationProperties.GetHelpText(action);
+         if(help.Contains(pending.Version, StringComparison.Ordinal) != ready ||
+            (action == QuitButton && help.Contains("without restarting", StringComparison.Ordinal) != ready) ||
+            ToolTipService.GetToolTip(action) is not ToolTip { Content: TextBlock text } ||
+            !string.Equals(help, text.Text, StringComparison.Ordinal))
          {
-            throw new InvalidOperationException($"Expected {label} and {exit}. Found {install.Text} and {quit.Text}.");
-         }
-         foreach(Button action in new[] { SettingsButton, QuitButton })
-         {
-            string help = AutomationProperties.GetHelpText(action);
-            if(help.Contains(pending.Version, StringComparison.Ordinal) != ready ||
-               (action == QuitButton && help.Contains("without restarting", StringComparison.Ordinal) != ready) ||
-               ToolTipService.GetToolTip(action) is not ToolTip { Content: TextBlock text } ||
-               !string.Equals(help, text.Text, StringComparison.Ordinal))
-            {
-               throw new InvalidOperationException("The update tooltip and accessible help must agree with the menu.");
-            }
+            throw new InvalidOperationException("The update tooltip and accessible help must agree with the menu.");
          }
       }
    }
@@ -160,11 +164,32 @@ public sealed partial class MainWindow
    {
       if(Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR") is { Length: > 0 })
       {
-         var bitmap = new RenderTargetBitmap();
-         await bitmap.RenderAsync(presenter);
+         RenderTargetBitmap bitmap = await RenderMenuAsync(presenter);
          using var image = SoftwareBitmap.CreateCopyFromBuffer(await bitmap.GetPixelsAsync(),
             BitmapPixelFormat.Bgra8, bitmap.PixelWidth, bitmap.PixelHeight, BitmapAlphaMode.Premultiplied);
          await SaveAsync(image, name);
+      }
+   }
+
+
+
+   /// <summary>Allow a freshly resized popup to reach the compositor. A detached or persistently invalid presenter still fails.</summary>
+   private static async Task<RenderTargetBitmap> RenderMenuAsync(MenuFlyoutPresenter presenter)
+   {
+      for(int attempt = 0; ; attempt++)
+      {
+         var bitmap = new RenderTargetBitmap();
+         try
+         {
+            await bitmap.RenderAsync(presenter);
+            return bitmap;
+         }
+         catch(ArgumentException error) when(error.HResult == unchecked((int)0x80070057) && attempt < 3 &&
+            presenter.IsLoaded && presenter.ActualWidth > 0 && presenter.ActualHeight > 0)
+         {
+            await Task.Delay(32);
+            presenter.UpdateLayout();
+         }
       }
    }
 

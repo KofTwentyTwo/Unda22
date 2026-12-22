@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Blue Hour, adapted from the original Unda22 study.
 
+/*******************************************************************************
+ ** Keep the GPU layout in step with the scene constants uploaded by the host.
+ ******************************************************************************/
 cbuffer Scene : register(b0)
 {
    float2 screen;
@@ -19,6 +22,9 @@ cbuffer Scene : register(b0)
 
 
 // Derive deterministic grain and noise seeds entirely from coordinates.
+/*******************************************************************************
+ ** Derive stable texture detail without a noise texture or a frame seed.
+ ******************************************************************************/
 float hash(float2 p)
 {
    float3 p3 = frac(float3(p.xyx) * float3(.1031, .1030, .0973));
@@ -29,6 +35,9 @@ float hash(float2 p)
 
 
 // Interpolate neighboring cells to form smooth ridge and water contours.
+/*******************************************************************************
+ ** Interpolate the lattice samples to hide seams between terrain cells.
+ ******************************************************************************/
 float terrainNoise(float2 x)
 {
    float2 i = floor(x), f = frac(x);
@@ -39,6 +48,9 @@ float terrainNoise(float2 x)
 
 
 // Rotate each octave to keep the ridges free of visible grid lines.
+/*******************************************************************************
+ ** Layer several scales of noise to give the atmosphere depth.
+ ******************************************************************************/
 float haze(float2 p)
 {
    float a = .54, h = 0.;
@@ -54,6 +66,9 @@ float haze(float2 p)
 
 
 // Scatter points of light within a sparse cell field.
+/*******************************************************************************
+ ** Anchor points of light to cells so camera motion does not reseed the sky.
+ ******************************************************************************/
 float stars(float2 x)
 {
    float2 f = frac(x) - .5, id = floor(x);
@@ -64,6 +79,9 @@ float stars(float2 x)
 
 
 // The full-screen triangle needs no meshes, sampled textures or input buffers.
+/*******************************************************************************
+ ** Cover the viewport with a single triangle and no vertex buffer.
+ ******************************************************************************/
 float4 MainVS(uint id : SV_VertexID) : SV_POSITION
 {
    return float4(id == 2 ? 3.0 : -1.0, id == 1 ? 3.0 : -1.0, 0.0, 1.0);
@@ -72,6 +90,9 @@ float4 MainVS(uint id : SV_VertexID) : SV_POSITION
 
 
 // Lit phosphor behind smoked glass. All markings and reflections are procedural.
+/*******************************************************************************
+ ** Draw the submitted bands and peak markers in panel coordinates.
+ ******************************************************************************/
 float4 spectrum(float2 uv)
 {
    float2 pointOnGlass = uv - .5;
@@ -128,6 +149,9 @@ float4 spectrum(float2 uv)
 
 
 // Distances in units of one instrument width. Keep engraved strokes legible at small sizes.
+/*******************************************************************************
+ ** Clamp to the segment so the stroke ends stay round.
+ ******************************************************************************/
 float strokeDistance(float2 p, float2 a, float2 b)
 {
    float2 d = b - a;
@@ -136,6 +160,9 @@ float strokeDistance(float2 p, float2 a, float2 b)
 
 
 
+/*******************************************************************************
+ ** Measure the signed distance to a rounded meter face.
+ ******************************************************************************/
 float faceBox(float2 p, float2 bounds, float radius)
 {
    float2 q = abs(p) - bounds + radius;
@@ -145,6 +172,9 @@ float faceBox(float2 p, float2 bounds, float radius)
 
 
 // A miniature segmented typeface cut directly into the scale.
+/*******************************************************************************
+ ** Build the scale numerals from strokes at the current pixel density.
+ ******************************************************************************/
 float figure(float2 q, uint digit, float pixel)
 {
    static const uint glyphs[11] = {63, 6, 91, 79, 102, 109, 125, 7, 127, 111, 64};
@@ -160,6 +190,9 @@ float figure(float2 q, uint digit, float pixel)
 
 
 
+/*******************************************************************************
+ ** Keep the ticks and scale labels aligned to the needle arc.
+ ******************************************************************************/
 float dialInk(float2 p, float angle, float radius, float aa)
 {
    float ink = 0.;
@@ -201,6 +234,9 @@ float dialInk(float2 p, float angle, float radius, float aa)
 
 
 // Dual moving-coil instruments with a black bezel, paper faces, engraved scales and glass.
+/*******************************************************************************
+ ** Place the two channel faces within the available aspect ratio.
+ ******************************************************************************/
 float4 stereoVu(float2 uv)
 {
    float2 xy = (uv - .5) * screen;
@@ -278,6 +314,9 @@ float4 stereoVu(float2 uv)
 
 
 // Height-normalized coordinates preserve the circular silhouette on every monitor.
+/*******************************************************************************
+ ** Select the active scene before evaluating the eclipse lighting.
+ ******************************************************************************/
 float4 MainPS(float4 position : SV_POSITION) : SV_TARGET
 {
    float2 fragment = float2(position.x, screen.y - position.y);

@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Unda22;
 
+/// <summary>Keep playback feedback accessible as transport state changes.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>The failed surface is already gone, so choosing Off may have no renderer left to reset.</summary>

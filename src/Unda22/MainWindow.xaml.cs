@@ -20,17 +20,62 @@ namespace Unda22;
 /// <summary>Connect the native window lifetime and system notifications to a single player.</summary>
 public sealed partial class MainWindow : Window, IDisposable
 {
+   /// <summary>Persist player preferences through the application store.</summary>
    private readonly SettingsStore<PlayerSettings> _store;
+
+
+
+   /// <summary>Share one preference snapshot across window controls.</summary>
    private readonly PlayerSettings _settings;
+
+
+
+   /// <summary>Refresh the view from submitted audio at UI cadence.</summary>
    private readonly DispatcherQueueTimer _timer;
+
+
+
+   /// <summary>Marshal callbacks back to the window thread.</summary>
    private readonly DispatcherQueue _dispatcher;
+
+
+
+   /// <summary>Observe playback feedback while the window owns the model.</summary>
    private readonly long _feedbackObserver;
+
+
+
+   /// <summary>Keep playback accessible when the main window hides.</summary>
    private readonly PlayerTray? _tray;
+
+
+
+   /// <summary>Bind Windows media commands to the current player.</summary>
    private readonly MediaControls? _media;
+
+
+
+   /// <summary>Own the optional full-screen presentation window.</summary>
    private EclipseWindow? _scene;
+
+
+
+   /// <summary>Reuse the compact controller on tray activation.</summary>
    private MiniPlayer? _mini;
+
+
+
+   /// <summary>Read presentation totals for performance diagnostics.</summary>
    private Func<long>? _presentations;
+
+
+
+   /// <summary>Keep detailed performance sampling opt-in.</summary>
    private readonly bool _trace = string.Equals(Environment.GetEnvironmentVariable("UNDA22_TRACE"), "1", StringComparison.Ordinal);
+
+
+
+   /// <summary>Throttle trace messages independently of UI refreshes.</summary>
    private long _nextTrace;
 
 
@@ -151,6 +196,9 @@ public sealed partial class MainWindow : Window, IDisposable
          Apply(destinationDpi);
       }
 
+      ///////////////////////////////////////////////////////
+      // Apply window sizing in the current monitor units. //
+      ///////////////////////////////////////////////////////
       void Apply(uint dpi)
       {
          var result = WindowBounds.Place(saved, available, dpi / 96.0);
@@ -313,6 +361,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
 
 
+   /// <summary>Detach shell integration before releasing the window.</summary>
    private void RetireShell()
    {
       DismissHelp();

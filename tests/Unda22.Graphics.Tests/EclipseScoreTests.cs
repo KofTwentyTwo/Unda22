@@ -15,10 +15,32 @@ namespace Unda22.Graphics.Tests;
 /// <summary>Render the opening score and observe the shipping shader on identical clocks with and without musical events.</summary>
 public sealed partial class EclipseScoreTests(ITestOutputHelper output)
 {
+   /// <summary>Require the engine contract with listening modes.</summary>
+   private const uint EngineAbi = 2;
+
+
+
+   /// <summary>Horizontal resolution of the shader fixture.</summary>
    private const int Width = 1280;
+
+
+
+   /// <summary>Vertical resolution of the shader fixture.</summary>
    private const int Height = 720;
+
+
+
+   /// <summary>Bound each offline render request.</summary>
    private const int Block = 1200;
+
+
+
+   /// <summary>Load the engine next to the test host.</summary>
    private const string Library = "unda22_engine.dll";
+
+
+
+   /// <summary>Limit native resolution to approved locations.</summary>
    private const DllImportSearchPath Search = DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32;
 
 
@@ -32,7 +54,7 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
    {
       string folder = Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR")
          ?? throw new InvalidOperationException("Set UNDA22_CAPTURE_DIR for the hardware test.");
-      Assert.Equal(0, Create(1, out nint engine));
+      Assert.Equal(0, Create(EngineAbi, out nint engine));
       try
       {
          Assert.Equal(0, StartRate(engine, 22, new RenderRate(rate)));
@@ -83,7 +105,7 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
    {
       string folder = Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR")
          ?? throw new InvalidOperationException("Set UNDA22_CAPTURE_DIR for the hardware test.");
-      Assert.Equal(0, Create(1, out nint engine));
+      Assert.Equal(0, Create(EngineAbi, out nint engine));
       try
       {
          Assert.Equal(0, StartRate(engine, seed, new RenderRate(96000)));
@@ -123,7 +145,7 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
    {
       string folder = Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR")
          ?? throw new InvalidOperationException("Set UNDA22_CAPTURE_DIR for the hardware test.");
-      Assert.Equal(0, Create(1, out nint engine));
+      Assert.Equal(0, Create(EngineAbi, out nint engine));
       try
       {
          Assert.Equal(0, Start(engine, seed));
@@ -253,41 +275,48 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Open the real engine with the ABI understood by this test.</summary>
    [LibraryImport(Library, EntryPoint = "unda22_create")]
    [DefaultDllImportSearchPaths(Search)]
    private static partial int Create(uint version, out nint engine);
 
 
 
+   /// <summary>Begin a repeatable session at the default source rate.</summary>
    [LibraryImport(Library, EntryPoint = "unda22_start")]
    [DefaultDllImportSearchPaths(Search)]
    private static partial int Start(nint engine, ulong seed);
 
 
 
+   /// <summary>Match the native rate argument without implicit conversions.</summary>
    [StructLayout(LayoutKind.Sequential)]
    private readonly record struct RenderRate(uint Hertz);
 
 
 
+   /// <summary>Select the source rate before rendering the seeded score.</summary>
    [LibraryImport(Library, EntryPoint = "unda22_start_rate")]
    [DefaultDllImportSearchPaths(Search)]
    private static partial int StartRate(nint engine, ulong seed, RenderRate rate);
 
 
 
+   /// <summary>Fill a bounded buffer without opening an audio endpoint.</summary>
    [LibraryImport(Library, EntryPoint = "unda22_render")]
    [DefaultDllImportSearchPaths(Search)]
    private static partial int Render(nint engine, Span<float> buffer, nuint capacity, uint frames);
 
 
 
+   /// <summary>Read the cue for the final rendered subdivision.</summary>
    [LibraryImport(Library, EntryPoint = "unda22_event")]
    [DefaultDllImportSearchPaths(Search)]
    private static partial uint LastEvent(nint engine);
 
 
 
+   /// <summary>Release the native owner even if a frame assertion fails.</summary>
    [LibraryImport(Library, EntryPoint = "unda22_destroy")]
    [DefaultDllImportSearchPaths(Search)]
    private static partial int Destroy(ref nint engine);

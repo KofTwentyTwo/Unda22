@@ -4,6 +4,16 @@
 
 Keep the feeling of a tune coming into focus over a beat that was there all along. The first thing to protect is the space between plucks. The second is the way the bass returns after each kick. The lead earns its place by answering a rhythm the listener already knows.
 
+## Windows 1.1 listening modes and returning phrases
+
+Content revision 3 keeps the opening twelve minutes of Flow intact. From bar 361 onward, listen for the second call in each eight-bar phrase. The pluck either comes in a sixteenth early or waits a sixteenth. The lead answers on beat three or just ahead of the offbeat. The seed determines the timing. The hook keeps its pitches and the rhythm section keeps playing.
+
+For a matched comparison, play 12:04 through 12:20 of the seed 22 Flow renders at 48 kHz, revision 2 first and revision 3 second. Both excerpts measured −15.4 LUFS and −4.4 dBTP without gain adjustment. The decoded samples matched through the first twelve minutes and differed in this excerpt. The [revision 3 fixture](../tests/references/blue-hour-v3.json) records that performance for regression checks. Record listener preference separately in [#202](https://git.kof22.com/KofTwentyTwo/Unda22/issues/202).
+
+Deep Focus leaves the first and last notes of three-note calls. Less melody keeps the downbeat and lets earlier notes decay. During Stay here, the most recent selection waits for Release or Move on. Switching back to the current mode cancels a selection while its downbeat is still unwritten.
+
+For the score comparison, count nonempty lead bars after the opening that match every pitch and rest four bars earlier through bar 1800. In 1.0.2, seeds 22, 271828 and 590477 produced 77 of 256, 63 of 246 and 52 of 258 matches respectively. Revision 3 produced zero such matches for these seeds. This measures one kind of repetition. Listening while coding remains a separate check.
+
 ## What is in the recording
 
 Times are from the FLAC. At 120 BPM in 4/4 each bar lasts two seconds. The sketch plays 96 bars in twelve eight-bar phrases. Each chord usually has two bars. The tonal center is F♯ minor even though the first bass note is D.

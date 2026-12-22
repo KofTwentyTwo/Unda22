@@ -18,8 +18,17 @@ namespace Unda22.Graphics;
 /// <summary>Build a single procedural full-screen pass. All resources belong to one graphics worker.</summary>
 public static class BlueHour
 {
+   /// <summary>Count presentations across active surfaces.</summary>
    private static long s_presentations;
+
+
+
+   /// <summary>Compiled vertex shader shared by scene instances.</summary>
    private static readonly Lazy<byte[]> s_vertex = new(() => Load("vs"));
+
+
+
+   /// <summary>Compiled pixel shader shared by scene instances.</summary>
    private static readonly Lazy<byte[]> s_pixel = new(() => Load("ps"));
 
 
@@ -81,6 +90,7 @@ public static class BlueHour
 
 
 
+   /// <summary>Run the scene on the render owner for the lifetime of its surface.</summary>
    internal static void Run(SceneFeed feed, int width, int height, bool reduced, Action<nint> bind, DriverType driver, CancellationToken cancellationToken)
    {
       ArgumentNullException.ThrowIfNull(feed);
@@ -122,6 +132,9 @@ public static class BlueHour
       });
 
       // DXGI otherwise treats each physical pixel as a XAML unit, applying display scaling twice.
+      ////////////////////////////////////////////////////////////////
+      // Apply the latest panel size before drawing the next frame. //
+      ////////////////////////////////////////////////////////////////
       void Fit()
       {
          if(feed.Panel is { } panel && panel != applied)

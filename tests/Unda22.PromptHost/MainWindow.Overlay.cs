@@ -20,6 +20,7 @@ using Windows.Graphics.Imaging;
 
 namespace Unda22;
 
+/// <summary>Exercise startup and About in the private window.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>Read the extracted player identity without starting the single-instance application.</summary>
@@ -29,6 +30,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Record the credit destinations selected by the fixture.</summary>
    private readonly List<string> _aboutLinks = [];
 
 
@@ -96,6 +98,9 @@ public sealed partial class MainWindow
    /// <summary>Report the rendered labels independently of the metadata that supplied them.</summary>
    private static string ReadIdentity(BlueHourOverlay view, bool about)
    {
+      ////////////////////////////////////////////////////////
+      // Find the visible caption for the current scenario. //
+      ////////////////////////////////////////////////////////
       TextBlock Label(string id) => Descendants(view).OfType<TextBlock>()
          .Single(item => string.Equals(AutomationProperties.GetAutomationId(item), id, StringComparison.Ordinal));
       string title = about ? Label("StartupStage").Text : "Splash";
@@ -104,6 +109,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Change the available space without resizing the desktop.</summary>
    private void ResizeOverlay(int width, int height)
    {
       PlayerRoot.Width = width;
@@ -189,6 +195,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Verify the destination exposed by a credit.</summary>
    private async Task CheckAddressAsync(string address)
    {
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -210,6 +217,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Check credit actions independently of navigation.</summary>
    private async Task CheckLinksAsync(BlueHourOverlay view, string capture)
    {
       await CheckCreatorLinksAsync(view);
@@ -295,6 +303,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Exercise long and missing endpoint descriptions.</summary>
    private static async Task CheckDeviceNamesAsync()
    {
       var log = new TestActivityLog();
@@ -321,6 +330,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Keep the overlay usable without a working renderer.</summary>
    private async Task CheckMissingRendererAsync()
    {
       ResizeOverlay(560, 470);
@@ -355,6 +365,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Verify dismissal releases the overlay and restores the player.</summary>
    private async Task CheckDismissalAsync(bool skip)
    {
       var pending = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -12,12 +12,37 @@ namespace Unda22.Core;
 /// <summary>Report player transitions on the control thread without logging every audio observation.</summary>
 internal sealed class PlaybackActivity(IActivityLog log)
 {
+   /// <summary>Last observed snapshot for transition detection.</summary>
    private PlaybackInfo? _last;
+
+
+
+   /// <summary>Most recent volume requested by the player.</summary>
    private double _gain;
+
+
+
+   /// <summary>Last volume already included in the log.</summary>
    private double _reported;
+
+
+
+   /// <summary>Deadline for coalescing slider movement.</summary>
    private long _settles;
+
+
+
+   /// <summary>Keep recovery distinct from initial activation.</summary>
    private bool _recovering;
+
+
+
+   /// <summary>Correlate events from the same stream lifetime.</summary>
    private int _stream;
+
+
+
+   /// <summary>Throttle routine queue observations.</summary>
    private long _nextBuffer;
 
 
@@ -28,6 +53,7 @@ internal sealed class PlaybackActivity(IActivityLog log)
 
 
 
+   /// <summary>Log stream transitions separately from routine queue samples.</summary>
    private void ObserveStream(PlaybackInfo previous, PlaybackInfo info, long now)
    {
       bool opened = previous.Active == 0 && info.Active != 0;
@@ -101,6 +127,7 @@ internal sealed class PlaybackActivity(IActivityLog log)
 
 
 
+   /// <summary>Compare snapshots so polling does not flood the activity log.</summary>
    internal void Observe(PlaybackInfo info, double volume, long now, bool playRequested = false)
    {
       PlaybackInfo previous = _last.GetValueOrDefault();
@@ -130,6 +157,7 @@ internal sealed class PlaybackActivity(IActivityLog log)
 
 
 
+   /// <summary>Associate changes in the written cues with the submitted phrase.</summary>
    private void ObserveScore(PlaybackInfo previous, PlaybackInfo info)
    {
       if(previous.Pending != info.Pending)
@@ -146,6 +174,7 @@ internal sealed class PlaybackActivity(IActivityLog log)
 
 
 
+   /// <summary>Report the final volume after a drag or before shutdown.</summary>
    internal void FlushGain(double volume)
    {
       if(volume != _reported)

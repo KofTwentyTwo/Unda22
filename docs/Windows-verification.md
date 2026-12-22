@@ -37,6 +37,12 @@ The first check injects a shader compiler error and requires the package command
 
 The regular [publication tests](../tests/Publication.Tests.ps1) also simulate failed build and verification jobs on the correct run and require both signing and publication to stop before any release write.
 
+## Flow, Deep Focus and Less melody
+
+On a Windows 1.1 development build, start in Flow with visuals off. Leave the volume unchanged and turn on **Settings → Deep Focus** during a melody. The label should show the pending change until the next available bar reaches the output. Listen for fewer high doubles and a quieter lead while the beat stays at 120 BPM. Turn Deep Focus off while **Stay here** is active. Check that the label reads **DEEP FOCUS → FLOW** and the held groove stays in Deep Focus. Select Deep Focus to cancel, then queue Flow again and replace it with **Less melody**. Pause, adjust the volume and resume. The pending selection should survive. Choose **Release** and check that Less melody starts once on the next available downbeat without a restart or a gap. Hold again, queue Flow and choose **Move on**. Expect one eight-bar answer in Flow at the same tempo. Repeat at 48 and 96 kHz.
+
+For [#28](https://git.kof22.com/KofTwentyTwo/Unda22/issues/28), compare matched sessions while coding and record whether returning to Flow restores the detail you missed. Keep the build, seed, source rate, output device and switch times with the [continuity evidence](https://git.kof22.com/KofTwentyTwo/Unda22/issues/29). The portable test uses a simulated player and cannot establish listening preference or physical continuity.
+
 ## Audio and long runs
 
 Run `ctest --preset windows-study` for Pester including the short master, negative codec fixtures, listening packet, release metadata and archive checks. Run `ctest --preset windows-candidate` for the full Blue Hour reference and meter windows. See [the score](Blue-Hour.md) before reviewing any change to a fixture. Both runs print the new folder under `out/regression`. Keep `Blue-Hour.flac`, `Blue-Hour.json` and `measurements.json` together. The export records the render build, encoder and probe versions and hashes. The check records the seed, reference and rendered content versions, expected and decoded sample hashes and each measured window. For a failed meter check, use the named window's start and duration in seconds to replay the passage in the retained FLAC. A render failure can leave only the diagnostic report. Reviewing an existing file with `-Path` leaves it and its reports untouched.

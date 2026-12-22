@@ -15,10 +15,27 @@ namespace Unda22;
 /// <summary>Start one offline session and keep the UI bound to it through later activations.</summary>
 public sealed partial class App : Application, IDisposable
 {
+   /// <summary>Signal used to bring an existing instance forward.</summary>
    private readonly EventWaitHandle _activation;
+
+
+
+   /// <summary>Keep one settings store for the application lifetime.</summary>
    private readonly SettingsStore<PlayerSettings> _settings;
+
+
+
+   /// <summary>Local activity sink shared with the window.</summary>
    private readonly IActivityLog _log;
+
+
+
+   /// <summary>Retain the main window when it hides in the tray.</summary>
    private MainWindow? _window;
+
+
+
+   /// <summary>Unregister the activation wait during shutdown.</summary>
    private RegisteredWaitHandle? _registration;
 
 

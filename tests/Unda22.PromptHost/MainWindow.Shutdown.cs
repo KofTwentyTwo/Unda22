@@ -9,13 +9,20 @@ using Microsoft.UI.Windowing;
 
 namespace Unda22;
 
+/// <summary>Exercise shutdown paths without leaving a real tray application running.</summary>
 public sealed partial class MainWindow
 {
+   /// <summary>Count attempts to hide the player during shutdown.</summary>
    private int _trayDismissals;
+
+
+
+   /// <summary>Check that shell integration is retired exactly once.</summary>
    private int _retirements;
 
 
 
+   /// <summary>Simulate hiding the window while the session survives.</summary>
    private void DismissToTray(AppWindow sender)
    {
       _trayDismissals++;
@@ -24,6 +31,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Retire the test shell during explicit shutdown.</summary>
    private void RetireShell()
    {
       QuitButton.Click -= OnQuit;
@@ -87,6 +95,7 @@ public sealed partial class MainWindow
 
 
 
+   /// <summary>Deliver lifecycle messages to the fixture window.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
    private static partial nint SendMessageW(nint window, uint message, nuint wParam, nint lParam);

@@ -12,12 +12,37 @@ namespace Unda22.Graphics;
 /// <summary>Schedule only the newest visible frame. A fresh surface receives its own first draw.</summary>
 internal sealed class ScenePass(SceneFeed feed, int width, int height, bool reduced)
 {
+   /// <summary>Carry visual envelopes across frames.</summary>
    private readonly SceneMotion _motion = new();
+
+
+
+   /// <summary>Previous frame state used for interpolation.</summary>
    private ulong? _last;
+
+
+
+   /// <summary>Track the last submitted musical position.</summary>
    private ulong _submitted;
+
+
+
+   /// <summary>Scene selected for this pass.</summary>
    private int _style;
+
+
+
+   /// <summary>Smoothed spectrum values for the shader.</summary>
    private SpectrumLevels _bars;
+
+
+
+   /// <summary>Current stereo meter deflections.</summary>
    private Vector2 _needles;
+
+
+
+   /// <summary>Panel dimensions used for the current render.</summary>
    private SceneFeed.PanelSize? _panel;
 
 
@@ -97,6 +122,9 @@ internal sealed class ScenePass(SceneFeed feed, int width, int height, bool redu
          BlendGroup(_bars.LowMid, target.LowMid), BlendGroup(_bars.Mid, target.Mid),
          BlendGroup(_bars.HighMid, target.HighMid), BlendGroup(_bars.Treble, target.Treble));
 
+      ///////////////////////////////////////////////////////////////////////////
+      // Interpolate four bands together before uploading the scene constants. //
+      ///////////////////////////////////////////////////////////////////////////
       Vector4 BlendGroup(Vector4 from, Vector4 to)
       {
          Vector4 peaks = Vector4.Truncate(to / 256) * 256;

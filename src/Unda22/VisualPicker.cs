@@ -17,6 +17,7 @@ namespace Unda22;
 /// <summary>One chooser for both windows. Commit an output independently of a visual style.</summary>
 internal static class VisualPicker
 {
+   /// <summary>Build scene and display choices from the active selection.</summary>
    internal static Flyout Create(Func<(PlayerScene? Scene, DisplayArea? Area)> current, Action<PlayerScene?, DisplayArea?> apply)
    {
       // WinUI measures the presenter before Opening on repeat visits. Keep its size stable
@@ -90,6 +91,9 @@ internal static class VisualPicker
       list.Children.Add(Option(selected, Choose, null, "Off", "\uED1A", "Keep listening without visuals"));
       return list;
 
+      ////////////////////////////////////////////////
+      // Apply the scene to the chosen destination. //
+      ////////////////////////////////////////////////
       void Choose(PlayerScene? scene)
       {
          int choice = location.SelectedIndex;
@@ -100,6 +104,7 @@ internal static class VisualPicker
 
 
 
+   /// <summary>Expose the active scene and make each alternative selectable.</summary>
    private static Button Option(PlayerScene? selected, Action<PlayerScene?> choose, PlayerScene? scene, string label, string glyph, string help)
    {
       var row = new Grid { ColumnSpacing = 10 };
@@ -134,6 +139,7 @@ internal static class VisualPicker
 
 
 
+   /// <summary>Distinguish multiple screens in the destination list.</summary>
    private static string DisplayName(DisplayArea area, int index, int count)
    {
       if(count == 1)

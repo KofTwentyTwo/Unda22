@@ -13,6 +13,7 @@ using Windows.Foundation;
 
 namespace Unda22;
 
+/// <summary>Measure listening notes against the production controls.</summary>
 public sealed partial class MainWindow
 {
    /// <summary>Exercise silence, direction requests, scored changes and long clocks.</summary>
@@ -23,6 +24,9 @@ public sealed partial class MainWindow
          Cue(1, 0x2d000026) with { Pending = PhraseRequest.Flow, State = PlaybackState.Paused },
          held with { CurrentMusic = 0, UpcomingMusic = 0 },
          held, held with { State = PlaybackState.Paused },
+         held with { Mode = PhraseRequest.ModeLessMelody, PendingMode = PhraseRequest.ModeDeepFocus },
+         held with { Mode = PhraseRequest.ModeDeepFocus, PendingMode = PhraseRequest.ModeLessMelody },
+         held with { Mode = PhraseRequest.ModeLessMelody },
          held with { CurrentMusic = 0x20157a23, UpcomingMusic = 0x01000035 },
          Cue(17, 0x2d000026) with { Held = 1, Pending = PhraseRequest.Flow },
          held with { Pending = PhraseRequest.Hold }, held with { Pending = PhraseRequest.Hold, State = PlaybackState.Paused },
@@ -228,6 +232,9 @@ public sealed partial class MainWindow
          Feedback.UnregisterPropertyChangedCallback(AutomationProperties.NameProperty, token);
       }
 
+      /////////////////////////////////////////////////////////////////
+      // Check the displayed wording for the supplied musical state. //
+      /////////////////////////////////////////////////////////////////
       void Check(uint error, string hint)
       {
          changes = 0;

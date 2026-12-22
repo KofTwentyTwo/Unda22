@@ -4,7 +4,7 @@
 
 <#
 .SYNOPSIS
-Check a release or short render against the reviewed Blue Hour performance.
+Check a release or short render against the versioned Blue Hour reference.
 .DESCRIPTION
 Decode the actual file independently of any manifest. Compare precisely timed
 24-bit samples and allow small differences in meter rounding. On a new run,
@@ -24,7 +24,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-$reference = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../tests/references/blue-hour-v2.json') -Raw | ConvertFrom-Json
+$reference = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../tests/references/blue-hour-v3.json') -Raw | ConvertFrom-Json
 $duration = if($Full) { 1800 } else { 8 }
 $expected = if($Full) { $reference.full } else { $reference.short }
 $run = $null

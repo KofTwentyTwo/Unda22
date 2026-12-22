@@ -6,7 +6,7 @@ Press Play and get back to what you were doing. A steady beat settles in. A few 
 
 When a groove feels right, choose **Stay here**. When you want a change, choose **Move on**. Or leave the player in the tray and let the music carry you deeper into flow.
 
-Our goal is music that learns what keeps you in flow. The [plan for 2.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) adds optional learning from your choices, kept on your PC. Unda22 1.0 follows your directions during the current session.
+Our goal is music that learns what keeps you in flow. The [plan for 2.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) adds optional learning from your choices, kept on your PC. Unda22 follows your directions during the current session.
 
 [Listen to Blue Hour · 3:12 MP3](https://git.kof22.com/KofTwentyTwo/Unda22/raw/branch/main/docs/aphelion-blue-hour-prototype.mp3) · [Download the lossless FLAC](https://git.kof22.com/KofTwentyTwo/Unda22/raw/branch/main/docs/aphelion-blue-hour-24bit.flac) · [Windows releases](https://git.kof22.com/KofTwentyTwo/Unda22/releases)
 
@@ -14,13 +14,13 @@ Our goal is music that learns what keeps you in flow. The [plan for 2.1](https:/
 
 ## Install Unda22 on Windows 11 x64
 
-**[Download Unda22 1.0 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable-Portable.zip)
+**[Download Unda22 1.0 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/latest/download/Unda22-stable.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/latest/download/Unda22-stable-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/latest/download/Unda22-stable-Portable.zip)
 
-Choose one signed installer, **MSI** or **Setup**. Both install **Unda22** for your Windows account. [Read the 1.0 release notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0).
+Choose one signed installer, **MSI** or **Setup**. Both install **Unda22** for your Windows account.
 
 The player works offline. When you're online, an installed copy checks for stable updates at startup unless you [turn off automatic downloads](docs/Windows-player.md#installation-and-updates). Choose **Settings → Check for updates** to check manually. Choose **Quit** to install a ready update. Closing the window keeps the music playing in the tray.
 
-Moving from **Unda22 Dev** or **Unda22 Nightly**? Quit the preview and install the stable edition once. Open **Settings → About Unda22** to confirm version **1.0.0**. Each edition keeps its own settings and receives updates from its own channel.
+Moving from **Unda22 Dev** or **Unda22 Nightly**? Quit the preview and install the stable edition once. Open **Settings → About Unda22** to confirm the installed version. Each edition keeps its own settings and receives updates from its own channel.
 
 For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22.exe**. Download a fresh ZIP to update.
 
@@ -32,6 +32,7 @@ For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22.e
 
 ## How to use Unda22
 
+- **Windows 1.1 players** offer **Deep Focus** and **Less melody** in Settings. Choose one to soften or thin out the lead. Clear it to return to Flow at the same tempo.
 - **Play** starts Blue Hour. **Stay here** echoes the current chord, then repeats the groove with small variations. Choose **Release** to let it move forward again.
 - **Move on** brings in a new bass line and higher melody for eight bars. Both controls wait for the next available bar, usually two to four seconds.
 - **Now** points out a part to follow. **Next** describes what the DJ has lined up. Hover over either line for the notes and the bass underneath. Open **Settings → Listening guide** to keep that passage on screen while the music moves on. You can turn DJ notes off in **Settings**.

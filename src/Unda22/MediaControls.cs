@@ -13,9 +13,22 @@ namespace Unda22;
 /// <summary>Publish the existing player to Windows without creating a second playback pipeline.</summary>
 internal sealed class MediaControls : IDisposable
 {
+   /// <summary>Forward transport requests to the active session.</summary>
    private readonly PlayerViewModel _model;
+
+
+
+   /// <summary>Deliver media events on the UI thread.</summary>
    private readonly DispatcherQueue _dispatcher;
+
+
+
+   /// <summary>Hold the Windows transport registration during playback.</summary>
    private readonly SystemMediaTransportControls _transport;
+
+
+
+   /// <summary>Ignore delayed media events once detached.</summary>
    private bool _disposed;
 
 

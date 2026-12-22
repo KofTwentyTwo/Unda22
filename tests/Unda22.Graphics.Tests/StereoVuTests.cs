@@ -87,6 +87,9 @@ public sealed class StereoVuTests
          File.WriteAllBytes(Path.Combine(folder, FormattableString.Invariant($"vu-{width}.bgra")), first);
       }
 
+      //////////////////////////////////////////////////////
+      // Draw the meter with the selected channel levels. //
+      //////////////////////////////////////////////////////
       byte[] Draw(ulong position, Vector2 channels)
       {
          feed.Publish(new PlaybackInfo { Position = position }, needles: channels);

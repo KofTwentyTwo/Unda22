@@ -15,11 +15,17 @@ namespace Unda22.UiTests;
 /// <summary>Observe only the test window. Reading a label alone does not prove Windows received a change event.</summary>
 internal sealed class LiveRegionProbe : IDisposable
 {
+   /// <summary>Record announcements without blocking the UI thread.</summary>
    private readonly ConcurrentQueue<(string Id, string Name)> _events = new();
+
+
+
+   /// <summary>Retain the handler for explicit unsubscription.</summary>
    private readonly AutomationEventHandlerBase _subscription;
 
 
 
+   /// <summary>Observe accessibility events only for the target window.</summary>
    internal LiveRegionProbe(Window player)
    {
       _subscription = player.RegisterAutomationEvent(player.Automation.EventLibrary.Element.LiveRegionChangedEvent,
@@ -54,5 +60,6 @@ internal sealed class LiveRegionProbe : IDisposable
 
 
 
+   /// <summary>Remove the event subscription before another scenario starts.</summary>
    public void Dispose() => _subscription.Dispose();
 }
