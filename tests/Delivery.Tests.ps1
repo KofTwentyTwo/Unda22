@@ -62,6 +62,19 @@ Describe 'Listener release notes' {
       $notes.Contains($summary.TrimEnd() + "`n`n## Unda22 for Windows") | Should -BeTrue
    }
 
+   It 'offers 1.1.2 RC1 to RC2 without crossing channels' {
+      $candidate = 'v1.1.2-rc.1'
+      Get-UndaMsiVersion (Get-UndaRelease $candidate) | Should -BeExactly '1.1.2701.0'
+      Test-UndaUpgrade -Current 'v1.0.0-rc.2' -Candidate $candidate | Should -BeTrue
+      Test-UndaUpgrade -Current 'v1.0.0-rc.2' -Candidate $candidate -Portable | Should -BeFalse
+      foreach($current in $candidate, 'v1.0.0-nightly.20261222', 'v1.1.1')
+      {
+         Test-UndaUpgrade -Current $current -Candidate $candidate | Should -BeFalse
+      }
+      $notes = Get-UndaReleaseNote (Get-UndaRelease $candidate)
+      $notes | Should -BeLikeExactly '# Unda22 Dev 1.1.2-rc.1*Changes since 1.0.0-rc.2*'
+   }
+
    It 'offers RC2 to installed Alpha 7 players only on the Dev channel' {
       $candidate = 'v1.0.0-rc.2'
       Get-UndaMsiVersion (Get-UndaRelease $candidate) | Should -BeExactly '1.0.702.0'
