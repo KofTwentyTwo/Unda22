@@ -106,6 +106,13 @@ internal sealed partial class WindowsLifecycle
 
 
 
+   /// <summary>Use one coordinate system for UI Automation and screen pixel reads.</summary>
+   [LibraryImport("user32.dll")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+   internal static partial nint SetThreadDpiAwarenessContext(nint context);
+
+
+
    /// <summary>Check foreground ownership before interacting with a window.</summary>
    [LibraryImport("user32.dll")]
    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

@@ -360,7 +360,7 @@ Automatic checks start disabled in the test profile. The test turns them on and 
 
 Use a current installation with access to the public feed and the same verified `$player` and `$record` paths. The ordinary installed test stays offline. This separate test closes the second quiet launch to the tray and selects **Check for updates** from the icon’s context menu. It dismisses the result in the restored player and repeats the check from **Settings**. Both checks must show **You’re up to date** with an accessible **Done** button. The log must show two completed manual checks, no automatic check and no approved download or restart. The opt-out must persist after Quit. A newer release makes the test fail without approving a download.
 
-UI Automation checks the controls. To check the actual rendering after an overnight display change, restore from the tray and verify that the player and checking dialog paint while the request is pending.
+Keep the player unobstructed on an unlocked desktop. In addition to checking the accessible controls, the test samples the visible message and **Done** button at the monitor’s physical scale. It looks for contrasting text strokes inside both controls and discards the pixels without saving a screenshot. The result check does not cover the pending request. After an overnight display change, restore from the tray and verify that the player and checking dialog paint before the result arrives.
 
 ```powershell
 $run = New-Item -ItemType Directory -Path "out/installed-tests/$([guid]::NewGuid().ToString('N'))"

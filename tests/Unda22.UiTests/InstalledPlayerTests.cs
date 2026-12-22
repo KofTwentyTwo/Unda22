@@ -260,6 +260,81 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
 
+   /// <summary>Blank controls and focus outlines alone must never pass the paint check.</summary>
+   [Fact]
+   public void RejectsBlankUpdateControls()
+   {
+      using var bitmap = new System.Drawing.Bitmap(120, 32);
+      using(var graphics = System.Drawing.Graphics.FromImage(bitmap))
+      {
+         graphics.Clear(System.Drawing.Color.Black);
+         graphics.DrawRectangle(System.Drawing.Pens.White, 1, 1, 117, 29);
+      }
+      Assert.False(HasTextEdges(bitmap));
+   }
+
+
+
+   /// <summary>Read bounds and pixels at the same physical scale without changing other tests.</summary>
+   private static bool HasPaintedText(Window window, AutomationElement element)
+   {
+      const int PerMonitorAwareV2 = -4;
+      nint previous = WindowsLifecycle.SetThreadDpiAwarenessContext(PerMonitorAwareV2);
+      Assert.NotEqual(0, previous);
+      try
+      {
+         return InspectPixels(window, element);
+      }
+      finally
+      {
+         Assert.NotEqual(0, WindowsLifecycle.SetThreadDpiAwarenessContext(previous));
+      }
+   }
+
+
+
+   /// <summary>Sample only the requested control inside the test window.</summary>
+   private static bool InspectPixels(Window window, AutomationElement element)
+   {
+      System.Drawing.Rectangle bounds = element.BoundingRectangle;
+      if(element.IsOffscreen || bounds.Width < 12 || bounds.Height < 6 || !window.BoundingRectangle.Contains(bounds))
+      {
+         return false;
+      }
+      using FlaUI.Core.Capturing.CaptureImage capture = FlaUI.Core.Capturing.Capture.Rectangle(bounds);
+      return HasTextEdges(capture.Bitmap);
+   }
+
+
+
+   /// <summary>Require several high-contrast edges on multiple interior rows in either theme.</summary>
+   private static bool HasTextEdges(System.Drawing.Bitmap bitmap)
+   {
+      int rows = 0;
+      for(int y = bitmap.Height / 3; y < bitmap.Height * 2 / 3; y++)
+      {
+         int edges = 0;
+         int previous = 0;
+         for(int x = bitmap.Width / 8; x < bitmap.Width * 7 / 8; x++)
+         {
+            System.Drawing.Color color = bitmap.GetPixel(x, y);
+            int brightness = (color.R + 2 * color.G + color.B) / 4;
+            if(x > bitmap.Width / 8 && Math.Abs(brightness - previous) >= 40)
+            {
+               edges++;
+            }
+            previous = brightness;
+         }
+         if(edges >= 6 && ++rows >= 2)
+         {
+            return true;
+         }
+      }
+      return false;
+   }
+
+
+
    /// <summary>Require a usable result in the original window after each manual check.</summary>
    private static void DismissCurrentResult(Window window, DirectoryInfo profile, int occurrence)
    {
@@ -269,7 +344,10 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
       Assert.False(done.IsOffscreen);
       Assert.True(done.IsEnabled);
       Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("You’re up to date")));
-      Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("There’s no newer release for this channel.")));
+      AutomationElement message = Assert.IsAssignableFrom<AutomationElement>(
+         window.FindFirstDescendant(cf => cf.ByName("There’s no newer release for this channel.")));
+      Assert.True(Retry.WhileFalse(() => HasPaintedText(window, message) && HasPaintedText(window, done),
+         TimeSpan.FromSeconds(3)).Success, $"Manual check {occurrence} exposed controls without visible message or button text.");
       Assert.Null(window.FindFirstDescendant(cf => cf.ByName("Download")));
       Assert.Null(window.FindFirstDescendant(cf => cf.ByName("Restart and install")));
       done.AsButton().Invoke();
