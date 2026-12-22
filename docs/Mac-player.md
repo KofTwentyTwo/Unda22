@@ -29,6 +29,8 @@ xcodebuild -project apple/Unda22.xcodeproj -scheme Unda22 -configuration Release
 
 For TestFlight, archive for macOS and choose App Store Connect distribution in Xcode. Verify the exported app's sandbox, hardened runtime, signature, version, icon, shader and matching debug symbols. Confirm the platform and unused build number in App Store Connect before uploading. The Developer ID verification command above applies only to direct distribution.
 
+Use a private build directory and a process-local `umask 022` for the Mac archive and export. Inspect the installer file list for resources readable only by root and run Apple validation on the final package. Use the [shared listing and review notes](Apple-listing.md) for both platforms.
+
 ## Compare the three players
 
 Run the same steps on Windows, Mac, iPhone and iPad. Record the build, selected source rate, actual output, expected result and observed behavior. Use a fixed seed only in tests. Normal playback should vary on each launch.
@@ -50,7 +52,7 @@ These are acceptance criteria. Physical listening, route changes and signed upgr
 
 ## Mac visual controls
 
-At 954 × 544 points and again with all four actions in one row, check that
+At 954 Ã— 544 points and again with all four actions in one row, check that
 the Visuals icon and title are centered together like Settings. Start playback,
 open Visuals and let the elapsed time advance at least five seconds before
 moving the pointer to Stereo VU. The choices should stay visible in one list
