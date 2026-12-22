@@ -99,8 +99,8 @@ Keep a verified previous installer and a backup of your settings. To roll back, 
 
 ### Verify your download
 
-1. Open the [release page](https://git.kof22.com/KofTwentyTwo/Unda22/releases) for the version you downloaded. Save its `SHA256SUMS` file.
-2. In the download folder, open PowerShell. Run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Unda22.dev-dev.msi'`, replacing the example filename with your MSI, Setup or ZIP filename. Compare the **Hash** with the full value next to that filename in `SHA256SUMS`.
+1. Open the checksums beside your download on [unda22.com](https://unda22.com/download) or open `SHA256SUMS` on the [release page](https://git.kof22.com/KofTwentyTwo/Unda22/releases) for the same version.
+2. In the download folder, open PowerShell. Run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Unda22-stable.msi'`, replacing the example filename if you chose Setup or the portable ZIP. Compare the **Hash** with the full value next to that filename in the checksum list.
 3. Right-click the installer in File Explorer. For a portable copy, extract the verified ZIP and right-click the Unda22 launcher in its top folder. Open **Properties → Digital Signatures**, select **James Maes** and choose **Details**. Windows should confirm the signature is valid.
 
 If the hash differs, the publisher is missing or Windows reports an invalid signature, leave the file unopened and [report the problem privately](../SECURITY.md).

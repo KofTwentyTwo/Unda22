@@ -1,6 +1,6 @@
 # Windows player and release threat model
 
-Reviewed 17 December 2026. Unda22 is a public Product repository with signed Windows previews. See [security practices](best-practices.md) for evidence and open enrollment work.
+Reviewed 17 December 2026. Unda22 is a public Product repository with signed Windows stable releases and previews. See [security practices](best-practices.md) for evidence and open enrollment work.
 
 | Boundary | Failure | Control and remaining risk |
 | --- | --- | --- |
