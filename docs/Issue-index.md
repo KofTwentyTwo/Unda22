@@ -6,23 +6,123 @@ Each numbered milestone has one release checklist. Open it for the listener stor
 
 ## Release checklists
 
-| Windows release | What listeners can do | Review |
-| --- | --- | --- |
-| 1.0 · Press Play | Hear a continuous set offline and choose a music-driven scene. | [#31](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) |
-| 1.1 · Keep that moment | Save and replay a passage and follow the pulse in the tray. | [#35](https://git.kof22.com/KofTwentyTwo/Unda22/issues/35) |
-| 1.2 · Fit the work | Match the session to the task, duration and desired intensity. | [#40](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) |
-| 1.3 · Cinema | Direct the scene and use another display for the controls. | [#45](https://git.kof22.com/KofTwentyTwo/Unda22/issues/45) |
-| 1.4 · My sound | Shape a sound and return to it in a fresh performance. | [#51](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) |
-| 1.5 · Hi-Fi Instruments | See stereo width, recent frequencies and a receiver display. | [#107](https://git.kof22.com/KofTwentyTwo/Unda22/issues/107) |
-| 2.0 · Ask in plain English | Review suggested settings and DJ notes from the bundled model. | [#55](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) |
-| 2.1 · Learn my taste | Compare alternatives and control private preference learning. | [#60](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) |
+| Order | What listeners can do | Start | Review |
+| --- | --- | --- | --- |
+| Windows 1.1 | Reduce distractions and hear returning phrases develop. | [#36](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36) | [#40](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) |
+| macOS | Listen from a native player with a menu bar and Metal eclipse. | [#79](https://git.kof22.com/KofTwentyTwo/Unda22/issues/79) | [#205](https://git.kof22.com/KofTwentyTwo/Unda22/issues/205) |
+| iPhone and iPad | Keep listening offline with the screen locked. | [#81](https://git.kof22.com/KofTwentyTwo/Unda22/issues/81) | [#208](https://git.kof22.com/KofTwentyTwo/Unda22/issues/208) |
+| Windows and macOS 2.0 | Shape the music in Studio and optionally ask for changes offline. | [#46](https://git.kof22.com/KofTwentyTwo/Unda22/issues/46), [#38](https://git.kof22.com/KofTwentyTwo/Unda22/issues/38) | [#55](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) |
 
 ## Working from the board
 
-- **Ready** holds work whose prerequisites are met. The listening reference [#1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/1) and native harness [#2](https://git.kof22.com/KofTwentyTwo/Unda22/issues/2) start the first release. Run native checks locally. Reserve [#11](https://git.kof22.com/KofTwentyTwo/Unda22/issues/11) for a requested alpha trial. The first listening decision is [#10](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10).
-- **1.0 · Planned** holds upcoming work for the first release. Follow the [Gitea issue workflow](../CONTRIBUTING.md#keep-the-gitea-issue-current) to record progress, commits and evidence. Move active work to **In progress**, then **Verification** for review. Use **Done** once the work has been accepted and merged.
-- **1.x · Follow-ups** and **2.x · Local intelligence** preserve later options. A milestone groups a releasable outcome. A dependency records a concrete prerequisite. Decide whether to start each milestone after using the previous build. Preference learning can proceed without the language model.
-- **Unscheduled** contains decisions with no release commitment. Each ticket states when to revisit the idea and what evidence would justify a release.
+Start with **Ready**. Move active cards through **In progress**, **Verification** and **Done** using the [Gitea workflow](../CONTRIBUTING.md#keep-the-gitea-issue-current). The four delivery columns hold upcoming work in order. A release can ship while individual evidence requests remain open. Check the [roadmap](Unda22-roadmap.md#delivery-order) for platform availability and [#201](https://git.kof22.com/KofTwentyTwo/Unda22/issues/201) for the board reconciliation. **Deferred** holds scoped ideas without a release date. **Unscheduled** holds open decisions.
+
+[Windows 1.0 shipped](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0). Keep outstanding listening and verification evidence under [#31](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31). The original issue map follows the [planned work](#planned-work) and [backlog](#deferred-work).
+
+## Planned work
+
+### Windows 1.1 · Focus and variety
+
+| Issue | Requires |
+| --- | --- |
+| [#36 · Switch between Flow and Deep Focus without losing the beat](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36) | — |
+| [#37 · Add reversible Less melody and queue changes during Stay here](https://git.kof22.com/KofTwentyTwo/Unda22/issues/37) | [#36](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36) |
+| [#202 · Vary returning Blue Hour phrases without losing the groove](https://git.kof22.com/KofTwentyTwo/Unda22/issues/202) | [#37](https://git.kof22.com/KofTwentyTwo/Unda22/issues/37) |
+| [#40 · Release Windows 1.1 · Focus and variety](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) | [#37](https://git.kof22.com/KofTwentyTwo/Unda22/issues/37), [#202](https://git.kof22.com/KofTwentyTwo/Unda22/issues/202) |
+
+### macOS · Native player
+
+| Issue | Requires |
+| --- | --- |
+| [#79 · Prove seeded audio and the Metal eclipse on Apple silicon](https://git.kof22.com/KofTwentyTwo/Unda22/issues/79) | [#40](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) |
+| [#203 · Play Blue Hour through Core Audio with safe route recovery](https://git.kof22.com/KofTwentyTwo/Unda22/issues/203) | [#79](https://git.kof22.com/KofTwentyTwo/Unda22/issues/79) |
+| [#204 · Build the native Mac player, menu bar controls and Metal eclipse](https://git.kof22.com/KofTwentyTwo/Unda22/issues/204) | [#203](https://git.kof22.com/KofTwentyTwo/Unda22/issues/203) |
+| [#205 · Release the native macOS player](https://git.kof22.com/KofTwentyTwo/Unda22/issues/205) | [#204](https://git.kof22.com/KofTwentyTwo/Unda22/issues/204) |
+
+### iPhone and iPad · Offline listening
+
+| Issue | Requires |
+| --- | --- |
+| [#81 · Verify background audio and energy use on iPhone and iPad](https://git.kof22.com/KofTwentyTwo/Unda22/issues/81) | [#205](https://git.kof22.com/KofTwentyTwo/Unda22/issues/205) |
+| [#206 · Keep music playing through lock, calls and route changes on iPhone and iPad](https://git.kof22.com/KofTwentyTwo/Unda22/issues/206) | [#81](https://git.kof22.com/KofTwentyTwo/Unda22/issues/81) |
+| [#207 · Adapt the player and Metal eclipse for touch and accessible layouts](https://git.kof22.com/KofTwentyTwo/Unda22/issues/207) | [#206](https://git.kof22.com/KofTwentyTwo/Unda22/issues/206) |
+| [#208 · Release offline listening for iPhone and iPad](https://git.kof22.com/KofTwentyTwo/Unda22/issues/208) | [#207](https://git.kof22.com/KofTwentyTwo/Unda22/issues/207) |
+
+### Desktop 2.0 · Studio and offline AI
+
+| Issue | Requires |
+| --- | --- |
+| [#38 · Resume the last session or begin a New Journey](https://git.kof22.com/KofTwentyTwo/Unda22/issues/38) | [#208](https://git.kof22.com/KofTwentyTwo/Unda22/issues/208) |
+| [#39 · Shape a timed session with a gentle musical ending](https://git.kof22.com/KofTwentyTwo/Unda22/issues/39) | [#38](https://git.kof22.com/KofTwentyTwo/Unda22/issues/38) |
+| [#46 · Complete eight related instrument families](https://git.kof22.com/KofTwentyTwo/Unda22/issues/46) | [#208](https://git.kof22.com/KofTwentyTwo/Unda22/issues/208) |
+| [#47 · Make timbre and space evolve without destabilizing the mix](https://git.kof22.com/KofTwentyTwo/Unda22/issues/47) | [#46](https://git.kof22.com/KofTwentyTwo/Unda22/issues/46) |
+| [#48 · Expose eight musical controls in Studio](https://git.kof22.com/KofTwentyTwo/Unda22/issues/48) | [#36](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36), [#47](https://git.kof22.com/KofTwentyTwo/Unda22/issues/47) |
+| [#49 · Ship eight curated presets and support personal variations](https://git.kof22.com/KofTwentyTwo/Unda22/issues/49) | [#48](https://git.kof22.com/KofTwentyTwo/Unda22/issues/48) |
+| [#51 · Verify manual Studio and presets on Windows and macOS](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) | [#49](https://git.kof22.com/KofTwentyTwo/Unda22/issues/49) |
+| [#52 · Bundle Qwen and native llama.cpp on Windows and macOS](https://git.kof22.com/KofTwentyTwo/Unda22/issues/52) | [#51](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) |
+| [#53 · Translate a request into validated Studio changes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/53) | [#39](https://git.kof22.com/KofTwentyTwo/Unda22/issues/39), [#52](https://git.kof22.com/KofTwentyTwo/Unda22/issues/52) |
+| [#54 · Preview, edit, apply and undo a local suggestion](https://git.kof22.com/KofTwentyTwo/Unda22/issues/54) | [#53](https://git.kof22.com/KofTwentyTwo/Unda22/issues/53) |
+| [#102 · Phrase optional DJ notes with the bundled in-process model](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102) | [#52](https://git.kof22.com/KofTwentyTwo/Unda22/issues/52) |
+| [#215 · Document the 2.0 flow studies and publish the listening guide](https://git.kof22.com/KofTwentyTwo/Unda22/issues/215) | — |
+| [#216 · Establish a reproducible Blue Hour rhythm and envelope baseline](https://git.kof22.com/KofTwentyTwo/Unda22/issues/216) | — |
+| [#217 · Compare tempo and syncopation during different coding tasks](https://git.kof22.com/KofTwentyTwo/Unda22/issues/217) | [#216](https://git.kof22.com/KofTwentyTwo/Unda22/issues/216) |
+| [#218 · Let a returning phrase change instruments without breaking the pulse](https://git.kof22.com/KofTwentyTwo/Unda22/issues/218) | [#47](https://git.kof22.com/KofTwentyTwo/Unda22/issues/47), [#202](https://git.kof22.com/KofTwentyTwo/Unda22/issues/202) |
+| [#219 · Compare untreated music with gentle 8 and 16 Hz modulation](https://git.kof22.com/KofTwentyTwo/Unda22/issues/219) | [#216](https://git.kof22.com/KofTwentyTwo/Unda22/issues/216) |
+| [#220 · Review binaural and monaural beats, 40 Hz and alternative tuning](https://git.kof22.com/KofTwentyTwo/Unda22/issues/220) | — |
+| [#221 · Evaluate entry, sustained attention and re-engagement while coding](https://git.kof22.com/KofTwentyTwo/Unda22/issues/221) | [#217](https://git.kof22.com/KofTwentyTwo/Unda22/issues/217), [#218](https://git.kof22.com/KofTwentyTwo/Unda22/issues/218), [#219](https://git.kof22.com/KofTwentyTwo/Unda22/issues/219), [#220](https://git.kof22.com/KofTwentyTwo/Unda22/issues/220) |
+| [#222 · Turn listening results into reversible Studio choices](https://git.kof22.com/KofTwentyTwo/Unda22/issues/222) | [#221](https://git.kof22.com/KofTwentyTwo/Unda22/issues/221), [#49](https://git.kof22.com/KofTwentyTwo/Unda22/issues/49) |
+| [#55 · Release 2.0 · Studio and offline AI for Windows and macOS](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) | [#54](https://git.kof22.com/KofTwentyTwo/Unda22/issues/54), [#102](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102), [#222](https://git.kof22.com/KofTwentyTwo/Unda22/issues/222) |
+
+## Deferred work
+
+These stories retain their original issue numbers and acceptance criteria for reconsideration when listeners ask for them. None blocks a planned release.
+
+### Capture and Library
+
+| Issue | Requires |
+| --- | --- |
+| [#32 · Keep recent audio in a bounded local history](https://git.kof22.com/KofTwentyTwo/Unda22/issues/32) | [#31](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) |
+| [#33 · Save the last five minutes as a lossless moment](https://git.kof22.com/KofTwentyTwo/Unda22/issues/33) | [#32](https://git.kof22.com/KofTwentyTwo/Unda22/issues/32) |
+| [#34 · Find, rename and replay saved moments in Library](https://git.kof22.com/KofTwentyTwo/Unda22/issues/34) | [#33](https://git.kof22.com/KofTwentyTwo/Unda22/issues/33) |
+| [#110 · Animate the Windows tray eclipse with the music](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110) | [#18](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18), [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93), [#96](https://git.kof22.com/KofTwentyTwo/Unda22/issues/96) |
+| [#35 · Review capture, Library and the tray eclipse](https://git.kof22.com/KofTwentyTwo/Unda22/issues/35) | [#34](https://git.kof22.com/KofTwentyTwo/Unda22/issues/34), [#110](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110) |
+
+### Cinema
+
+| Issue | Requires |
+| --- | --- |
+| [#41 · Create Silk as a full procedural shader scene](https://git.kof22.com/KofTwentyTwo/Unda22/issues/41) | [#21](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21) |
+| [#42 · Create Vault 22 as a full procedural shader scene](https://git.kof22.com/KofTwentyTwo/Unda22/issues/42) | [#21](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21) |
+| [#103 · Orbit the eclipse over a musical phrase](https://git.kof22.com/KofTwentyTwo/Unda22/issues/103) | [#20](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20), [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93), [#98](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98) |
+| [#43 · Direct Cinema independently of the music](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43) | [#41](https://git.kof22.com/KofTwentyTwo/Unda22/issues/41), [#42](https://git.kof22.com/KofTwentyTwo/Unda22/issues/42), [#103](https://git.kof22.com/KofTwentyTwo/Unda22/issues/103) |
+| [#44 · Control Cinema from a mini player on another monitor](https://git.kof22.com/KofTwentyTwo/Unda22/issues/44) | [#43](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43), [#18](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18) |
+| [#45 · Review Cinema and multi-display controls](https://git.kof22.com/KofTwentyTwo/Unda22/issues/45) | [#44](https://git.kof22.com/KofTwentyTwo/Unda22/issues/44) |
+
+### Hi-Fi Instruments
+
+| Issue | Requires |
+| --- | --- |
+| [#104 · Draw the stereo field on a green phosphor X–Y oscilloscope](https://git.kof22.com/KofTwentyTwo/Unda22/issues/104) | [#43](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43), [#97](https://git.kof22.com/KofTwentyTwo/Unda22/issues/97) |
+| [#105 · Show a rolling 30-second 3D spectrum waterfall](https://git.kof22.com/KofTwentyTwo/Unda22/issues/105) | [#43](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43), [#95](https://git.kof22.com/KofTwentyTwo/Unda22/issues/95), [#96](https://git.kof22.com/KofTwentyTwo/Unda22/issues/96) |
+| [#106 · Build a warm analog receiver with twin needles and a tempo dial](https://git.kof22.com/KofTwentyTwo/Unda22/issues/106) | [#43](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43), [#94](https://git.kof22.com/KofTwentyTwo/Unda22/issues/94), [#97](https://git.kof22.com/KofTwentyTwo/Unda22/issues/97) |
+| [#107 · Review the three additional Hi-Fi instruments](https://git.kof22.com/KofTwentyTwo/Unda22/issues/107) | [#104](https://git.kof22.com/KofTwentyTwo/Unda22/issues/104), [#105](https://git.kof22.com/KofTwentyTwo/Unda22/issues/105), [#106](https://git.kof22.com/KofTwentyTwo/Unda22/issues/106) |
+
+### Advanced customization
+
+| Issue | Requires |
+| --- | --- |
+| [#209 · Explore Immersion and manual tempo lock](https://git.kof22.com/KofTwentyTwo/Unda22/issues/209) | [#36](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36) |
+| [#50 · Switch named local listening profiles safely](https://git.kof22.com/KofTwentyTwo/Unda22/issues/50) | [#49](https://git.kof22.com/KofTwentyTwo/Unda22/issues/49), [#43](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43) |
+
+### Local preference learning
+
+| Issue | Requires |
+| --- | --- |
+| [#56 · Collect only opt-in, local musical feedback](https://git.kof22.com/KofTwentyTwo/Unda22/issues/56) | [#50](https://git.kof22.com/KofTwentyTwo/Unda22/issues/50), [#51](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) |
+| [#57 · Compare passages privately in Listening Lab](https://git.kof22.com/KofTwentyTwo/Unda22/issues/57) | [#56](https://git.kof22.com/KofTwentyTwo/Unda22/issues/56), [#34](https://git.kof22.com/KofTwentyTwo/Unda22/issues/34) |
+| [#58 · Rank approved musical candidates with a small local model](https://git.kof22.com/KofTwentyTwo/Unda22/issues/58) | [#57](https://git.kof22.com/KofTwentyTwo/Unda22/issues/57) |
+| [#59 · Inspect, correct, freeze, export and erase learned preferences](https://git.kof22.com/KofTwentyTwo/Unda22/issues/59) | [#58](https://git.kof22.com/KofTwentyTwo/Unda22/issues/58) |
+| [#60 · Review opt-in local preference learning](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) | [#59](https://git.kof22.com/KofTwentyTwo/Unda22/issues/59) |
 
 ## 1.0 · Press Play
 
@@ -106,77 +206,6 @@ Each numbered milestone has one release checklist. Open it for the listener stor
 | [#108 · Open Unda22 to listeners and prepare public stable releases](https://git.kof22.com/KofTwentyTwo/Unda22/issues/108) | — |
 | [#31 · Release 1.0 · Press Play](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) | [#28](https://git.kof22.com/KofTwentyTwo/Unda22/issues/28), [#30](https://git.kof22.com/KofTwentyTwo/Unda22/issues/30), [#108](https://git.kof22.com/KofTwentyTwo/Unda22/issues/108) |
 
-## 1.1 · Keep that moment
-
-| Issue | Requires |
-| --- | --- |
-| [#32 · Keep recent audio in a bounded local history](https://git.kof22.com/KofTwentyTwo/Unda22/issues/32) | [#31](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) |
-| [#33 · Save the last five minutes as a lossless moment](https://git.kof22.com/KofTwentyTwo/Unda22/issues/33) | [#32](https://git.kof22.com/KofTwentyTwo/Unda22/issues/32) |
-| [#34 · Find, rename and replay saved moments in Library](https://git.kof22.com/KofTwentyTwo/Unda22/issues/34) | [#33](https://git.kof22.com/KofTwentyTwo/Unda22/issues/33) |
-| [#110 · Animate the Windows tray eclipse with the music](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110) | [#18](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18), [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93), [#96](https://git.kof22.com/KofTwentyTwo/Unda22/issues/96) |
-| [#35 · Release 1.1 · Keep that moment](https://git.kof22.com/KofTwentyTwo/Unda22/issues/35) | [#34](https://git.kof22.com/KofTwentyTwo/Unda22/issues/34), [#110](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110) |
-
-## 1.2 · Fit the work
-
-| Issue | Requires |
-| --- | --- |
-| [#36 · Offer Deep Focus, Flow and Immersion with tempo lock](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36) | [#31](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) |
-| [#37 · Soften the melody and manage changes during a hold](https://git.kof22.com/KofTwentyTwo/Unda22/issues/37) | [#17](https://git.kof22.com/KofTwentyTwo/Unda22/issues/17), [#36](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36) |
-| [#38 · Resume the last session or begin a New Journey](https://git.kof22.com/KofTwentyTwo/Unda22/issues/38) | [#36](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36) |
-| [#39 · Shape a timed session with a gentle musical ending](https://git.kof22.com/KofTwentyTwo/Unda22/issues/39) | [#38](https://git.kof22.com/KofTwentyTwo/Unda22/issues/38) |
-| [#40 · Release 1.2 · Fit the work](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) | [#37](https://git.kof22.com/KofTwentyTwo/Unda22/issues/37), [#39](https://git.kof22.com/KofTwentyTwo/Unda22/issues/39) |
-
-## 1.3 · Cinema
-
-| Issue | Requires |
-| --- | --- |
-| [#41 · Create Silk as a full procedural shader scene](https://git.kof22.com/KofTwentyTwo/Unda22/issues/41) | [#21](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21) |
-| [#42 · Create Vault 22 as a full procedural shader scene](https://git.kof22.com/KofTwentyTwo/Unda22/issues/42) | [#21](https://git.kof22.com/KofTwentyTwo/Unda22/issues/21) |
-| [#103 · Orbit the eclipse over a musical phrase](https://git.kof22.com/KofTwentyTwo/Unda22/issues/103) | [#20](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20), [#93](https://git.kof22.com/KofTwentyTwo/Unda22/issues/93), [#98](https://git.kof22.com/KofTwentyTwo/Unda22/issues/98) |
-| [#43 · Direct Cinema independently of the music](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43) | [#41](https://git.kof22.com/KofTwentyTwo/Unda22/issues/41), [#42](https://git.kof22.com/KofTwentyTwo/Unda22/issues/42), [#103](https://git.kof22.com/KofTwentyTwo/Unda22/issues/103) |
-| [#44 · Control Cinema from a mini player on another monitor](https://git.kof22.com/KofTwentyTwo/Unda22/issues/44) | [#18](https://git.kof22.com/KofTwentyTwo/Unda22/issues/18), [#43](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43) |
-| [#45 · Release 1.3 · Cinema](https://git.kof22.com/KofTwentyTwo/Unda22/issues/45) | [#44](https://git.kof22.com/KofTwentyTwo/Unda22/issues/44) |
-
-## 1.4 · My sound
-
-| Issue | Requires |
-| --- | --- |
-| [#46 · Complete eight related instrument families](https://git.kof22.com/KofTwentyTwo/Unda22/issues/46) | [#31](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) |
-| [#47 · Make timbre and space evolve without destabilizing the mix](https://git.kof22.com/KofTwentyTwo/Unda22/issues/47) | [#46](https://git.kof22.com/KofTwentyTwo/Unda22/issues/46) |
-| [#48 · Expose eight musical controls in Studio](https://git.kof22.com/KofTwentyTwo/Unda22/issues/48) | [#36](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36), [#47](https://git.kof22.com/KofTwentyTwo/Unda22/issues/47) |
-| [#49 · Ship eight curated presets and support personal variations](https://git.kof22.com/KofTwentyTwo/Unda22/issues/49) | [#48](https://git.kof22.com/KofTwentyTwo/Unda22/issues/48) |
-| [#50 · Switch named local listening profiles safely](https://git.kof22.com/KofTwentyTwo/Unda22/issues/50) | [#43](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43), [#49](https://git.kof22.com/KofTwentyTwo/Unda22/issues/49) |
-| [#51 · Release 1.4 · My sound](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) | [#50](https://git.kof22.com/KofTwentyTwo/Unda22/issues/50) |
-
-## 1.5 · Hi-Fi Instruments
-
-| Issue | Requires |
-| --- | --- |
-| [#104 · Draw the stereo field on a green phosphor X–Y oscilloscope](https://git.kof22.com/KofTwentyTwo/Unda22/issues/104) | [#43](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43), [#97](https://git.kof22.com/KofTwentyTwo/Unda22/issues/97) |
-| [#105 · Show a rolling 30-second 3D spectrum waterfall](https://git.kof22.com/KofTwentyTwo/Unda22/issues/105) | [#43](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43), [#95](https://git.kof22.com/KofTwentyTwo/Unda22/issues/95), [#96](https://git.kof22.com/KofTwentyTwo/Unda22/issues/96) |
-| [#106 · Build a warm analog receiver with twin needles and a tempo dial](https://git.kof22.com/KofTwentyTwo/Unda22/issues/106) | [#43](https://git.kof22.com/KofTwentyTwo/Unda22/issues/43), [#94](https://git.kof22.com/KofTwentyTwo/Unda22/issues/94), [#97](https://git.kof22.com/KofTwentyTwo/Unda22/issues/97) |
-| [#107 · Release 1.5 · Hi-Fi Instruments](https://git.kof22.com/KofTwentyTwo/Unda22/issues/107) | [#104](https://git.kof22.com/KofTwentyTwo/Unda22/issues/104), [#105](https://git.kof22.com/KofTwentyTwo/Unda22/issues/105), [#106](https://git.kof22.com/KofTwentyTwo/Unda22/issues/106) |
-
-## 2.0 · Ask in plain English
-
-| Issue | Requires |
-| --- | --- |
-| [#52 · Bundle the selected Qwen model and CPU runtime for offline use](https://git.kof22.com/KofTwentyTwo/Unda22/issues/52) | [#51](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) |
-| [#53 · Translate a request into validated Studio changes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/53) | [#39](https://git.kof22.com/KofTwentyTwo/Unda22/issues/39), [#52](https://git.kof22.com/KofTwentyTwo/Unda22/issues/52) |
-| [#54 · Preview, edit, apply and undo a local suggestion](https://git.kof22.com/KofTwentyTwo/Unda22/issues/54) | [#53](https://git.kof22.com/KofTwentyTwo/Unda22/issues/53) |
-| [#102 · Phrase optional DJ notes with the bundled in-process model](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102) | [#52](https://git.kof22.com/KofTwentyTwo/Unda22/issues/52), [#94](https://git.kof22.com/KofTwentyTwo/Unda22/issues/94) |
-| [#55 · Release 2.0 · Ask in plain English](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) | [#54](https://git.kof22.com/KofTwentyTwo/Unda22/issues/54), [#102](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102) |
-
-## 2.1 · Learn my taste
-
-| Issue | Requires |
-| --- | --- |
-| [#56 · Collect only opt-in, local musical feedback](https://git.kof22.com/KofTwentyTwo/Unda22/issues/56) | [#51](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) |
-| [#57 · Compare passages privately in Listening Lab](https://git.kof22.com/KofTwentyTwo/Unda22/issues/57) | [#34](https://git.kof22.com/KofTwentyTwo/Unda22/issues/34), [#56](https://git.kof22.com/KofTwentyTwo/Unda22/issues/56) |
-| [#58 · Rank approved musical candidates with a small local model](https://git.kof22.com/KofTwentyTwo/Unda22/issues/58) | [#57](https://git.kof22.com/KofTwentyTwo/Unda22/issues/57) |
-| [#59 · Inspect, correct, freeze, export and erase learned preferences](https://git.kof22.com/KofTwentyTwo/Unda22/issues/59) | [#58](https://git.kof22.com/KofTwentyTwo/Unda22/issues/58) |
-| [#60 · Release 2.1 · Learn my taste](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) | [#59](https://git.kof22.com/KofTwentyTwo/Unda22/issues/59) |
-
 ## Unscheduled decisions
 
 These issues document what would justify further work. No numbered milestone requires any of them.
@@ -200,6 +229,7 @@ These issues document what would justify further work. No numbered milestone req
 - [#69 · Assess optional desktop shortcuts, startup and call handling](https://git.kof22.com/KofTwentyTwo/Unda22/issues/69)
 - [#70 · Evaluate additional themes and display preferences](https://git.kof22.com/KofTwentyTwo/Unda22/issues/70)
 - [#71 · Decide whether private listening insights are useful](https://git.kof22.com/KofTwentyTwo/Unda22/issues/71)
+- [#224 · Let local agents control Unda22 through an opt-in MCP server](https://git.kof22.com/KofTwentyTwo/Unda22/issues/224)
 
 ### Visuals and tools
 
@@ -216,7 +246,5 @@ These issues document what would justify further work. No numbered milestone req
 
 ### Future platforms
 
-- [#79 · Assess a native macOS edition after Windows](https://git.kof22.com/KofTwentyTwo/Unda22/issues/79)
 - [#80 · Assess a Linux desktop edition after Windows](https://git.kof22.com/KofTwentyTwo/Unda22/issues/80)
-- [#81 · Assess an iPhone and iPad listening edition](https://git.kof22.com/KofTwentyTwo/Unda22/issues/81)
 - [#82 · Assess an Android listening edition](https://git.kof22.com/KofTwentyTwo/Unda22/issues/82)

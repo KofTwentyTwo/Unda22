@@ -4,15 +4,34 @@
 
 **Endless music for your flow state.** Start a steady pulse, let a melody take shape and stay with the work in front of you. The music keeps going when you close the player window.
 
-**Windows 1.0 is feature-frozen.** Guide this session with Stay here and Move on, or let Blue Hour unfold on its own. We want Unda22 to learn which musical choices keep you in flow over time. [Version 2.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) is where we plan to add that learning, with your permission and on your PC.
+[Windows 1.0.0](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0) shipped on December 18, 2026. [Windows 1.1.0](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.0) added [Deep Focus](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36), Less melody and variations when phrases return. Flow remains the default. **[Windows 1.1.1](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.1) is the current stable release.** It fixes the blank player that could appear when checking for updates from the tray.
 
-The remaining work is listening review, usability, testing, fixes and signed release verification. Follow the [release review and feature stories](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31) for the evidence behind each decision. The [design notes](Unda22-design.md) preserve the longer-term ideas. After each release, use it for real work and decide whether the next improvement is worth building.
+[Mac](Mac-player.md), [iPhone and iPad](../mobile/README.md) are in preview. The Mac and universal mobile builds have been uploaded to Apple. Neither has a public App Store release. Desktop Studio and optional offline AI are planned for 2.0.
+
+## Delivery order
+
+| Milestone | What changes for listeners | Release check |
+| --- | --- | --- |
+| [Windows 1.1 · Focus and variety](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) | Choose Deep Focus, soften a lead with [Less melody](https://git.kof22.com/KofTwentyTwo/Unda22/issues/37) or leave Flow playing as [familiar phrases evolve](https://git.kof22.com/KofTwentyTwo/Unda22/issues/202). | Compare three seeded sessions while coding. Preserve the beat through holds, changes and release. Verify an offline upgrade from 1.0. |
+| [macOS · Native player](https://git.kof22.com/KofTwentyTwo/Unda22/issues/205) | Start Blue Hour on Apple silicon, steer it from the menu bar and watch the eclipse in Metal. | [Compare seeded audio and the eclipse](https://git.kof22.com/KofTwentyTwo/Unda22/issues/79) with Windows, then verify sleep, device loss, hidden rendering, signed installation, notarization and updates. |
+| [iPhone and iPad · Offline listening](https://git.kof22.com/KofTwentyTwo/Unda22/issues/208) | Keep listening with the screen locked. Use touch or remote controls and show the eclipse when visible. | [Test on a phone and tablet](https://git.kof22.com/KofTwentyTwo/Unda22/issues/81) through calls and route changes. Measure battery, memory and heat. Verify accessibility and signed distribution. |
+| [Windows and macOS 2.0 · Studio and offline AI](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) | Shape a preset in [Studio](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51), resume a session or set a duration. Optionally describe a change, review it and undo it. | Compare requests with direct controls on both desktops. Verify disconnected first use, accurate [DJ notes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102) and uninterrupted audio during builds. |
+
+### Player parity
+
+Compare Windows, Mac, iPhone and iPad with the same seed and sequence of actions. Check Flow, Deep Focus, Less melody, Stay here and Move on at the same musical boundaries. Compare the elapsed time, DJ notes, volume, audio format, eclipse, spectrum and both VU meters. Verify offline playback and recovery when an output disappears. Record any gaps on the platform checklists above.
+
+Share synthesis and timing in C++. Use native controls for the Windows tray, Mac menu bar and mobile lock screen. Ship one iPhone and iPad app with layouts designed for each device. Check one-handed use on iPhone and multitasking on iPad. Keep the first mobile release free of model assets.
+
+## Deferred work
+
+Recording and Library, the animated tray mark, Cinema, additional meters, Immersion, manual tempo lock, named profiles and private preference learning stay in the [backlog](Issue-index.md#deferred-work). Revisit them when listener feedback supports the work. None is required for desktop 2.0.
 
 ## 1.0 · Press Play
 
 [First listening decision](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) · [Workday test](https://git.kof22.com/KofTwentyTwo/Unda22/issues/29) · [Release checklist](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31)
 
-**One continuous performance with three optional visuals.** If development ends here, this should still be the player you open every morning.
+**One continuous performance with three optional visuals.** This section preserves the original Windows scope and acceptance checks. Follow the linked issues for outstanding evidence.
 
 - **Music.** Blue Hour, in Flow, around 120 BPM. Compose changing melodies and chords locally over a steady kick and bass. Give a short motif time to grow, resolve and return. Carry the pulse through transitions. Each new session takes a different route. Keep the [original listening study](aphelion-blue-hour-24bit.flac) as the quality reference.
 - **Sound.** Generate 32-bit float stereo at 96 kHz by default. Offer a 48 kHz option for lower CPU use and show the Windows mix rate separately. Preserve dynamics, control peaks and handle headphone removal safely. Same fidelity with the window closed.
@@ -39,29 +58,13 @@ The remaining work is listening review, usability, testing, fixes and signed rel
 
 Try the [signed Windows previews](../README.md#install-unda22-on-windows-11-x64) or [browse the source](https://git.kof22.com/KofTwentyTwo/Unda22). Numbered previews and Nightly builds have separate profiles and update feeds. Signed installations check their own channel at startup. You can [turn off automatic updates](Windows-player.md#installation-and-updates). Portable users update by downloading a fresh ZIP.
 
-Keep routine development builds local. The [protected release workflow](Windows-delivery.md) publishes signed previews, checksums and provenance. Stable 1.0 follows the [release review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31).
-
-## Proposed follow-ups
-
-Each version keeps the earlier experience intact and adds one complete reason to upgrade. Each version opens its Gitea checklist with listener stories, individual work items and release criteria. The [issue index](Issue-index.md) lists their prerequisites. Ship fixes and musical improvements as patches whenever needed.
-
-| Version | What becomes possible | Ready to release when |
-| --- | --- | --- |
-| [**1.1 · Keep that moment**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/35) | Save the last five minutes as lossless FLAC. Find, name and replay it in a small local Library. Optionally watch the [Windows tray eclipse](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110) follow the music while coding. | One action captures what just played without interrupting the stream. It works after restart, handles a short session and keeps unsaved history bounded. The tray mark stays crisp across display scales and respects reduced motion. |
-| [**1.2 · Fit the work**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) | Choose Deep Focus, Flow or Immersion. Use Less melody, resume a session, or start a new one. Choose endless playback or a timed musical arc. | A listener can soften a lead while debugging, queue or cancel a change during Stay here and finish a timed session gracefully, without a volume jump or alarm. |
-| [**1.3 · Cinema**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/45) | Add Silk, Vault 22 and [Orbital Eclipse](https://git.kof22.com/KofTwentyTwo/Unda22/issues/103), where the moon crosses a glowing rim over a musical phrase. Set visual intensity independently, hold a scene, lock the camera and use a mini player on another monitor. | The new scenes feel distinct over a long session. Switching scenes, changing monitors or turning visuals off leaves playback uninterrupted. |
-| [**1.4 · My sound**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/51) | Shape a performance in Studio, save the result as a preset and recall it from a local profile. Bring the full eight-part palette and curated presets into everyday use. | Reopening a preset reliably restores its character while producing fresh music. A new listener can still ignore Studio and press Play. |
-| [**1.5 · Hi-Fi Instruments**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/107) | Watch stereo width on a green phosphor [X–Y oscilloscope](https://git.kof22.com/KofTwentyTwo/Unda22/issues/104), see the last 30 seconds on a [3D spectrum waterfall](https://git.kof22.com/KofTwentyTwo/Unda22/issues/105), or follow twin needles and the BPM dial on an [analog receiver](https://git.kof22.com/KofTwentyTwo/Unda22/issues/106). | All three shader displays measure the playing set accurately, fit every layout, switch live and leave the audio unchanged. |
-| [**2.0 · Ask in plain English**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55) | Describe a session in one sentence. The model runs inside Unda22 and proposes editable Studio settings or [phrases optional DJ notes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102). | On a clean, disconnected Windows machine, requests work without a separate model process or server. Ambiguous instructions leave settings unchanged and recoverable inference errors leave music playing. |
-| [**2.1 · Learn my taste**](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60) | Opt in to private, mode-specific recommendations and compare passages in Listening Lab. Inspect, freeze, export or reset learned preferences. | Blind comparisons favor the learned choices over the existing composer without making sessions repetitive. Reset removes the learned state and restores the original behavior. |
-
-**Stop after any row.** If the music feels repetitive, improve the compositions first. If Studio is easier than typing, skip the language feature. Preference learning can work independently.
+Keep routine development builds local. The [protected release workflow](Windows-delivery.md) publishes signed previews, checksums and provenance. Track remaining evidence in the [release review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31).
 
 ## How the music develops
 
 **1.0 · Make the movement audible.** [Review Blue Hour](https://git.kof22.com/KofTwentyTwo/Unda22/issues/10) with the screen off. Keep the pulse while the same musical idea passes from a pluck to keys, a glassy reply or a sustained lead. Compare the original and candidate at matched loudness. Listen through the first arrival and the handoff into the next arc. Keep the instrument study separate until it earns a second coding session. Check the DJ only after the listening decision.
 
-**1.4 · Give each set an identity.** A focus setting changes how much attention the music asks for. A musical style changes how the music is written. Start [the eight preset studies](https://git.kof22.com/KofTwentyTwo/Unda22/issues/49) with these listening tests.
+**Desktop 2.0 · Give each set an identity.** A focus setting changes how much attention the music asks for. A musical style changes how the music is written. Start [the eight preset studies](https://git.kof22.com/KofTwentyTwo/Unda22/issues/49) with these listening tests.
 
 | Study | What to hear with the screen off | What the DJ can point out |
 | --- | --- | --- |
@@ -74,17 +77,28 @@ Render two fresh seeds per study. Match loudness, hide the names, and ask which 
 
 **2.0 · Give the DJ a longer memory.** [Local phrasing](https://git.kof22.com/KofTwentyTwo/Unda22/issues/102) can connect a returning idea to an earlier moment or explain what a direction changed. Supply verified score events, discard stale responses and keep the short offline cues available.
 
+## Desktop 2.0 · Music for programming
+
+Can a listener hear the music evolve when they listen for it and still follow a difficult piece of code? Keep the familiar 120 BPM performance available. Start with musical changes and test one variable at a time. The [research brief](Flow-research.md) separates developer studies, attention experiments and measurements of the music.
+
+1. **Establish the baseline.** Publish the [listening guide](https://git.kof22.com/KofTwentyTwo/Unda22/issues/215) and [measure existing rhythm](https://git.kof22.com/KofTwentyTwo/Unda22/issues/216) across seeds, passages and sample rates. Keep pitch, pulse, modulation and sample rate distinct.
+2. **Start, sustain and return.** Compare [tempo and offbeat accents](https://git.kof22.com/KofTwentyTwo/Unda22/issues/217) separately from [instrument handoffs](https://git.kof22.com/KofTwentyTwo/Unda22/issues/218). Try a familiar opening, let the same phrase return in another voice and give Move on a recognizable answer. Respect Stay here and Deep Focus.
+3. **Test the claim.** Compare [8 and 16 Hz modulation](https://git.kof22.com/KofTwentyTwo/Unda22/issues/219) with an untreated passage. [Review binaural beats, 40 Hz and tuning](https://git.kof22.com/KofTwentyTwo/Unda22/issues/220) before considering further work. Keep these experiments out of the default mix.
+4. **Decide what belongs in Studio.** Compare [reported absorption and actual task outcomes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/221) separately. Record [keep, revise or defer decisions](https://git.kof22.com/KofTwentyTwo/Unda22/issues/222) in the [desktop release review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/55). A decision to keep the current sound is valid.
+
+Manual choices must work offline on Windows and macOS without the model. Keep feedback local and optional. Cross-session learning stays with [the separate privacy review](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60). The player should never infer someone’s mental state from elapsed time.
+
 ## The local AI decision
 
 The music engine works independently of AI in every release. Its own composition rules, instruments and effects generate the sound. The language model can describe a verified musical change or suggest Studio settings. The player falls back to authored DJ notes for missing, slow or inaccurate replies. For example, “Give me 90 minutes with warmer chords and fewer lead notes” becomes a suggested duration, warmth and melody level. A listener can review or undo the change.
 
-**Selected model for 2.0** — [Qwen2.5-1.5B-Instruct, GGUF Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/qwen2.5-1.5b-instruct-q4_k_m.gguf), **1.12 GB** for the weights. One AI-enabled Windows installer includes Unda22, the GGUF file and a pinned Windows x64 CPU build of the native llama.cpp library. Keep the small player installer available for listeners who skip AI.
+**Selected model for 2.0** — [Qwen2.5-1.5B-Instruct, GGUF Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/qwen2.5-1.5b-instruct-q4_k_m.gguf), **1.12 GB** for the weights. Each AI-enabled desktop package includes Unda22, the GGUF file and a pinned native llama.cpp library for Windows x64 or Apple silicon. Offer a smaller player with manual Studio on both platforms.
 
-**Inference runs inside `Unda22.exe`.** The app loads the installed model through the [llama.cpp native API](https://github.com/ggml-org/llama.cpp/blob/master/examples/simple/simple.cpp) on its own worker threads. It never launches or connects to an external model host, including LM Studio, Ollama, a command-line runner, a Windows service or a localhost server. First use works offline without a download, API key, Python or dedicated GPU. Quit ends all inference.
+**Inference runs inside the Windows or Mac player process.** The app loads the installed model through the [llama.cpp native API](https://github.com/ggml-org/llama.cpp/blob/master/examples/simple/simple.cpp) on its own worker threads. It never launches or connects to an external model host, including LM Studio, Ollama, a command-line runner, a Windows service or a localhost server. First use works offline without a download, API key, Python or dedicated GPU. Quit ends all inference.
 
 - Load the model only on request, outside audio processing. [Constrain its output](https://github.com/ggml-org/llama.cpp/blob/master/grammars/README.md#json-schemas--gbnf) to supported settings. Validate ranges, respect locks and reject unsupported instructions. The engine owns timing, synthesis and mastering.
-- Pin and verify the model file and runtime in the release build. Include the [model’s Apache 2.0 license](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/LICENSE), [runtime’s MIT license](https://github.com/ggml-org/llama.cpp/blob/master/LICENSE) and applicable notices. The published size covers weights only. Memory, response time and accuracy still need testing on an 8 GB CPU-only Windows machine.
-- In 2.1, train and run the small preference model inside the same app process, independently of the language model. The player must work with both disabled.
+- Pin and verify the model file and runtime in the release build. Include the [model’s Apache 2.0 license](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/LICENSE), [runtime’s MIT license](https://github.com/ggml-org/llama.cpp/blob/master/LICENSE) and applicable notices. The published size covers weights only. Memory, response time and accuracy still need testing on an 8 GB CPU-only Windows machine and on Apple silicon.
+- If preference learning is scheduled, train and run the small preference model inside the same app process, independently of the language model. The player must work with both disabled.
 
 ## Beyond the numbered releases
 
@@ -95,4 +109,4 @@ The [design notes](Unda22-design.md#future-options) explain these choices. Each 
 - [Workspace and preferences](Issue-index.md#workspace-and-preferences) cover shortcuts, launch options, call handling, themes and private listening insights.
 - [Visuals and tools](Issue-index.md#visuals-and-tools) cover further shader collections, HDR, multi-display layouts, wallpaper, authoring and offline video export.
 - [Research](Issue-index.md#research) covers permission-based reference analysis, local training and neural synthesis.
-- [Future platforms](Issue-index.md#future-platforms) have separate decisions for macOS, Linux, iOS and Android. Windows is the only 1.0 target.
+- [Future platforms](Issue-index.md#future-platforms) keep Linux and Android open for review.

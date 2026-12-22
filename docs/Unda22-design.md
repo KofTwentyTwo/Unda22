@@ -6,11 +6,11 @@ Endless music for your flow state · KofTwentyTwo · Product design notes · 17 
 
 Start a session and return to the editor. A quiet four-on-the-floor pulse carries a few notes. Ten minutes later those notes have become a melody you recognize, and the bass is still exactly where you left it. Open the second screen and the same passage is unfolding in light. Close it and the performance continues.
 
-**Design for staying in flow.** The listener should be able to settle into a rhythm and lose track of time without choosing the next track. Give the music room to move. Let the listener linger in a groove or steer the next turn without breaking the pulse. Over time, with permission, Unda22 should learn from those choices on the listener’s PC. That last step belongs to [2.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60).
+**Design for staying in flow.** The listener should be able to settle into a rhythm and lose track of time without choosing the next track. Give the music room to move. Let the listener linger in a groove or steer the next turn without breaking the pulse. Over time, with permission, Unda22 should learn from those choices on the listener’s PC. That last step is [deferred](https://git.kof22.com/KofTwentyTwo/Unda22/issues/60).
 
 **Phase 1 is Windows only.** Blue Hour, the first sound of Unda22, draws on the long melodic builds and steady pulse of progressive house. The reference is the patience and melodic development of deadmau5’s *Strobe*. Every visual scene is optional and generated entirely by shaders.
 
-**Future targets** are macOS, Linux, iOS and Android. Their order, timing and feature sets remain open. Phase 1 includes no builds, installers, UI projects, CI jobs or release requirements for those platforms.
+**Delivery order.** Windows 1.1 shipped. Check the [shared player features](Unda22-roadmap.md#player-parity) in the Mac, iPhone and iPad previews. Use Core Audio and Metal on Mac. Verify locked-screen audio, interruptions and power on both mobile form factors. Studio and optional in-app AI follow on Windows and macOS in 2.0. Linux and Android remain unscheduled. See the [roadmap](Unda22-roadmap.md#delivery-order).
 
 **Scope decision** — The eight design rounds establish a direction, not a single release checklist. The Windows CLI render is an internal listening test. The first public deliverable is an installable Windows application. Any AI feature must include its own local model and runtime as part of installation and work offline. The figures below are targets unless identified as measurements.
 
@@ -67,7 +67,7 @@ Favor 120–124 BPM overall. Allow manual selection and a tempo lock. Choose a s
 
 ## The everyday player
 
-**Rollout.** 1.0 covers playback, Stay here, Move on and optional visuals. 1.1 adds quick capture and replay. 1.2 adds modes and session control. The longer-term behavior below guides those additions.
+**Rollout.** 1.0 covers playback, Stay here, Move on and optional visuals. Windows 1.1 adds Deep Focus, Less melody and more variety. Desktop 2.0 adds session controls. Capture and replay are deferred. The longer-term behavior below guides those additions.
 
 Open directly to Player. One click starts the music, with no account, questionnaire or setup required. Keep the listening mode, performance name, key, tempo, quality, volume, transport, hold, capture and visual controls within reach.
 
@@ -78,11 +78,11 @@ Open directly to Player. One click starts the music, with no account, questionna
 - **Move on** asks for a fresh direction at the next suitable musical opportunity.
 - **Bookmark, capture, replay and branch** let a listener mark a moment, save a passage, replay it or start a fresh continuation. Retain a bounded local rolling history of 5–30 minutes, defaulting to ten. Quick Save preserves the last five minutes by default. Keep the lossless sound, performance decisions, instrument and scene state, content versions and timing. Allow names, tags and notes. Expire unsaved history automatically.
 
-Build first for personal use while keeping future distribution possible. Listening works offline without an account. In 2.1, opt-in learning uses local feedback, saves, holds and skips. Let the listener inspect, adjust and reset preferences. There is no need to read source code, watch typing or infer a mental state.
+Build first for personal use while keeping future distribution possible. Listening works offline without an account. The deferred learning proposal uses local feedback, saves, holds and skips. Let the listener inspect, adjust and reset preferences. There is no need to read source code, watch typing or infer a mental state.
 
 ## Windows experience
 
-**Rollout.** Add a destination only when it has a finished use. Launch with Player and tray access. Library follows capture in 1.1, the mini player follows Cinema in 1.3, and Studio follows in 1.4. Preferences for later features stay out of earlier builds.
+**Rollout.** Add a destination only when it has a finished use. Launch with Player and tray access. Studio joins the desktop player in 2.0. Library, recording and expanded Cinema controls are deferred. Preferences for later features stay out of earlier builds.
 
 **Navigation.** Player handles listening, Library holds saved moments, performances, favorites and history, and Studio controls musical direction, instruments and effects. Settings is accessible separately. Cinema and Mini Player are alternate views of the same session. Moving between views leaves playback uninterrupted.
 
@@ -92,7 +92,7 @@ Build first for personal use while keeping future distribution possible. Listeni
 
 **Session length.** Endless playback is the default. A listener can choose 25, 45, 60, 90 or 120 minutes, or specify a custom duration. Plan an introduction, a sustained middle, musical peaks and a gentle conclusion around the chosen length. Offer a seamless continuation without alarms or forced interruptions.
 
-**Tray mark.** Keep the 1.0 eclipse still. In [1.1](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110), offer subtle motion while the player is in the background. Draw the rim and reflection from vector geometry at the taskbar’s actual pixel size. Let the reflection respond to the playing bass without moving the silhouette or flashing the tile. Respect reduced motion, pause and a saved static choice. Keep the full scene renderer asleep when its surface is hidden.
+**Tray mark.** Keep the 1.0 eclipse still. In the [deferred tray study](https://git.kof22.com/KofTwentyTwo/Unda22/issues/110), offer subtle motion while the player is in the background. Draw the rim and reflection from vector geometry at the taskbar’s actual pixel size. Let the reflection respond to the playing bass without moving the silhouette or flashing the tile. Respect reduced motion, pause and a saved static choice. Keep the full scene renderer asleep when its surface is hidden.
 
 **Desktop integration.** Provide system tray, media key, Windows media playback, taskbar and configurable global shortcut controls. Offer launch at login, close to tray, automatic session recovery, optional call ducking and visual suspension. Preserve editor focus and avoid unsolicited notifications.
 
@@ -201,7 +201,7 @@ On the reference workstation, target under 2% total CPU for background playback,
 
 ## Local intelligence
 
-**All models run natively inside the application process.** The AI-enabled Windows installer places the model file and native runtime in the app installation. Unda22 calls the library directly. No helper executable, external model manager, background service, local API server or cloud endpoint participates in inference. The app owns installation, updates, cancellation and teardown.
+**All models run natively inside the application process.** Each AI-enabled Windows or macOS package places the model file and native runtime in the app installation. Unda22 calls the library directly. No helper executable, external model manager, background service, local API server or cloud endpoint participates in inference. The app owns installation, updates, cancellation and teardown.
 
 **1.x** ships the algorithmic composer, musical memory, deterministic candidate evaluation and signal processing. No model is needed for endless generation, mixing, mastering or visuals. Given the same musical decisions, the synthesizer and its timing behave the same way with learning enabled or disabled.
 
@@ -209,7 +209,7 @@ On the reference workstation, target under 2% total CPU for background playback,
 
 Load Qwen on the first request through the llama.cpp C API. Validate the installed weights before use. If loading or inference returns an error, discard the suggestion and keep playback and manual Studio controls available. Cancel outstanding work and release model resources on Quit. A fatal native crash can terminate the player because it shares the same process. Treat such a crash as a release blocker.
 
-**2.1** adds local preference learning. Start with a small regularized logistic regression trained from comparisons of two candidate passages using their musical features. Ship starter weights with the app and update only the local profile. Until feedback is useful, keep the original deterministic ranking. Learn enjoyment and suitability for concentration separately for each mode.
+**Deferred preference learning.** Keep this independent of language requests. Start with a small regularized logistic regression trained from comparisons of two candidate passages using their musical features. Ship starter weights with the app and update only the local profile. Until feedback is useful, keep the original deterministic ranking. Learn enjoyment and suitability for concentration separately for each mode.
 
 - Save and explicit comparisons carry more weight than an isolated skip. A hold applies to the current context. Closing the app says nothing about taste. Leave personalization off until enabled and explain what is kept, where and for how long.
 - Balance preference and exploration. Initial exploration targets are 5% for Familiar, 20% for Balanced, 40% for Adventurous and 60% for Experimental. Apply musical quality checks to every choice. Validate these starting points through listening.
@@ -225,6 +225,6 @@ These are ideas to revisit only if they solve an observed problem. No numbered r
 - **Visuals.** More collections, dynamic multi-display layouts, wallpaper, HDR, a full cinematic camera system and an internal shader authoring environment.
 - **Musical research.** Test local reference-track analysis separately from training. Require explicit permission to retain imported analysis or use material for training. Record provenance, permitted uses and versions for original compositions, generated examples, licensed material and personal feedback. Verify rights to recordings separately from compositions.
 - **Model experiments.** Consider learned melodic suggestions, arrangement critiques, sound design, mix evaluation, visual direction and neural synthesis only when they beat the current system in listening or visual tests. These are potential uses of shared capabilities. Each additional model must meet the same bundled, offline, reversible installation and quality requirements.
-- **Ports.** macOS, Linux, iOS and Android remain future targets without a fixed order.
+- **Ports.** Linux and Android remain unscheduled. Apple editions follow Windows 1.1.
 
 The next work after planning is the 30-minute listening test. The [roadmap](Unda22-roadmap.md) is the source of release priorities.
