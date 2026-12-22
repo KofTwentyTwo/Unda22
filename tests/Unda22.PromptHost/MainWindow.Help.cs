@@ -140,7 +140,7 @@ public sealed partial class MainWindow
       var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
       response = () => pending.Task;
       Task link = Command(menu, "ReportIssue");
-      await CheckUpdateOverlapAsync(link, pending);
+      await VerifyPromptReleaseAsync(await CheckUpdateOverlapAsync(link, pending));
       trace.Add("update owns dialog");
 
       pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -155,6 +155,23 @@ public sealed partial class MainWindow
       trace.Add("released");
       PlayerRoot.ActualThemeChanged -= OnThemeChanged;
       File.WriteAllLines(report, trace);
+   }
+
+
+
+   /// <summary>Drain finalizers in the isolated host while the XAML dispatcher can still process releases.</summary>
+   private static async Task VerifyPromptReleaseAsync(WeakReference<UpdatePrompt> dismissed)
+   {
+      await Task.Yield();
+      await Task.Run(() =>
+      {
+         GC.Collect();
+         GC.WaitForPendingFinalizers();
+      }).WaitAsync(TimeSpan.FromSeconds(5));
+      if(dismissed.TryGetTarget(out _))
+      {
+         throw new InvalidOperationException("The dismissed prompt still owns its dialog.");
+      }
    }
 
 
@@ -614,7 +631,7 @@ public sealed partial class MainWindow
 
 
    /// <summary>Keep help and update prompts from competing for the same window.</summary>
-   private async Task CheckUpdateOverlapAsync(Task link, TaskCompletionSource<bool> pending)
+   private async Task<WeakReference<UpdatePrompt>> CheckUpdateOverlapAsync(Task link, TaskCompletionSource<bool> pending)
    {
       Exception? failure = null;
       using var prompt = new UpdatePrompt(PlayerRoot.XamlRoot, Activity);
@@ -643,5 +660,6 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("The browser fallback conflicted with a manual update.", failure);
       }
+      return new WeakReference<UpdatePrompt>(prompt);
    }
 }
