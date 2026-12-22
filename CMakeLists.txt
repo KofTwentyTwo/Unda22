@@ -40,6 +40,14 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+   # Exercise the actual Apple ABI against the same engine DLL as the desktop player.
+   add_executable(apple_player_tests mobile/Tests.cpp apple/Bridge/Bridge.cpp)
+   target_include_directories(apple_player_tests PRIVATE apple/Bridge/include)
+   target_compile_definitions(apple_player_tests PRIVATE MOBILE_SHARED_BRIDGE)
+   target_link_libraries(apple_player_tests PRIVATE unda22_engine)
+   add_test(NAME apple.player COMMAND apple_player_tests)
+   set_tests_properties(apple.player PROPERTIES LABELS fast TIMEOUT 30)
+
    add_executable(engine_tests tests/engine_tests.cpp)
    target_link_libraries(engine_tests PRIVATE unda22_engine)
    add_test(NAME engine.contract COMMAND engine_tests)
@@ -127,6 +135,7 @@ if(BUILD_TESTING)
       find_program(CLANG_FORMAT clang-format HINTS "${llvm_tools}" REQUIRED)
       find_program(CLANG_TIDY clang-tidy HINTS "${llvm_tools}" REQUIRED)
       add_test(NAME native.format COMMAND "${CLANG_FORMAT}" --dry-run --Werror
+         apple/Bridge/Bridge.cpp apple/Bridge/include/UndaApple.h mobile/Layout.hpp mobile/Tests.cpp
          include/unda22/engine.h src/engine/engine.cpp src/engine/transport.hpp src/engine/performance.hpp src/cli/main.c tests/cli_faults.c
          src/engine/voices.hpp src/engine/score.hpp src/engine/arrangement.hpp src/engine/groove.hpp
          src/engine/master.hpp src/engine/ensemble.hpp src/engine/rhythm.hpp

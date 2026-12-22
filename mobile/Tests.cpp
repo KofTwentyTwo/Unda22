@@ -3,6 +3,11 @@
  * SPDX-License-Identifier: MIT
  */
 
+// Assertions drive the test actions, including in the Release preset.
+#ifdef NDEBUG
+#   undef NDEBUG
+#endif
+
 #ifndef MOBILE_SHARED_BRIDGE
 #   define MOBILE_TEST_BRIDGE
 #endif
@@ -138,8 +143,11 @@ int main()
 #endif
    for(const auto rate : {48000U, 96000U})
    {
-      check_focus(rate, UNDA22_MODE_DEEP_FOCUS, UNDA22_MOVE);
-      check_focus(rate, UNDA22_MODE_LESS_MELODY, UNDA22_FLOW);
+      for(const auto mode : {UNDA22_MODE_FLOW, UNDA22_MODE_DEEP_FOCUS, UNDA22_MODE_LESS_MELODY})
+      {
+         check_focus(rate, mode, UNDA22_MOVE);
+         check_focus(rate, mode, UNDA22_FLOW);
+      }
    }
 
    constexpr uint32_t count = 1027;
