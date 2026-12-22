@@ -8,7 +8,6 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Windows.Foundation;
 using Windows.Graphics;
 
 
@@ -43,18 +42,21 @@ public sealed partial class MainWindow
       {
          return;
       }
-      Point origin = Artwork.TransformToVisual(PlayerRoot).TransformPoint(default);
-      Point scroll = Artwork.TransformToVisual(Viewport).TransformPoint(default);
-      if(!AppWindow.IsVisible || scroll.Y + Artwork.ActualHeight <= 0 || scroll.Y >= Viewport.ActualHeight ||
-         SceneVisibility.Hidden(WinRT.Interop.WindowNative.GetWindowHandle(this)))
+      if(!AppWindow.IsVisible || SceneVisibility.Hidden(WinRT.Interop.WindowNative.GetWindowHandle(this)))
+      {
+         surface.Stop();
+         return;
+      }
+      Placement placement = MeasurePlacement();
+      if(placement.Scroll.Y + Artwork.ActualHeight <= 0 || placement.Scroll.Y >= Viewport.ActualHeight)
       {
          surface.Stop();
          return;
       }
       surface.Publish(info);
-      double scale = Artwork.XamlRoot.RasterizationScale;
+      double scale = placement.Layout.Scale;
       PointInt32 window = AppWindow.Position;
-      surface.Start(new PointInt32(window.X + (int)Math.Round(origin.X * scale), window.Y + (int)Math.Round(origin.Y * scale)));
+      surface.Start(new PointInt32(window.X + (int)Math.Round(placement.Origin.X * scale), window.Y + (int)Math.Round(placement.Origin.Y * scale)));
    }
 
 
@@ -80,6 +82,7 @@ public sealed partial class MainWindow
       }
       _embedded.Dispose();
       _embedded = null;
+      _placement = null;
       Artwork.Child = null;
       Artwork.Visibility = Visibility.Collapsed;
       if(!_sessionEnded)

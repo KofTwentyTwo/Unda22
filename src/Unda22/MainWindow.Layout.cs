@@ -3,8 +3,11 @@
  * SPDX-License-Identifier: MIT
  */
 
+using System.Numerics;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Foundation;
 
 
 namespace Unda22;
@@ -12,6 +15,38 @@ namespace Unda22;
 /// <summary>Adapt the controls and artwork to available space and text scale.</summary>
 public sealed partial class MainWindow
 {
+   /// <summary>Track the layout inputs that can move artwork within the player or its scroll viewport.</summary>
+   [StructLayout(LayoutKind.Auto)]
+   private readonly record struct Geometry(Vector3 ViewportOffset, Vector2 ViewportSize, Vector3 SurfaceOffset,
+      Vector2 SurfaceSize, Vector3 ArtworkOffset, double Scroll, double Scale);
+
+
+
+   /// <summary>Keep only value coordinates. Never retain XAML transforms across ticks.</summary>
+   private sealed record Placement(Geometry Layout, Point Origin, Point Scroll);
+
+
+
+   /// <summary>Last measurement for this embedded surface.</summary>
+   private Placement? _placement;
+
+
+
+   /// <summary>Avoid creating two native MatrixTransforms every 25 ms while the layout is stable.</summary>
+   private Placement MeasurePlacement()
+   {
+      var layout = new Geometry(Viewport.ActualOffset, Viewport.ActualSize, Surface.ActualOffset,
+         Surface.ActualSize, Artwork.ActualOffset, Viewport.VerticalOffset, Artwork.XamlRoot.RasterizationScale);
+      if(_placement?.Layout != layout)
+      {
+         _placement = new Placement(layout, Artwork.TransformToVisual(PlayerRoot).TransformPoint(default),
+            Artwork.TransformToVisual(Viewport).TransformPoint(default));
+      }
+      return _placement;
+   }
+
+
+
    /// <summary>Reflow when either the available space or the measured text size changes.</summary>
    private void ObserveLayout()
    {
