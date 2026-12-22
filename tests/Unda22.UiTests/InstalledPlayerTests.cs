@@ -485,29 +485,69 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
 
 
    /// <summary>Read the live splash before skipping it. Inspect support actions without opening any links.</summary>
-   private static void CheckFirstLaunch(Window window, string channel, string label, DirectoryInfo profile)
+   private void CheckFirstLaunch(Window window, string channel, string label, DirectoryInfo profile)
    {
       SkipVerifiedSplash(window, label, profile);
       using var automation = new UIA3Automation();
       using var app = Application.Attach(window.Properties.ProcessId.Value);
-      Button settings = Find(window, "Settings").AsButton();
       Slider volume = Find(window, "Volume").AsSlider();
       Assert.Equal(17, volume.Value);
       volume.Value = 26;
-      settings.Invoke();
-      foreach(string id in new[] { "ActivityLog", "Support", "Issues", "ReportIssue", "CheckUpdates", "AutomaticUpdates" })
-      {
-         Assert.True(FindInPlayer(app, automation, id).IsEnabled);
-      }
-      FindInPlayer(app, automation, "About").AsMenuItem().Invoke();
+      WaitForActivity(profile, "Updates · Installed application verified.");
+      OpenAboutFromSettings(window, app, automation);
       VerifyAbout(window, channel, label, profile);
       ChooseUpdatePreference(window, app, automation, "Turn on");
       WaitForActivity(profile, "Updates · Startup checks enabled.");
       ChooseUpdatePreference(window, app, automation, "Turn off");
       WaitForActivity(profile, "Updates · Startup checks disabled.");
-      settings.Invoke();
+      OpenSettings(window);
       FindInPlayer(app, automation, "ShowSplash").Patterns.Toggle.Pattern.Toggle();
       WaitForActivity(profile, "Settings · Show splash at startup off.");
+   }
+
+
+
+   /// <summary>Require foreground ownership before opening a light-dismiss menu.</summary>
+   private static void OpenSettings(Window window)
+   {
+      // A topmost test window can expose keyboard focus on a button while another app owns the foreground.
+      nint handle = window.Properties.NativeWindowHandle.Value;
+      Button settings = Find(window, "Settings").AsButton();
+      window.Focus();
+      settings.Focus();
+      Assert.True(Retry.WhileFalse(() => WindowsLifecycle.GetForegroundWindow() == handle &&
+         settings.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(2)).Success,
+         "The player and Settings button must have focus before opening the menu.");
+      settings.Invoke();
+   }
+
+
+
+   /// <summary>Inspect one Settings opening across a player refresh without reopening a dismissed flyout.</summary>
+   private void OpenAboutFromSettings(Window window, Application app, UIA3Automation automation)
+   {
+      nint handle = window.Properties.NativeWindowHandle.Value;
+      OpenSettings(window);
+      MenuItem about = FindInPlayer(app, automation, "About").AsMenuItem();
+      AutomationElement menu = about.Parent;
+      string[] required = ["ActivityLog", "Support", "Issues", "ReportIssue", "CheckUpdates", "AutomaticUpdates", "About"];
+      const int Samples = 6;
+      for(int sample = 1; sample <= Samples; ++sample)
+      {
+         if(sample > 1)
+         {
+            Thread.Sleep(200);
+         }
+         Assert.True(WindowsLifecycle.GetForegroundWindow() == handle, $"Player lost foreground at Settings sample {sample}.");
+         foreach(string id in required)
+         {
+            AutomationElement? item = menu.FindFirstDescendant(cf => cf.ByAutomationId(id));
+            Assert.True(item is not null, $"Missing {id} at Settings sample {sample}.");
+            Assert.True(item.IsEnabled, $"Disabled {id} at Settings sample {sample}.");
+         }
+      }
+      output.WriteLine($"Settings · {required.Length} commands remained enabled across {Samples} samples in one opening.");
+      about.Invoke();
    }
 
 
@@ -561,7 +601,7 @@ public sealed class InstalledPlayerTests(ITestOutputHelper output)
    /// <summary>Exercise the real consent dialog. Never check the feed or accept an installation.</summary>
    private static void ChooseUpdatePreference(Window window, Application app, UIA3Automation automation, string choice)
    {
-      Find(window, "Settings").AsButton().Invoke();
+      OpenSettings(window);
       FindInPlayer(app, automation, "AutomaticUpdates").AsMenuItem().Invoke();
       AutomationElement action = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName(choice)),
          TimeSpan.FromSeconds(4), ignoreException: true).Result ?? throw new InvalidOperationException("Missing update choice " + choice);
