@@ -36,8 +36,11 @@ public sealed partial class LaunchTests
             nint handle = window.Properties.NativeWindowHandle.Value;
             Button visuals = Find(window, "Visuals").AsButton();
             windows.RequireOnlyPlayerWindow(handle);
+            // The inspection harness pins the player above other windows, including its own presentation.
+            WindowsLifecycle.ShowForInspection(player, handle, topmost: false);
             Window display = OpenDisplay(process, automation, visuals);
             Assert.NotEqual(handle, display.Properties.NativeWindowHandle.Value);
+            CheckMeterPixels(process, automation, display, visuals, windows);
             Find(display, "ExitVisuals").AsButton().Invoke();
             ExpectVisual(visuals, null);
             windows.RequireOnlyPlayerWindow(handle);
