@@ -15,24 +15,52 @@ enum Panel: String, Identifiable {
    var id: String { rawValue }
 }
 
+/// Reuse the player pipeline without changing the selected scene or audio clock.
+private struct EclipseHeader: View {
+   let state: PlayerState
+   @Environment(\.accessibilityReduceMotion) private var reduced
+   @Environment(\.scenePhase) private var phase
+
+   var body: some View {
+      ZStack {
+         Color(rgb: 0x101126)
+         if state.graphics, let makeView = state.makeView {
+            TimelineView(.animation(minimumInterval: 1.0 / 15, paused: reduced || phase != .active)) { tick in
+               Display(create: { makeView(true) }, visual: .sky, instant: tick.date)
+            }
+         }
+         LinearGradient(colors: [.black.opacity(0.62), .clear, .black.opacity(0.78)], startPoint: .top, endPoint: .bottom)
+      }.allowsHitTesting(false).accessibilityHidden(true)
+   }
+}
+
 struct Intro: View {
+   let state: PlayerState
    @Binding var visible: Bool
 
    var body: some View {
       ZStack {
-         LinearGradient(colors: [Color(rgb: 0x101126), Color(rgb: 0x723D3C), Color(rgb: 0x0D1016)], startPoint: .topLeading, endPoint: .bottom)
-            .ignoresSafeArea()
-         VStack(spacing: 12) {
+         EclipseHeader(state: state).ignoresSafeArea()
+         VStack(spacing: 8) {
             signature
-            Text("BLUE HOUR").font(.subheadline.weight(.medium)).tracking(4)
+            Spacer()
+            Text("Endless music for your flow state.").font(.headline)
+            Text(buildLabel).font(.caption.monospacedDigit())
             Button("Skip") { visible = false }.frame(minWidth: 100, minHeight: 48).keyboardShortcut(.cancelAction)
-         }.foregroundStyle(.white)
+         }.padding().foregroundStyle(.white)
       }
       .task {
          try? await Task.sleep(for: .seconds(1.3))
          visible = false
       }
    }
+}
+
+private var buildLabel: String {
+   let info = Bundle.main.infoDictionary ?? [:]
+   let version = info["CFBundleShortVersionString"] as? String ?? "Local"
+   let build = info["CFBundleVersion"] as? String ?? "Preview"
+   return "Version \(version) · Build \(build)"
 }
 
 @MainActor private var signature: some View {
@@ -126,15 +154,13 @@ struct Panels: View {
    }
 
    @ViewBuilder private var about: some View {
-      let info = Bundle.main.infoDictionary ?? [:]
-      let version = info["CFBundleShortVersionString"] as? String ?? "Local"
-      let build = info["CFBundleVersion"] as? String ?? "Preview"
       Section {
-         signature.foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 24)
-            .listRowBackground(LinearGradient(colors: [Color(rgb: 0x101126), Color(rgb: 0x723D3C), Color(rgb: 0x0D1016)], startPoint: .topLeading, endPoint: .bottomTrailing))
+         signature.foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 220, alignment: .topLeading)
+            .listRowBackground(EclipseHeader(state: state))
          Text("Endless music for your flow state.").font(.headline)
          Text("Free and open source. Music is generated privately on this device, with no connection needed for playback.")
-         Text("Version \(version) (\(build)) · Apple beta\nEngine 3fba6dd · Core Audio · Metal").font(.subheadline)
+         Text("\(buildLabel) · Apple beta\nEngine 3fba6dd · Core Audio · Metal").font(.subheadline)
          Text("© 2026 James Maes · KofTwentyTwo")
       }
       Section {

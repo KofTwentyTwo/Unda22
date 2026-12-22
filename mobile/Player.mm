@@ -18,6 +18,7 @@
    Audio* _audio;
    UndaScene* _motion;
    __weak MTKView* _scene;
+   __weak MTKView* _brand;
    id<MTLCommandQueue> _queue;
    id<MTLRenderPipelineState> _sky;
    id<MTLRenderPipelineState> _instruments;
@@ -35,7 +36,7 @@
    return [_queue.device newRenderPipelineStateWithDescriptor:descriptor error:nullptr];
 }
 
-- (MTKView*)makeView
+- (MTKView*)makeView:(BOOL)brand
 {
    MTKView* view = [[MTKView alloc] initWithFrame:CGRectZero device:_queue.device];
    view.paused = YES;
@@ -43,7 +44,8 @@
    view.delegate = self;
    view.accessibilityElementsHidden = YES;
    view.backgroundColor = UIColor.blackColor;
-   _scene = view;
+   if(brand) _brand = view;
+   else _scene = view;
    return view;
 }
 
@@ -65,7 +67,7 @@
 
    __weak Player* owner = self;
    [_motion install:self rate:_audio.rate graphics:_queue && _sky && _instruments
-      makeView:^MTKView* { return [owner makeView]; }
+      makeView:^MTKView*(BOOL brand) { return [owner makeView:brand]; }
       toggle:^{ [session toggle]; }
       gain:^(double value) { [session setGain:value]; }
       request:^uint64_t(uint32_t token) { return [session request:token]; }
@@ -119,6 +121,7 @@
    [_display invalidate];
    _display = nil;
    [self tick];
+   [_brand setNeedsDisplay];
    [_scene setNeedsDisplay];
    if(_visible && _audio.playing)
    {
@@ -138,7 +141,7 @@
 
 - (BOOL)visible:(MTKView*)view
 {
-   if(!_visible || !view.window || view.hidden || view.window.windowScene.activationState != UISceneActivationStateForegroundActive) return NO;
+   if((!_visible && view != _brand) || !view.window || view.hidden || view.window.windowScene.activationState != UISceneActivationStateForegroundActive) return NO;
    return CGRectIntersectsRect([view convertRect:view.bounds toView:view.window], view.window.bounds);
 }
 
@@ -157,14 +160,15 @@
 
 - (void)drawInMTKView:(MTKView*)view
 {
-   if(view != _scene || ![self visible:view]) return;
+   const BOOL brand = view == _brand;
+   if((!brand && view != _scene) || ![self visible:view]) return;
    MTLRenderPassDescriptor* pass = view.currentRenderPassDescriptor;
    id<CAMetalDrawable> drawable = view.currentDrawable;
    if(!pass || !drawable) return;
    id<MTLCommandBuffer> command = [_queue commandBuffer];
    id<MTLRenderCommandEncoder> encoder = [command renderCommandEncoderWithDescriptor:pass];
-   [encoder setRenderPipelineState:_motion.metering ? _instruments : _sky];
-   [_motion bind:encoder frame:_audio.frames event:_audio.event width:(float)drawable.texture.width
+   [encoder setRenderPipelineState:!brand && _motion.metering ? _instruments : _sky];
+   [_motion bind:encoder brand:brand frame:_audio.frames event:_audio.event width:(float)drawable.texture.width
       height:(float)drawable.texture.height reduced:UIAccessibilityIsReduceMotionEnabled()];
    [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
    [encoder endEncoding];

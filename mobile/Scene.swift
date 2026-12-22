@@ -50,7 +50,7 @@ final class PlayerState {
       }
    }
 
-   var makeView: (() -> MTKView)?
+   var makeView: ((Bool) -> MTKView)?
    var toggle: (() -> Void)?
    var gain: ((Double) -> Void)?
    var request: ((UInt32) -> UInt64)?
@@ -133,7 +133,7 @@ public final class UndaScene: NSObject {
 
    /// Create the player once. The main controller continues to own audio.
    @objc(install:rate:graphics:makeView:toggle:gain:request:refresh:)
-   public func install(_ parent: UIViewController, rate: Int, graphics: Bool, makeView: @escaping () -> MTKView,
+   public func install(_ parent: UIViewController, rate: Int, graphics: Bool, makeView: @escaping (Bool) -> MTKView,
                        toggle: @escaping () -> Void, gain: @escaping (Double) -> Void,
                        request: @escaping (UInt32) -> UInt64, refresh: @escaping () -> Void) {
       state.rate = rate
@@ -221,15 +221,18 @@ public final class UndaScene: NSObject {
    }
 
    /// Recompute pixel coordinates even when the transport is paused.
-   @objc(bind:frame:event:width:height:reduced:)
-   public func bind(_ encoder: MTLRenderCommandEncoder, frame: UInt64, event: UInt32, width: Float, height: Float, reduced: Bool) {
+   @objc(bind:brand:frame:event:width:height:reduced:)
+   public func bind(_ encoder: MTLRenderCommandEncoder, brand: Bool, frame: UInt64, event: UInt32, width: Float, height: Float, reduced: Bool) {
       var values: [Float]
-      if metering {
+      if !brand && metering {
          values = [width, height, state.visual == .vu ? 2 : 1] + meters.values
       }
       else {
          motion.advance(frame: frame, rate: UInt32(state.rate), event: event)
          values = motion.uniforms(width: width, height: height, reduced: reduced)
+         if brand && !state.playing && !reduced {
+            values[2] = Float(CACurrentMediaTime().truncatingRemainder(dividingBy: 3600))
+         }
       }
       values.withUnsafeBytes { bytes in
          if let base = bytes.baseAddress { encoder.setFragmentBytes(base, length: bytes.count, index: 0) }

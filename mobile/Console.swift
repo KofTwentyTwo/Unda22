@@ -31,9 +31,10 @@ struct Horizon: View {
    }
 }
 
-private struct Display: UIViewRepresentable {
+struct Display: UIViewRepresentable {
    let create: () -> MTKView
    let visual: Visual
+   var instant: Date? = nil
 
    func makeUIView(context: Context) -> MTKView { create() }
 
@@ -117,7 +118,7 @@ struct Console: View {
                .scrollBounceBehavior(.basedOnSize)
             }
             .accessibilityHidden(showingSplash)
-            if showingSplash { Intro(visible: $showingSplash) }
+            if showingSplash { Intro(state: state, visible: $showingSplash) }
          }
       }
       .foregroundStyle(ink).tint(accent)
@@ -156,7 +157,7 @@ struct Console: View {
 
    @ViewBuilder private var instrument: some View {
       if state.graphics, let makeView = state.makeView {
-         Display(create: makeView, visual: state.visual)
+         Display(create: { makeView(false) }, visual: state.visual)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(state.visual == .sky ? "Blue Hour eclipse over the lake" : state.visual.rawValue)
             .accessibilityValue(state.reading)
