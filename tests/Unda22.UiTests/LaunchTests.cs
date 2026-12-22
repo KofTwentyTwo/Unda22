@@ -484,6 +484,10 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
          destination.Select(1);
       }
       FindInPlayer(process, automation, "Visual" + id).Patterns.Invoke.Pattern.Invoke();
+      // The selected label updates before WinUI finishes dismissing the chooser.
+      Assert.True(Retry.WhileFalse(() => process.GetAllTopLevelWindows(automation)
+         .All(window => window.FindFirstDescendant(cf => cf.ByAutomationId("Visual" + id)) is null),
+         TimeSpan.FromSeconds(3), ignoreException: true).Success, $"Visual chooser stayed open after selecting {id}.");
    }
 
 

@@ -15,8 +15,8 @@ namespace Unda22.Graphics.Tests;
 /// <summary>Render the opening score and observe the shipping shader on identical clocks with and without musical events.</summary>
 public sealed partial class EclipseScoreTests(ITestOutputHelper output)
 {
-   /// <summary>Require the engine contract with listening modes.</summary>
-   private const uint EngineAbi = 2;
+   /// <summary>Match UNDA22_ABI_VERSION from include/unda22/engine.h.</summary>
+   private const uint EngineAbi = 3;
 
 
 
@@ -30,8 +30,8 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
 
 
 
-   /// <summary>Bound each offline render request.</summary>
-   private const int Block = 1200;
+   /// <summary>Sample the score every 25 ms at either source rate.</summary>
+   private const int ObservationsPerSecond = 40;
 
 
 
@@ -139,17 +139,18 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
 
    /// <summary>Cover all 360 opening bars at the player's 25 ms observation cadence without opening an audio device.</summary>
    [HardwareTheory]
-   [InlineData(22UL)]
+   [InlineData(48000u)]
+   [InlineData(96000u)]
    [Trait("Category", "Hardware")]
-   public void FollowsOpeningScore(ulong seed)
+   public void FollowsOpeningScore(uint rate)
    {
       string folder = Environment.GetEnvironmentVariable("UNDA22_CAPTURE_DIR")
          ?? throw new InvalidOperationException("Set UNDA22_CAPTURE_DIR for the hardware test.");
       Assert.Equal(0, Create(EngineAbi, out nint engine));
       try
       {
-         Assert.Equal(0, Start(engine, seed));
-         ObserveOpening(engine, folder);
+         Assert.Equal(0, StartRate(engine, 22, new RenderRate(rate)));
+         ObserveOpening(engine, folder, rate);
       }
       finally
       {
@@ -160,43 +161,50 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
 
 
    /// <summary>Observe continuous envelopes. The control follows the same sample positions and receives no notes.</summary>
-   private void ObserveOpening(nint engine, string folder)
+   private void ObserveOpening(nint engine, string folder, uint rate)
    {
       var score = new SceneMotion();
       var clock = new SceneMotion();
-      float[] buffer = new float[Block * 2];
-      for(int step = 1; step <= 720 * 40; ++step)
+      uint block = rate / ObservationsPerSecond;
+      float[] buffer = new float[block * 2];
+      string suffix = rate == 48000 ? "" : $"-{rate}";
+      for(int step = 1; step <= 720 * ObservationsPerSecond; ++step)
       {
-         Assert.Equal(0, Render(engine, buffer, (nuint)buffer.Length, Block));
-         var info = new PlaybackInfo { Position = (ulong)step * Block, MusicalEvent = LastEvent(engine) };
+         Assert.Equal(0, Render(engine, buffer, (nuint)buffer.Length, block));
+         var info = new PlaybackInfo { Position = (ulong)step * block, SourceRate = rate, MusicalEvent = LastEvent(engine) };
          SceneFrame frame = score.Sample(info, Width, Height, reduced: false);
          SceneFrame control = clock.Sample(info with { MusicalEvent = 0 }, Width, Height, reduced: false);
+         Assert.Equal(step / (float)ObservationsPerSecond, frame.Seconds);
          Assert.Equal(frame.Seconds, control.Seconds);
          Assert.InRange(control.Arc, 0.179f, 0.181f);
          switch(step)
          {
-            case 16 * 40 + 1:
+            case 1:
+               Assert.InRange(frame.Bass, 0.85f, 0.87f);
+               Isolate("kick", Compare(folder, "kick" + suffix, frame, control), frame with { Bass = 0 }, water: true);
+               break;
+            case 16 * ObservationsPerSecond + 1:
                Assert.InRange(frame.Arc, 0.18f, 0.21f);
                Assert.Equal(0f, frame.Lead);
-               Compare(folder, "quiet", frame, control);
+               Compare(folder, "quiet" + suffix, frame, control);
                break;
-            case 480 * 40 + 1:
+            case 480 * ObservationsPerSecond + 1:
                Assert.InRange(frame.Arc, 0.80f, 0.85f);
-               Compare(folder, "build", frame, control);
+               Compare(folder, "build" + suffix, frame, control);
                break;
-            case 540 * 40 + 1:
+            case 540 * ObservationsPerSecond + 1:
                Assert.InRange(frame.Arc, 0.91f, 0.95f);
                Assert.InRange(frame.Lead, 0.9f, 1f);
-               CheckChannels(frame, Compare(folder, "resolution", frame, control));
+               CheckChannels(frame, Compare(folder, "resolution" + suffix, frame, control));
                break;
-            case 718 * 40 + 1:
+            case 718 * ObservationsPerSecond + 1:
                Assert.InRange(frame.Arc, 0.26f, 0.33f);
                Assert.True(frame.Afterglow > frame.Arc);
-               Compare(folder, "release", frame, control);
+               Compare(folder, "release" + suffix, frame, control);
                break;
          }
       }
-      output.WriteLine("Opening - 28800 observations over 34560000 frames");
+      output.WriteLine($"Opening at {rate} Hz - {720 * ObservationsPerSecond} observations over {720 * rate} frames");
    }
 
 
@@ -279,13 +287,6 @@ public sealed partial class EclipseScoreTests(ITestOutputHelper output)
    [LibraryImport(Library, EntryPoint = "unda22_create")]
    [DefaultDllImportSearchPaths(Search)]
    private static partial int Create(uint version, out nint engine);
-
-
-
-   /// <summary>Begin a repeatable session at the default source rate.</summary>
-   [LibraryImport(Library, EntryPoint = "unda22_start")]
-   [DefaultDllImportSearchPaths(Search)]
-   private static partial int Start(nint engine, ulong seed);
 
 
 

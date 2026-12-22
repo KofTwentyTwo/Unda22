@@ -110,6 +110,8 @@ This is an offscreen composition workload. Record actual call and compilation in
 
 ## Visuals and accessibility
 
+The [opening score test](../tests/Unda22.Graphics.Tests/EclipseScoreTests.cs) renders seed 22 offline at 48 and 96 kHz. It samples the engine every 25 ms for 360 bars and checks the visual clock against elapsed music time. For the first kick, quiet passage, build, resolution and release, compare the hardware capture with a second frame at the same time without musical events. More than 1% of pixels must change in each pair. The first kick must affect the water while leaving the upper sky unchanged. The 96 kHz files add `-96000` to the scene name. Use a new capture directory for each run.
+
 FXC compiles both stages for shader model 5.0 with warnings as errors. The player loads embedded bytecode. D3D11 WARP and hardware use the same shader and constants. At 1280 × 720 the test compares the mean red, green and blue of each of 16 tiles against [the reference capture](https://git.kof22.com/KofTwentyTwo/Unda22/issues/20#issuecomment-14566). Allow four 8-bit values per channel per tile. The suite also exercises portrait, widescreen and ultrawide scenes, frame suppression, a failed present and a fresh surface. Raw GPU captures are top-down BGRA8.
 
 Check that the elapsed clock uses submitted music frames at both source rates. Pause, let time pass and resume. Close to the tray while playing and verify that the display catches up on return. Keep the status announcement separate so the clock stays quiet in Narrator. The private layout tests advance past an hour and a day at enlarged text sizes and check for clipped labels or moving controls.
