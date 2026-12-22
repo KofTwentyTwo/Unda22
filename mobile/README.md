@@ -1,10 +1,10 @@
 # Unda22 for iPhone and iPad
 
-This is an offline evaluation target. The candidate minimum is iOS or iPadOS 17, matching the Apple package. No devices or OS versions have been qualified. Keep [Mac release #205](https://git.kof22.com/KofTwentyTwo/Unda22/issues/205), [feasibility #81](https://git.kof22.com/KofTwentyTwo/Unda22/issues/81), [playback #206](https://git.kof22.com/KofTwentyTwo/Unda22/issues/206), [touch #207](https://git.kof22.com/KofTwentyTwo/Unda22/issues/207) and [release #208](https://git.kof22.com/KofTwentyTwo/Unda22/issues/208) in that acceptance order.
+The invitation-only preview requires iOS 17 or later on iPhone and iPadOS 17 or later on iPad. Once your group has access, open your Apple invitation and install Unda22 through TestFlight on each device you want to use. Music plays offline.
 
-## One install, two players
+## One app, two layouts
 
-One TestFlight installation covers both devices. On iPhone, Play stays above the home indicator while you scroll the player. Turn the phone sideways to put visuals beside the controls when there is room. On iPad, wide windows reserve a control column and give the rest of the width to the eclipse or meters. Narrow windows and accessibility text sizes stack the content. Both use the same running audio session.
+On iPhone, Play stays above the home indicator while you scroll the player. Turn the phone sideways to put visuals beside the controls when there is room. On iPad, wide windows reserve a control column and give the rest of the width to the eclipse or meters. Narrow windows and accessibility text sizes stack the content. Both use the same running audio session.
 
 With an iPad keyboard, use Command-P for Play or Pause, Shift-Command-H for Stay here or Release, and Command-Right for Move on. Check the commands with a hardware keyboard and VoiceOver. Verify the pointer, rotate while holding a phrase, resize with the visual open, and exit full screen in a different orientation. Check both meters, the eclipse and visuals off. The timer and audio must continue without a restart.
 
@@ -34,7 +34,7 @@ The focus checks use seed 22 at 48 and 96 kHz. The app creates a fresh seed on l
 
 Flow is the default. Build 4 requires Flow, Deep Focus and Less melody in the linked Apple bridge. While held, the latest mode waits for Release or Move on. The shared engine chooses the downbeat. The app has no recorder, file export, Studio, model runtime, account, analytics or network requirement.
 
-## TestFlight 0.1 (4) listening check
+## TestFlight listening check
 
 Start with **Flow**. When you hear the lead answering the bass, select **Less melody**. Listen for the shorter reply after the next downbeat. Switch back to Flow, then compare **Deep Focus**. The pulse should continue without a restart.
 
@@ -60,5 +60,7 @@ Make a separate copy of this table for each tested revision. Record the OS build
 Use Instruments for memory, energy and Metal submissions. Check for zero hidden draws and no interruption to audio. On stop, filter the device log for `Unda22 underruns` and record cumulative empty or short reads, render faults and thermal state. Compare with system audio diagnostics and record audible gaps separately. Have a listener document actual listening observations.
 
 ## Distribution gates
+
+Keep [Mac release #205](https://git.kof22.com/KofTwentyTwo/Unda22/issues/205), [feasibility #81](https://git.kof22.com/KofTwentyTwo/Unda22/issues/81), [playback #206](https://git.kof22.com/KofTwentyTwo/Unda22/issues/206), [touch #207](https://git.kof22.com/KofTwentyTwo/Unda22/issues/207) and [release #208](https://git.kof22.com/KofTwentyTwo/Unda22/issues/208) in that acceptance order.
 
 The [shared version configuration](../apple/Store/Version.xcconfig) supplies the bundle ID, marketing version and build number for both Xcode projects. Use the existing Unda22 record for iPhone, iPad and Mac. See the [listing and review notes](../docs/Apple-listing.md). Before distribution, the maintainer must confirm the identifier, signing team, icons, version, provisioning and audio background declaration. Inspect the signed archive and privacy report, confirm no tracking, data collection or additional required-reason APIs, and reconcile the manifest with App Store disclosures. Confirm only the two Apple products and offline resources are included. Validate installation, upgrade, support contact, review notes and accessibility disclosures. Attach the signed archive verification, limitations, device matrix and eventual release URL to #208. No public release link exists yet. Use [project issues](https://git.kof22.com/KofTwentyTwo/Unda22/issues) for engineering reports and follow [security reporting](../SECURITY.md) for private issues.

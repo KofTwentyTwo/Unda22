@@ -36,7 +36,7 @@ For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22.e
 
 ## Apple previews
 
-The [Mac player](docs/Mac-player.md) is available as a local development build for Apple silicon. The [iPhone and iPad player](mobile/README.md) is in private TestFlight testing. Both use the same music engine as Windows. There is no public Apple download yet.
+The [Mac player](docs/Mac-player.md) and the [iPhone and iPad app](mobile/README.md) are in internal TestFlight testing. Both use the same music engine as Windows. Apple previews are invitation only. There’s no public Apple download yet.
 
 ## How to use Unda22
 

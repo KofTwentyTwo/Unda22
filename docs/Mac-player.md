@@ -1,8 +1,12 @@
 # Unda22 on Apple silicon
 
-The Mac preview uses the same Blue Hour engine and mode changes as Windows 1.1. Build it on Apple silicon with Swift 6 and macOS 14 or later. Public distribution, notarization and upgrades are tracked in [#205](https://git.kof22.com/KofTwentyTwo/Unda22/issues/205).
+The native Mac preview runs on Apple silicon with macOS 14 or later. It uses the same Blue Hour engine and mode changes as Windows 1.1.
+
+**Invited testers** can open their Apple invitation on the Mac and install Unda22 through TestFlight once their group has access. TestFlight handles updates. There’s no public Mac download yet. Follow [#205](https://git.kof22.com/KofTwentyTwo/Unda22/issues/205) for release progress.
 
 ## Run locally
+
+To build from source, use Swift 6 on an Apple silicon Mac.
 
 From the repository root, run the following commands.
 
