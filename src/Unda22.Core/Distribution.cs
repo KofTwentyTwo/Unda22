@@ -35,7 +35,9 @@ public static class Distribution
          Copyright = "Copyright © 2026 James Maes (KofTwentyTwo)",
          Brand = new AppBrand { GradientStart = "#264260", GradientEnd = "#101726" },
          Attributions = [new Attribution("KofTwentyTwo AppKit", "MIT"), new Attribution("Windows App SDK", "MIT"),
-            new Attribution("CommunityToolkit.Mvvm", "MIT"), new Attribution("Vortice.Windows", "MIT")],
+            new Attribution("CommunityToolkit.Mvvm", "MIT"), new Attribution("H.NotifyIcon and H.NotifyIcon.WinUI", "MIT"),
+            new Attribution("Microsoft.Win32.SystemEvents", "MIT"), new Attribution("Velopack", "MIT"),
+            new Attribution("Vortice.Windows", "MIT")],
       };
    }
 }
