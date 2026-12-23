@@ -196,10 +196,14 @@ struct Console: View {
             .keyboardShortcut(.cancelAction).accessibilityFocused($focused, equals: .collapse)
          }.padding(.horizontal, 20)
          instrument.frame(maxWidth: .infinity, maxHeight: .infinity)
+         if !state.notice.isEmpty {
+            Text(state.notice).font(.callout).multilineTextAlignment(.center)
+               .padding(.horizontal, 20).accessibilityAddTraits(.updatesFrequently)
+         }
          HStack {
             Button { state.toggle?() } label: {
                Label(state.transport, systemImage: playSymbol).frame(minHeight: 48)
-            }.keyboardShortcut("p").disabled(blocked)
+            }.keyboardShortcut("p")
             Spacer()
             Text(state.clock).monospacedDigit()
             Spacer()
@@ -311,7 +315,6 @@ struct Console: View {
       }.accessibilityFocused($focused, equals: .settings).keyboardShortcut(",")
    }
 
-   private var blocked: Bool { state.interrupted && !state.resume }
    private var playSymbol: String { state.resume ? "xmark" : state.playing ? "pause.fill" : "play.fill" }
 
    private var play: some View {
@@ -322,14 +325,14 @@ struct Console: View {
             .foregroundStyle(dark ? Color(rgb: 0x161416) : .white)
             .background(Color(rgb: dark ? 0xF5BB79 : 0x924208), in: Capsule())
             .contentShape(Capsule())
-      }.disabled(blocked).opacity(blocked ? 0.5 : 1).keyboardShortcut("p")
+      }.keyboardShortcut("p")
    }
 
    private var mute: some View {
       Button { state.mute() } label: {
          Image(systemName: state.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2")
             .font(.title3).frame(width: 44, height: 48).contentShape(Rectangle())
-      }.accessibilityLabel(state.volume == 0 ? "Unmute" : "Mute")
+      }.accessibilityLabel(state.volume == 0 ? "Unmute" : "Mute").keyboardShortcut("u")
    }
 
    private var volume: some View {

@@ -22,7 +22,7 @@ final class PlayerState {
    var playing = false
    var interrupted = false
    var resume = false
-   var warning = ""
+   var warnings = PlaybackWarnings()
    var clock = "0:00:00"
    var output: OutputDetails?
    var route = ""
@@ -77,18 +77,9 @@ final class PlayerState {
    }
 
    var notice: String {
-      if !warning.isEmpty { return warning }
-      if interrupted { return resume ? "Audio interrupted. Resume is pending." : "Play is available after the interruption." }
-      if music.selected != music.mode && music.holdingNext { return "\(music.selected.title) after Release or Move on" }
-      var changes: [String] = []
-      if music.moving { changes.append("Move") }
-      else if music.pending == .hold && !music.held { changes.append("Hold") }
-      else if music.pending == .release && music.held { changes.append("Release") }
-      if music.selected != music.mode { changes.append(music.selected.title) }
-      if !changes.isEmpty {
-         return changes.joined(separator: " + ") + (playing ? " on the next bar" : " queued · Press Play to hear it")
-      }
-      return ""
+      if let output = warnings.output { return output }
+      if interrupted { return resume ? "Audio interrupted. Resume is pending." : "Press Play to retry when ready." }
+      return warnings.message ?? music.notice(playing: playing)
    }
 
    func mute() {
@@ -104,10 +95,11 @@ final class PlayerState {
    func choose(_ choice: Choice) {
       guard !music.moving || Choice.modes.contains(choice) else { return }
       guard let frame = request?(choice.rawValue), frame > 0 else {
-         warning = "That change wasn’t available. Try again on the next bar."
-         record(warning, error: true)
+         warnings.requestFailed = true
+         record(PlaybackWarnings.failedChange, error: true)
          return
       }
+      warnings.requestFailed = false
       music.request(choice, boundary: frame)
       guide = music.notes(cue)
       record("\(choice.title) · source frame \(frame)")
@@ -174,7 +166,7 @@ public final class UndaScene: NSObject {
       state.interrupted = interrupted
       state.resume = resume
       let issue = !["Paused", "Playing", "Interrupted"].contains(message)
-      state.warning = issue ? message : ""
+      state.warnings.output = issue ? message : nil
       state.record(issue ? message : state.status, error: issue)
       if UIAccessibility.isVoiceOverRunning {
          UIAccessibility.post(notification: .announcement, argument: issue ? message : state.status)

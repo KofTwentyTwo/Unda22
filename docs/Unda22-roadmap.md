@@ -10,6 +10,8 @@
 
 ## Delivery order
 
+The [1.2 player update](https://git.kof22.com/KofTwentyTwo/Unda22/issues/250) brings the same keyboard controls to Windows, Mac, iPhone and iPad. In the player, use Ctrl on Windows or Command on Apple keyboards with P for Play or Pause, U for Mute, Shift+H for Stay here or Release, and Right Arrow for Move on. Check output recovery and the activity log on each platform before release. Apple 1.0 remains a separate submission.
+
 | Milestone | What changes for listeners | Release check |
 | --- | --- | --- |
 | [Windows 1.1 · Focus and variety](https://git.kof22.com/KofTwentyTwo/Unda22/issues/40) | Choose Deep Focus, soften a lead with [Less melody](https://git.kof22.com/KofTwentyTwo/Unda22/issues/37) or leave Flow playing as [familiar phrases evolve](https://git.kof22.com/KofTwentyTwo/Unda22/issues/202). | Compare three seeded sessions while coding. Preserve the beat through holds, changes and release. Verify an offline upgrade from 1.0. |

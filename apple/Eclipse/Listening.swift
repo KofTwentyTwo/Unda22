@@ -28,6 +28,16 @@ public enum Choice: UInt32, Sendable {
    }
 }
 
+/// Music requests must never hide a disconnected output or clear its recovery instruction.
+public struct PlaybackWarnings: Sendable {
+   public static let failedChange = "That change wasn’t available. Try again on the next bar."
+   public var output: String?
+   public var requestFailed = false
+   public var message: String? { output ?? (requestFailed ? Self.failedChange : nil) }
+
+   public init() {}
+}
+
 /// The renderer can be a block ahead of the listener. Apply a change only when
 /// its first sample has passed the playback head, even after a pause or resize.
 public struct Listening: Equatable, Sendable {
@@ -45,6 +55,17 @@ public struct Listening: Equatable, Sendable {
    public private(set) var mode: Choice = .flow
 
    public init() {}
+
+   public func notice(playing: Bool) -> String {
+      if selected != mode && holdingNext { return "\(selected.title) after Release or Move on" }
+      var changes: [String] = []
+      if moving { changes.append("Move") }
+      else if pending == .hold && !held { changes.append("Hold") }
+      else if pending == .release && held { changes.append("Release") }
+      if selected != mode { changes.append(selected.title) }
+      guard !changes.isEmpty else { return "" }
+      return changes.joined(separator: " + ") + (playing ? " on the next bar" : " queued · Press Play to hear it")
+   }
 
    public var pending: Choice? { queue.last(where: { $0.choice.rawValue <= 3 })?.choice }
    public var selected: Choice { queue.last(where: { $0.choice.rawValue > 3 })?.choice ?? deferred ?? mode }

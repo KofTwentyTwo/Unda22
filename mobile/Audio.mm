@@ -20,7 +20,6 @@
    dispatch_source_t _timer;
    AVAudioEngine* _graph;
    NSArray* _tokens;
-   float _gain;
    BOOL _requiresLocalPlay;
    BOOL _published;
    NSString* _route;
@@ -31,9 +30,10 @@
    self = [super init];
    if(self)
    {
-      _worker = dispatch_queue_create("com.kof22.unda22.render", DISPATCH_QUEUE_SERIAL);
-      _buffer = std::make_shared<mobile::Buffer>();
+      auto priority = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
+      _worker = dispatch_queue_create("com.kof22.unda22.render", priority);
       _rate = [NSUserDefaults.standardUserDefaults integerForKey:@"quality"] == 48000 ? 48000 : 96000;
+      _buffer = std::make_shared<mobile::Buffer>(_rate);
       _source = std::make_shared<mobile::Source>(arc4random(), _rate);
       NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
       [center addObserver:self selector:@selector(interruption:) name:AVAudioSessionInterruptionNotification object:nil];
@@ -99,8 +99,7 @@
 
 - (void)setGain:(double)value
 {
-   _gain = (float)value;
-   _graph.mainMixerNode.outputVolume = _gain;
+   _buffer->gain.store(static_cast<float>(value));
 }
 
 - (NSData*)monitor:(BOOL)enabled
@@ -110,12 +109,7 @@
    const size_t count = _rate == 96000 ? 8192 : 4096;
    NSMutableData* data = [NSMutableData dataWithLength:count * 2 * sizeof(float)];
    auto* samples = static_cast<float*>(data.mutableBytes);
-   const auto first = (_buffer->consumed() + 8192 - count) % 8192;
-   for(size_t i = 0; i < count * 2; ++i)
-   {
-      samples[i] = _buffer->monitor[(first * 2 + i) % 16384].load(std::memory_order_relaxed);
-   }
-   return data;
+   return _buffer->snapshot(samples, count) ? data : nil;
 }
 
 - (uint32_t)event { return _buffer->event.load(); }
@@ -161,7 +155,7 @@
    }];
    [graph attachNode:node];
    [graph connect:node to:graph.mainMixerNode format:format];
-   graph.mainMixerNode.outputVolume = _gain;
+   buffer->fadeIn();
    return graph;
 }
 
@@ -252,12 +246,13 @@
 
 - (void)toggle
 {
-   if(self.playing || self.interrupted)
+   if(self.playing || self.canResume)
    {
       [self pause];
    }
    else
    {
+      _transport.retryActivation();
       [self play];
    }
 }

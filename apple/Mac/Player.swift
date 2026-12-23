@@ -7,6 +7,34 @@ import SwiftUI
 import UndaApple
 import UndaEclipse
 
+/// Keep registration identities until teardown without retaining the player.
+private final class OutputMonitor {
+   private var address = AudioObjectPropertyAddress(
+      mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+      mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+   private let changed: AudioObjectPropertyListenerBlock
+   private let workspace: NotificationCenter
+   private let sleep: NSObjectProtocol
+   private(set) var registered = false
+
+   init(_ output: Playback, workspace: NotificationCenter) {
+      self.workspace = workspace
+      changed = { [weak output] _, _ in output?.routeChanged() }
+      sleep = workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: nil) {
+         [weak output] _ in output?.willSleep()
+      }
+      registered = AudioObjectAddPropertyListenerBlock(
+         AudioObjectID(kAudioObjectSystemObject), &address, nil, changed) == noErr
+   }
+
+   deinit {
+      workspace.removeObserver(sleep)
+      if registered {
+         AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, nil, changed)
+      }
+   }
+}
+
 /// One audio session for the player, menu bar and separate display.
 @MainActor @Observable
 final class Player {
@@ -23,7 +51,7 @@ final class Player {
    var panel: Panel?
    var fullScreen = false
    @ObservationIgnored weak var window: NSWindow?
-   @ObservationIgnored private var monitored = false
+   @ObservationIgnored private var monitor: OutputMonitor?
    @ObservationIgnored private var lastCue: UInt64 = 0
    @ObservationIgnored private var lastSecond: UInt64 = 0
    @ObservationIgnored private var gaps = 0
@@ -72,21 +100,10 @@ final class Player {
    }
 
    private func monitorOutput() {
-      var address = AudioObjectPropertyAddress(
-         mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-         mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-      let output = audio
-      monitored =
-         AudioObjectAddPropertyListenerBlock(
-            AudioObjectID(kAudioObjectSystemObject), &address, nil
-         ) { _, _ in output.routeChanged() } == noErr
-      if !monitored {
+      monitor = OutputMonitor(audio, workspace: NSWorkspace.shared.notificationCenter)
+      if monitor?.registered != true {
          warning = "Output monitoring unavailable"
          log.record(clock, "Output monitoring unavailable", error: true)
-      }
-      let workspace = NSWorkspace.shared.notificationCenter
-      for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification] {
-         workspace.addObserver(forName: name, object: nil, queue: nil) { _ in output.routeChanged() }
       }
    }
 
@@ -133,8 +150,9 @@ final class Player {
          gaps = state.lateCallbacks
          log.record(clock, "Long output callback gaps · \(gaps)", error: true)
       }
-      if monitored && warning != state.warning {
-         warning = state.warning
+      let current = state.warning ?? (monitor?.registered == true ? nil : "Output monitoring unavailable")
+      if warning != current {
+         warning = current
          if let warning { log.record(clock, warning, error: true) }
       }
       if let request = state.request { log.record(clock, request) }
@@ -152,7 +170,7 @@ final class Player {
    }
 
    private func play(remote: Bool) {
-      guard monitored else { return }
+      guard monitor?.registered == true else { return }
       MPNowPlayingInfoCenter.default().nowPlayingInfo = [
          MPMediaItemPropertyTitle: "Blue Hour", MPMediaItemPropertyArtist: "Unda22",
          MPNowPlayingInfoPropertyIsLiveStream: true,

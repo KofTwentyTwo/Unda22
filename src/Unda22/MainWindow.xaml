@@ -86,6 +86,9 @@
                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Stay"
                              AutomationProperties.Name="{x:Bind Model.HoldLabel, Mode=OneWay}"
                              AutomationProperties.HelpText="{x:Bind Model.HoldHelp, Mode=OneWay}">
+                        <Button.KeyboardAccelerators>
+                           <KeyboardAccelerator Key="H" Modifiers="Control,Shift" />
+                        </Button.KeyboardAccelerators>
                         <ToolTipService.ToolTip>
                            <ToolTip>
                               <TextBlock Text="{x:Bind Model.HoldHelp, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
@@ -100,6 +103,9 @@
                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.AutomationId="Move"
                              AutomationProperties.Name="{x:Bind Model.MoveLabel, Mode=OneWay}"
                              AutomationProperties.HelpText="{x:Bind Model.MoveHelp, Mode=OneWay}">
+                        <Button.KeyboardAccelerators>
+                           <KeyboardAccelerator Key="Right" Modifiers="Control" />
+                        </Button.KeyboardAccelerators>
                         <ToolTipService.ToolTip>
                            <ToolTip>
                               <TextBlock Text="{x:Bind Model.MoveHelp, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="280" />
@@ -135,6 +141,9 @@
                              AutomationProperties.Name="{x:Bind Model.ActionText, Mode=OneWay}"
                              Command="{x:Bind Model.ToggleCommand}" Background="{ThemeResource PlayFill}" Foreground="{ThemeResource PlayText}"
                              MinHeight="52" MinWidth="128" BorderThickness="0" CornerRadius="26" UseSystemFocusVisuals="True">
+                        <Button.KeyboardAccelerators>
+                           <KeyboardAccelerator Key="P" Modifiers="Control" />
+                        </Button.KeyboardAccelerators>
                         <Button.Resources>
                            <ResourceDictionary Source="ms-appx:///TransportTheme.xaml" />
                         </Button.Resources>
@@ -151,6 +160,9 @@
                                 AutomationProperties.AutomationId="Mute" AutomationProperties.Name="{x:Bind Model.MuteLabel, Mode=OneWay}"
                                 Background="{ThemeResource IconSurface}" Foreground="{ThemeResource MuteText}"
                                 BorderThickness="0" ToolTipService.ToolTip="{x:Bind Model.MuteLabel, Mode=OneWay}">
+                           <Button.KeyboardAccelerators>
+                              <KeyboardAccelerator Key="U" Modifiers="Control" />
+                           </Button.KeyboardAccelerators>
                            <FontIcon Glyph="{x:Bind Model.VolumeGlyph, Mode=OneWay}" FontSize="18" />
                         </Button>
                         <Slider x:Name="VolumeSlider" Grid.Column="1" TabIndex="2" Value="{x:Bind Model.Volume, Mode=TwoWay}" Minimum="0" Maximum="100"

@@ -17,6 +17,22 @@ import UndaEclipse
    #expect(OutputDetails(rate: 44100, channels: 2)?.rate == 44100)
 }
 
+@Test func outputRecoveryOutranksSteering() {
+   var warnings = PlaybackWarnings()
+   warnings.requestFailed = true
+   #expect(warnings.message == PlaybackWarnings.failedChange)
+   warnings.output = "Output changed"
+   #expect(warnings.message == "Output changed")
+   warnings.requestFailed = false
+   #expect(warnings.message == "Output changed")
+   warnings.output = nil
+   #expect(warnings.message == nil)
+   var music = Listening()
+   music.request(.move, boundary: 96000)
+   #expect(music.notice(playing: false) == "Move queued · Press Play to hear it")
+   #expect(music.notice(playing: true) == "Move on the next bar")
+}
+
 @Test func listeningVolume() {
    #expect(ListeningVolume.initial == 0.2)
    for invalid in [0.0, -0.01, 1.01, .nan, .infinity] {

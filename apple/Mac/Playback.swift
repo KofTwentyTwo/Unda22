@@ -14,33 +14,11 @@ struct PlaybackState: Sendable {
    var cue: UInt64 = 0
    var output: OutputDetails?
    var samples: [Float] = []
-   var outputError: String?
-   var requestFailed = false
+   var warnings = PlaybackWarnings()
    var request: String?
 
-   var warning: String? {
-      if let outputError { return outputError }
-      return requestFailed ? "That change wasn’t available. Try again on the next bar." : nil
-   }
-
-   var notice: String {
-      if music.selected != music.mode && music.holdingNext {
-         return "\(music.selected.title) after Release or Move on"
-      }
-      var changes: [String] = []
-      if music.moving {
-         changes.append("Move")
-      }
-      else if music.pending == .hold && !music.held {
-         changes.append("Hold")
-      }
-      else if music.pending == .release && music.held {
-         changes.append("Release")
-      }
-      if music.selected != music.mode { changes.append(music.selected.title) }
-      guard !changes.isEmpty else { return "" }
-      return changes.joined(separator: " + ") + (playing ? " on the next bar" : " queued · Press Play to hear it")
-   }
+   var warning: String? { warnings.message }
+   var notice: String { music.notice(playing: playing) }
 
    /// Consume a packet only after the device has played it, including after pause and resume.
    mutating func confirm(frame: UInt64, rate: UInt32, cue: UInt64) {
@@ -92,12 +70,18 @@ final class Playback: @unchecked Sendable {
 
    func play(remote: Bool = false) {
       queue.async {
-         guard !remote || self.state.outputError == nil else { return }
+         guard !remote || self.state.warnings.output == nil else { return }
          self.start()
       }
    }
-   func pause() { queue.async { self.stop(self.state.outputError) } }
+   func pause() { queue.async { self.stop(self.state.warnings.output) } }
    func routeChanged() { queue.async { self.stop("Output changed. Check volume, then press Play.") } }
+   func willSleep() {
+      queue.async {
+         guard self.state.playing else { return }
+         self.stop("Paused for sleep. Check volume, then press Play.")
+      }
+   }
 
    func volume(_ value: Float) {
       queue.async {
@@ -124,11 +108,11 @@ final class Playback: @unchecked Sendable {
       guard !state.music.moving || Choice.modes.contains(choice) else { return }
       var boundary: UInt64 = 0
       guard prepare(), ua_direct(session, choice.rawValue, &boundary) == 0, boundary > 0 else {
-         state.requestFailed = true
+         state.warnings.requestFailed = true
          send()
          return
       }
-      state.requestFailed = false
+      state.warnings.requestFailed = false
       state.music.request(choice, boundary: boundary)
       state.request = "\(choice.title) · source frame \(boundary)"
       send()
@@ -148,7 +132,7 @@ final class Playback: @unchecked Sendable {
       state.playing = false
       // Keep unconfirmed packets. A partially played packet may repeat on resume.
       if reason != nil { state.output = nil }
-      state.outputError = reason
+      state.warnings.output = reason
       send()
    }
 
@@ -189,7 +173,7 @@ final class Playback: @unchecked Sendable {
       state.output = output
       node.play()
       state.playing = true
-      state.outputError = nil
+      state.warnings.output = nil
       send()
    }
 

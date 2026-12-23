@@ -11,6 +11,31 @@ BeforeAll {
    }
 }
 
+Describe 'Player parity' {
+   It 'keeps development versions on the same release line' {
+      $root = Join-Path $PSScriptRoot '..'
+      $windows = [xml](Get-Content "$root/Directory.Build.props" -Raw)
+      $prefix = [version]$windows.SelectSingleNode('//VersionPrefix').InnerText
+      $settings = Get-Content "$root/apple/Store/Version.xcconfig" | Where-Object { $_ -match '^\w+ =' } | ConvertFrom-StringData
+      $local = [xml](Get-Content "$root/apple/Info.plist" -Raw)
+      $settings.MARKETING_VERSION | Should -BeExactly $prefix.ToString(2)
+      $local.SelectSingleNode("//key[.='CFBundleShortVersionString']/following-sibling::string[1]").InnerText | Should -BeExactly $settings.MARKETING_VERSION
+      $local.SelectSingleNode("//key[.='CFBundleVersion']/following-sibling::string[1]").InnerText | Should -BeExactly $settings.CURRENT_PROJECT_VERSION
+   }
+
+   It 'binds the <Action> shortcut only to its player command' -ForEach @(
+      @{ Action = 'Toggle'; Key = 'P'; Modifiers = 'Control' }
+      @{ Action = 'ToggleMute'; Key = 'U'; Modifiers = 'Control' }
+      @{ Action = 'Stay'; Key = 'H'; Modifiers = 'Control,Shift' }
+      @{ Action = 'Move'; Key = 'Right'; Modifiers = 'Control' }
+   ) {
+      $view = [xml](Get-Content "$PSScriptRoot/../src/Unda22/MainWindow.xaml" -Raw)
+      $binding = $view.SelectNodes("//*[local-name()='KeyboardAccelerator' and @Key='$Key' and @Modifiers='$Modifiers']")
+      $binding.Count | Should -Be 1
+      $binding[0].ParentNode.ParentNode.GetAttribute('Command') | Should -BeExactly "{x:Bind Model.$($Action)Command}"
+   }
+}
+
 Describe 'Source quality' {
    It 'accepts documented attributed and private methods' {
       $fixture = @(
