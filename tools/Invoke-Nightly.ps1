@@ -86,6 +86,41 @@ function Get-NightlyFailure
 
 <#
 .SYNOPSIS
+Retry a read-only tag listing only when Git reports a temporary transport failure.
+#>
+function Get-RemoteTag
+{
+   [CmdletBinding()]
+   [OutputType([string])]
+   param([Parameter(Mandatory)] [string]$Pattern)
+
+   # Handle the exit code locally. Never send raw Git diagnostics to the task log.
+   $PSNativeCommandUseErrorActionPreference = $false
+   for($attempt = 1; $attempt -le 3; $attempt++)
+   {
+      $lines = @(git ls-remote --tags $remote $Pattern 2>&1)
+      if($LASTEXITCODE -eq 0)
+      {
+         return $lines | Where-Object { $_ -is [string] }
+      }
+      $detail = $lines -join "`n"
+      $connection = $detail -match 'Could not resolve host:|Failed to connect to |Connection reset by peer'
+      $temporaryHttp = $detail -match 'The requested URL returned error: (408|502|503|504)\b'
+      $permanent = $detail -match 'authentication failed|certificate problem|requested URL returned error: (401|403)\b'
+      if($permanent -or !($connection -or $temporaryHttp) -or $attempt -eq 3)
+      {
+         Write-NightlyStatus "Tag lookup stopped on attempt $attempt (exit $LASTEXITCODE)." | Write-Verbose
+         throw "Tag lookup failed on attempt $attempt (exit $LASTEXITCODE)."
+      }
+      Write-NightlyStatus "Temporary tag lookup failure on attempt $attempt. Retrying." | Write-Verbose
+      Start-Sleep -Seconds (2 * $attempt)
+   }
+}
+
+
+
+<#
+.SYNOPSIS
 Retry only temporary failures reading the main tip, before approval or any write.
 #>
 function Get-MainRevision
@@ -179,7 +214,7 @@ try
    $env:GIT_TERMINAL_PROMPT = '0'
    $env:GCM_INTERACTIVE = 'Never'
    $pattern = $Preview ? "refs/tags/$tag" : 'refs/tags/v1.0.0-nightly.*'
-   $tags = @(git ls-remote --tags $remote $pattern)
+   $tags = @(Get-RemoteTag -Pattern $pattern)
    if($tags -cmatch "\srefs/tags/$([regex]::Escape($tag))$")
    {
       Write-NightlyStatus 'Already tagged.'

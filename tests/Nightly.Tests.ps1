@@ -64,7 +64,20 @@ Describe 'Maintainer nightly trigger' {
          switch -Regex ($action)
          {
             '^credential fill' { 'password=fixture' }
-            '^ls-remote' { $fixture.existingTags }
+            '^ls-remote'
+            {
+               $fixture.tagReads++
+               if($fixture.tagReads -le $fixture.tagErrors.Count)
+               {
+                  Set-Variable -Name LASTEXITCODE -Scope 1 -Value 128 -WhatIf:$false
+                  $fixture.tagErrors[$fixture.tagReads - 1]
+               }
+               else
+               {
+                  Set-Variable -Name LASTEXITCODE -Scope 1 -Value 0 -WhatIf:$false
+                  $fixture.existingTags
+               }
+            }
             ' push ' { if($fixture.pushFailure) { throw $fixture.pushFailure } }
             'rev-parse FETCH_HEAD' { $fixture.tip }
             ' verify-commit ' { if($fixture.invalid) { throw 'Invalid signature.' } }
@@ -76,6 +89,8 @@ Describe 'Maintainer nightly trigger' {
    BeforeEach {
       $fixture = @{ calls = [Collections.Generic.List[string]]::new(); tip = $sha; existingTags = @(); state = 'completed'; invalid = $false }
       $fixture.reads = 0
+      $fixture.tagReads = 0
+      $fixture.tagErrors = @()
       $fixture.errors = @()
       $fixture.pushFailure = $null
       $fixture.revision = $sha
@@ -150,6 +165,33 @@ Describe 'Maintainer nightly trigger' {
       $fixture.calls.Count | Should -Be 1
       $fixture.calls[0] | Should -Match '^ls-remote'
       $fixture.reads | Should -Be 0
+   }
+
+   It 'rechecks the remote after temporary failures and respects a newly visible tag' {
+      $fixture.tagErrors = @('fatal: Could not resolve host: private', 'fatal: Failed to connect to private')
+      $fixture.existingTags = @("$sha refs/tags/v1.0.0-nightly.$today")
+      & $daily | Should -Match 'Already tagged'
+      $fixture.tagReads | Should -Be 3
+      $fixture.calls.Count | Should -Be 3
+      Should -Invoke Start-Sleep -Times 2 -Exactly
+      Get-Content $activity -Raw | Should -Not -Match 'private'
+   }
+
+   It 'stops before reading main after <Attempts> failed tag queries' -ForEach @(
+      @{ Message = 'Could not resolve host: private'; Attempts = 3 }
+      @{ Message = 'The requested URL returned error: 503'; Attempts = 3 }
+      @{ Message = 'Authentication failed for private'; Attempts = 1 }
+      @{ Message = 'SSL certificate problem: private'; Attempts = 1 }
+      @{ Message = 'Connection reset by peer. Authentication failed for private'; Attempts = 1 }
+      @{ Message = 'unclassified private error'; Attempts = 1 }
+   ) {
+      $fixture.tagErrors = @($Message) * 3
+      { & $daily } | Should -Throw '*Tag lookup failed*'
+      $fixture.tagReads | Should -Be $Attempts
+      $fixture.calls.Count | Should -Be $Attempts
+      $fixture.reads | Should -Be 0
+      Get-Content $activity -Raw | Should -Match "Tag lookup stopped on attempt $Attempts"
+      Get-Content $activity -Raw | Should -Not -Match 'private'
    }
 
    It 'recovers from interrupted reads with exactly one verified push' {
