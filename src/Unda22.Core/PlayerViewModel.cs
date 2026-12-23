@@ -142,6 +142,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
 
 
+   /// <summary>Check the requested mode in every picker while the audible mode catches up.</summary>
+   public PhraseRequest SelectedMode => Snapshot.PendingMode is PhraseRequest.None ? Snapshot.Mode : Snapshot.PendingMode;
+
+
+
    /// <summary>Abbreviate only a queued pair. A single mode fits in either layout.</summary>
    private string DescribeMode(bool compact)
    {

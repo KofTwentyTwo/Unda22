@@ -16,7 +16,8 @@ Describe 'Player parity' {
       $root = Join-Path $PSScriptRoot '..'
       $windows = [xml](Get-Content "$root/Directory.Build.props" -Raw)
       $prefix = [version]$windows.SelectSingleNode('//VersionPrefix').InnerText
-      $settings = Get-Content "$root/apple/Store/Version.xcconfig" | Where-Object { $_ -match '^\w+ =' } | ConvertFrom-StringData
+      $lines = Get-Content "$root/apple/Store/Version.xcconfig" | Where-Object { $_ -match '^\w+ =' }
+      $settings = ConvertFrom-StringData -StringData ($lines -join "`n")
       $local = [xml](Get-Content "$root/apple/Info.plist" -Raw)
       $settings.MARKETING_VERSION | Should -BeExactly $prefix.ToString(2)
       $local.SelectSingleNode("//key[.='CFBundleShortVersionString']/following-sibling::string[1]").InnerText | Should -BeExactly $settings.MARKETING_VERSION

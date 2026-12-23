@@ -470,6 +470,19 @@ public sealed class PlayerTests
 
 
 
+   /// <summary>All mode menus reflect the queued choice until playback catches up.</summary>
+   [Fact]
+   public void ModePickersFollowPendingSelection()
+   {
+      var audio = new MemoryPlayer { Mode = PhraseRequest.ModeLessMelody };
+      using var model = new PlayerViewModel(() => audio, 10);
+      Assert.Equal(PhraseRequest.ModeLessMelody, model.SelectedMode);
+      model.SetMode(PhraseRequest.ModeDeepFocus);
+      Assert.Equal(PhraseRequest.ModeDeepFocus, model.SelectedMode);
+   }
+
+
+
    /// <summary>Mode requests stay pending until the producer confirms submission.</summary>
    [Fact]
    public void FocusFollowsSubmittedAudio()

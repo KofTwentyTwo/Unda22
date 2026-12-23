@@ -30,12 +30,18 @@
                <Grid x:Name="Identity" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="0,*" RowSpacing="5" VerticalAlignment="Center">
                   <Grid x:Name="ModeRow" Grid.ColumnSpan="2">
                      <!-- Reserve the wrapped height at the listener's text scale without announcing a second mode. -->
-                     <TextBlock x:Name="ModeMeasure" Style="{StaticResource MeasureLabel}"
+                     <TextBlock x:Name="ModeMeasure" Style="{StaticResource MeasureLabel}" Margin="0,0,20,0"
                                 TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold" CharacterSpacing="100" />
-                     <TextBlock x:Name="Flow" Text="{x:Bind Model.DisplayedMode, Mode=OneWay}" TextWrapping="Wrap"
-                                FontSize="12" FontWeight="SemiBold" CharacterSpacing="100" AutomationProperties.LiveSetting="Polite"
-                                AutomationProperties.Name="{x:Bind Model.ModeLabel, Mode=OneWay}"
-                                Foreground="{ThemeResource Emphasis}" AutomationProperties.AutomationId="Mode" />
+                     <Button x:Name="ModeButton" TabIndex="3" MinWidth="0" MinHeight="0" Padding="0" BorderThickness="0"
+                             Background="Transparent" IsEnabled="{x:Bind Model.HasEngine}" AutomationProperties.LiveSetting="Polite"
+                             AutomationProperties.Name="{x:Bind Model.ModeLabel, Mode=OneWay}" AutomationProperties.AutomationId="Mode">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                           <TextBlock x:Name="Flow" Text="{x:Bind Model.DisplayedMode, Mode=OneWay}" TextWrapping="Wrap"
+                                      FontSize="12" FontWeight="SemiBold" CharacterSpacing="100" Foreground="{ThemeResource Emphasis}" />
+                           <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="10" Foreground="{ThemeResource Emphasis}"
+                                     AutomationProperties.AccessibilityView="Raw" />
+                        </Grid>
+                     </Button>
                   </Grid>
                   <TextBlock x:Name="Heading" Grid.Row="1" Grid.ColumnSpan="2" Text="Blue Hour" Foreground="{ThemeResource PlayerText}" TextWrapping="Wrap" FontFamily="Segoe UI Variable Display" FontWeight="SemiBold"
                              CharacterSpacing="-32" FontSize="51" AutomationProperties.AutomationId="Performance" />

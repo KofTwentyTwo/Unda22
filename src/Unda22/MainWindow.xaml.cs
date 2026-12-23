@@ -90,6 +90,7 @@ public sealed partial class MainWindow : Window, IDisposable
       Model = new PlayerViewModel(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong))), _settings.Volume,
          _settings.ReferenceRate ? 96000u : 48000u, Activity, _settings.LastAudibleVolume);
       InitializeComponent();
+      ModeButton.Flyout = PlayerMenu.Listening(Model);
       _feedbackObserver = Feedback.RegisterPropertyChangedCallback(AutomationProperties.NameProperty, OnFeedbackChanged);
       ObserveLayout();
       Title = Program.Product.DisplayName;

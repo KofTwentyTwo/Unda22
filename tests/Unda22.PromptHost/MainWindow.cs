@@ -45,6 +45,7 @@ public sealed partial class MainWindow : Window, IDisposable
          Model.Play();
       }
       InitializeComponent();
+      ModeButton.Flyout = PlayerMenu.Listening(Model);
       if(_args[^1] is "staged")
       {
          ExplainPlayer();
