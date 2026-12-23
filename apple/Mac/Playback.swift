@@ -12,8 +12,7 @@ struct PlaybackState: Sendable {
    var lateCallbacks = 0
    var motion = Motion()
    var cue: UInt64 = 0
-   var outputRate = 0
-   var channels: UInt32 = 0
+   var output: OutputDetails?
    var samples: [Float] = []
    var outputError: String?
    var requestFailed = false
@@ -148,7 +147,7 @@ final class Playback: @unchecked Sendable {
       engine.stop()
       state.playing = false
       // Keep unconfirmed packets. A partially played packet may repeat on resume.
-      if reason != nil { state.outputRate = 0 }
+      if reason != nil { state.output = nil }
       state.outputError = reason
       send()
    }
@@ -183,8 +182,11 @@ final class Playback: @unchecked Sendable {
       for packet in packets { schedule(packet) }
       guard fill() else { return }
       let destination = engine.outputNode.outputFormat(forBus: 0)
-      state.outputRate = Int(destination.sampleRate)
-      state.channels = destination.channelCount
+      guard let output = OutputDetails(rate: destination.sampleRate, channels: Int(destination.channelCount)) else {
+         stop("Output unavailable. Check the device and retry.")
+         return
+      }
+      state.output = output
       node.play()
       state.playing = true
       state.outputError = nil

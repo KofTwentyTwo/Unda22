@@ -7,6 +7,16 @@ import Testing
 import UndaApple
 import UndaEclipse
 
+@Test func outputDiagnostics() {
+   #expect(ua_engine_abi() == 3)
+   #expect(OutputDetails(rate: 48000, channels: 0) == nil)
+   #expect(OutputDetails(rate: 0, channels: 2) == nil)
+   #expect(OutputDetails(rate: .nan, channels: 2) == nil)
+   #expect(OutputDetails(rate: .infinity, channels: 2) == nil)
+   #expect(OutputDetails(rate: 48000, channels: 2) != OutputDetails(rate: 48000, channels: 1))
+   #expect(OutputDetails(rate: 44100, channels: 2)?.rate == 44100)
+}
+
 @Test func listeningVolume() {
    #expect(ListeningVolume.initial == 0.2)
    for invalid in [0.0, -0.01, 1.01, .nan, .infinity] {

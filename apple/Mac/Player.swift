@@ -4,6 +4,7 @@
 import CoreAudio
 import MediaPlayer
 import SwiftUI
+import UndaApple
 import UndaEclipse
 
 /// One audio session for the player, menu bar and separate display.
@@ -15,7 +16,7 @@ final class Player {
    var music = Listening()
    var guide = Listening().notes(0)
    var clock = "00:00:00"
-   var output = 0
+   var output: OutputDetails?
    var notice = ""
    var warning: String?
    var log = ActivityLog()
@@ -51,8 +52,7 @@ final class Player {
    var transport: String { playing ? "Pause" : "Play" }
    var status: String { playing ? "Playing" : "Paused" }
    var format: String {
-      let khz = Double(output) / 1000
-      let destination = output > 0 ? "\(khz.formatted(.number.precision(.fractionLength(0...2)))) kHz" : "on Play"
+      let destination = output?.label ?? "on Play"
       return "Source \(rate / 1000) kHz float   ·   Output \(destination)"
    }
 
@@ -63,7 +63,8 @@ final class Player {
       display.select(visual)
       volume = min(1, max(0, saved))
       audio.volume(Float(volume))
-      log.record(clock, "Blue Hour · \(rate / 1000) kHz · stereo float · engine 3fba6dd")
+      log.record(clock, "\(buildLabel) · Engine ABI \(ua_engine_abi())")
+      log.record(clock, "Blue Hour · \(rate / 1000) kHz · stereo float")
       log.record(clock, "Visuals · \(visual.rawValue) · \(Renderer.shared == nil ? "Off" : "Metal")")
       if Renderer.shared == nil { log.record(clock, "Metal unavailable. Audio still works.", error: true) }
       monitorOutput()
@@ -118,9 +119,9 @@ final class Player {
          MPNowPlayingInfoCenter.default().playbackState = playing ? .playing : .paused
          log.record(clock, status)
       }
-      if state.outputRate != output {
-         output = state.outputRate
-         if output > 0 { log.record(clock, "\(format) · \(state.channels) channels") }
+      if state.output != output {
+         output = state.output
+         if let output { log.record(clock, "\(format) · \(output.channelLabel)") }
       }
       report(state)
       if state.cue != lastCue || state.music != music { follow(state) }

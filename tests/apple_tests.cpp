@@ -77,6 +77,7 @@ void compare(uint32_t rate)
  ******************************************************************************/
 int main()
 {
+   check(ua_engine_abi() == unda22_abi_version());
    check(!ua_create(0, 44100));
    ua_destroy(nullptr);
    compare(48000);

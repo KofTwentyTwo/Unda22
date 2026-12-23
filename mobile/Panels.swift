@@ -3,6 +3,7 @@
 
 import SwiftUI
 import UIKit
+import UndaApple
 import UndaEclipse
 
 enum Panel: String, Identifiable {
@@ -56,7 +57,7 @@ struct Intro: View {
    }
 }
 
-private var buildLabel: String {
+var buildLabel: String {
    let info = Bundle.main.infoDictionary ?? [:]
    let version = info["CFBundleShortVersionString"] as? String ?? "Local"
    let build = info["CFBundleVersion"] as? String ?? "Preview"
@@ -161,7 +162,7 @@ struct Panels: View {
             .listRowBackground(EclipseHeader(state: state))
          Text("Endless music for your flow state.").font(.headline)
          Text("Free and open source. Music is generated privately on this device, with no connection needed for playback.")
-         Text("\(buildLabel)\nEngine 3fba6dd · Core Audio · Metal").font(.subheadline)
+         Text("\(buildLabel)\nEngine ABI \(ua_engine_abi()) · Core Audio · Metal").font(.subheadline)
          Text("© 2026 James Maes · KofTwentyTwo")
       }
       Section {

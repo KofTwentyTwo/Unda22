@@ -4,6 +4,7 @@
 import AVFAudio
 import MetalKit
 import SwiftUI
+import UndaApple
 import UndaEclipse
 
 struct Entry: Identifiable {
@@ -23,7 +24,7 @@ final class PlayerState {
    var resume = false
    var warning = ""
    var clock = "0:00:00"
-   var output = 0
+   var output: OutputDetails?
    var route = ""
    var rate = 96000
    var music = Listening()
@@ -71,8 +72,7 @@ final class PlayerState {
    }
 
    var format: String {
-      let khz = Double(output) / 1000
-      let destination = output > 0 ? "\(khz.formatted(.number.precision(.fractionLength(0...2)))) kHz" : "on Play"
+      let destination = output?.label ?? "on Play"
       return "Source \(rate / 1000) kHz float   ·   Output \(destination)"
    }
 
@@ -146,7 +146,8 @@ public final class UndaScene: NSObject {
       state.request = request
       state.refresh = refresh
       gain(state.volume)
-      state.record("Blue Hour · \(rate / 1000) kHz · stereo float · engine 3fba6dd")
+      state.record("\(buildLabel) · Engine ABI \(ua_engine_abi())")
+      state.record("Blue Hour · \(rate / 1000) kHz · stereo float")
       state.record("Visuals · \(state.visual.rawValue) · \(graphics ? "Metal" : "Off")")
       if !graphics { state.record("Metal unavailable. Playback is still available.", error: true) }
       let host = UIHostingController(rootView: Console(state: state))
@@ -206,13 +207,17 @@ public final class UndaScene: NSObject {
       }
       if changed {
          let session = AVAudioSession.sharedInstance()
-         let output = Int(session.sampleRate)
+         let output = OutputDetails(rate: session.sampleRate, channels: session.outputNumberOfChannels)
          let ports = session.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ", ")
-         let route = "\(ports) · \(session.outputNumberOfChannels) channels · \(Int((session.ioBufferDuration * Double(output)).rounded())) frames per I/O buffer"
+         let route = output.map { details in
+            let frames = Int(exactly: (session.ioBufferDuration * Double(details.rate)).rounded())
+            let buffer = frames.flatMap { $0 > 0 ? "\($0) frames per I/O buffer" : nil }
+            return [ports, details.channelLabel, buffer].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+         } ?? ""
          if state.output != output || state.route != route {
             state.output = output
             state.route = route
-            state.record("\(state.format) · \(route)")
+            if output != nil { state.record("\(state.format) · \(route)") }
          }
       }
       if state.gaps != underruns {
