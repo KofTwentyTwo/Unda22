@@ -5,6 +5,7 @@
 
 using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
@@ -69,7 +70,7 @@ public sealed partial class MainWindow
       PointerPoint last = start;
       try
       {
-         foreach(TextBlock label in new[] { Heading, Flow, Tempo, KeyLabel, ElapsedTime, QualityLabel })
+         foreach(FrameworkElement label in new FrameworkElement[] { Heading, ModeButton, Tempo, KeyLabel, ElapsedTime, QualityLabel })
          {
             Rect bounds = ScreenBounds(label);
             var target = new PointerPoint((int)(bounds.Left + Math.Min(20, bounds.Width / 2)), (int)(bounds.Top + (bounds.Height / 2)));
@@ -165,7 +166,7 @@ public sealed partial class MainWindow
 
 
    /// <summary>Let WinUI open the tooltip and finish placement before measuring its physical screen bounds.</summary>
-   private async Task<Rect> MeasureHoverAsync(TextBlock label, ToolTip tip, PointerPoint target, RectInt32 work, Func<bool> entered)
+   private async Task<Rect> MeasureHoverAsync(FrameworkElement label, ToolTip tip, PointerPoint target, RectInt32 work, Func<bool> entered)
    {
       var text = (TextBlock)tip.Content;
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
@@ -209,7 +210,7 @@ public sealed partial class MainWindow
 
 
    /// <summary>Distinguish desktop interruption from a failure of the tooltip under test.</summary>
-   private void RequireHoverInput(TextBlock label, PointerPoint target)
+   private void RequireHoverInput(FrameworkElement label, PointerPoint target)
    {
       if(PointerState(target, target) is string reason)
       {

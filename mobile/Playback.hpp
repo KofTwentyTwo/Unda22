@@ -39,6 +39,18 @@ struct Transport
 
 
 
+   // Only a local Play may retry activation if the OS never sends Ended.
+   // Canceling pending resume remains a separate first tap.
+   void retryActivation() noexcept
+   {
+      if(!resume)
+      {
+         interrupted = false;
+      }
+   }
+
+
+
    void pause() noexcept
    {
       playing = false;

@@ -265,7 +265,7 @@ public sealed partial class MainWindow
    /// <summary>Invoke the real menu action and wait until its settings handler has run.</summary>
    private static async Task SelectAsync(MenuFlyout menu, string label)
    {
-      RadioMenuFlyoutItem choice = menu.Items.OfType<MenuFlyoutSubItem>().SelectMany(group => group.Items)
+      RadioMenuFlyoutItem choice = menu.Items.Concat(menu.Items.OfType<MenuFlyoutSubItem>().SelectMany(group => group.Items))
          .OfType<RadioMenuFlyoutItem>().Single(option => string.Equals(option.Text, label, StringComparison.Ordinal));
       var peer = new MenuFlyoutItemAutomationPeer(choice);
       await ClickAsync(choice, ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke);
@@ -319,6 +319,17 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("Cancelling a pending mode did not restore Flow.");
       }
+      var modes = (MenuFlyout)ModeButton.Flyout;
+      await SelectAsync(modes, "Deep Focus");
+      if(Model.SelectedMode != PhraseRequest.ModeDeepFocus || !string.Equals(Flow.Text, "FLOW → DEEP FOCUS", StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("The header must queue a mode without replacing the current one.");
+      }
+      await SelectAsync(modes, "Flow");
+      if(!string.Equals(Flow.Text, "FLOW", StringComparison.Ordinal))
+      {
+         throw new InvalidOperationException("The header must allow returning to Flow.");
+      }
       foreach(string id in new[] { "ShowNotes", "ShowSplash" })
       {
          ToggleMenuFlyoutItem item = menu.Items.OfType<ToggleMenuFlyoutItem>().Single(entry =>
@@ -368,7 +379,7 @@ public sealed partial class MainWindow
    /// <summary>Measure the real popups in the compact player without taking over the desktop pointer.</summary>
    private async Task CheckToolTipsAsync()
    {
-      foreach(TextBlock label in new[] { Heading, Flow, Tempo, KeyLabel, ElapsedTime, QualityLabel })
+      foreach(FrameworkElement label in new FrameworkElement[] { Heading, ModeButton, Tempo, KeyLabel, ElapsedTime, QualityLabel })
       {
          var popup = (ToolTip)ToolTipService.GetToolTip(label);
          var content = (TextBlock)popup.Content;
@@ -559,8 +570,8 @@ public sealed partial class MainWindow
       {
          throw new InvalidOperationException("The accessible tempo and key must spell out BPM and the sharp sign.");
       }
-      TextBlock[] labels = [Heading, Flow, Tempo, KeyLabel, ElapsedTime, QualityLabel];
-      foreach(TextBlock element in labels)
+      FrameworkElement[] labels = [Heading, ModeButton, Tempo, KeyLabel, ElapsedTime, QualityLabel];
+      foreach(FrameworkElement element in labels)
       {
          AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(element);
          if(ToolTipService.GetToolTip(element) is not ToolTip { Content: TextBlock { TextWrapping: TextWrapping.Wrap } tip } ||

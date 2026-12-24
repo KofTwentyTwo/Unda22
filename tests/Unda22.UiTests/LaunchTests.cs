@@ -331,7 +331,7 @@ public sealed partial class LaunchTests(ITestOutputHelper output)
       using var running = Process.GetProcessById(window.Properties.ProcessId.Value);
       var signals = new WindowsLifecycle(running);
       nint handle = window.Properties.NativeWindowHandle.Value;
-      string[] order = ["Transport", "Mute", "Volume", "Stay", "Move", "Visuals", "Settings", "Quit"];
+      string[] order = ["Transport", "Mute", "Volume", "Mode", "Stay", "Move", "Visuals", "Settings", "Quit"];
       AutomationElement[] controls = [.. order.Select(id => Find(window, id))];
       controls[0].Focus();
       foreach(AutomationElement control in controls)

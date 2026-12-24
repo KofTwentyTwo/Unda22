@@ -36,6 +36,7 @@ public sealed partial class MiniPlayer : Window
       Model = model;
       _open = open;
       InitializeComponent();
+      ModeButton.Flyout = PlayerMenu.Listening(Model);
       Bindings.Update();
       Title = "Unda22 · Mini player";
       var presenter = OverlappedPresenter.CreateForToolWindow();

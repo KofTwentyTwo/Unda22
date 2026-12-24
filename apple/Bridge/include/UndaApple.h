@@ -11,6 +11,9 @@ extern "C"
 {
 #endif
 
+// Loaded synthesis ABI for diagnostics. No session or audio device required.
+uint32_t ua_engine_abi(void);
+
 // Static C ABI. Serialize all operations per session on a non-device worker.
 // Create returns null on failure. Release the single owner exactly once.
 typedef struct unda22_engine ua_session;

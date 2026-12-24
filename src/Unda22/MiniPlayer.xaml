@@ -32,8 +32,18 @@
                           Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" AutomationProperties.AutomationId="MiniElapsed"
                           AutomationProperties.Name="{x:Bind Model.ElapsedName, Mode=OneWay}" />
             </Grid>
-            <TextBlock Text="{x:Bind Model.Status, Mode=OneWay}" Foreground="{ThemeResource Emphasis}"
-                       AutomationProperties.AutomationId="MiniStatus" Margin="0,-9,0,0" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,-6,0,0">
+               <TextBlock Text="{x:Bind Model.Status, Mode=OneWay}" Foreground="{ThemeResource Emphasis}"
+                          AutomationProperties.AutomationId="MiniStatus" VerticalAlignment="Center" TextWrapping="Wrap" />
+               <Button x:Name="ModeButton" Grid.Column="1" Padding="8,4" MinWidth="0" MaxWidth="138"
+                       IsEnabled="{x:Bind Model.HasEngine}" AutomationProperties.AutomationId="MiniMode"
+                       AutomationProperties.Name="{x:Bind Model.ModeLabel, Mode=OneWay}" ToolTipService.ToolTip="Choose listening mode">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                     <TextBlock Text="{x:Bind Model.DisplayedMode, Mode=OneWay}" FontSize="11" TextWrapping="Wrap" />
+                     <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="10" AutomationProperties.AccessibilityView="Raw" />
+                  </Grid>
+               </Button>
+            </Grid>
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                <Button x:Name="Transport" Width="44" Height="44" Padding="0" CornerRadius="22" BorderThickness="0"
                        AutomationProperties.AutomationId="MiniTransport" AutomationProperties.Name="{x:Bind Model.ActionText, Mode=OneWay}"

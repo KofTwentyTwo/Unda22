@@ -15,6 +15,8 @@
 #include "Layout.hpp"
 
 #include <cassert>
+#include <cmath>
+#include <memory>
 
 
 /*******************************************************************************
@@ -106,6 +108,17 @@ int main()
    }
 
    mobile::Transport transport;
+   transport.begin();
+   assert(!transport.play());
+   transport.retryActivation();
+   assert(transport.play());
+   transport.begin();
+   transport.retryActivation();
+   assert(!transport.play() && transport.resume);
+   transport.pause();
+   transport.retryActivation();
+   assert(transport.play());
+   transport.pause();
    assert(!transport.end(true));
    assert(transport.play());
    assert(transport.animate(true, true, false));
@@ -163,7 +176,37 @@ int main()
    assert(paused.submit() == 96000);
    assert(!paused.canDirect());
 
-   mobile::Buffer buffer;
+   for(const auto rate : {48000U, 96000U})
+   {
+      auto queue = std::make_unique<mobile::Buffer>(rate);
+      mobile::Source source(22, rate);
+      const auto depth = rate == 96000 ? 16384U : 8192U;
+      queue->gain.store(1);
+      queue->metering.store(true);
+      assert(queue->fill(source));
+      std::array<float, 1024> captured{};
+      assert(!queue->snapshot(captured.data(), 512));
+      for(uint32_t offset = 0; offset < depth; offset += 512)
+      {
+         if(offset == 512)
+         {
+            queue->gain.store(0);
+         }
+         assert(queue->consume({left.data(), right.data()}, 512));
+         assert(queue->snapshot(captured.data(), 512));
+         for(uint32_t i = 0; i < 512; ++i)
+         {
+            const auto ramp = std::min(1.0F, static_cast<float>(i + 1) / static_cast<float>(rate / 200));
+            const auto gain = offset == 0 ? ramp : (offset == 512 ? 1.0F - ramp : 0.0F);
+            assert(std::abs(left[i] - captured[i * 2] * gain) < 0.00001F);
+            assert(std::abs(right[i] - captured[i * 2 + 1] * gain) < 0.00001F);
+         }
+      }
+      assert(queue->underruns.load() == 0 && queue->consumed() == depth);
+      assert(!queue->consume({left.data(), right.data()}, 1));
+   }
+   mobile::Buffer buffer(48000);
+   buffer.gain.store(1);
    mobile::Source stream(22);
    mobile::Source expected(22);
    assert(!buffer.consume({left.data(), right.data()}, count));
@@ -175,7 +218,9 @@ int main()
       std::array<float, count> a{};
       std::array<float, count> b{};
       assert(expected.render(a.data(), b.data(), count));
-      assert(a == left && b == right);
+      const auto skip = index == 0 ? 240 : 0;
+      assert(std::equal(a.begin() + skip, a.end(), left.begin() + skip));
+      assert(std::equal(b.begin() + skip, b.end(), right.begin() + skip));
       assert(buffer.consumed() == static_cast<uint64_t>(index + 1) * count);
    }
    assert(buffer.underruns.load() == 1);

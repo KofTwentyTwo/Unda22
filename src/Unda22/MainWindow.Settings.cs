@@ -108,7 +108,7 @@ public sealed partial class MainWindow
    private void ExplainPlayer()
    {
       Explain(Heading, BlueHourHelp);
-      Explain(Flow, FlowHelp);
+      Explain(ModeButton, FlowHelp);
       Explain(Tempo, PulseHelp);
       Explain(ElapsedTime, ClockHelp);
       Explain(KeyLabel, KeyHelp);
@@ -120,16 +120,18 @@ public sealed partial class MainWindow
 
 
 
-   /// <summary>Bind menu actions to this session and the local preferences store.</summary>
-   private MenuFlyout SettingsMenu(Uri repository, Func<Uri, Task<bool>> openLink, Func<Task> showLog, Func<Task> showAbout)
+   /// <summary>Synchronize the Settings toggles with the mode chosen in the player.</summary>
+   private void AddListeningOptions(MenuFlyout menu)
    {
-      MenuFlyout menu = PlayerMenu.Create();
-      menu.Items.Add(ThemeMenu());
-      menu.Items.Add(RateMenu());
       var focus = new ToggleMenuFlyoutItem { Text = "Deep Focus", IsEnabled = Model.HasEngine };
       AutomationProperties.SetAutomationId(focus, "DeepFocus");
       var less = new ToggleMenuFlyoutItem { Text = "Less melody", IsEnabled = Model.HasEngine };
       AutomationProperties.SetAutomationId(less, "LessMelody");
+      menu.Opening += (_, _) =>
+      {
+         focus.IsChecked = Model.SelectedMode == PhraseRequest.ModeDeepFocus;
+         less.IsChecked = Model.SelectedMode == PhraseRequest.ModeLessMelody;
+      };
       focus.Click += (_, _) =>
       {
          less.IsChecked = false;
@@ -142,6 +144,17 @@ public sealed partial class MainWindow
       };
       menu.Items.Add(focus);
       menu.Items.Add(less);
+   }
+
+
+
+   /// <summary>Bind menu actions to this session and the local preferences store.</summary>
+   private MenuFlyout SettingsMenu(Uri repository, Func<Uri, Task<bool>> openLink, Func<Task> showLog, Func<Task> showAbout)
+   {
+      MenuFlyout menu = PlayerMenu.Create();
+      menu.Items.Add(ThemeMenu());
+      menu.Items.Add(RateMenu());
+      AddListeningOptions(menu);
       menu.Items.Add(Preference("DJ notes", "ShowNotes", _settings.ShowNotes, enabled =>
       {
          _settings.ShowNotes = enabled;

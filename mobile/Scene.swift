@@ -4,6 +4,7 @@
 import AVFAudio
 import MetalKit
 import SwiftUI
+import UndaApple
 import UndaEclipse
 
 struct Entry: Identifiable {
@@ -21,9 +22,9 @@ final class PlayerState {
    var playing = false
    var interrupted = false
    var resume = false
-   var warning = ""
+   var warnings = PlaybackWarnings()
    var clock = "0:00:00"
-   var output = 0
+   var output: OutputDetails?
    var route = ""
    var rate = 96000
    var music = Listening()
@@ -71,24 +72,14 @@ final class PlayerState {
    }
 
    var format: String {
-      let khz = Double(output) / 1000
-      let destination = output > 0 ? "\(khz.formatted(.number.precision(.fractionLength(0...2)))) kHz" : "on Play"
+      let destination = output?.label ?? "on Play"
       return "Source \(rate / 1000) kHz float   ·   Output \(destination)"
    }
 
    var notice: String {
-      if !warning.isEmpty { return warning }
-      if interrupted { return resume ? "Audio interrupted. Resume is pending." : "Play is available after the interruption." }
-      if music.selected != music.mode && music.holdingNext { return "\(music.selected.title) after Release or Move on" }
-      var changes: [String] = []
-      if music.moving { changes.append("Move") }
-      else if music.pending == .hold && !music.held { changes.append("Hold") }
-      else if music.pending == .release && music.held { changes.append("Release") }
-      if music.selected != music.mode { changes.append(music.selected.title) }
-      if !changes.isEmpty {
-         return changes.joined(separator: " + ") + (playing ? " on the next bar" : " queued · Press Play to hear it")
-      }
-      return ""
+      if let output = warnings.output { return output }
+      if interrupted { return resume ? "Audio interrupted. Resume is pending." : "Press Play to retry when ready." }
+      return warnings.message ?? music.notice(playing: playing)
    }
 
    func mute() {
@@ -104,10 +95,11 @@ final class PlayerState {
    func choose(_ choice: Choice) {
       guard !music.moving || Choice.modes.contains(choice) else { return }
       guard let frame = request?(choice.rawValue), frame > 0 else {
-         warning = "That change wasn’t available. Try again on the next bar."
-         record(warning, error: true)
+         warnings.requestFailed = true
+         record(PlaybackWarnings.failedChange, error: true)
          return
       }
+      warnings.requestFailed = false
       music.request(choice, boundary: frame)
       guide = music.notes(cue)
       record("\(choice.title) · source frame \(frame)")
@@ -146,7 +138,8 @@ public final class UndaScene: NSObject {
       state.request = request
       state.refresh = refresh
       gain(state.volume)
-      state.record("Blue Hour · \(rate / 1000) kHz · stereo float · engine 3fba6dd")
+      state.record("\(buildLabel) · Engine ABI \(ua_engine_abi())")
+      state.record("Blue Hour · \(rate / 1000) kHz · stereo float")
       state.record("Visuals · \(state.visual.rawValue) · \(graphics ? "Metal" : "Off")")
       if !graphics { state.record("Metal unavailable. Playback is still available.", error: true) }
       let host = UIHostingController(rootView: Console(state: state))
@@ -173,7 +166,7 @@ public final class UndaScene: NSObject {
       state.interrupted = interrupted
       state.resume = resume
       let issue = !["Paused", "Playing", "Interrupted"].contains(message)
-      state.warning = issue ? message : ""
+      state.warnings.output = issue ? message : nil
       state.record(issue ? message : state.status, error: issue)
       if UIAccessibility.isVoiceOverRunning {
          UIAccessibility.post(notification: .announcement, argument: issue ? message : state.status)
@@ -206,13 +199,17 @@ public final class UndaScene: NSObject {
       }
       if changed {
          let session = AVAudioSession.sharedInstance()
-         let output = Int(session.sampleRate)
+         let output = OutputDetails(rate: session.sampleRate, channels: session.outputNumberOfChannels)
          let ports = session.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ", ")
-         let route = "\(ports) · \(session.outputNumberOfChannels) channels · \(Int((session.ioBufferDuration * Double(output)).rounded())) frames per I/O buffer"
+         let route = output.map { details in
+            let frames = Int(exactly: (session.ioBufferDuration * Double(details.rate)).rounded())
+            let buffer = frames.flatMap { $0 > 0 ? "\($0) frames per I/O buffer" : nil }
+            return [ports, details.channelLabel, buffer].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+         } ?? ""
          if state.output != output || state.route != route {
             state.output = output
             state.route = route
-            state.record("\(state.format) · \(route)")
+            if output != nil { state.record("\(state.format) · \(route)") }
          }
       }
       if state.gaps != underruns {

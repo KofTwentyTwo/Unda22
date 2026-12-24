@@ -4,6 +4,11 @@
 #include "UndaApple.h"
 #include <unda22/engine.h>
 
+uint32_t ua_engine_abi()
+{
+   return unda22_abi_version();
+}
+
 ua_session* ua_create(uint64_t seed, uint32_t rate)
 {
    ua_session* owner = nullptr;

@@ -8,6 +8,8 @@ On iPhone, Play stays above the home indicator while you scroll the player. Turn
 
 With an iPad keyboard, use Command-P for Play or Pause, Shift-Command-H for Stay here or Release, and Command-Right for Move on. Check the commands with a hardware keyboard and VoiceOver. Verify the pointer, rotate while holding a phrase, resize with the visual open, and exit full screen in a different orientation. Check both meters, the eclipse and visuals off. The timer and audio must continue without a restart.
 
+In the 1.2 preview, Command-U toggles mute with a hardware keyboard. A successful music request clears an earlier request error. If the audio output has changed, check the new route and volume before pressing Play.
+
 ## Build and short checks
 
 Use Xcode with Swift 6 and the iOS SDK. The repository root must contain the Package.swift, apple/Bridge and apple/Eclipse files from this same revision. Open mobile/Unda22.xcodeproj. It links the local UndaApple and UndaEclipse products. The shader is bundled as Eclipse.metal.txt. Run from the repository root.

@@ -13,6 +13,35 @@ namespace Unda22;
 /// <summary>Keep the native Settings and tray menus readable on compact displays.</summary>
 internal static class PlayerMenu
 {
+   /// <summary>Offer direct mode selection without changing the separate hold or move request.</summary>
+   internal static MenuFlyout Listening(PlayerViewModel model)
+   {
+      MenuFlyout menu = Create();
+      AddMode("Flow", PhraseRequest.ModeFlow);
+      AddMode("Deep Focus", PhraseRequest.ModeDeepFocus);
+      AddMode("Less melody", PhraseRequest.ModeLessMelody);
+      return menu;
+
+      ///////////////////////////////////////////////////////////////
+      // Read the selected mode only when opening the flyout.      //
+      ///////////////////////////////////////////////////////////////
+      void AddMode(string title, PhraseRequest mode)
+      {
+         var option = new RadioMenuFlyoutItem { Text = title, GroupName = "ListeningMode" };
+         menu.Opening += (_, _) => option.IsChecked = model.SelectedMode == mode;
+         option.Click += (_, _) =>
+         {
+            if(model.SelectedMode != mode)
+            {
+               model.SetMode(mode);
+            }
+         };
+         menu.Items.Add(option);
+      }
+   }
+
+
+
    /// <summary>Create a flyout that can adapt to the current display.</summary>
    internal static MenuFlyout Create()
    {

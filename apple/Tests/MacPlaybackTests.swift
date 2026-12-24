@@ -68,6 +68,18 @@ func cancelAndDeferOnThePlaybackHead(rate: UInt32) async throws {
 }
 
 @Test(.timeLimit(.minutes(1)))
+func sleepingWhilePausedDoesNotReportDeviceLoss() async throws {
+   let (snapshots, sink) = AsyncStream<PlaybackState>.makeStream()
+   defer { sink.finish() }
+   let player = Playback(rate: 48000, seed: 22) { sink.yield($0) }
+   player.willSleep()
+   player.pause()
+   var updates = snapshots.makeAsyncIterator()
+   let paused = try #require(await updates.next())
+   #expect(!paused.playing && paused.warning == nil)
+}
+
+@Test(.timeLimit(.minutes(1)))
 func outputChangeWarningSurvivesPauseAndModeChoice() async throws {
    let (snapshots, sink) = AsyncStream<PlaybackState>.makeStream()
    defer { sink.finish() }
@@ -77,10 +89,10 @@ func outputChangeWarningSurvivesPauseAndModeChoice() async throws {
    player.direct(.lessMelody)
    var updates = snapshots.makeAsyncIterator()
    let changed = try #require(await updates.next())
-   #expect(changed.outputError != nil && !changed.playing)
+   #expect(changed.warnings.output != nil && !changed.playing)
    let paused = try #require(await updates.next())
-   #expect(paused.outputError == changed.outputError)
+   #expect(paused.warnings.output == changed.warnings.output)
    let queued = try #require(await updates.next())
    #expect(queued.music.selected == .lessMelody && queued.music.mode == .flow)
-   #expect(queued.warning == changed.outputError && queued.frame == 0)
+   #expect(queued.warning == changed.warnings.output && queued.frame == 0)
 }

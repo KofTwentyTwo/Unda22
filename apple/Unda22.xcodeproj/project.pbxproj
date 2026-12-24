@@ -49,7 +49,7 @@
          buildActionMask = 2147483647;
          files = ();
          inputPaths = ("$(SRCROOT)/../mobile/Assets.xcassets/AppIcon.appiconset/Unda22.png", "$(SRCROOT)/Store/icon.sh");
-         outputPaths = ("$(DERIVED_FILE_DIR)/Unda22.iconset", "$(DERIVED_FILE_DIR)/Unda22.icns");
+         outputPaths = ("$(TARGET_TEMP_DIR)/Unda22.iconset", "$(DERIVED_FILE_DIR)/Unda22.icns");
          runOnlyForDeploymentPostprocessing = 0;
          shellPath = /bin/bash;
          shellScript = "/bin/bash \"$SCRIPT_INPUT_FILE_1\"";

@@ -222,6 +222,7 @@ public sealed partial class LaunchTests
          Assert.Equal(35, Find(deck, "MiniVolume").AsSlider().Value);
          Assert.Equal("Play", Find(deck, "MiniTransport").Name);
          Assert.Equal("Ready", Find(deck, "MiniStatus").Name);
+         Assert.Equal("FLOW", Find(deck, "MiniMode").Name);
          Assert.False(Find(deck, "MiniStay").IsOffscreen);
          Assert.False(Find(deck, "MiniMove").IsOffscreen);
          if(gesture is "Escape")
