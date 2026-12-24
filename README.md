@@ -2,6 +2,8 @@
 
 **Endless music for your flow state.**
 
+Developers can build the [Apple silicon feasibility player](docs/Mac-player.md) locally.
+
 Press Play and get back to what you were doing. A steady beat settles in. A few notes come back as a melody, the bass opens up, and the music keeps moving without a break between tracks. Unda22 creates the whole performance on your PC as you listen.
 
 When a groove feels right, choose **Stay here**. When you want a change, choose **Move on**. Or leave the player in the tray and let the music carry you deeper into flow.

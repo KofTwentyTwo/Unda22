@@ -1,4 +1,6 @@
 /out/
+/.build/
+/.swiftpm/
 /.vs/
 /CMakeUserPresets.json
 **/bin/
