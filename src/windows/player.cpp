@@ -237,8 +237,13 @@ struct unda22_player
 
 
 
-   explicit unda22_player(uint32_t hz) noexcept : queue(hz)
+   std::atomic<uint64_t> tone{0x3232323232323232ULL};
+   std::atomic<uint64_t> active_tone{0x3232323232323232ULL};
+   std::atomic<uint64_t> revision{0};
+
+   explicit unda22_player(uint32_t hz, uint32_t bars) noexcept : queue(hz, {bars * 2ULL * hz})
    {
+      directions.source_rate = hz;
    }
 
 
@@ -279,9 +284,14 @@ struct unda22_player
       std::array<float, 4096> storage{};
       const uint32_t frames = 1024 * (queue.rate / UNDA22_SAMPLE_RATE);
       const auto samples = std::span{storage}.first(frames * 2ULL);
-      uint64_t rendered = 0;
+      uint64_t rendered = queue.position();
+      uint64_t applied = 0;
+      uint64_t audible_at = 0;
+      uint64_t next_tone = active_tone.load();
       while(!closing.load())
       {
+         if(queue.position() >= audible_at)
+            active_tone.store(next_tone);
          if(queue.state() != UNDA22_PLAYING)
          {
             directions.acknowledge(queue.position());
@@ -301,8 +311,25 @@ struct unda22_player
             WaitForSingleObject(refill.handle, 15);
             continue;
          }
+         const auto version = revision.load();
+         if(applied != version)
+         {
+            const auto requested = tone.load();
+            const auto end = queue.ending.load();
+            if((version & 1) || version != revision.load())
+               continue;
+            unda22_studio_buffered(engine, requested, end);
+            applied = version;
+         }
          const auto start = Clock::now();
          const auto status = unda22_render(engine, samples.data(), samples.size(), frames);
+         const auto current = unda22_active_tone(engine);
+         if(current != next_tone)
+         {
+            next_tone = current;
+            const auto bar = 2ULL * queue.rate;
+            audible_at = (rendered + bar - 1) / bar * bar + 1;
+         }
          const auto cue = unda22_cue(engine);
          current_music.publish(rendered + frames, static_cast<uint32_t>(cue), {queue.rate});
          upcoming_music.publish(rendered + frames, static_cast<uint32_t>(cue >> 32), {queue.rate});
@@ -451,6 +478,12 @@ unda22_status unda22_player_create(uint32_t version, unda22_player** destination
  ******************************************************************************/
 unda22_status unda22_player_create_rate(uint32_t version, unda22_player** destination, uint64_t seed, uint32_t hz)
 {
+   return unda22_player_restore(version, destination, seed, hz, 0, nullptr, 0, 0x3232323232323232ULL);
+}
+
+unda22_status unda22_player_restore(uint32_t version, unda22_player** destination, uint64_t seed, uint32_t hz,
+                                    uint32_t bars, const uint32_t* actions, size_t count, uint64_t tone)
+{
    if(!destination || *destination || (hz != UNDA22_SAMPLE_RATE && hz != UNDA22_REFERENCE_RATE))
    {
       return UNDA22_INVALID_ARGUMENT;
@@ -461,7 +494,7 @@ unda22_status unda22_player_create_rate(uint32_t version, unda22_player** destin
    }
    try
    {
-      auto player = std::make_unique<unda22_player>(hz);
+      auto player = std::make_unique<unda22_player>(hz, bars);
       if(!player->wake.handle || !player->refill.handle)
       {
          return UNDA22_PLAYER_UNAVAILABLE;
@@ -475,6 +508,23 @@ unda22_status unda22_player_create_rate(uint32_t version, unda22_player** destin
       {
          return UNDA22_PLAYER_UNAVAILABLE;
       }
+      if(unda22_restore(player->engine, bars, actions, count, tone) != UNDA22_OK)
+         return UNDA22_INVALID_ARGUMENT;
+      player->tone = tone;
+      player->active_tone = tone;
+      for(size_t i = 0; i < count; ++i)
+      {
+         player->directions.history[i] = actions[i];
+         const auto action = actions[i] & 3;
+         const bool move = action == UNDA22_MOVE;
+         if(move || (action == UNDA22_FLOW && player->directions.held.load()))
+         {
+            player->directions.origin = (actions[i] >> 2) * 2ULL * hz;
+            player->directions.answering = move;
+         }
+         player->directions.held = action == UNDA22_HOLD;
+      }
+      player->directions.size = count;
       player->producer = std::thread(&unda22_player::produce, player.get());
       player->consumer = std::thread(&unda22_player::consume, player.get());
       *destination = player.release();
@@ -640,4 +690,44 @@ unda22_status unda22_player_destroy(unda22_player** owner)
    *owner = nullptr;
    return UNDA22_OK;
 }
+}
+
+unda22_status unda22_player_studio(unda22_player* player, uint64_t tone, uint64_t end_frame)
+{
+   if(!player)
+      return UNDA22_INVALID_ARGUMENT;
+   const auto rate = player->queue.rate;
+   const auto now = player->queue.position();
+   const bool recovering = player->revision.load() == 0 && player->queue.state() == UNDA22_PAUSED && !player->queue.available();
+   if(end_frame && (end_frame % (60ULL * rate) || end_frame > 14400ULL * rate || end_frame <= now || (end_frame != player->queue.ending.load() && !recovering && end_frame < now + 6ULL * rate)))
+   {
+      return UNDA22_INVALID_ARGUMENT;
+   }
+   for(unsigned i = 0; i < 8; ++i)
+   {
+      if(((tone >> (8 * i)) & 255) > 100)
+         return UNDA22_INVALID_ARGUMENT;
+   }
+   ++player->revision;
+   player->tone = tone;
+   player->queue.ending = end_frame;
+   ++player->revision;
+   return UNDA22_OK;
+}
+
+uint64_t unda22_player_tone(const unda22_player* player)
+{
+   return player ? player->active_tone.load() : 0;
+}
+
+size_t unda22_player_history(const unda22_player* player, uint32_t* actions, size_t capacity)
+{
+   if(!player)
+      return 0;
+   const auto count = player->directions.size.load();
+   if(actions && count <= capacity && count <= player->directions.history.size())
+   {
+      std::copy_n(player->directions.history.begin(), count, actions);
+   }
+   return count;
 }

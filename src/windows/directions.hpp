@@ -8,6 +8,7 @@
 
 #include <unda22/engine.h>
 
+#include <array>
 #include <atomic>
 
 namespace unda
@@ -40,6 +41,13 @@ class Directions
    {
       if(scheduled_ && submitted > boundary_)
       {
+         const auto count = size.load();
+         if(count < history.size())
+         {
+            history[count] = (static_cast<uint32_t>(boundary_ / (2ULL * source_rate)) << 2) | scheduled_;
+         }
+         if(count <= history.size())
+            size.store(count + 1);
          const bool move = scheduled_ == UNDA22_MOVE;
          if(move || (scheduled_ == UNDA22_FLOW && held.load()))
          {
@@ -95,6 +103,9 @@ class Directions
       return true;
    }
 
+   uint32_t source_rate = UNDA22_SAMPLE_RATE;
+   std::array<uint32_t, 4096> history{};
+   std::atomic<size_t> size{0};
    std::atomic<uint32_t> pending{UNDA22_CONTINUE};
    std::atomic<bool> held{false};
    std::atomic<uint64_t> origin{0};

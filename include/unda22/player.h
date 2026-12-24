@@ -135,6 +135,14 @@ UNDA22_PLAYER_API unda22_status unda22_player_samples(const unda22_player* playe
  ******************************************************************************/
 UNDA22_PLAYER_API unda22_status unda22_player_destroy(unda22_player** owner);
 
+/* Serialized host commands. Use the engine tone and duration encoding.
+ * Restore creates a paused player and copies up to 4096 direction entries.
+ * History returns the required count. An overflow reports 4097. */
+UNDA22_PLAYER_API unda22_status unda22_player_studio(unda22_player* player, uint64_t tone, uint64_t end_frame);
+UNDA22_PLAYER_API uint64_t unda22_player_tone(const unda22_player* player);
+UNDA22_PLAYER_API size_t unda22_player_history(const unda22_player* player, uint32_t* actions, size_t capacity);
+UNDA22_PLAYER_API unda22_status unda22_player_restore(uint32_t version, unda22_player** destination, uint64_t seed, uint32_t hz, uint32_t bars, const uint32_t* actions, size_t count, uint64_t tone);
+
 #ifdef __cplusplus
 }
 #endif

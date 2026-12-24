@@ -124,7 +124,7 @@ if(BUILD_TESTING)
       find_program(CLANG_FORMAT clang-format HINTS "${llvm_tools}" REQUIRED)
       find_program(CLANG_TIDY clang-tidy HINTS "${llvm_tools}" REQUIRED)
       add_test(NAME native.format COMMAND "${CLANG_FORMAT}" --dry-run --Werror
-         include/unda22/engine.h src/engine/engine.cpp src/engine/transport.hpp src/engine/performance.hpp src/cli/main.c tests/cli_faults.c
+         include/unda22/engine.h src/engine/engine.cpp src/engine/transport.hpp src/engine/performance.hpp src/engine/studio.hpp src/cli/main.c tests/cli_faults.c
          src/engine/voices.hpp src/engine/score.hpp src/engine/arrangement.hpp src/engine/groove.hpp
          src/engine/master.hpp src/engine/ensemble.hpp src/engine/rhythm.hpp
          tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp

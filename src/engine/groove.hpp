@@ -99,6 +99,11 @@ class PhraseControl
       return cue_;
    }
 
+   bool phrase_start() const noexcept
+   {
+      return !held_ && cursor_ == 1;
+   }
+
  private:
    uint64_t cue_ = 0;
    uint64_t seed_;

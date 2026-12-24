@@ -93,6 +93,8 @@ public sealed partial class MainWindow
          };
          theme.Items.Add(option);
       }
+      Add("Studio…", "Studio", ShowStudioAsync);
+      Add("New Journey…", "NewJourney", ConfirmJourneyAsync);
       menu.Items.Add(theme);
       menu.Items.Add(RateMenu());
       menu.Items.Add(Preference("DJ notes", "ShowNotes", _settings.ShowNotes, enabled =>

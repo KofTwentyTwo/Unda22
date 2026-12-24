@@ -96,6 +96,7 @@ public sealed partial class MainWindow
       }
       _sessionEnded = true;
       RetireShell();
+      SaveJourney(force: true);
       Model.Dispose();
       Activity.Info("Shutdown · Audio, visuals and tray released.");
       SavePreferences();

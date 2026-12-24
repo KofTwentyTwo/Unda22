@@ -12,6 +12,8 @@ Our goal is music that learns what keeps you in flow. The [plan for 2.1](https:/
 
 ![Unda22 Windows preview with the Blue Hour eclipse reflecting on the lake, DJ notes and playback controls](docs/blue-hour-player.png)
 
+[Studio development guide and 2.0 verification checklist](docs/Studio.md) · For source builds only.
+
 ## Install Unda22 on Windows 11 x64
 
 **[Download Unda22 1.0 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.0.0/Unda22-stable-Portable.zip)

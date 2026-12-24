@@ -49,6 +49,99 @@ internal sealed partial class NativePlayer : SafeHandleZeroOrMinusOneIsInvalid, 
 
 
 
+   internal static NativePlayer Recover(Journey session, uint rate)
+   {
+      if(!session.Valid())
+      {
+         throw new InvalidDataException("Invalid checkpoint.");
+      }
+      RequireSuccess(Restore(Abi, out nint pointer, session.Seed, rate, session.Bar, session.Directions,
+         (nuint)session.Directions.Length, session.Active.Pack()));
+      var result = new NativePlayer();
+      result.SetHandle(pointer);
+      try
+      {
+         result.Configure(session.Requested, session.Minutes, rate);
+         if(session.Pending != PhraseRequest.None)
+         {
+            result.Request(session.Pending);
+         }
+         return result;
+      }
+      catch
+      {
+         result.Dispose();
+         throw;
+      }
+   }
+
+
+
+   internal void Configure(StudioTone tone, int minutes, uint rate)
+   {
+      if(minutes is < 0 or > 240 || Studio(this, tone.Pack(), (ulong)minutes * 60 * rate) != 0)
+      {
+         throw new InvalidOperationException("Choose Endless or a total duration of 1–240 minutes with at least six seconds remaining.");
+      }
+   }
+
+
+
+   internal StudioTone ActiveTone()
+   {
+      ulong packed = Tone(this);
+      int Field(int index) => (byte)(packed >> (8 * index));
+      return new StudioTone(Field(0), Field(1), Field(2), Field(3), Field(4), Field(5), Field(6), Field(7));
+   }
+
+
+
+   internal Journey Capture(Journey intent, double gain)
+   {
+      PlaybackInfo info = Read();
+      uint bar = (uint)(info.Position / (2UL * info.SourceRate));
+      uint[] entries = new uint[4096];
+      nuint count = History(this, entries, (nuint)entries.Length);
+      if(count > (nuint)entries.Length)
+      {
+         throw new InvalidDataException("Too many direction changes to resume.");
+      }
+      int used = (int)count;
+      PhraseRequest pending = info.Pending;
+      // Replay an acknowledged direction at this bar before later user edits.
+      while(used > 0 && (entries[used - 1] >> 2) >= bar)
+      {
+         pending = (PhraseRequest)(entries[--used] & 3);
+      }
+      return intent with { Gain = gain, Bar = bar, Directions = entries[..used], Pending = pending, Active = ActiveTone() };
+   }
+
+
+
+   [LibraryImport(Library, EntryPoint = "unda22_player_restore")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int Restore(uint version, out nint player, ulong seed, uint rate, uint bars, ReadOnlySpan<uint> actions, nuint count, ulong tone);
+
+
+
+   [LibraryImport(Library, EntryPoint = "unda22_player_studio")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial int Studio(NativePlayer player, ulong tone, ulong endFrame);
+
+
+
+   [LibraryImport(Library, EntryPoint = "unda22_player_tone")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial ulong Tone(NativePlayer player);
+
+
+
+   [LibraryImport(Library, EntryPoint = "unda22_player_history")]
+   [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32 | DllImportSearchPath.UseDllDirectoryForDependencies)]
+   private static partial nuint History(NativePlayer player, Span<uint> actions, nuint capacity);
+
+
+
    /// <inheritdoc/>
    public void SetPlaying(bool playing) => RequireSuccess(Play(this, playing ? 1u : 0u));
 

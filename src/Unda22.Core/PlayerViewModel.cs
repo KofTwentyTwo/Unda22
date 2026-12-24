@@ -269,6 +269,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
    /// <summary>Play intentionally on the current default output.</summary>
    public void Play()
    {
+      if(Finished)
+      {
+         Status = "Finished. Choose New Journey or extend in Studio.";
+         return;
+      }
       lock(_transport)
       {
          _output?.SetPlaying(true);
@@ -297,7 +302,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       lock(_transport)
       {
          PlaybackState expected = playing ? PlaybackState.Paused : PlaybackState.Playing;
-         if(_mediaArmed && _output?.Read().State == expected)
+         if(_mediaArmed && !Finished && _output?.Read().State == expected)
          {
             if(playing)
             {
@@ -357,7 +362,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             return;
          }
          Snapshot = _output.Read();
-         armed = _mediaArmed && Snapshot.State != PlaybackState.Lost;
+         armed = _mediaArmed && Snapshot.State != PlaybackState.Lost && !Finished;
       }
       _activity?.Observe(Snapshot, Volume, Environment.TickCount64, playRequested);
       UpdateElapsed();
@@ -377,7 +382,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
    private void UpdateOutput(PlaybackInfo previous, bool armed)
    {
       bool wasChecking = NeedsOutputCheck;
-      NeedsOutputCheck = Snapshot.State == PlaybackState.Lost || (!armed && Snapshot.Position > 0);
+      NeedsOutputCheck = Snapshot.State == PlaybackState.Lost || (!armed && Snapshot.Position > 0 && !Finished);
       bool adviceChanged = wasChecking != NeedsOutputCheck || (NeedsOutputCheck &&
          (previous.DeviceError != Snapshot.DeviceError || previous.State != Snapshot.State));
       if(adviceChanged)
@@ -386,6 +391,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
       }
       Status = Snapshot.State switch
       {
+         _ when Finished => "Finished. Choose New Journey or extend in Studio.",
          _ when NeedsOutputCheck => adviceChanged ? "Playback paused. " + OutputPrompt : Status,
          PlaybackState.Playing when Snapshot.Active != 0 => "Playing",
          PlaybackState.Playing => "Starting",

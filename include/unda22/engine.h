@@ -160,6 +160,19 @@ UNDA22_API unda22_status unda22_reset(unda22_engine* engine);
  ******************************************************************************/
 UNDA22_API unda22_status unda22_destroy(unda22_engine** owner);
 
+/* Eight bytes, energy through familiarity from least significant to most,
+ * each 0..100. End is zero or a whole minute in source frames (1..240).
+ * Serialize with rendering. The returned active tone changes at a phrase. */
+UNDA22_API unda22_status unda22_studio(unda22_engine* engine, uint64_t tone, uint64_t end_frame);
+/* For hosts with a cancellable output envelope. Same validation and score
+ * as unda22_studio. The host must fade and stop at end_frame on submission. */
+UNDA22_API unda22_status unda22_studio_buffered(unda22_engine* engine, uint64_t tone, uint64_t end_frame);
+UNDA22_API uint64_t unda22_active_tone(const unda22_engine* engine);
+
+/* Before the first render only. Rebuild up to 24 hours of score decisions.
+ * Each borrowed entry is (absolute bar << 2) | direction, strictly ascending. */
+UNDA22_API unda22_status unda22_restore(unda22_engine* engine, uint32_t bars, const uint32_t* actions, size_t count, uint64_t tone);
+
 #ifdef __cplusplus
 }
 #endif

@@ -128,13 +128,20 @@ class Transport
     ******************************************************************************/
    void restart(uint64_t seed) noexcept
    {
-      position_ = 0;
-      cursor_ = 0;
       seed_ = seed;
+      seek(0);
+   }
+
+
+
+   void seek(uint64_t first_tick) noexcept
+   {
+      cursor_ = 0;
       for(size_t index = 0; index < events_.size(); ++index)
       {
-         events_[index] = plan(index);
+         events_[index] = plan(first_tick + index);
       }
+      position_ = events_[0].frame;
    }
 
 

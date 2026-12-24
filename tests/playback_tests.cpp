@@ -271,6 +271,37 @@ try
    starved->pause();
    starved->commit(starved->prepare(tail));
    check(starved->quiet() && tail.front() == 0 && starved->position() == 16, "Pause hung on empty ring");
+   auto timed = std::make_unique<unda::Playback>(48000, unda::Playback::Start{48000});
+   timed->ending = 48007;
+   tail.fill(1);
+   check(timed->push(tail), "Timed source");
+   timed->play();
+   timed->commit(timed->prepare(tail));
+   check(timed->quiet() && timed->state() == UNDA22_PAUSED && timed->position() == 48007, "Timed end overran");
+   check(timed->underruns() == 0 && timed->available() == 9 && tail.back() == 0, "Timed end starvation");
+   timed->ending = 0;
+   timed->play();
+   timed->commit(timed->prepare(std::span{tail}.first(18)));
+   check(timed->position() == 48016 && timed->underruns() == 0, "Continuation lost samples");
+   for(const uint32_t rate : {48000u, 96000u})
+   {
+      auto late = std::make_unique<unda::Playback>(rate);
+      std::array<float, 4096> audio{};
+      audio.fill(1.0f);
+      check(late->push(audio), "Buffered ending");
+      late->ending = 1025;
+      late->play();
+      auto block = std::span{audio}.first(2048);
+      const auto tentative = late->prepare(block);
+      const auto final_level = block.back();
+      check(final_level > 0 && late->position() == 0, "Preparation consumed music");
+      late->commit(late->prepare(block));
+      check(block.back() == final_level && tentative.frames == 1024, "Retry changed ending");
+      late->ending = 0;
+      late->commit(late->prepare(block));
+      check(block.front() >= final_level && block.back() > block.front(), "Late extension dipped");
+      check(late->position() == 2048 && late->underruns() == 0 && late->state() == UNDA22_PLAYING, "Late extension stopped");
+   }
    metering();
    aligned();
    packets();

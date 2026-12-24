@@ -35,6 +35,7 @@ float probe(uint32_t position, double frequency_hz) noexcept
  ******************************************************************************/
 struct unda22_engine
 {
+   bool started = false;
    uint64_t probe_frame = 0;
    uint64_t seed = 0;
    std::optional<unda::Performance<1>> music;
@@ -122,6 +123,7 @@ unda22_status unda22_start_rate(unda22_engine* engine, uint64_t seed, unda22_rat
    {
       return UNDA22_INVALID_ARGUMENT;
    }
+   engine->started = false;
    engine->seed = seed;
    if(hz == UNDA22_REFERENCE_RATE)
    {
@@ -147,6 +149,7 @@ unda22_status unda22_direct(unda22_engine* engine, uint32_t action, uint64_t* bo
    {
       return UNDA22_INVALID_ARGUMENT;
    }
+   engine->started = true;
    *boundary = engine->music ? engine->music->direct(action) : engine->reference->direct(action);
    return UNDA22_OK;
 }
@@ -169,6 +172,7 @@ unda22_status unda22_render(unda22_engine* engine, float* output,
       return UNDA22_BUFFER_TOO_SMALL;
    }
 
+   engine->started |= frames != 0;
    if(engine->reference)
    {
       engine->reference->render(output, frames);
@@ -226,4 +230,55 @@ unda22_status unda22_destroy(unda22_engine** owner)
    *owner = nullptr;
    return UNDA22_OK;
 }
+}
+
+static unda22_status configure_studio(unda22_engine* engine, uint64_t tone, uint64_t end_frame, bool buffered)
+{
+   if(!engine || (!engine->music && !engine->reference) || !unda::valid_tone(tone))
+      return UNDA22_INVALID_ARGUMENT;
+   const auto minute = 60ULL * (engine->music ? UNDA22_SAMPLE_RATE : UNDA22_REFERENCE_RATE);
+   if(end_frame % minute || end_frame > 240 * minute)
+      return UNDA22_INVALID_ARGUMENT;
+   if(engine->music)
+      engine->music->configure(tone, end_frame, buffered);
+   else
+      engine->reference->configure(tone, end_frame, buffered);
+   return UNDA22_OK;
+}
+
+unda22_status unda22_studio(unda22_engine* engine, uint64_t tone, uint64_t end_frame)
+{
+   return configure_studio(engine, tone, end_frame, false);
+}
+
+unda22_status unda22_studio_buffered(unda22_engine* engine, uint64_t tone, uint64_t end_frame)
+{
+   return configure_studio(engine, tone, end_frame, true);
+}
+
+uint64_t unda22_active_tone(const unda22_engine* engine)
+{
+   if(engine && engine->music)
+      return engine->music->active();
+   return engine && engine->reference ? engine->reference->active() : 0;
+}
+
+unda22_status unda22_restore(unda22_engine* engine, uint32_t bars, const uint32_t* actions, size_t count, uint64_t tone)
+{
+   if(!engine || engine->started || (!engine->music && !engine->reference) || bars > 43200 || count > 4096 || (count && !actions) || !unda::valid_tone(tone))
+      return UNDA22_INVALID_ARGUMENT;
+   uint32_t previous = 0;
+   for(size_t i = 0; i < count; ++i)
+   {
+      const auto bar = actions[i] >> 2;
+      if(!(actions[i] & 3) || bar <= previous || bar >= bars)
+         return UNDA22_INVALID_ARGUMENT;
+      previous = bar;
+   }
+   engine->started = true;
+   if(engine->music)
+      engine->music->restore(bars, {actions, count}, tone);
+   else
+      engine->reference->restore(bars, {actions, count}, tone);
+   return UNDA22_OK;
 }

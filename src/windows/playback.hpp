@@ -110,6 +110,7 @@ struct Packet
    Ramp ramp;
    size_t frames = 0;
    bool starved = false;
+   float envelope = 1.0f;
 };
 
 
@@ -123,13 +124,19 @@ class Playback
  public:
    static constexpr size_t capacity = 262144;
    const uint32_t rate;
+   std::atomic<uint64_t> ending{0};
 
 
 
    /*******************************************************************************
     ** Bind the gain ramp to the synthesis clock for the life of the player.
     ******************************************************************************/
-   explicit Playback(uint32_t hz = UNDA22_SAMPLE_RATE) noexcept : rate(hz)
+   struct Start
+   {
+      uint64_t frame;
+   };
+
+   explicit Playback(uint32_t hz = UNDA22_SAMPLE_RATE, Start position = {0}) noexcept : rate(hz), write_(position.frame), read_(position.frame)
    {
    }
 
@@ -165,15 +172,24 @@ class Playback
       const auto command = state();
       const bool playing = command == UNDA22_PLAYING;
       Packet packet{command == UNDA22_DEVICE_LOST ? Ramp{} : ramp_};
+      // Carry the envelope in the tentative packet so a rejected write is retryable.
+      packet.envelope = envelope_;
+      const auto slope = 1.0f / (4.0f * static_cast<float>(rate));
       packet.ramp.aim(playing ? gain_.load() : 0.0f, {rate});
       const auto tail = read_.load(std::memory_order_relaxed);
       const auto count = write_.load(std::memory_order_acquire) - tail;
-      const auto requested = stereo.size() / 2;
+      const auto stop = ending.load();
+      const auto requested = std::min<uint64_t>(stereo.size() / 2, stop ? stop - std::min(stop, tail) : UINT64_MAX);
       while(packet.frames < requested && packet.frames < count && (playing || packet.ramp.level > 0))
       {
          const auto from = ((tail + packet.frames) % capacity) * 2;
          const auto to = packet.frames * 2;
-         const auto gain = packet.ramp.advance();
+         if(stop || packet.envelope < 1.0f)
+         {
+            const float target = stop ? static_cast<float>(stop - tail - packet.frames) * slope : 1.0f;
+            packet.envelope = std::min({1.0f, target, packet.envelope + slope});
+         }
+         const auto gain = packet.ramp.advance() * packet.envelope;
          stereo[to] = buffer_[from] * gain;
          stereo[to + 1] = buffer_[from + 1] * gain;
          ++packet.frames;
@@ -195,11 +211,18 @@ class Playback
    void commit(const Packet& packet) noexcept
    {
       ramp_ = packet.ramp;
+      envelope_ = packet.envelope;
       if(packet.starved)
       {
          ++underruns_;
       }
-      read_.fetch_add(packet.frames, std::memory_order_release);
+      const auto position = read_.fetch_add(packet.frames, std::memory_order_release) + packet.frames;
+      const auto stop = ending.load();
+      if(stop && position >= stop)
+      {
+         pause();
+         ramp_ = {};
+      }
    }
 
 
@@ -341,6 +364,7 @@ class Playback
    std::atomic<uint32_t> state_{UNDA22_PAUSED};
    std::atomic<float> gain_{0.2f};
    Ramp ramp_;
+   float envelope_ = 1.0f;
 };
 
 

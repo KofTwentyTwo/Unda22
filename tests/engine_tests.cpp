@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <span>
 
 namespace
 {
@@ -328,8 +329,94 @@ void play_music()
 /*******************************************************************************
  ** Exercise the DLL independently of the CLI and any audio device.
  ******************************************************************************/
+void studio_contract()
+{
+   unda22_engine* player = nullptr;
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &player) == UNDA22_OK);
+   constexpr auto original = 0x3232323232323232ULL;
+   constexpr auto contrast = 0x6400640064006400ULL;
+   static std::array<float, 192000> buffer{};
+   for(const auto hz : {48000u, 96000u})
+   {
+      CHECK(unda22_start_rate(player, 22, {hz}) == UNDA22_OK);
+      for(unsigned i = 0; i < 8; ++i)
+      {
+         CHECK(unda22_studio(player, 101ULL << (8 * i), 0) == UNDA22_INVALID_ARGUMENT);
+      }
+      for(const auto minutes : {0, 1, 25, 45, 60, 90, 120, 240})
+      {
+         CHECK(unda22_studio(player, original, 60ULL * hz * minutes) == UNDA22_OK);
+      }
+      CHECK(unda22_studio(player, original, 1) == UNDA22_INVALID_ARGUMENT);
+      CHECK(unda22_studio(player, original, 241ULL * 60 * hz) == UNDA22_INVALID_ARGUMENT);
+      const uint32_t actions[]{(1u << 2) | UNDA22_HOLD, (2u << 2) | UNDA22_FLOW};
+      CHECK(unda22_restore(player, 2, actions, 2, original) == UNDA22_INVALID_ARGUMENT);
+      CHECK(unda22_restore(player, 2, actions, 1, original) == UNDA22_OK);
+      CHECK(unda22_studio(player, contrast, 0) == UNDA22_OK);
+      for(int i = 0; i < 2; ++i)
+         CHECK(unda22_render(player, buffer.data(), buffer.size(), hz) == UNDA22_OK);
+      CHECK(unda22_active_tone(player) == original);
+      uint64_t boundary = 0;
+      CHECK(unda22_direct(player, UNDA22_FLOW, &boundary) == UNDA22_OK);
+      CHECK(boundary == hz * 6ULL);
+      CHECK(unda22_render(player, buffer.data(), buffer.size(), 1) == UNDA22_OK);
+      CHECK(unda22_active_tone(player) == contrast);
+      const auto event = unda22_event(player);
+      const auto cue = unda22_cue(player);
+      const uint32_t released[]{actions[0], (3u << 2) | UNDA22_FLOW};
+      CHECK(unda22_start_rate(player, 22, {hz}) == UNDA22_OK);
+      CHECK(unda22_restore(player, 4, released, 2, contrast) == UNDA22_OK);
+      CHECK(unda22_restore(player, 4, released, 2, contrast) == UNDA22_INVALID_ARGUMENT);
+      CHECK(unda22_start_rate(player, 22, {hz}) == UNDA22_OK);
+      CHECK(unda22_restore(player, 3, actions, 1, original) == UNDA22_OK);
+      CHECK(unda22_direct(player, UNDA22_FLOW, &boundary) == UNDA22_OK);
+      CHECK(unda22_studio(player, contrast, 0) == UNDA22_OK);
+      CHECK(unda22_render(player, buffer.data(), buffer.size(), 1) == UNDA22_OK);
+      CHECK(unda22_event(player) == event && unda22_cue(player) == cue);
+      CHECK(unda22_start_rate(player, 22, {hz}) == UNDA22_OK);
+      CHECK(unda22_restore(player, 29, nullptr, 0, original) == UNDA22_OK);
+      CHECK(unda22_studio(player, original, 60ULL * hz) == UNDA22_OK);
+      for(int i = 0; i < 2; ++i)
+         CHECK(unda22_render(player, buffer.data(), buffer.size(), hz) == UNDA22_OK);
+      CHECK(unda22_render(player, buffer.data(), buffer.size(), 1) == UNDA22_OK);
+      CHECK(buffer[0] == 0 && buffer[1] == 0);
+      CHECK(unda22_start_rate(player, 22, {hz}) == UNDA22_OK);
+      CHECK(unda22_restore(player, 30, nullptr, 0, original) == UNDA22_OK);
+      CHECK(unda22_studio_buffered(player, original, 60ULL * hz) == UNDA22_OK);
+      CHECK(unda22_render(player, buffer.data(), buffer.size(), hz) == UNDA22_OK);
+      CHECK(std::ranges::any_of(std::span{buffer}.first(2ULL * hz), [](float value)
+                                { return std::abs(value) > 0.001f; }));
+   }
+   CHECK(unda22_destroy(&player) == UNDA22_OK);
+}
+
 int main()
 {
+   CHECK(unda22_abi_version() == UNDA22_ABI_VERSION);
+   studio_contract();
+   unda22_engine* engine = nullptr;
+   CHECK(unda22_create(UNDA22_ABI_VERSION, &engine) == UNDA22_OK);
+   // Two short offline probes per preset plus both corners. These check safety only.
+   for(const auto tone : {0x3232323232323232ULL, 0x441c3a4a4e2c1a46ULL, 0x30523d2441224834ULL, 0x563614182e461224ULL, 0x4742272144553a1fULL, 0x383e414c36302e54ULL, 0x18105641591c2640ULL, 0x4a3f1e0e524c2910ULL, 0ULL, 0x6464646464646464ULL})
+   {
+      for(const auto seed : {22, 80731})
+      {
+         CHECK(unda22_start(engine, seed) == UNDA22_OK);
+         if(seed == 80731)
+         {
+            CHECK(unda22_restore(engine, 2, nullptr, 0, tone) == UNDA22_OK);
+         }
+         CHECK(unda22_studio(engine, tone, 0) == UNDA22_OK);
+         static std::array<float, 48000> samples{};
+         CHECK(unda22_render(engine, samples.data(), samples.size(), 24000) == UNDA22_OK);
+         CHECK(unda22_active_tone(engine) == tone);
+         CHECK(std::ranges::all_of(samples, [](float sample)
+                                   { return std::isfinite(sample) && std::abs(sample) < 1; }));
+         CHECK(std::ranges::any_of(samples, [](float sample)
+                                   { return std::abs(sample) > 0.001f; }));
+      }
+   }
+   CHECK(unda22_destroy(&engine) == UNDA22_OK);
    audible_directions(48000, 22);
    audible_directions(96000, 712);
    reference_rate();

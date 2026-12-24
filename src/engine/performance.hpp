@@ -8,6 +8,11 @@
 
 #include "ensemble.hpp"
 #include "groove.hpp"
+#include "studio.hpp"
+#include <span>
+#if __has_include("studio_tone.hpp")
+#   include "studio_tone.hpp"
+#endif
 
 namespace unda
 {
@@ -77,7 +82,52 @@ class Performance
       return plan_.cue();
    }
 
+   void configure(uint64_t tone, uint64_t end, bool buffered) noexcept
+   {
+      requested_ = tone;
+      end_ = end;
+      fade_end_ = buffered ? 0 : end;
+   }
+
+   uint64_t active() const noexcept
+   {
+      return active_;
+   }
+
+   void restore(uint32_t bars, std::span<const uint32_t> actions, uint64_t tone) noexcept
+   {
+      size_t next = 0;
+      for(uint32_t bar = 0; bar < bars; ++bar)
+      {
+         if(next < actions.size() && (actions[next] >> 2) == bar)
+         {
+            plan_.request(actions[next++] & 3);
+         }
+         plan_.next();
+      }
+      clock_.seek(bars * 16ULL);
+      frame_ = clock_.position();
+      apply(tone);
+      requested_ = tone;
+   }
+
  private:
+   uint64_t active_ = original;
+   uint64_t requested_ = original;
+   uint64_t end_ = 0;
+   uint64_t fade_end_ = 0;
+   uint64_t frame_ = 0;
+   float envelope_ = 1.0f;
+
+   void apply(uint64_t tone) noexcept
+   {
+      active_ = tone;
+#if __has_include("studio_tone.hpp")
+      studio(StudioTone{control(tone, 0), control(tone, 1), control(tone, 2), control(tone, 3),
+                        control(tone, 4), control(tone, 5), control(tone, 6), control(tone, 7)});
+#endif
+   }
+
    uint32_t event_ = 0;
    Transport<Scale> clock_;
    PhraseControl plan_;
@@ -96,6 +146,9 @@ class Performance
       if(step == 0)
       {
          bar_ = plan_.next();
+         if(plan_.phrase_start() && requested_ != active_)
+            apply(requested_);
+         arrange(bar_, active_, pulse, end_);
       }
       ensemble_.start(pulse, bar_);
       event_ = static_cast<uint32_t>(bar_.chord.bass) | (static_cast<uint32_t>(bar_.pluck[step]) << 8) | (static_cast<uint32_t>(bar_.lead[step]) << 16) | (static_cast<uint32_t>(std::clamp(bar_.energy, 0.0f, 1.0f) * 255.0f) << 24);
@@ -111,8 +164,12 @@ class Performance
       for(uint32_t i = 0; i < frames; ++i)
       {
          const auto sample = ensemble_.next().master;
-         *output++ = sample.left;
-         *output++ = sample.right;
+         constexpr float step = 1.0f / (4 * UNDA22_SAMPLE_RATE * Scale);
+         const float target = fade_end_ ? static_cast<float>(fade_end_ - std::min(frame_, fade_end_)) * step : 1.0f;
+         envelope_ = std::min({1.0f, target, envelope_ + step});
+         *output++ = sample.left * envelope_;
+         *output++ = sample.right * envelope_;
+         ++frame_;
       }
    }
 };
