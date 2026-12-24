@@ -5,3 +5,5 @@
 **/obj/
 **/TestResults/
 *.user
+# Model weights belong in the optional offline package.
+*.gguf
