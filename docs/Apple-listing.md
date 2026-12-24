@@ -34,6 +34,12 @@ flow,programming,coding,study,instrumental,offline,electronic,house,concentratio
 - [Privacy policy](https://unda22.com/privacy)
 - [Website](https://unda22.com/)
 
+## What’s new in 1.2
+
+Use a keyboard to control your session without reaching for the player. Press Command-P to play or pause, Command-U to mute, Command-Shift-H to hold or release a groove, and Command-Right Arrow to move on.
+
+On iPhone and iPad, you can retry playback after an interruption even if the system never signals that the interruption ended. Full-screen visuals now show playback warnings. On Mac, the player explains when sleep paused the session.
+
 ## What to test
 
 Start offline, check your volume and press Play. Try each listening mode, hold a phrase with Stay here, release it and choose Move on. Switch between the eclipse and both meters as the clock advances. Pause and switch headphones. Check your volume and resume. Report the device, OS version and steps if audio stops or a control disappears.
