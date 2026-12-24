@@ -16,9 +16,9 @@ Blue Hour starts in **Flow**. Choose **Deep Focus** for a softer lead or **Less 
 
 ## Install Unda22 on Windows 11 x64
 
-**[Download Unda22 1.1.1 · Windows Installer (MSI)](https://unda22.com/downloads/1.1.1/Unda22-stable.msi)** · [Setup (EXE)](https://unda22.com/downloads/1.1.1/Unda22-stable-Setup.exe) · [Portable ZIP](https://unda22.com/downloads/1.1.1/Unda22-stable-Portable.zip)
+**[Download Unda22 1.2.1 · Windows Installer (MSI)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.2.1/Unda22-stable.msi)** · [Setup (EXE)](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.2.1/Unda22-stable-Setup.exe) · [Portable ZIP](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.2.1/Unda22-stable-Portable.zip)
 
-[Release notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.1) · [SHA-256 checksums](https://unda22.com/downloads/1.1.1/SHA256SUMS.txt) · [Verify your download](docs/Windows-player.md#verify-your-download) · [All Windows downloads](https://unda22.com/download)
+[Release notes](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.2.1) · [SHA-256 checksums](https://git.kof22.com/KofTwentyTwo/Unda22/releases/download/v1.2.1/SHA256SUMS) · [Verify your download](docs/Windows-player.md#verify-your-download) · [All Windows downloads](https://unda22.com/download)
 
 Choose one signed installer, **MSI** or **Setup**. Both install **Unda22** for your Windows account.
 
@@ -36,7 +36,7 @@ For a portable copy, extract the whole ZIP to a fresh folder and open **Unda22.e
 
 ## Apple previews
 
-The [Mac player](docs/Mac-player.md) and the [iPhone and iPad app](mobile/README.md) are in internal TestFlight testing. Both use the same music engine as Windows. Apple previews are invitation only. There’s no public Apple download yet.
+The [Mac player](docs/Mac-player.md) and the [iPhone and iPad app](mobile/README.md) are available to invited testers through TestFlight as 1.2 (7). Both use the same music engine as Windows. There’s no public Apple download yet.
 
 ## How to use Unda22
 

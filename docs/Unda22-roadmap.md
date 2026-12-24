@@ -4,13 +4,15 @@
 
 **Endless music for your flow state.** Start a steady pulse, let a melody take shape and stay with the work in front of you. The music keeps going when you close the player window.
 
-[Windows 1.0.0](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0) shipped on December 18, 2026. [Windows 1.1.0](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.0) added [Deep Focus](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36), Less melody and variations when phrases return. Flow remains the default. **[Windows 1.1.1](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.1) is the current stable release.** It fixes the blank player that could appear when checking for updates from the tray.
+[Windows 1.0.0](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.0.0) shipped on December 18, 2026. [Windows 1.1.0](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.0) added [Deep Focus](https://git.kof22.com/KofTwentyTwo/Unda22/issues/36), Less melody and variations when phrases return. Flow remains the default. [Windows 1.1.1](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.1.1) fixed the blank player that could appear when checking for updates from the tray.
 
-[Mac](Mac-player.md), [iPhone and iPad](../mobile/README.md) are in preview. The Mac and universal mobile builds have been uploaded to Apple. Neither has a public App Store release. Desktop Studio and optional offline AI are planned for 2.0.
+[Mac](Mac-player.md), [iPhone and iPad](../mobile/README.md) are in preview. Invited testers can install 1.2 (7) in TestFlight. Neither has a public App Store release. Desktop Studio and optional offline AI are planned for 2.0.
+
+**[Windows 1.2.1](https://git.kof22.com/KofTwentyTwo/Unda22/releases/tag/v1.2.1) is the current stable release.** Choose the listening mode above Blue Hour or in the tray mini player. The next listening tests cover [Stay here and Move on](https://git.kof22.com/KofTwentyTwo/Unda22/issues/17) and [differences between modes](https://git.kof22.com/KofTwentyTwo/Unda22/issues/37).
 
 ## Delivery order
 
-The [1.2 player update](https://git.kof22.com/KofTwentyTwo/Unda22/issues/250) brings the same keyboard controls to Windows, Mac, iPhone and iPad. In the player, use Ctrl on Windows or Command on Apple keyboards with P for Play or Pause, U for Mute, Shift+H for Stay here or Release, and Right Arrow for Move on. Check output recovery and the activity log on each platform before release. Apple 1.0 remains a separate submission.
+The [1.2 player update](https://git.kof22.com/KofTwentyTwo/Unda22/issues/250) brings the same keyboard controls to Windows, Mac, iPhone and iPad. In the player, use Ctrl on Windows or Command on Apple keyboards with P for Play or Pause, U for Mute, Shift+H for Stay here or Release, and Right Arrow for Move on. Check output recovery and the activity log on each platform before release. Apple distribution is tracked separately.
 
 On Windows, choose Flow, Deep Focus or Less melody from the mode label in the main player or tray mini player. While a change is pending, the arrow points from the audible mode to the requested one. Select the current mode to cancel a pending change.
 
