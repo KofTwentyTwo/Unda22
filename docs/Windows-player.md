@@ -6,6 +6,8 @@ For current availability, see the [project page](https://git.kof22.com/KofTwenty
 
 ### Press Play
 
+In 1.2, select the mode above Blue Hour or in the tray mini player to switch between Flow, Deep Focus and Less melody. The main player also accepts **Ctrl+P** for play or pause, **Ctrl+U** for mute, **Ctrl+Shift+H** for Stay here or Release, and **Ctrl+Right** for Move on.
+
 1. Select your headphones or speakers in Windows and set a comfortable volume. Open Unda22 and press **Play**.
 2. Leave **Flow** running to hear the full build. **Stay here** answers with a descending echo and holds the groove with small variations. Use **Release** to let it develop again. **Move on** starts an eight-bar answer with a new bass root and syncopated melody. Commands land on the first bar beyond the playback buffer, usually two to four seconds after a click while playing.
 3. Choose **Visuals** to change the scene or select **Off** for audio only. You can switch while the music plays.
