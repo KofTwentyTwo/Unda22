@@ -35,18 +35,18 @@ BeforeAll {
 
 Describe 'Listener release notes' {
    It 'offers 1.2 to stable listeners without moving Dev or Nightly installations' {
-      $tag = 'v1.2.0'
+      $tag = 'v1.2.1'
       $release = Get-UndaRelease $tag
       $release.Id | Should -BeExactly 'Unda22'
       $release.Channel | Should -BeExactly 'stable'
-      Get-UndaMsiVersion $release | Should -BeExactly '1.2.0.0'
+      Get-UndaMsiVersion $release | Should -BeExactly '1.2.1.0'
       Test-UndaUpgrade -Current 'v1.1.1' -Candidate $tag | Should -BeTrue
       foreach($current in $tag, 'v1.1.2-rc.1', 'v1.0.0-nightly.20261222')
       {
          Test-UndaUpgrade -Current $current -Candidate $tag | Should -BeFalse
       }
       $notes = Get-UndaReleaseNote $release
-      $notes | Should -BeLikeExactly '# Unda22 1.2.0 for Windows 11 x64*mini player*Ctrl+Shift+H*## Unda22 for Windows*'
+      $notes | Should -BeLikeExactly '# Unda22 1.2.1 for Windows 11 x64*mini player*Ctrl+Shift+H*## Unda22 for Windows*'
    }
 
    It 'publishes 1.0 under the production identity with stable-only updates' {
