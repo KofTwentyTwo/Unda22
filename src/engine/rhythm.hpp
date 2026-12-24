@@ -6,6 +6,7 @@
 #ifndef UNDA22_RHYTHM_HPP
 #define UNDA22_RHYTHM_HPP
 
+#include "studio_tone.hpp"
 #include "transport.hpp"
 
 #include <cmath>
@@ -102,6 +103,8 @@ struct Kit
 {
    static constexpr uint32_t beat_frames = UNDA22_SAMPLE_RATE * Scale / 2;
    std::array<float, beat_frames> kick{};
+   std::array<float, beat_frames> deep{};
+   std::array<float, beat_frames> tight{};
    std::array<float, beat_frames> duck{};
    std::array<float, beat_frames> articulation{};
    std::array<float, 21000ULL * Scale> clap{};
@@ -131,6 +134,13 @@ struct Kit
          const auto body = std::sin(phase) + 0.08 * std::sin(2 * phase) * std::exp(-17 * t);
          const auto snap = 0.285 * (high - mid) * std::exp(-210 * t);
          kick[i] = static_cast<float>(0.435 * ramp * (std::tanh(1.4 * body) * std::exp(-5.3 * t) * std::clamp(1.8 - 4.5 * t, 0.0, 1.0) + snap));
+         const auto tuned = [&](double hz)
+         {
+            const double tuned_phase = phase + tau * (hz - 50) * t;
+            return static_cast<float>(0.435 * ramp * (std::tanh(1.4 * std::sin(tuned_phase)) * std::exp(-5.3 * t) * std::clamp(1.8 - 4.5 * t, 0.0, 1.0) + snap));
+         };
+         deep[i] = tuned(46);
+         tight[i] = tuned(55);
          const auto anticipation = std::max(0.0, (t - 0.484) / 0.016);
          duck[i] = static_cast<float>(1 - 0.83 * std::max(std::exp(-8.9 * t), anticipation * anticipation));
          articulation[i] = static_cast<float>(std::min(1.0, t * 28) * std::clamp((0.497 - t) * 55, 0.0, 1.0));
@@ -204,7 +214,7 @@ class Rhythm
    /*******************************************************************************
     ** Keep the downbeat fixed. Only the quieter subdivisions lean back.
     ******************************************************************************/
-   void start(int root, const Pulse& pulse, float energy) noexcept
+   void start(int root, const Pulse& pulse, float energy, const StudioTone& patch = {}) noexcept
    {
       const auto part = pulse.step() % 4;
       const bool backbeat = pulse.beat() % 2 != 0;
@@ -213,6 +223,7 @@ class Rhythm
       if(part == 0)
       {
          frame_ = 0;
+         tuning_ = static_cast<float>(patch.energy - 50) / 50;
          target_ = increment<Scale>(root);
          energy_ = energy;
          if(backbeat)
@@ -236,7 +247,7 @@ class Rhythm
     ** Glide over the first few milliseconds, away from the audible bass crest.
     ** The upper oscillator is detuned. All sub energy shares one phase.
     ******************************************************************************/
-   Groove next() noexcept
+   Groove next(const Tone& tone = {}) noexcept
    {
       const auto& kit = percussion_kit<Scale>;
       const auto i = frame_;
@@ -251,12 +262,28 @@ class Rhythm
          + 0.024 * std::sin(4 * a) + 0.013 * std::sin(6 * b);
       const auto t = static_cast<double>(i % (12000 * Scale)) / (UNDA22_SAMPLE_RATE * Scale);
       const auto gate = 0.5 + 0.5 * std::exp(-7.2 * t);
-      const auto bass = sub * (0.77 + 0.23 * gate) + mid * gate * (0.58 + 0.71 * energy_);
+      auto bass = sub * (0.77 + 0.23 * gate) + mid * gate * (0.58 + 0.71 * energy_);
       Stereo percussion;
       clap_.add(kit.clap, percussion);
       hat_.add(kit.open_hat, percussion);
       tick_.add(kit.tick, percussion);
-      return {kit.kick[i], static_cast<float>(bass * kit.articulation[i] * kit.duck[i]), percussion, kit.duck[i]};
+      auto kick = kit.kick[i];
+      if(tuning_ != 0 || tone.energy != 0)
+      {
+         const auto other = tuning_ < 0 ? kit.deep[i] : kit.tight[i];
+         kick += std::abs(tuning_) * (other - kick);
+         bass += 0.42 * tone.energy * mid * gate;
+      }
+      // A softer shell or a brighter metallic edge, with the original timing.
+      shell_.left += response<Scale>(0.24f) * (percussion.left - shell_.left);
+      shell_.right += response<Scale>(0.24f) * (percussion.right - shell_.right);
+      if(std::abs(shell_.left) + std::abs(shell_.right) < 1e-15f)
+      {
+         shell_ = {};
+      }
+      percussion.left += 0.55f * tone.complexity * (percussion.left - shell_.left);
+      percussion.right += 0.55f * tone.complexity * (percussion.right - shell_.right);
+      return {kick, static_cast<float>(bass * kit.articulation[i] * kit.duck[i]), percussion, kit.duck[i]};
    }
 
  private:
@@ -266,6 +293,8 @@ class Rhythm
    double target_ = pitch_;
    uint32_t frame_ = 0;
    float energy_ = 0;
+   float tuning_ = 0;
+   Stereo shell_;
    Hit clap_;
    Hit hat_;
    Hit tick_;

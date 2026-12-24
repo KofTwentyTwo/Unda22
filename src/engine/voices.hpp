@@ -65,10 +65,16 @@ struct Wave
    /*******************************************************************************
     ** Build once. The last sample repeats the first for interpolation.
     ******************************************************************************/
-   Wave() noexcept
+   explicit Wave(int partial = 0) noexcept
    {
       for(size_t i = 0; i < length; ++i)
       {
+         if(partial != 0)
+         {
+            const double angle = tau * static_cast<double>(i) / length;
+            table[i] = static_cast<float>(std::sin(angle) + 0.28 * std::sin(partial * angle));
+            continue;
+         }
          double sum = 0;
          for(int harmonic = 1; harmonic <= 14; ++harmonic)
          {
@@ -94,6 +100,9 @@ struct Wave
 };
 
 inline const Wave wave{};
+inline const Wave keys{2};
+inline const Wave reed{3};
+inline const Wave glass{4};
 
 
 
@@ -162,7 +171,7 @@ struct Voice
     ** The coupled low-pass stages close faster than the amplitude envelope.
     ** Release the slot below the audible floor, well before denormal values.
     ******************************************************************************/
-   Stereo next() noexcept
+   Stereo next(const Tone& tone = {}) noexcept
    {
       const bool pad = note.part == Part::pad;
       const bool lead = note.part == Part::lead;
@@ -175,14 +184,23 @@ struct Voice
       const float cutoff = pad ? 0.034f / Scale + focus * (1.15f + 1.45f * brightness)
                                : (lead ? 0.056f / Scale + focus * (0.95f + (1.25f + 1.9f * note.color) * brightness)
                                        : 0.022f / Scale + focus * (0.72f + (5.2f + 4.2f * note.color) * brightness));
-      const auto filter = cutoff / (1 + 0.65f * cutoff);
+      const float contour = pad ? tone.depth : (lead ? tone.emotion : -tone.familiarity);
+      const auto colored = cutoff * (1 + 0.24f * contour - 0.25f * tone.warmth + 0.11f * tone.motion);
+      const auto filter = colored / (1 + 0.65f * colored);
       phase[0] = cycle(phase[0] + rate);
       phase[1] = cycle(phase[1] + rate * (1 - spread));
       phase[2] = cycle(phase[2] + rate * (1 + spread * 1.071));
       const auto a = wave.read(phase[1]);
       const auto b = wave.read(phase[2]);
-      const auto mid = 0.64f * wave.read(phase[0]) + 0.52f * (a + b);
-      const auto side = 0.52f * width * (a - b);
+      auto mid = 0.64f * wave.read(phase[0]) + 0.52f * (a + b);
+      // Round keys and reed-like answers share the original oscillator phase.
+      if(contour != 0)
+      {
+         const auto& alternate = contour < 0 ? keys : (lead ? reed : glass);
+         const auto color = alternate.read(phase[0]);
+         mid += 0.52f * std::abs(contour) * (color - mid);
+      }
+      const auto side = 0.52f * width * (a - b) * (1 + 0.30f * tone.depth);
       pole.left += filter * (mid + side - pole.left);
       pole.right += filter * (mid - side - pole.right);
       low.left += filter * (pole.left - low.left);
@@ -201,7 +219,7 @@ struct Voice
  ** The score caps attacks below capacity. Under overload omit an ornament
  ** instead of cutting an audible voice or allocating on the render thread.
  ******************************************************************************/
-template <int Scale = 1>
+template <int Scale = 1, size_t Capacity = 48>
 class Voices
 {
  public:
@@ -256,7 +274,7 @@ class Voices
    /*******************************************************************************
     ** Accumulate stereo samples in a stable order across host block sizes.
     ******************************************************************************/
-   VoicesMix next() noexcept
+   VoicesMix next(const Tone& tone = {}) noexcept
    {
       VoicesMix result;
       for(auto& voice : pool_)
@@ -264,7 +282,7 @@ class Voices
          if(voice.note.midi != 0)
          {
             auto& bus = voice.note.part == Part::pad ? result.pad : result.melody;
-            const auto sample = voice.next();
+            const auto sample = voice.next(tone);
             bus.left += sample.left;
             bus.right += sample.right;
          }
@@ -273,7 +291,7 @@ class Voices
    }
 
  private:
-   std::array<Voice<Scale>, 48> pool_{};
+   std::array<Voice<Scale>, Capacity> pool_{};
 };
 }
 #endif

@@ -47,6 +47,10 @@ if(BUILD_TESTING)
    target_include_directories(transport_tests PRIVATE include src/engine)
    add_test(NAME engine.transport COMMAND transport_tests)
    set_tests_properties(engine.transport PROPERTIES LABELS fast TIMEOUT 15)
+   add_executable(palette_tests tests/palette_tests.cpp)
+   target_include_directories(palette_tests PRIVATE include src/engine)
+   add_test(NAME engine.palette COMMAND palette_tests)
+   set_tests_properties(engine.palette PROPERTIES LABELS fast TIMEOUT 30)
    add_executable(music_tests tests/music_tests.cpp)
    target_include_directories(music_tests PRIVATE include src/engine)
    add_test(NAME engine.music COMMAND music_tests)
@@ -126,13 +130,13 @@ if(BUILD_TESTING)
       add_test(NAME native.format COMMAND "${CLANG_FORMAT}" --dry-run --Werror
          include/unda22/engine.h src/engine/engine.cpp src/engine/transport.hpp src/engine/performance.hpp src/cli/main.c tests/cli_faults.c
          src/engine/voices.hpp src/engine/score.hpp src/engine/arrangement.hpp src/engine/groove.hpp
-         src/engine/master.hpp src/engine/ensemble.hpp src/engine/rhythm.hpp
-         tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp
+         src/engine/studio_tone.hpp src/engine/palette.hpp src/engine/master.hpp src/engine/ensemble.hpp src/engine/rhythm.hpp
+         tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp tests/palette_tests.cpp
          src/windows/playback.hpp src/windows/directions.hpp src/windows/route.hpp include/unda22/player.h tests/playback_tests.cpp src/windows/player.cpp tests/device_tests.cpp tests/continuity_tests.cpp tests/mix_tests.cpp src/Unda22.Graphics/BlueHour.hlsl
          WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.cpp COMMAND "${CLANG_TIDY}" --quiet src/engine/engine.cpp
          -- -Iinclude -DUNDA22_BUILD_DLL -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
-      add_test(NAME native.lint.tests COMMAND "${CLANG_TIDY}" --quiet tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp
+      add_test(NAME native.lint.tests COMMAND "${CLANG_TIDY}" --quiet tests/engine_tests.cpp tests/transport_tests.cpp tests/music_tests.cpp tests/palette_tests.cpp
          -- -Iinclude -Isrc/engine -std=c++20 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
       add_test(NAME native.lint.c COMMAND "${CLANG_TIDY}" --quiet src/cli/main.c
          -- -Iinclude -std=c17 WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")

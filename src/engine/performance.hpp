@@ -19,6 +19,14 @@ template <int Scale>
 class Performance
 {
  public:
+   // Called by the conductor at the accepted musical boundary.
+   bool studio(StudioTone tone) noexcept
+   {
+      return ensemble_.studio(tone);
+   }
+
+
+
    /*******************************************************************************
     ** The caller constructs the complete working set before playback.
     ******************************************************************************/

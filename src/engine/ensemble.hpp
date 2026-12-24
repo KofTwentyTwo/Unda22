@@ -7,7 +7,7 @@
 #define UNDA22_ENSEMBLE_HPP
 
 #include "master.hpp"
-#include "score.hpp"
+#include "palette.hpp"
 
 namespace unda
 {
@@ -30,6 +30,13 @@ template <int Scale = 1>
 class Ensemble
 {
  public:
+   bool studio(StudioTone tone) noexcept
+   {
+      return palette_.automation.set(tone);
+   }
+
+
+
    /*******************************************************************************
     ** Give the lead the foreground. During the crest a quiet higher octave
     ** answers it. Do not stack another pluck doubling on the same subdivision.
@@ -42,7 +49,8 @@ class Ensemble
       {
          voices_.chord(bar.chord.pad, energy);
       }
-      rhythm_.start(bar.chord.bass, pulse, energy);
+      palette_.start(pulse, bar);
+      rhythm_.start(bar.chord.bass, pulse, energy, palette_.automation.target());
       const float pan = static_cast<float>(pulse.timbre % 101) * 0.0016f - 0.08f;
       const float shade = static_cast<float>(pulse.timbre / 101 % 101) * 0.0008f;
       const int lead = bar.lead[step];
@@ -74,18 +82,21 @@ class Ensemble
     ******************************************************************************/
    MixFrame next() noexcept
    {
-      const auto groove = rhythm_.next();
-      const auto parts = voices_.next();
+      const auto& tone = palette_.automation.next();
+      const auto groove = rhythm_.next(tone);
+      auto parts = voices_.next(tone);
+      palette_.mix(parts, tone);
       const auto mono = groove.kick + groove.bass;
       const Stereo dry{mono + groove.drums.left + parts.pad.left + parts.melody.left,
                        mono + groove.drums.right + parts.pad.right + parts.melody.right};
-      return {dry, master_.process(groove, parts)};
+      return {dry, master_.process(groove, parts, tone)};
    }
 
  private:
    Voices<Scale> voices_;
    Rhythm<Scale> rhythm_;
    Master<Scale> master_;
+   Palette<Scale> palette_;
 };
 }
 #endif

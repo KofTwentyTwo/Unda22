@@ -172,7 +172,7 @@ class Master
     ** A dotted eighth and a five-sixteenth echo cross the stereo field.
     ** Only pluck and lead enter the echo. Pads duck more deeply than their tails.
     ******************************************************************************/
-   Stereo process(const Groove& groove, const VoicesMix& voices) noexcept
+   Stereo process(const Groove& groove, const VoicesMix& voices, const Tone& tone = {}) noexcept
    {
       const auto& melody = voices.melody;
       const auto& pad = voices.pad;
@@ -182,11 +182,15 @@ class Master
       const auto right = right_echo_.template tap<30>(melody.left + old_left * 0.37f);
       const auto hall = room_.next({0.32f * pad.left + 0.64f * melody.left + 0.31f * left + 0.12f * drums.left,
                                     0.32f * pad.right + 0.64f * melody.right + 0.31f * right + 0.12f * drums.right});
-      const auto pump = 0.81f * (0.41f + 0.59f * groove.duck);
+      const auto pump = 0.81f * (0.41f + 0.59f * groove.duck) - 0.16f * tone.energy * (1 - groove.duck);
+      const auto echo = 0.265f + 0.13f * tone.depth + 0.06f * tone.motion;
+      const auto room = 0.113f + 0.07f * tone.depth - 0.025f * tone.motion;
       const auto wet = 0.65f + 0.35f * groove.duck;
-      const auto center = groove.kick + groove.bass;
-      const auto l = a_.equalize(center + drums.left + pad.left * pump + wet * (melody.left + 0.265f * left + 0.113f * hall.left));
-      const auto r = b_.equalize(center + drums.right + pad.right * pump + wet * (melody.right + 0.265f * right + 0.113f * hall.right));
+      // A cubic on the low-frequency layers only, upstream of the safety stage.
+      const auto bass = groove.bass;
+      const auto center = groove.kick + bass - 1.8f * tone.warmth * bass * bass * bass;
+      const auto l = a_.equalize(center + drums.left + pad.left * pump + wet * (melody.left + echo * left + room * hall.left));
+      const auto r = b_.equalize(center + drums.right + pad.right * pump + wet * (melody.right + echo * right + room * hall.right));
       peak_ = std::max({peak_ * (Scale == 1 ? 0.99984f : 0.99992f), std::abs(l), std::abs(r)});
       fade_ = std::min(1.0f, fade_ + 1.0f / (23040 * Scale));
       const auto gain = 0.97f * fade_ / (1 + 0.64f * std::max(0.0f, peak_ - 0.62f));
