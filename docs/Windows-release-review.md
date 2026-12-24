@@ -2,6 +2,10 @@
 
 Keep one copy per candidate on [the release issue](https://git.kof22.com/KofTwentyTwo/Unda22/issues/31). Record the exact main revision, protected tag, Windows run URL, content version, expected publisher, SHA-256 of Setup, MSI, portable ZIP and full package, and a link to the verified release manifest. Replace pending entries with dated pass or fail evidence and defect links. A new binary invalidates the affected evidence.
 
+## Check the release revision
+
+Before a squash merge, compare its author and sign-off with the signed source commits. Preserve the matching `Signed-off-by` line and any co-author trailers in the final message. After the merge, verify the Forge signature and compare the merged tree with the tested tree. Check the DCO result for the new main revision before tagging.
+
 ## Signed test matrix
 
 | Required evidence | Reference workstation | Windows 11 x64 laptop, 8 GB |
